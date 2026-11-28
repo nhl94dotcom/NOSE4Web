@@ -33,7 +33,7 @@ import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
-import { INTERMISSION_REPORT_CODE } from './intreportcode'
+import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -3374,6 +3374,8 @@ const noFans = switchPart(0x16216, bytes('1038 B89A'), bytes('4E75 B89A'))
 // retail addresses, so it is offered only where each starts as retail's does (EVO, for one, hooks the same place).
 const INTERMISSION_HOOK: Hook = { at: 0x1315c, original: bytes('6100 512C 31C1 CF2C') }
 const INTERMISSION_CODE = bytes(INTERMISSION_REPORT_CODE)
+// Version 1 (28 November 2026, before the period word knew overtime and with per-period goals read as bytes).
+const INTERMISSION_CODE_V1 = bytes(INTERMISSION_REPORT_CODE_V1)
 const INTERMISSION_CALLS: [number, string][] = [
   [0x9f40, '48e74080206a001e'], // GetGoalieCount
   [0x111d0, '48e70ff0444031c0'], // waitxsr
@@ -3384,15 +3386,25 @@ const INTERMISSION_CALLS: [number, string][] = [
   [0x1828a, '2f0074f072103038'], // GetShifter
   [0x18bc8, '206a001ed0d06000'], // GetPlayerNamePointer
 ]
+// The code the hook calls, version 2 or 1, and where.
+function intermissionCodeIn(rom: Uint8Array): { at: number; code: Uint8Array } | null {
+  for (const code of [INTERMISSION_CODE, INTERMISSION_CODE_V1]) {
+    const at = hooked(rom, INTERMISSION_HOOK, code)
+    if (at !== null) return { at, code }
+  }
+  return null
+}
+// Whether this ROM has version 1 (it reads as on, and version 2 goes in whenever the hacks are applied).
+export const intermissionReportOutdated = (rom: Uint8Array): boolean => intermissionCodeIn(rom)?.code === INTERMISSION_CODE_V1
 const intermissionReport: Part<boolean> = {
   detect(rom) {
     if (!INTERMISSION_CALLS.every(([at, start]) => is(rom, at, bytes(start)))) return undefined
     if (is(rom, INTERMISSION_HOOK.at, INTERMISSION_HOOK.original)) return false
-    return hooked(rom, INTERMISSION_HOOK, INTERMISSION_CODE) === null ? undefined : true
+    return intermissionCodeIn(rom) === null ? undefined : true
   },
   remove(rom) {
-    const target = hooked(rom, INTERMISSION_HOOK, INTERMISSION_CODE)
-    if (target !== null) erase(rom, target, INTERMISSION_CODE.length)
+    const found = intermissionCodeIn(rom)
+    if (found) erase(rom, found.at, found.code.length)
     rom.set(INTERMISSION_HOOK.original, INTERMISSION_HOOK.at)
   },
   apply(work, value) {

@@ -298,6 +298,7 @@ const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
   clutchTime: "NOSE4Web's first version (13 November 2026) ended the period when the clock reached 2:00 in a close third; this one lets the clock run on.",
   threeStars: "NOSE4Web's earlier versions (19 and 20 November 2026) gave each shot a goalie faced too much weight, so a goalie was the first star most games; this one picks goalies about as often as the original game.",
   realTime: "NOSE4Web's first version (19 November 2026) left the penalty box on the original timing, so a two-minute minor ended after only 48 seconds of the clock; this one counts the box, power-play time and time on ice in real seconds too, and gives a penalty shot two and a half times as long, as the Genesis's does.",
+  intermissionReport: "Match Viewer's first version (28 November 2026) called a playoff overtime the 3rd period; this one says overtime.",
   giveaways: "NOSE4Web's earlier versions (14 to 18 November 2026) could credit a giveaway or takeaway to a player who came on in a line change while the puck was loose, count some passes at the net the wrong way (as a giveaway when picked up off the goalie or after going wide, or as a shot when picked off before getting there), or count a puck picked up after the whistle. This one fixes all three.",
 }
 

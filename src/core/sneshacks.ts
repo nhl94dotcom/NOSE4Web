@@ -5,7 +5,22 @@ import { holdSeconds, REFEREE_TEXTS } from './hacks'
 import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
 import { SNES_FIGHT_BONUS_RANGE, SNES_FIGHT_SHARED_SITE, snesFightBlocked, snesFightCountJump, snesFightState, withoutSnesFight, withSnesFight } from './snesfight'
 import { snesPeriodCountPlace } from './snesmenu'
-import { SNES_INTREPORT_2MB, SNES_INTREPORT_CODE16, SNES_INTREPORT_CODE24, SNES_INTREPORT_NT3, SNES_INTREPORT_RAM16, SNES_INTREPORT_RETAIL, SNES_INTREPORT_SA1, SNES_INTREPORT_SA1_RAM_MOVE } from './snesintreportcode'
+import {
+  SNES_INTREPORT_2MB,
+  SNES_INTREPORT_2MB_V1,
+  SNES_INTREPORT_CODE16,
+  SNES_INTREPORT_CODE16_V1,
+  SNES_INTREPORT_CODE24,
+  SNES_INTREPORT_CODE24_V1,
+  SNES_INTREPORT_NT3,
+  SNES_INTREPORT_RAM16,
+  SNES_INTREPORT_RAM16_V1,
+  SNES_INTREPORT_RETAIL,
+  SNES_INTREPORT_RETAIL_V1,
+  SNES_INTREPORT_SA1,
+  SNES_INTREPORT_SA1_RAM_MOVE,
+  SNES_INTREPORT_SA1_V1,
+} from './snesintreportcode'
 import { refreshSnesSettings } from './snessettings'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
@@ -4272,9 +4287,13 @@ function organPlaces(rom: Uint8Array): Placed[] | null {
 // its routines starting as Match Viewer's patterns have them at its addresses and its team records' bank.
 // NewTicker3Pos, which moves between the SA-1 builds, is found by its bytes in bank $9C. The code's RAM is as Match
 // Viewer built it ($7E:EF00, $6C bytes) on LoROM, checked against NOSE4Web's other hacks; on SA-1 moved from their
-// $40:4800 to $40:5700, as the season shootout's save reaches $40:4810 up.
+// $40:4800 to $40:5700, as the season shootout's save reaches $40:4810 up. Match Viewer's version 1 (28 November
+// 2026, before the period word knew overtime) is recognised where it is in, as an earlier version, and replaced by
+// version 2 when the hacks are applied with the update (or taken out).
 interface IrBuild {
   code: string
+  // Version 1's code for this build.
+  v1: string
   // The low variables' shift: 0, or $6000 on SA-1.
   low: number
   // Intermission (the jsl to Intermission_ticker, hookA, is in its first $100 bytes) and IntermissionTick, the
@@ -4289,9 +4308,9 @@ interface IrBuild {
   teamBank: number
 }
 const IR_BUILDS: IrBuild[] = [
-  { code: SNES_INTREPORT_RETAIL, low: 0, intermission: 0x9fa2a6, hookA: 0x9fa2e6, tick: 0x9fa393, print: 0x9ec7be, framer: 0x9d8000, goalies: 0x9ed300, playerRec: 0x9fc732, teamBank: 0x9c },
-  { code: SNES_INTREPORT_2MB, low: 0, intermission: 0x9fa2b5, hookA: 0x9fa2f5, tick: 0x9fa3a2, print: 0x9ec806, framer: 0x9d8000, goalies: 0x9ed352, playerRec: 0x9fc770, teamBank: 0xa1 },
-  { code: SNES_INTREPORT_SA1, low: 0x6000, intermission: 0x9fa30f, hookA: 0x9fa34f, tick: 0x9fa3fc, print: 0x9ec826, framer: 0x9d8000, goalies: 0x9ed383, playerRec: 0x9fc842, teamBank: 0xa1 },
+  { code: SNES_INTREPORT_RETAIL, v1: SNES_INTREPORT_RETAIL_V1, low: 0, intermission: 0x9fa2a6, hookA: 0x9fa2e6, tick: 0x9fa393, print: 0x9ec7be, framer: 0x9d8000, goalies: 0x9ed300, playerRec: 0x9fc732, teamBank: 0x9c },
+  { code: SNES_INTREPORT_2MB, v1: SNES_INTREPORT_2MB_V1, low: 0, intermission: 0x9fa2b5, hookA: 0x9fa2f5, tick: 0x9fa3a2, print: 0x9ec806, framer: 0x9d8000, goalies: 0x9ed352, playerRec: 0x9fc770, teamBank: 0xa1 },
+  { code: SNES_INTREPORT_SA1, v1: SNES_INTREPORT_SA1_V1, low: 0x6000, intermission: 0x9fa30f, hookA: 0x9fa34f, tick: 0x9fa3fc, print: 0x9ec826, framer: 0x9d8000, goalies: 0x9ed383, playerRec: 0x9fc842, teamBank: 0xa1 },
 ]
 // Match Viewer's patterns (.. any byte): Intermission_ticker up to IntermissionTick, IntermissionTick after its first
 // test (to IntermissionTick_done's lda #0 / rtl), Intermission, print, Framer, GetGoalieCount and GetPlayerNamePointer
@@ -4338,15 +4357,17 @@ function irBuild(rom: Uint8Array): { build: IrBuild; nt3: number } | null {
 
 // The build's code for `at` in the ROM, reading NewTicker3Pos at `nt3`.
 // `ramMove`: added to every RAM field (the SA-1 builds' block moved clear of the season shootout's save).
-export function snesIntermissionCode(code: string, nt3: number, at: number, ramMove = 0): Uint8Array {
+// `v1`: the code is version 1's, with its fields.
+export function snesIntermissionCode(code: string, nt3: number, at: number, ramMove = 0, v1 = false): Uint8Array {
+  const [code16, code24, ram16] = v1 ? [SNES_INTREPORT_CODE16_V1, SNES_INTREPORT_CODE24_V1, SNES_INTREPORT_RAM16_V1] : [SNES_INTREPORT_CODE16, SNES_INTREPORT_CODE24, SNES_INTREPORT_RAM16]
   const bytes = hexBytes(code)
   bytes.set(word(nt3), SNES_INTREPORT_NT3)
-  if (ramMove) for (const field of SNES_INTREPORT_RAM16) bytes.set(word(readU16(bytes, field) + ramMove), field)
-  for (const field of SNES_INTREPORT_CODE16) bytes.set(word(readU16(bytes, field) + loRomAddress(at) - 0x8000), field)
+  if (ramMove) for (const field of ram16) bytes.set(word(readU16(bytes, field) + ramMove), field)
+  for (const field of code16) bytes.set(word(readU16(bytes, field) + loRomAddress(at) - 0x8000), field)
   // A long address (the code's own tables, read with lda long,x): its address moves with the code as a 16-bit field
   // does, and its bank is the code's (Match Viewer, 2026-11-28: only the bank moved at first, and the game froze at a
   // period's end).
-  for (const field of SNES_INTREPORT_CODE24) {
+  for (const field of code24) {
     bytes.set(word(readU16(bytes, field) + loRomAddress(at) - 0x8000), field)
     bytes[field + 2] = loRomBank(at, 0x80)
   }
@@ -4361,15 +4382,25 @@ function intermissionReportPlaces(rom: Uint8Array): Placed[] | null {
   const tick = loRomOffset(build.tick >> 16, build.tick & 0xffff)
   const originalA = bytesOf('22', long24(build.tick - 0x19))
   const originalB = bytesOf('AD', word(0x0d2f + build.low), 'F0 22')
+  const ramMove = build.low ? SNES_INTREPORT_SA1_RAM_MOVE : 0
+  const placesAt = (room: number, code: Uint8Array) => {
+    const bank = loRomBank(room, 0x80)
+    return [
+      { at: hookA, original: originalA, hacked: bytesOf('22', word(loRomAddress(room)), bank) },
+      { at: tick, original: originalB, hacked: bytesOf('5C', word(loRomAddress(room + IR_TICK_ENTRY)), bank, 'EA') },
+      { at: room, original: unused(code.length), hacked: code },
+    ]
+  }
+  // Version 1 where the hook calls it: an earlier version, its room given back when it comes out.
+  if (!same(rom, hookA, originalA) && rom[hookA] === 0x22) {
+    const room = loRomOffset(rom[hookA + 3], readU16(rom, hookA + 1))
+    const v1 = room >= 0 ? snesIntermissionCode(build.v1, nt3, room, ramMove, true) : null
+    if (v1 && room + v1.length <= rom.length && same(rom, room, v1)) return placesAt(room, v1).map((place, i) => (i === 2 ? { ...place, earlier: true } : place))
+  }
   const length = build.code.length / 2
   const room = farRoom(rom, hookA, originalA, length)
   if (room < 0 || room + length > rom.length) return null
-  const bank = loRomBank(room, 0x80)
-  return [
-    { at: hookA, original: originalA, hacked: bytesOf('22', word(loRomAddress(room)), bank) },
-    { at: tick, original: originalB, hacked: bytesOf('5C', word(loRomAddress(room + IR_TICK_ENTRY)), bank, 'EA') },
-    { at: room, original: unused(length), hacked: snesIntermissionCode(build.code, nt3, room, build.low ? SNES_INTREPORT_SA1_RAM_MOVE : 0) },
-  ]
+  return placesAt(room, snesIntermissionCode(build.code, nt3, room, ramMove))
 }
 
 // The referee's code for each level, A times the multiplier, padded with NOPs to one length; none for the original.
