@@ -5,8 +5,8 @@
 // - showcrowd: `movea.l #CrowdSprites,a1; adda.l 4(a1),a1; move.w (Hpos).w,d4`: a1 is then the frame offset table,
 //   frame f's entries from table + word f to table + word f + 1, 8 bytes each. NHL 94's entries are x, y, tile,
 //   attribute (the size in its low byte); NHL '95's y, size, tile, x.
-// - NHL 94 draws frames 1-13 (the crowd's steps) and 19-25 (the loud extras); 26-31 are the penalty boxes' people
-//   (left alone). On the side-on scoreboard it draws the same frames 31 later, in that screen's own pixels. NHL '95
+// - NHL 94 draws frames 1-18 (the crowd's steps; 14-18 the big ones, 76-80 entries each, which Match Viewer's first
+//   listing had left out) and 19-25 (the loud extras); 26-31 are the penalty boxes' people (left alone). On the side-on scoreboard it draws the same frames 31 later, in that screen's own pixels. NHL '95
 //   draws frames 1-11; 12-17 are its penalty boxes'.
 // - A size's bits 3-2 are the width less one, bits 1-0 the height, in squares of 8 pixels; an entry's (x, y) is the
 //   pixel of its top left corner on the rink picture drawGenesisRink draws (and on the side-on one readHorBoard draws).
@@ -14,7 +14,7 @@
 //   a hidden entry here keeps its x plus $4000 (x is signed: NHL '95 has pieces at y -5), so it can be shown again
 //   from the ROM alone; Match Viewer hid them with $7FFF, which an entry may have from elsewhere (shown again from the
 //   ROM as opened, where that has it).
-// A fan is the entries whose boxes overlap, across the frames (one person's steps): NHL 94 has 86, NHL '95 85.
+// A fan is the entries whose boxes overlap, across the frames (one person's steps): NHL 94 has 102, NHL '95 85.
 
 import { readU16, readU32, writeU16 } from './bytes'
 import { drawGenesisRink } from './genesisrink'
@@ -31,7 +31,7 @@ export type FanView = 'rink' | 'sideOn'
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
 const FRAMES: Record<'94' | '95', Record<FanView, number[]>> = {
-  '94': { rink: [...range(1, 13), ...range(19, 25)], sideOn: [...range(1, 13), ...range(19, 25)].map((f) => f + 31) },
+  '94': { rink: range(1, 25), sideOn: range(1, 25).map((f) => f + 31) },
   '95': { rink: range(1, 11), sideOn: [] },
 }
 // The penalty boxes' frames, never changed.

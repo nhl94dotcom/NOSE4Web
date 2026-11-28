@@ -28,7 +28,7 @@ const GAMES = [
   // The penalty boxes' entries (Match Viewer's listing): NHL 94's frames 26-31 and 57-62, NHL '95's 12-17.
   {
     name: 'nhl94.bin',
-    fans: 86,
+    fans: 102,
     sideOn: true,
     table: 0xa5a9e,
     penalty: [
