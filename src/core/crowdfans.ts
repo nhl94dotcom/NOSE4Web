@@ -4,7 +4,7 @@
 // (2026-11-28):
 // - showcrowd: `movea.l #CrowdSprites,a1; adda.l 4(a1),a1; move.w (Hpos).w,d4`: a1 is then the frame offset table,
 //   frame f's entries from table + word f to table + word f + 1, 8 bytes each. NHL 94's entries are x, y, tile,
-//   attribute (the size in its low byte); NHL '95's y, size, tile, x.
+//   attribute (the size in its low byte); NHL '95's y, size (in the size word's high byte), tile, x.
 // - NHL 94 draws frames 1-18 (the crowd's steps; 14-18 the big ones, 76-80 entries each, which Match Viewer's first
 //   listing had left out) and 19-25 (the loud extras); 26-31 are the penalty boxes' people (left alone). On the side-on scoreboard it draws the same frames 31 later, in that screen's own pixels. NHL '95
 //   draws frames 1-11; 12-17 are its penalty boxes'.
@@ -14,7 +14,7 @@
 //   a hidden entry here keeps its x plus $4000 (x is signed: NHL '95 has pieces at y -5), so it can be shown again
 //   from the ROM alone; Match Viewer hid them with $7FFF, which an entry may have from elsewhere (shown again from the
 //   ROM as opened, where that has it).
-// A fan is the entries whose boxes overlap, across the frames (one person's steps): NHL 94 has 102, NHL '95 85.
+// A fan is the entries whose boxes overlap, across the frames (one person's steps): NHL 94 has 102, NHL '95 59.
 
 import { readU16, readU32, writeU16 } from './bytes'
 import { drawGenesisRink } from './genesisrink'
@@ -110,7 +110,8 @@ function entriesOf(rom: Uint8Array, layout: Layout, view: FanView, opened?: Uint
       const at = layout.table + from + index * 8
       const xAt = nineFive ? at + 6 : at
       const y = signed(readU16(rom, nineFive ? at : at + 2))
-      const size = nineFive ? rom[at + 3] : rom[at + 7]
+      // NHL '95: the size word's high byte's low four bits (Match Viewer; its low byte is 0 in every fan entry).
+      const size = nineFive ? rom[at + 2] & 0x0f : rom[at + 7]
       let x = signed(readU16(rom, xAt))
       let hidden = false
       if (Math.abs(x - HIDDEN) < SHOWN_UP_TO) {

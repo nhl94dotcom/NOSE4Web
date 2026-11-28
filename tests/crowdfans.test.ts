@@ -36,7 +36,7 @@ const GAMES = [
       [0xa787e, 0xa78ae],
     ],
   },
-  { name: 'NHL95/NHL_95.bin', fans: 85, sideOn: false, table: 0x18c932, penalty: [[0x18da18, 0x18daa8]] },
+  { name: 'NHL95/NHL_95.bin', fans: 59, sideOn: false, table: 0x18c932, penalty: [[0x18da18, 0x18daa8]] },
 ]
 const inPenalty = (game: (typeof GAMES)[number], at: number) => game.penalty.some(([from, to]) => at >= from && at < to)
 
