@@ -157,9 +157,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       setMessage({ text: `${file.name} could not be read as a picture.`, failed: true })
       return
     }
-    // Put in straight away, made to fit where it needs more squares than there is room for (most league ROMs have
-    // little or none): the swapped squares are outlined and counted (a league user found the extra step confusing).
-    putIn(image, true)
+    putIn(image, false)
   }
   // The rows in play, to draw on, and a drawing as the import takes a picture.
   const inPlay = (picture: Picture): Picture => ({ width: picture.width, height: SHOWN_ROWS * 8, pixels: picture.pixels.slice(0, picture.width * SHOWN_ROWS * 8) })
@@ -336,8 +334,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <span className="note">
             {RINK_THEMES.find((t) => t.theme === theme)!.note} The ice, boards, benches and penalty boxes stay as they are.
             The fans that move (who jump at a goal) are hidden too, so <b>No fans in the stands</b> on the Hacks page is
-            not needed. The themes are tested in the game by the NHL94 Match Viewer project; hiding the fans is not yet
-            tested in the game.
+            not needed. Tested in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}
@@ -359,7 +356,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses). Click a fan's box to hide or show that fan. `
               : ''}
             The fans who move are drawn over the stands by the game. Those over stands you change here (a picture, a stroke or a
-            theme) are hidden as they change, and you can hide or show each one by hand. Not yet tested in the game.
+            theme) are hidden as they change, and you can hide or show each one by hand. Tested in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}

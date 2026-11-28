@@ -320,10 +320,9 @@ export function GuidesPage() {
           further along the boards costs nothing). A small logo of a few squares fits; a photo does not.
         </li>
         <li>
-          Save as PNG at the same size and click <b>Import a PNG…</b>. If the picture needs more squares than the rink has
-          room for, it is made to fit as it goes in: the least different squares are swapped for the closest ones the
-          rink has, outlined in yellow, with how many pixels changed. To keep them exact, simplify those places (repeat
-          squares) and import again.
+          Save as PNG at the same size and click <b>Import a PNG…</b>. If it says the picture needs too many squares, it
+          names where the new ones are: simplify those, or click <b>Make it fit</b>, which swaps the least different
+          squares for the closest ones the rink has and says how many pixels changed.
         </li>
         <li>
           Do the same for the reverse angle replays' rink (<b>Rink</b>, above the picture), or its replays show the boards

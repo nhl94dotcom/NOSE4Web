@@ -1707,8 +1707,8 @@ export function HelpPage() {
         pixels keeps the colours it has (the rink's, or the teams' for the players on the benches), and the centre ice
         logo's block, the replay icon and the three stars box (in the rows below the rink) and the boards and glass drawn
         in front of the players stay as they are. The rink has room for only so many different squares; a square that
-        repeats another, turned round or not, costs nothing; a picture over the limit is made to fit as it goes in: its
-        least different squares are swapped for the closest ones, outlined in yellow, and the page says how many pixels
+        repeats another, turned round or not, costs nothing; a picture over the limit can still go in with{' '}
+        <b>Make it fit</b>, which swaps its least different squares for the closest ones and says how many pixels
         differ. The reverse angle replay has its own rink, chosen under{' '}
         <b>Rink</b>: put a picture in for it too, or its replays show the old one. <b>Put back the original rink</b>{' '}
         undoes both. <b>Edit the rink…</b> draws on it here, a stroke at a time, with the same rules, the squares
@@ -1718,8 +1718,8 @@ export function HelpPage() {
         penalty boxes stay. Tested in the game by the NHL94 Match Viewer project. The fans who move are sprites the game
         draws over the stands: on NHL 94 and NHL '95 those over stands changed here (a picture, a stroke or a theme) are
         hidden as they change, and <b>Show the fans</b> boxes each one on the rink (and on the side-on scoreboard) to
-        hide or show it with a click; <b>No fans in the stands</b> (Hacks page) still hides them all. Not yet tested in
-        the game. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
+        hide or show it with a click; <b>No fans in the stands</b> (Hacks page) still hides them all. Tested in the game by
+        the NHL94 Match Viewer project. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
         behind the pause menu and the intermission, with its own <b>Export as PNG</b> and <b>Import a PNG…</b>, for a
         logo or ads on its boards and glass, in the rink's colours; tested in the game by the NHL94 Match Viewer project. On the SNES the page's own picture of the rink, with the home team's
         centre ice logo in place, has an <b>Export as PNG</b> button too, and <b>Import a PNG…</b> and{' '}
