@@ -559,6 +559,73 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(editor).toHaveCount(0)
   })
 
+  test('previews Make it fit for a picture over the room: a click keeps a square, or I choose the squares, then Put it in', async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Rink colours').click()
+    const tab = page.getByRole('tab', { name: 'The whole rink' })
+    if (await tab.isVisible()) await tab.click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
+    // The rink exported, with noise over a block of 16 by 20 squares: far more new squares than there is room for.
+    const png = readFileSync(await (await downloadFrom(page, section.getByRole('button', { name: 'Export as PNG' }))).path())
+    const noisy = await page.evaluate(async (b64) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${b64}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const block = context.getImageData(96, 96, 128, 160)
+      let seed = 7
+      for (let i = 0; i < block.data.length; i += 4) {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+        block.data.set([seed >>> 24, (seed >>> 16) & 255, (seed >>> 8) & 255, 255], i)
+      }
+      context.putImageData(block, 96, 96)
+      return canvas.toDataURL('image/png')
+    }, png.toString('base64'))
+    await section.getByLabel('Import a rink picture').setInputFiles({ name: 'noisy.png', mimeType: 'image/png', buffer: Buffer.from(noisy.split(',')[1], 'base64') })
+    await expect(section.getByText('The picture is not in yet')).toBeVisible()
+    const proposal = section.getByText(/^To fit, \d+ squares would be swapped for the closest ones the rink has \(\d+ pixels differ\), outlined in yellow/)
+    await expect(proposal).toBeVisible()
+    const preview = section.getByLabel('Make it fit preview')
+    // The first square (16 by 16 on the canvas, drawn twice as large) outlined in a colour: its four corners in it.
+    const outlined = (colour: [number, number, number]) =>
+      preview.evaluate((c: HTMLCanvasElement, [r, g, b]) => {
+        const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+        const is = (x: number, y: number) => {
+          const i = (y * c.width + x) * 4
+          return data[i] === r && data[i + 1] === g && data[i + 2] === b
+        }
+        for (let y = 0; y < c.height; y += 16) for (let x = 0; x < c.width; x += 16) if (is(x + 1, y + 1) && is(x + 14, y + 1) && is(x + 1, y + 14) && is(x + 14, y + 14)) return { x, y }
+        return null
+      }, colour)
+    const swap = await outlined([255, 220, 0])
+    expect(swap).not.toBeNull()
+    // Clicked, it is kept exact (green), and another is swapped in its place.
+    await preview.click({ position: { x: swap!.x + 8, y: swap!.y + 8 } })
+    await expect(section.getByText(/1 square kept, outlined in green/)).toBeVisible()
+    await expect.poll(() => outlined([40, 220, 90])).toEqual(swap)
+    // I'll choose the squares: none chosen, so it says how many more; two noise squares chosen make it two fewer.
+    await section.getByLabel("I'll choose the squares").check()
+    const more = async () => Number(/Choose (\d+) more squares? that may be merged/.exec((await section.getByText(/Choose \d+ more squares? that may be merged/).textContent()) ?? '')![1])
+    await expect(section.getByText(/Choose \d+ more squares? that may be merged/)).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Put it in' })).toBeDisabled()
+    const before = await more()
+    await preview.click({ position: { x: 96 * 2 + 8, y: 96 * 2 + 8 } })
+    await preview.click({ position: { x: 112 * 2 + 8, y: 96 * 2 + 8 } })
+    await expect.poll(more).toBe(before - 2)
+    // Back to Pick for me, the kept square still kept: Put it in, and the rink changes, the swaps outlined.
+    await section.getByLabel('Pick for me').check()
+    await expect(proposal).toBeVisible()
+    await section.getByRole('button', { name: 'Put it in' }).click()
+    await expect(section.getByText(/^The rink is now the picture: .* To fit, \d+ squares were swapped/)).toBeVisible()
+    await expect(section.getByText('The picture is not in yet')).toHaveCount(0)
+    await expect(section.getByText(/squares? changed to make room, outlined in yellow/)).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Put back the original rink' })).toBeVisible()
+  })
+
   test('outlines the squares a stroke merged to make room, and Undo takes the outlines away with it', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()

@@ -1708,8 +1708,9 @@ export function HelpPage() {
         logo's block, the replay icon and the three stars box (in the rows below the rink) and the boards and glass drawn
         in front of the players stay as they are. The rink has room for only so many different squares; a square that
         repeats another, turned round or not, costs nothing; a picture over the limit can still go in with{' '}
-        <b>Make it fit</b>, which swaps its least different squares for the closest ones and says how many pixels
-        differ. The reverse angle replay has its own rink, chosen under{' '}
+        <b>Make it fit</b>, which shows first which squares it would swap for the closest ones (the least different
+        anywhere on the rink): click one to keep it exact, or choose the squares that may be merged yourself, then{' '}
+        <b>Put it in</b>. The reverse angle replay has its own rink, chosen under{' '}
         <b>Rink</b>: put a picture in for it too, or its replays show the old one. <b>Put back the original rink</b>{' '}
         undoes both. <b>Edit the rink…</b> draws on it here, a stroke at a time, with the same rules, the squares
         counted as you draw, and <b>Copy</b> and <b>Stamp</b> to repeat a part (snapped to the squares). Tested in the

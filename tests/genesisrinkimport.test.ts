@@ -138,20 +138,87 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('putting an edited rink into NHL
     } catch (e) {
       message = (e as Error).message
     }
-    // Make it fit: the same picture goes in, every place showing a tile there is, and a square swapped only for one
-    // the rink has.
-    const fitted = importGenesisRink(project.bytes, 'play', { rgba: block, width: 384, height: 904 }, image.palette, true)
+    expect(message).toMatch(/^This picture needs \d+ more different squares of 8 by 8 pixels than the rink has room for \(\d+ of 399\)\. The rink as it is uses 379, so a picture can add only 20 new squares, and this one adds (\d+), at x 96 to 223, y 96 to 255 \(\1 squares\)\./)
+  })
+
+  it('makes a picture fit, the least different squares swapped and outlined, keeping the squares asked for', () => {
+    const image = rgbaOf(project.bytes, 'play', teams)
+    const rink = readGenesisRink(project.bytes, 'play')!
+    // Noise in the rink's own colours of each cell in a block (x 96 to 223, y 96 to 255), so the picture is exactly
+    // what goes in where there is room.
+    const block = Uint8ClampedArray.from(image.rgba)
+    let seed = 11
+    const inBlock = (x: number, y: number) => x >= 96 && x < 224 && y >= 96 && y < 256
+    for (let y = 96; y < 256; y++) {
+      for (let x = 96; x < 224; x++) {
+        const line = (rink.words[Math.floor(y / 8) * 48 + Math.floor(x / 8)] >> 13) & 3
+        seed = (seed * 1103515245 + 12345) >>> 0
+        const colour = line * 16 + 1 + ((seed >> 16) % 15)
+        block.set(pictureToImage({ width: 1, height: 1, pixels: Uint8Array.of(colour) }, image.palette), (y * 384 + x) * 4)
+      }
+    }
+    const picture = { rgba: block, width: 384, height: 904 }
+    // The cells whose pixels differ from the picture, as top left corners.
+    const differ = (rom: Uint8Array) => {
+      const again = rgbaOf(rom, 'play', teams).rgba
+      const cells = new Set<string>()
+      for (let y = 0; y < 904; y++) for (let x = 0; x < 384; x++) for (let k = 0; k < 3; k++) if (again[(y * 384 + x) * 4 + k] !== block[(y * 384 + x) * 4 + k]) cells.add(`${x & ~7},${y & ~7}`)
+      return cells
+    }
+    const corners = (at: { x: number; y: number }[]) => new Set(at.map((p) => `${p.x},${p.y}`))
+    const fitted = importGenesisRink(project.bytes, 'play', picture, image.palette, true)
     expect(fitted.used).toBe(fitted.room)
     expect(fitted.swapped).toBeGreaterThan(200)
     expect(fitted.places).toBeGreaterThanOrEqual(fitted.swapped)
     const after = readGenesisRink(fitted.rom, 'play')!
     expect(after.words.every((word) => (word & 0x7ff) < after.tileCount)).toBe(true)
-    // Outside the block (the picture there is the rink as it was) nothing changes: only squares the picture adds are
-    // swapped.
-    const redrawn = drawn(fitted.rom, 'play', teams).picture.pixels
-    let outside = 0
-    for (let y = 0; y < 680; y++) for (let x = 0; x < 384; x++) if ((y < 96 || y >= 256 || x < 96 || x >= 224) && redrawn[y * 384 + x] !== image.picture.pixels[y * 384 + x]) outside++
-    expect(outside).toBe(0)
-    expect(message).toMatch(/^This picture needs \d+ more different squares of 8 by 8 pixels than the rink has room for \(\d+ of 399\)\. The rink as it is uses 379, so a picture can add only 20 new squares, and this one adds (\d+), at x 96 to 223, y 96 to 255 \(\1 squares\)\./)
+    // `at` is exactly where the rink differs from the picture.
+    expect([...differ(fitted.rom)].sort()).toEqual([...corners(fitted.at)].sort())
+    // The least different first: the rink's own nearly matching squares go too, not only the block's.
+    expect(fitted.at.some((p) => !inBlock(p.x, p.y))).toBe(true)
+
+    // A kept cell stays exactly as the picture has it, and another is swapped in its place.
+    const keep = fitted.at.filter((p) => inBlock(p.x, p.y)).slice(0, 3)
+    const kept = importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { keep })
+    expect(kept.used).toBe(kept.room)
+    const keptAt = corners(kept.at)
+    for (const p of keep) expect(keptAt.has(`${p.x},${p.y}`)).toBe(false)
+    const keptDiffer = differ(kept.rom)
+    for (const p of keep) expect(keptDiffer.has(`${p.x},${p.y}`)).toBe(false)
+    expect([...keptDiffer].sort()).toEqual([...keptAt].sort())
+    // Cells by index work as corners do.
+    const byIndex = importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { keep: keep.map((p) => (p.y / 8) * 48 + p.x / 8) })
+    expect(byIndex.at).toEqual(kept.at)
+
+    // Keeping the whole block still fits (the rink's own squares make room), but keeping every cell leaves too little
+    // room: refused, with how many more must go.
+    const all: { x: number; y: number }[] = []
+    for (let y = 96; y < 256; y += 8) for (let x = 96; x < 224; x += 8) all.push({ x, y })
+    expect(importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { keep: all }).at.every((p) => !inBlock(p.x, p.y))).toBe(true)
+    let over = 0
+    try {
+      importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { keep: rink.words.map((_, cell) => cell) })
+    } catch (e) {
+      expect(e).toBeInstanceOf(RinkImportError)
+      over = (e as RinkImportError).over
+    }
+    expect(over).toBeGreaterThan(0)
+
+    // Only the squares of allowed cells are swapped: with the whole block allowed, nothing outside it changes.
+    const allowed = importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { allow: all })
+    expect(allowed.at.length).toBeGreaterThan(0)
+    expect(allowed.at.every((p) => inBlock(p.x, p.y))).toBe(true)
+    expect([...differ(allowed.rom)].sort()).toEqual([...corners(allowed.at)].sort())
+    // Too few allowed: refused, and allowing as many more as it says makes it fit.
+    let short = 0
+    try {
+      importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { allow: all.slice(0, 10) })
+    } catch (e) {
+      expect((e as Error).message).toMatch(/^Choose \d+ more squares that may be merged/)
+      short = (e as RinkImportError).over
+    }
+    expect(short).toBeGreaterThan(0)
+    const enough = importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { allow: all.slice(0, 10 + short) })
+    expect(enough.at.every((p) => inBlock(p.x, p.y))).toBe(true)
   })
 })

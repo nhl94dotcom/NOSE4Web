@@ -67,23 +67,47 @@ describe.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("putting an edited rink i
       expect(() => importGenesisRink(rom, view, { ...image, rgba: edited.map((v, i) => (i % 4 === 3 ? v : (v + i) & 255)) }, d.palette)).toThrow(/more different squares/)
       const otherView = view === 'play' ? 'reverse' : 'play'
       expect(differing(drawn(changed.rom, otherView).picture.pixels, drawn(rom, otherView).picture.pixels)).toBe(0)
-      // Make it fit with new squares in a block of this rink: only the block's own squares are swapped, so the other
-      // rink, and this one outside the block, stay as they were.
+      // Make it fit with new squares in a block of this rink (noise in each cell's own colours, so the picture is
+      // exactly what goes in where there is room): the least different squares anywhere are swapped, and `at` is
+      // exactly where this rink differs from the picture.
+      const rink = readGenesisRink(rom, view)!
       const noisy = Uint8ClampedArray.from(image.rgba)
       let seed = 5
+      const inBlock = (x: number, y: number) => x >= 96 && x < 160 && y >= 296 && y < 328
       for (let y = 296; y < 328; y++) {
         for (let x = 96; x < 160; x++) {
           seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
-          noisy.set([seed >>> 24, (seed >>> 16) & 255, (seed >>> 8) & 255, 255], (y * 384 + x) * 4)
+          const line = (rink.words[Math.floor(y / 8) * 48 + Math.floor(x / 8)] >> 13) & 3
+          noisy.set(pictureToImage({ width: 1, height: 1, pixels: Uint8Array.of(line * 16 + 1 + ((seed >>> 16) % 15)) }, d.palette), (y * 384 + x) * 4)
         }
       }
-      const fitted = importGenesisRink(rom, view, { ...image, rgba: noisy }, d.palette, true)
+      const picture = { ...image, rgba: noisy }
+      const differ = (out: Uint8Array) => {
+        const again = pictureToImage(drawn(out, view).picture, d.palette)
+        const cells = new Set<string>()
+        for (let y = 0; y < 680; y++) for (let x = 0; x < 384; x++) for (let k = 0; k < 3; k++) if (again[(y * 384 + x) * 4 + k] !== noisy[(y * 384 + x) * 4 + k]) cells.add(`${x & ~7},${y & ~7}`)
+        return [...cells].sort()
+      }
+      const corners = (at: { x: number; y: number }[]) => at.map((p) => `${p.x},${p.y}`).sort()
+      const fitted = importGenesisRink(rom, view, picture, d.palette, true)
       expect(fitted.swapped).toBeGreaterThan(0)
-      expect(differing(drawn(fitted.rom, otherView).picture.pixels, drawn(rom, otherView).picture.pixels)).toBe(0)
-      const [mine, was] = [drawn(fitted.rom, view).picture.pixels, drawn(rom, view).picture.pixels]
-      let outsideBlock = 0
-      for (let y = 0; y < 680; y++) for (let x = 0; x < 384; x++) if ((y < 296 || y >= 328 || x < 96 || x >= 160) && mine[y * 384 + x] !== was[y * 384 + x]) outsideBlock++
-      expect(outsideBlock).toBe(0)
+      expect(fitted.used).toBe(fitted.room)
+      expect(differ(fitted.rom)).toEqual(corners(fitted.at))
+      // A kept cell is never swapped, its pixels the picture's (the block is small: the swaps are the rink's own).
+      const keep = fitted.at.slice(0, 2)
+      expect(keep.length).toBeGreaterThan(0)
+      const kept = importGenesisRink(rom, view, picture, d.palette, true, undefined, { keep })
+      const keptDiffer = differ(kept.rom)
+      expect(keptDiffer).toEqual(corners(kept.at))
+      for (const p of keep) expect(keptDiffer).not.toContain(`${p.x},${p.y}`)
+      // Only the block allowed: nothing outside it changes, on this rink or the other.
+      const block: { x: number; y: number }[] = []
+      for (let y = 296; y < 328; y += 8) for (let x = 96; x < 160; x += 8) block.push({ x, y })
+      const allowed = importGenesisRink(rom, view, picture, d.palette, true, undefined, { allow: block })
+      expect(allowed.at.every((p) => inBlock(p.x, p.y))).toBe(true)
+      expect(differing(drawn(allowed.rom, otherView).picture.pixels, drawn(rom, otherView).picture.pixels)).toBe(0)
+      // The block allowed but kept too: nothing may go, so it is refused.
+      expect(() => importGenesisRink(rom, view, picture, d.palette, true, undefined, { allow: block, keep: block })).toThrow(/Choose \d+ more/)
       expect(differing(drawn(changed.rom, view).picture.pixels, drawn(rom, view).picture.pixels)).toBeGreaterThan(100)
     })
   }

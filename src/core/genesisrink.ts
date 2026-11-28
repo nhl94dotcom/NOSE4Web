@@ -159,7 +159,7 @@ export interface RinkImport {
   // Tiles the picture needs, and the room there is for it (the count less the centre ice logo's and those kept).
   used: number
   room: number
-  // With Make it fit: the picture's squares swapped for the closest ones the rink keeps, the places (8 by 8) that show
+  // With Make it fit: the squares swapped for the closest ones the rink keeps, the places (8 by 8) that show
   // one, and the pixels that differ from the picture.
   swapped: number
   places: number
@@ -266,12 +266,18 @@ export function genesisRinkGuide(rom: Uint8Array, view: RinkView, palette: numbe
   return { rgba, width, height, boards: boards.size }
 }
 
+// A cell of a view's map: its index (row by row), or a point in it (in pixels, such as a square's top left corner).
+export type RinkCell = number | { x: number; y: number }
+
 // `fit`: where the picture needs more different squares than there is room for, swap those that differ least from
-// another square (weighed by how many places show them) for the closest one, until it fits: the picture's new squares
-// first (Make it fit on an import), or with 'keep-new' the rink's own first, so that a stroke in Edit the rink stays as
-// drawn and room is made from the rink's nearly matching squares (NHL '95's rink has no spare room at all; the user
-// found strokes refused, 2026-11-28). `other`: on NHL '95, a
+// another square (weighed by how many places show them) for the closest one, until it fits: with true (Make it fit on
+// an import) whichever look least different, the rink's own as well as the picture's new ones, or with 'keep-new' the
+// rink's own first, so that a stroke in Edit the rink stays as drawn and room is made from the rink's nearly matching
+// squares (NHL '95's rink has no spare room at all; the user found strokes refused, 2026-11-28). `other`: on NHL '95, a
 // picture for the other view's map too (which shares the tiles), in place of its own drawing.
+// `choice.keep`: cells of this view whose squares stay exactly as the picture has them (wherever else they show, the
+// other view's map too); `choice.allow`: where given, only the squares these cells show may be swapped. Where that
+// leaves too little room, the import is refused (`over`: how many more squares must go).
 export function importGenesisRink(
   rom: Uint8Array,
   view: RinkView,
@@ -279,6 +285,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell> } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -461,17 +468,41 @@ export function importGenesisRink(
       return best * fresh.get(key)!.cells.length
     }
     const cost = new Map(keys.map((key) => [key, nearest(key)]))
-    // Make it fit swaps only the squares the picture adds, so that what was not edited (on NHL '95 the other map too)
-    // stays as it was (the review of 2026-11-27); 'keep-new' only the rink's own; either takes the others when that is
-    // not enough.
-    let preferred = true
-    const wanted = (key: string) => (fit === 'keep-new' ? before.has(key) : !before.has(key))
+    // The squares the given cells show, as keys.
+    const keysAt = (cells: Iterable<RinkCell>) => {
+      const found = new Set<string>()
+      for (const c of cells) {
+        const cell = typeof c === 'number' ? c : Math.floor(c.y / 8) * rink.width + Math.floor(c.x / 8)
+        const bytes = squareOf.get(cell)
+        const key = bytes && freshKey.get(variants(bytes)[0][0])
+        if (key) found.add(key)
+      }
+      return found
+    }
+    const keep = keysAt(choice.keep ?? [])
+    const allow = choice.allow && keysAt(choice.allow)
+    const may = (key: string) => !keep.has(key) && (!allow || allow.has(key))
+    // Make it fit swaps whichever squares look least different, the rink's own too: at first it swapped only those
+    // the picture adds (the review of 2026-11-27), but users want what they drew kept, and merging nearly identical
+    // squares of boards or ice shows less; the page previews every swap before it goes in, and keeps the squares
+    // clicked there. 'keep-new' takes the rink's own first, and the picture's when that is not enough.
+    let preferred = fit === 'keep-new'
     while (keptKeys.size > free.length) {
       let cheapest = ''
-      for (const key of keptKeys) if ((!preferred || wanted(key)) && (!cheapest || cost.get(key)! < cost.get(cheapest)!)) cheapest = key
-      if (!cheapest) {
+      for (const key of keptKeys) if (may(key) && (!preferred || before.has(key)) && (!cheapest || cost.get(key)! < cost.get(cheapest)!)) cheapest = key
+      if (!cheapest && preferred) {
         preferred = false
         continue
+      }
+      if (!cheapest) {
+        const short = keptKeys.size - free.length
+        const error = new RinkImportError(
+          allow
+            ? `Choose ${short} more ${short === 1 ? 'square' : 'squares'} that may be merged: the picture still needs ${short} more different squares than the rink has room for.`
+            : `With the squares kept exact, the picture still needs ${short} more different ${short === 1 ? 'square' : 'squares'} than the rink has room for: keep fewer.`,
+        )
+        error.over = short
+        throw error
       }
       // A cost only grows as squares are taken out, so the cheapest's is counted again: still the cheapest, it goes.
       const now = nearest(cheapest)
@@ -511,9 +542,13 @@ export function importGenesisRink(
         })
       }
       place = { tile: best.tile, flip: best.flip }
-      places++
-      if (id < MAP_CELLS) at.push({ x: (id % rink.width) * 8, y: Math.floor(id / rink.width) * 8 })
-      for (let i = 0; i < 64; i++) if (own[i] !== best.turning[i]) pixels++
+      // Counted where it shows: a square swapped for one in the same colours (two colours alike) looks no different.
+      if (best.d > 0) {
+        places++
+        if (id < MAP_CELLS) at.push({ x: (id % rink.width) * 8, y: Math.floor(id / rink.width) * 8 })
+        const table = lineDistance[line]
+        for (let i = 0; i < 64; i++) if (table[(own[i] << 4) | best.turning[i]] > 0) pixels++
+      }
     }
     words[Math.floor(id / MAP_CELLS)][id % MAP_CELLS] = (word & 0x8000) | (lineAt(id) << 13) | place.flip | place.tile
   }

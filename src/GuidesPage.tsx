@@ -321,8 +321,9 @@ export function GuidesPage() {
         </li>
         <li>
           Save as PNG at the same size and click <b>Import a PNG…</b>. If it says the picture needs too many squares, it
-          names where the new ones are: simplify those, or click <b>Make it fit</b>, which swaps the least different
-          squares for the closest ones the rink has and says how many pixels changed.
+          names where the new ones are: simplify those, or use <b>Make it fit</b> below it. It shows the squares it would
+          swap for the closest ones the rink has, outlined in yellow: click one to keep it exact, or pick{' '}
+          <b>I'll choose the squares</b> and click repeats that may be merged. Then <b>Put it in</b>.
         </li>
         <li>
           Do the same for the reverse angle replays' rink (<b>Rink</b>, above the picture), or its replays show the boards
