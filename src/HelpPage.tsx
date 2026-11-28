@@ -1715,8 +1715,11 @@ export function HelpPage() {
         counted as you draw, and <b>Copy</b> and <b>Stamp</b> to repeat a part (snapped to the squares). Tested in the
         game by the NHL94 Match Viewer project. On NHL 94, <b>Rink theme</b> redraws the stands of both rinks, and the crowd behind the side-on scoreboard, in one
         go: <b>Outdoor</b> (snow and pine trees) or <b>Empty arena</b> (empty seats); the ice, boards, benches and
-        penalty boxes stay, and the fans the game draws over the stands still show unless <b>No fans in the stands</b>{' '}
-        (Hacks page, Looks and sound) is on. Tested in the game by the NHL94 Match Viewer project. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
+        penalty boxes stay. Tested in the game by the NHL94 Match Viewer project. The fans who move are sprites the game
+        draws over the stands: on NHL 94 and NHL '95 those over stands changed here (a picture, a stroke or a theme) are
+        hidden as they change, and <b>Show the fans</b> boxes each one on the rink (and on the side-on scoreboard) to
+        hide or show it with a click; <b>No fans in the stands</b> (Hacks page) still hides them all. Not yet tested in
+        the game. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
         behind the pause menu and the intermission, with its own <b>Export as PNG</b> and <b>Import a PNG…</b>, for a
         logo or ads on its boards and glass, in the rink's colours; tested in the game by the NHL94 Match Viewer project. On the SNES the page's own picture of the rink, with the home team's
         centre ice logo in place, has an <b>Export as PNG</b> button too, and <b>Import a PNG…</b> and{' '}

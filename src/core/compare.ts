@@ -2,6 +2,7 @@ import { attributeText } from './attributes'
 import { readMenuPicture } from './menupicture'
 import { readTitlePicture } from './titlepicture'
 import { genesisRinkBytes } from './genesisrink'
+import { readCrowdFans } from './crowdfans'
 import { horBoardBytes } from './horboard'
 import { readSnesSetupPicture } from './snessetuppicture'
 import { readSplash } from './splash'
@@ -209,6 +210,16 @@ function compareSettings(before: RomProject, after: RomProject): Difference[] {
       sameOrBoth(genesisRinkBytes(before.bytes, view), genesisRinkBytes(after.bytes, view)) ? [] : [view === 'play' ? 'The rink in play is drawn differently.' : "The reverse angle replay's rink is drawn differently."],
     )
     add('The whole rink', rinkLines)
+    const [fansWas, fansNow] = [readCrowdFans(before), readCrowdFans(after, before.bytes)]
+    if (fansWas && fansNow && fansWas.rink.length === fansNow.rink.length && fansWas.sideOn.length === fansNow.sideOn.length) {
+      const fanLines = (['rink', 'sideOn'] as const).flatMap((view) => {
+        const where = view === 'rink' ? 'over the rink' : 'on the side-on scoreboard'
+        const hidden = fansNow[view].filter((fan, n) => fan.hidden && !fansWas[view][n].hidden).length
+        const shown = fansNow[view].filter((fan, n) => !fan.hidden && fansWas[view][n].hidden).length
+        return [...(hidden ? [`${hidden} ${hidden === 1 ? 'fan' : 'fans'} ${where} hidden.`] : []), ...(shown ? [`${shown} ${shown === 1 ? 'fan' : 'fans'} ${where} shown again.`] : [])]
+      })
+      add('Fans in the stands', fanLines)
+    }
     const horNow = horBoardBytes(after)
     if (!sameOrBoth(horBoardBytes(before), horNow)) add('Side-on scoreboard', [horNow ? 'A picture of its own.' : "The original game's picture again."])
     const songs = genesisSongs(after.game)

@@ -7,6 +7,7 @@ import { menuPictureBytes, withMenuPictureBytes, withOriginalMenuPicture } from 
 import { titlePictureBytes, withOriginalTitlePicture, withTitlePictureBytes } from './titlepicture'
 import { horBoardBytes, withHorBoardBytes, withOriginalHorBoard } from './horboard'
 import { genesisRinkBytes, withGenesisRinkBytes } from './genesisrink'
+import { fanChanges, withFanChanges } from './crowdfans'
 import { snesSetupPictureBytes, withOriginalSnesSetupPicture, withSnesSetupPictureBytes } from './snessetuppicture'
 import { splashBytes, withOriginalSplash, withSplashBytes } from './splash'
 import {
@@ -107,6 +108,8 @@ interface ProjectFile {
     horBoard?: { original: true } | { bytes: string }
     // The Genesis rinks' tiles and maps, where an imported picture or a theme changed them (in place, so as bytes).
     rinks?: { play?: { bytes: string }; reverse?: { bytes: string } }
+    // The fans in the stands hidden or shown again since the ROM was opened (crowdfans.ts): [frame, entry] pairs.
+    fans?: { hide: number[][]; show: number[][] }
     announcer?: { original: true } | { bytes: string }
     // The SNES Game Setup background, as its three unpacked parts.
     snesMenuPicture?: { original: true } | { bytes: string }
@@ -650,7 +653,9 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
     if (now && !sameBytes(now, genesisRinkBytes(opened.bytes, view))) rinks[view] = { bytes: pack(now) }
   }
   if (rinks.play || rinks.reverse) screens.rinks = rinks
-  return screens.splash || screens.menuPicture || screens.titlePicture || screens.horBoard || screens.rinks || screens.announcer ? screens : undefined
+  const fans = fanChanges(project, opened)
+  if (fans) screens.fans = fans
+  return screens.splash || screens.menuPicture || screens.titlePicture || screens.horBoard || screens.rinks || screens.fans || screens.announcer ? screens : undefined
 }
 
 // The project's splash screen and main menu background put in, where this ROM can take them.
@@ -747,6 +752,13 @@ function withSavedScreens(project: RomProject, screens: ProjectFile['screens'], 
       if (!sameBytes(genesisRinkBytes(project.bytes, view), bytes)) project = { ...project, bytes: withGenesisRinkBytes(project.bytes, view, bytes) }
     } catch {
       left.push(view === 'play' ? 'rink' : "reverse angle replay's rink")
+    }
+  }
+  if (screens.fans) {
+    try {
+      project = withFanChanges(project, screens.fans)
+    } catch {
+      left.push('fans in the stands')
     }
   }
   const announcer = screens.announcer

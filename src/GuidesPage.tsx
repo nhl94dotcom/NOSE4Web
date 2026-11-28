@@ -293,7 +293,8 @@ export function GuidesPage() {
         </li>
         <li>
           The arena's look: on Rink colours, each home team's rink colours (NHL 94) or crowd colours (NHL '95, SNES), a
-          <b> Rink theme</b> (NHL 94: Outdoor or Empty arena, with <b>No fans in the stands</b> on the Hacks page), and
+          <b> Rink theme</b> (NHL 94: Outdoor or Empty arena; the fans over the new stands are hidden with it, and{' '}
+          <b>Show the fans</b> hides or shows each one), and
           the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis) and the
           main menu background (Genesis NHL 94 and the SNES).
         </li>

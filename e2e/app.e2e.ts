@@ -597,6 +597,29 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByRole('button', { name: 'Put back the original rink' })).toHaveCount(0)
   })
 
+  test('shows the fans over the rink, hides one by hand, and a theme hides those over the stands', async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Rink colours').click()
+    const tab = page.getByRole('tab', { name: 'The whole rink' })
+    if (await tab.isVisible()) await tab.click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
+    await section.getByRole('button', { name: 'Show the fans' }).click()
+    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+    const canvas = section.getByLabel('The whole rink, with its fans')
+    await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
+    // The first fan's box: x 8 to 31, y 0 to 22 of the rink.
+    const box = (await canvas.boundingBox())!
+    await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
+    await expect(section.getByText(/^86 fans, 1 hidden/)).toBeVisible()
+    await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
+    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+    await section.getByRole('button', { name: 'Put in the theme' }).click()
+    await expect(section.getByText(/^\d+ fans over the changed stands were hidden/)).toBeVisible()
+    await expect(section.getByText(/^86 fans, [1-9]\d* hidden/)).toBeVisible()
+    await section.getByRole('button', { name: 'Show them all' }).click()
+    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+  })
+
   test('exports the title screen picture, puts it back in, and puts the original back', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Game settings').click()

@@ -6,6 +6,8 @@ import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
 import { PixelEditor } from './PixelEditor'
+import { readCrowdFans, withFansHidden, withFansOverChangesHidden } from './core/crowdfans'
+import { FansPicture } from './FansPicture'
 
 // Both of the rink's own palette lines, as the picture is drawn in them.
 const BOARD_COLOURS = [...Array.from({ length: 15 }, (_, i) => i + 1), ...Array.from({ length: 15 }, (_, i) => i + 17)]
@@ -22,13 +24,23 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null)
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState('')
+  // The fans in the stands drawn over the picture (crowdfans.ts), to hide or show one by one.
+  const [showFans, setShowFans] = useState(false)
   const board = readHorBoard(project)
   if (!board) return null
+  const fans = readCrowdFans(project, opened.bytes)
+  const sideOn = fans && fans.sideOn.length > 0 ? fans.sideOn : null
+  // A change to the picture, with the fans over what it redrew hidden.
+  const commit = (next: RomProject) => {
+    const done = withFansOverChangesHidden(project, next)
+    onChange(done.project)
+    return done.hidden
+  }
   const asImage = (picture: Picture) => pictureToImage(picture, board.palette)
   // Each stroke in the editor goes in as an import of the whole picture.
   const stroke = (picture: Picture) => {
     try {
-      onChange(withHorBoardImage(project, asImage(picture), picture.width, picture.height).project)
+      commit(withHorBoardImage(project, asImage(picture), picture.width, picture.height).project)
       setRefused('')
     } catch (e) {
       setRefused(e instanceof Error ? e.message : String(e))
@@ -53,8 +65,9 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
         throw new Error(`${file.name} could not be read as an image.`)
       }
       const made = withHorBoardImage(project, image.rgba, image.width, image.height)
-      onChange(made.project)
-      setNotice({ text: `${file.name} is now the side-on scoreboard's picture: it takes ${made.tiles} of the ${HOR_MOST_TILES} squares there is room for. Undo takes it back.`, failed: false })
+      const hidden = commit(made.project)
+      const fanText = hidden ? ` ${hidden} ${hidden === 1 ? 'group of fans' : 'groups of fans'} over the changed crowd ${hidden === 1 ? 'was' : 'were'} hidden.` : ''
+      setNotice({ text: `${file.name} is now the side-on scoreboard's picture: it takes ${made.tiles} of the ${HOR_MOST_TILES} squares there is room for.${fanText} Undo takes it back.`, failed: false })
     } catch (e) {
       setNotice({ text: e instanceof HorBoardError || e instanceof Error ? e.message : String(e), failed: true })
     }
@@ -72,7 +85,18 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
         {HOR_MOST_TILES} different 8 by 8 squares. <b>Edit the side-on scoreboard…</b> draws on it here, each stroke
         going in as you draw. Tested in the game by the NHL94 Match Viewer project.
       </p>
-      <PictureView picture={board.picture} palette={board.palette} scale={2} />
+      {showFans && sideOn ? (
+        <FansPicture
+          picture={board.picture}
+          palette={board.palette}
+          fans={sideOn}
+          scale={2}
+          label="Side-on scoreboard, with its fans"
+          onToggle={(n) => onChange(withFansHidden(project, 'sideOn', [n], !sideOn[n].hidden, opened.bytes))}
+        />
+      ) : (
+        <PictureView picture={board.picture} palette={board.palette} scale={2} />
+      )}
       <p>
         <button
           onClick={() =>
@@ -104,8 +128,9 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
           disabled={board.original}
           onClick={() => {
             try {
-              onChange(withOriginalHorBoard(project))
-              setNotice({ text: "The original game's side-on scoreboard picture is back. Undo takes it back.", failed: false })
+              const back = withOriginalHorBoard(project)
+              onChange(sideOn ? withFansHidden(back, 'sideOn', sideOn.map((_, n) => n), false, opened.bytes) : back)
+              setNotice({ text: "The original game's side-on scoreboard picture is back, with all its fans. Undo takes it back.", failed: false })
             } catch (e) {
               setNotice({ text: e instanceof Error ? e.message : String(e), failed: true })
             }
@@ -115,6 +140,18 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
         </button>{' '}
         <span className="note">{board.original ? "The original game's picture." : wasOriginal ? 'A picture of your own.' : 'This ROM has a picture of its own.'}</span>
       </p>
+      {sideOn && (
+        <p>
+          <button aria-pressed={showFans} onClick={() => setShowFans(!showFans)}>
+            {showFans ? 'Hide the fan boxes' : 'Show the fans'}
+          </button>{' '}
+          <span className="note">
+            {showFans ? `${sideOn.length} groups of fans, ${sideOn.filter((f) => f.hidden).length} hidden (red crosses). Click a box to hide or show that group. ` : ''}
+            The fans who move are drawn over the crowd by the game. Those over a crowd you change here are hidden as it
+            changes. Not yet tested in the game.
+          </span>
+        </p>
+      )}
       {notice && <p className={notice.failed ? 'error' : 'note'}>{notice.text}</p>}
       {editing && (
         <PixelEditor

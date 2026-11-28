@@ -8,6 +8,8 @@ import { download } from './download'
 import { pictureToPng, readImage, rgbaToPng } from './images'
 import { PixelEditor } from './PixelEditor'
 import { RINK_THEMES, rinkThemesSupported, withRinkTheme, type RinkTheme } from './core/rinkthemes'
+import { readCrowdFans, withFansAsOpened, withFansHidden, withFansOverChangesHidden } from './core/crowdfans'
+import { FansPicture } from './FansPicture'
 
 // The rows of the rink the game shows in play, which the editor draws on.
 const SHOWN_ROWS = 85
@@ -50,6 +52,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   // A picture with too many different squares, kept for Make it fit.
   const [tooMany, setTooMany] = useState<{ image: Awaited<ReturnType<typeof readImage>>; view: RinkView } | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  // The fans in the stands (crowdfans.ts) drawn over the rink in play, to hide or show one by one; and how many the
+  // last change hid.
+  const [showFans, setShowFans] = useState(false)
+  const [fanNote, setFanNote] = useState('')
+  const fans = useMemo(() => readCrowdFans(project, opened?.bytes), [project, opened])
   const hasReverse = readGenesisRink(project.bytes, 'reverse') !== null
   // Putting a picture in: NHL 94's rinks (113 rows, the replay icon and three stars box below the rink) and NHL '95's
   // (85 rows, its reverse angle map over the same tiles).
@@ -82,9 +89,17 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     context.strokeStyle = 'rgba(255, 220, 0, 0.95)'
     context.lineWidth = 2
     for (const p of marks) context.strokeRect(p.x - 1, p.y - 1, 10, 10)
-  }, [drawn, marks])
+  }, [drawn, marks, showFans])
 
   if (!drawn) return null
+  // A change to the rink, with the fans over the stands it redrew hidden (`ignore`: squares a stroke merged elsewhere,
+  // which hardly change).
+  const commit = (next: RomProject, ignore: { x: number; y: number }[] = []) => {
+    const done = withFansOverChangesHidden(project, next, ignore)
+    onChange!(done.project)
+    setFanNote(done.hidden ? `${done.hidden} ${done.hidden === 1 ? 'fan' : 'fans'} over the changed stands ${done.hidden === 1 ? 'was' : 'were'} hidden. Show the fans to see or change them.` : '')
+  }
+  const fansShown = showFans && view === 'play' && fans !== null && onChange !== undefined
   // The rink's tiles and map, as the ROM has them and as it was opened.
   const region = (rom: Uint8Array, v: RinkView) => {
     const rink = readGenesisRink(rom, v)
@@ -108,14 +123,15 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       bytes.set(opened.bytes.subarray(was.tiles[0], was.tiles[1]), now.tiles[0])
       bytes.set(opened.bytes.subarray(was.map[0], was.map[1]), now.map[0])
     }
-    onChange({ ...project, bytes })
-    setMessage({ text: 'The rink is the one the ROM had when it was opened. Undo takes it back.', failed: false })
+    onChange(withFansAsOpened({ ...project, bytes }, opened, ['rink']))
+    setFanNote('')
+    setMessage({ text: 'The rink and its fans are as the ROM had them when it was opened. Undo takes it back.', failed: false })
   }
   const putIn = (image: Awaited<ReturnType<typeof readImage>>, fit: boolean) => {
     setTooMany(null)
     try {
       const result = importGenesisRink(project.bytes, view, image, drawn.files, fit)
-      onChange!({ ...project, bytes: result.rom })
+      commit({ ...project, bytes: result.rom })
       mark(result.at, false)
       const swapped = result.swapped
         ? ` To fit, ${result.swapped} of its squares were swapped for the closest ones the rink has: ${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} in ${result.places} ${result.places === 1 ? 'place' : 'places'} differ from the picture, outlined in yellow.`
@@ -155,7 +171,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         )
         return
       }
-      onChange!({ ...project, bytes: result.rom })
+      commit({ ...project, bytes: result.rom }, result.at)
       if (result.at.length > 0) mark(result.at, true)
       setMessage(
         result.swapped > 0
@@ -303,9 +319,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <button
             onClick={() => {
               try {
-                onChange({ ...project, ...withRinkTheme(project, theme, drawn.files) })
+                commit({ ...project, ...withRinkTheme(project, theme, drawn.files) })
                 const name = RINK_THEMES.find((t) => t.theme === theme)!.name
-                setMessage({ text: `${name} is in: the stands of the rink in play and the reverse angle replay's are redrawn, and the crowd behind the side-on scoreboard. Undo takes it all back (Put back the original rink, and the side-on scoreboard's own Put back the original below, each take back their part).`, failed: false })
+                setMessage({ text: `${name} is in: the stands of the rink in play and the reverse angle replay's are redrawn, and the crowd behind the side-on scoreboard, and the fans over them are hidden. Undo takes it all back (Put back the original rink, and the side-on scoreboard's own Put back the original below, each take back their part).`, failed: false })
               } catch (e) {
                 setMessage({ text: e instanceof RinkImportError ? e.message : String(e), failed: true })
               }
@@ -315,12 +331,35 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           </button>{' '}
           <span className="note">
             {RINK_THEMES.find((t) => t.theme === theme)!.note} The ice, boards, benches and penalty boxes stay as they are.
-            The fans that move (who jump at a goal) are drawn over the stands by the game, so they still show unless{' '}
-            <b>No fans in the stands</b> is on, on the Hacks page. Tested in the game by the NHL94 Match Viewer project.
+            The fans that move (who jump at a goal) are hidden too, so <b>No fans in the stands</b> on the Hacks page is
+            not needed. The themes are tested in the game by the NHL94 Match Viewer project; hiding the fans is not yet
+            tested in the game.
           </span>
         </p>
       )}
       {message && <p className={message.failed ? 'error' : 'note'}>{message.text}</p>}
+      {onChange && fans && view === 'play' && (
+        <p>
+          <button aria-pressed={showFans} onClick={() => setShowFans(!showFans)}>
+            {showFans ? 'Hide the fan boxes' : 'Show the fans'}
+          </button>{' '}
+          {showFans && (
+            <>
+              <button disabled={!fans.rink.some((f) => f.hidden || f.partly)} onClick={() => onChange(withFansHidden(project, 'rink', fans.rink.map((_, n) => n), false, opened?.bytes))}>
+                Show them all
+              </button>{' '}
+            </>
+          )}
+          <span className="note">
+            {showFans
+              ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses). Click a fan's box to hide or show that fan. `
+              : ''}
+            The fans who move are drawn over the stands by the game. Those over stands you change here (a picture, a stroke or a
+            theme) are hidden as they change, and you can hide or show each one by hand. Not yet tested in the game.
+          </span>
+        </p>
+      )}
+      {fanNote && <p className="note">{fanNote}</p>}
       {marks.length > 0 && (
         <p>
           <span className="note">
@@ -357,7 +396,19 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         </p>
       )}
       <div className="rink-picture">
-        <canvas ref={canvas} width={drawn.picture.width} height={drawn.picture.height} aria-label="The whole rink" />
+        {fansShown ? (
+          <FansPicture
+            picture={drawn.picture}
+            palette={drawn.palette}
+            fans={fans.rink}
+            scale={2}
+            label="The whole rink, with its fans"
+            marks={marks}
+            onToggle={(n) => onChange!(withFansHidden(project, 'rink', [n], !fans.rink[n].hidden, opened?.bytes))}
+          />
+        ) : (
+          <canvas ref={canvas} width={drawn.picture.width} height={drawn.picture.height} aria-label="The whole rink" />
+        )}
       </div>
     </section>
   )
