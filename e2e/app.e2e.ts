@@ -559,6 +559,34 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(editor).toHaveCount(0)
   })
 
+  test('outlines the squares a stroke merged to make room, and Undo takes the outlines away with it', async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Rink colours').click()
+    const tab = page.getByRole('tab', { name: 'The whole rink' })
+    if (await tab.isVisible()) await tab.click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
+    await section.getByRole('button', { name: 'Edit the rink…' }).click()
+    const editor = section.getByRole('group', { name: 'Draw the rink' })
+    await editor.getByLabel('Zoom').selectOption('2')
+    await editor.getByRole('button', { name: 'Row 0 colour 4', exact: true }).click()
+    await editor.getByRole('button', { name: 'Line', exact: true }).click()
+    const canvas = editor.getByLabel('Rink, drawn large')
+    await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
+    const box = (await canvas.boundingBox())!
+    const at = (x: number, y: number) => [box.x + ((x + 0.5) * box.width) / 384, box.y + ((y + 0.5) * box.height) / 680] as const
+    // Shallow lines across the ice: each 8 by 8 square they cross a new one, more than the rink has room for.
+    const outlined = section.getByText(/squares? changed to make room, outlined in yellow/)
+    for (let k = 0; k < 6 && !(await outlined.isVisible()); k++) {
+      await page.mouse.move(...at(4, 120 + k * 24))
+      await page.mouse.down()
+      await page.mouse.move(...at(200, 131 + k * 24), { steps: 4 })
+      await page.mouse.up()
+    }
+    await expect(outlined).toBeVisible()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(outlined).toHaveCount(0)
+  })
+
   test('edits the side-on scoreboard here: a stroke goes in, and the original goes back', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
@@ -604,20 +632,20 @@ test.describe('with the NHL 94 ROM', () => {
     if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await section.getByRole('button', { name: 'Show the fans' }).click()
-    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
     const canvas = section.getByLabel('The whole rink, with its fans')
     await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
     // The first fan's box: x 8 to 31, y 0 to 22 of the rink.
     const box = (await canvas.boundingBox())!
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
-    await expect(section.getByText(/^86 fans, 1 hidden/)).toBeVisible()
+    await expect(section.getByText(/^102 fans, 1 hidden/)).toBeVisible()
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
-    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Put in the theme' }).click()
     await expect(section.getByText(/^\d+ fans over the changed stands were hidden/)).toBeVisible()
-    await expect(section.getByText(/^86 fans, [1-9]\d* hidden/)).toBeVisible()
+    await expect(section.getByText(/^102 fans, [1-9]\d* hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Show them all' }).click()
-    await expect(section.getByText(/^86 fans, 0 hidden/)).toBeVisible()
+    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
   })
 
   test('exports the title screen picture, puts it back in, and puts the original back', async ({ page }) => {

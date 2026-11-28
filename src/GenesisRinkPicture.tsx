@@ -37,16 +37,18 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   // Drawing on the rink here, and why the last stroke was refused.
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState('')
-  // Squares Make it fit or a stroke changed elsewhere (top left corners, in pixels), outlined on the pictures until
-  // hidden or the view changes.
-  const [marked, setMarked] = useState<{ view: RinkView; at: { x: number; y: number }[] }>({ view: 'play', at: [] })
-  const marks = useMemo(() => (marked.view === view ? marked.at : []), [marked, view])
+  // Squares Make it fit or a stroke changed elsewhere (top left corners, in pixels), outlined on the pictures while
+  // the rink is as those changes left it: hidden, a change of view, Undo or any other change takes them away (a user
+  // found them left after Undo, 2026-11-28).
+  const [marked, setMarked] = useState<{ view: RinkView; at: { x: number; y: number }[]; bytes: Uint8Array | null }>({ view: 'play', at: [], bytes: null })
+  const marks = useMemo(() => (marked.view === view && marked.bytes === project.bytes ? marked.at : []), [marked, view, project.bytes])
   const editorMarks = useMemo(() => marks.map((p) => ({ x: p.x, y: p.y, width: 8, height: 8 })), [marks])
-  const mark = (at: { x: number; y: number }[], add: boolean) =>
+  // `bytes`: the ROM the outlines belong to; `add` keeps those of the change before, if the rink is still as it left it.
+  const mark = (at: { x: number; y: number }[], add: boolean, bytes: Uint8Array) =>
     setMarked((was) => {
-      const kept = add && was.view === view ? was.at : []
+      const kept = add && was.view === view && was.bytes === project.bytes ? was.at : []
       const seen = new Set(kept.map((p) => `${p.x},${p.y}`))
-      return { view, at: [...kept, ...at.filter((p) => !seen.has(`${p.x},${p.y}`))] }
+      return { view, bytes, at: [...kept, ...at.filter((p) => !seen.has(`${p.x},${p.y}`))] }
     })
   const [theme, setTheme] = useState<RinkTheme>('outdoor')
   // A picture with too many different squares, kept for Make it fit.
@@ -94,10 +96,12 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   if (!drawn) return null
   // A change to the rink, with the fans over the stands it redrew hidden (`ignore`: squares a stroke merged elsewhere,
   // which hardly change).
-  const commit = (next: RomProject, ignore: { x: number; y: number }[] = []) => {
+  // Returns the ROM put in (with fans hidden), for the outlines.
+  const commit = (next: RomProject, ignore: { x: number; y: number }[] = []): Uint8Array => {
     const done = withFansOverChangesHidden(project, next, ignore)
     onChange!(done.project)
     setFanNote(done.hidden ? `${done.hidden} ${done.hidden === 1 ? 'fan' : 'fans'} over the changed stands ${done.hidden === 1 ? 'was' : 'were'} hidden. Show the fans to see or change them.` : '')
+    return done.project.bytes
   }
   const fansShown = showFans && view === 'play' && fans !== null && onChange !== undefined
   // The rink's tiles and map, as the ROM has them and as it was opened.
@@ -131,8 +135,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     setTooMany(null)
     try {
       const result = importGenesisRink(project.bytes, view, image, drawn.files, fit)
-      commit({ ...project, bytes: result.rom })
-      mark(result.at, false)
+      mark(result.at, false, commit({ ...project, bytes: result.rom }))
       const swapped = result.swapped
         ? ` To fit, ${result.swapped} of its squares were swapped for the closest ones the rink has: ${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} in ${result.places} ${result.places === 1 ? 'place' : 'places'} differ from the picture, outlined in yellow.`
         : ''
@@ -154,7 +157,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       setMessage({ text: `${file.name} could not be read as a picture.`, failed: true })
       return
     }
-    putIn(image, false)
+    // Put in straight away, made to fit where it needs more squares than there is room for (most league ROMs have
+    // little or none): the swapped squares are outlined and counted (a league user found the extra step confusing).
+    putIn(image, true)
   }
   // The rows in play, to draw on, and a drawing as the import takes a picture.
   const inPlay = (picture: Picture): Picture => ({ width: picture.width, height: SHOWN_ROWS * 8, pixels: picture.pixels.slice(0, picture.width * SHOWN_ROWS * 8) })
@@ -171,8 +176,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         )
         return
       }
-      commit({ ...project, bytes: result.rom }, result.at)
-      if (result.at.length > 0) mark(result.at, true)
+      mark(result.at, true, commit({ ...project, bytes: result.rom }, result.at))
       setMessage(
         result.swapped > 0
           ? {
@@ -365,7 +369,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <span className="note">
             {marks.length} {marks.length === 1 ? 'square' : 'squares'} changed to make room, outlined in yellow.
           </span>{' '}
-          <button onClick={() => mark([], false)}>Hide the outlines</button>
+          <button onClick={() => mark([], false, project.bytes)}>Hide the outlines</button>
         </p>
       )}
       {editing && importable(view) && (
@@ -388,10 +392,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       )}
       {tooMany && tooMany.view === view && (
         <p>
+          <b>The picture is not in yet</b>: the rink below, and Edit the rink…, are still the rink as it was.{' '}
           <button onClick={() => putIn(tooMany.image, true)}>Make it fit</button>{' '}
           <span className="note">
-            swaps the squares that differ least from another for the closest one the rink has, until the picture fits,
-            and says how many pixels differ. Undo takes it back.
+            puts it in, swapping the squares that differ least from another for the closest one the rink has, until the
+            picture fits, and says how many pixels differ; then Edit the rink… draws on it. Undo takes it back.
           </span>
         </p>
       )}
