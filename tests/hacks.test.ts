@@ -1,6 +1,7 @@
-import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1 } from '../src/core/intreportcode'
+import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from '../src/core/intreportcode'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { crc32 } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readAscii, readU16, readU32 } from '../src/core/bytes'
@@ -466,32 +467,41 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect(at(empty, 0x16216, 4)).toBe('4e75b89a')
     expect(detectHacks(empty).choices.noFans).toBe(true)
     // The intermission report (Match Viewer's): Intermission's bsr.w GetShifter / move.w d1,(TickerNum).w at $1315C
-    // becomes jsr to its code (version 2: 1,986 bytes, CRC32 737F4E5E, at an even address) and a nop; off again, the
+    // becomes jsr to its code (version 3: 1,978 bytes, CRC32 27D0DE19, at an even address) and a nop; off again, the
     // ROM is as it was.
     expect(at(opened.bytes, 0x1315c, 8)).toBe('6100512c31c1cf2c')
-    expect(INTERMISSION_REPORT_CODE.length / 2).toBe(1986)
+    expect(INTERMISSION_REPORT_CODE.length / 2).toBe(1978)
+    expect(crc32(Buffer.from(INTERMISSION_REPORT_CODE, 'hex'))).toBe(0x27d0de19)
     const report = applyHacks(opened, { ...NO_HACKS, intermissionReport: true }).bytes
     expect(at(report, 0x1315c, 2)).toBe('4eb9')
     expect(at(report, 0x13162, 2)).toBe('4e71')
     const code = (report[0x1315e] << 24) | (report[0x1315f] << 16) | (report[0x13160] << 8) | report[0x13161]
     expect(code % 2).toBe(0)
-    expect(at(report, code, 1986)).toBe(INTERMISSION_REPORT_CODE)
+    expect(at(report, code, 1978)).toBe(INTERMISSION_REPORT_CODE)
     expect(detectHacks(report).choices.intermissionReport).toBe(true)
     expect(intermissionReportOutdated(report)).toBe(false)
     const back = applyHacks({ ...opened, bytes: report }, { ...detectHacks(report).choices, intermissionReport: false }).bytes
     expect(Buffer.compare(Buffer.from(back.subarray(0, opened.bytes.length)), Buffer.from(opened.bytes))).toBe(0)
-    // Version 1 (1,934 bytes) where version 2 is, as ROMs made with it have it: on, and outdated; applying the hacks
-    // puts version 2 in its place (version 1's room given back), and off gives the ROM back byte for byte.
-    const old = report.slice()
-    old.fill(0xff, code, code + 1986)
-    old.set(Buffer.from(INTERMISSION_REPORT_CODE_V1, 'hex'), code)
-    expect(detectHacks(old).choices).toEqual(detectHacks(report).choices)
-    expect(intermissionReportOutdated(old)).toBe(true)
-    const upgraded = applyHacks({ ...opened, bytes: old }, detectHacks(old).choices).bytes
-    expect(Buffer.compare(Buffer.from(upgraded), Buffer.from(report))).toBe(0)
-    expect(intermissionReportOutdated(upgraded)).toBe(false)
-    const oldBack = applyHacks({ ...opened, bytes: old }, { ...detectHacks(old).choices, intermissionReport: false }).bytes
-    expect(Buffer.compare(Buffer.from(oldBack.subarray(0, opened.bytes.length)), Buffer.from(opened.bytes))).toBe(0)
+    // Versions 1 (1,934 bytes) and 2 (1,986 bytes, CRC32 737F4E5E) where version 3 is, as ROMs made with them have
+    // them: on, and outdated; applying the hacks puts version 3 in their place (the earlier version's room given back),
+    // and off gives the ROM back byte for byte.
+    expect(INTERMISSION_REPORT_CODE_V2.length / 2).toBe(1986)
+    expect(crc32(Buffer.from(INTERMISSION_REPORT_CODE_V2, 'hex'))).toBe(0x737f4e5e)
+    for (const earlier of [INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2]) {
+      const length = earlier.length / 2
+      const old = new Uint8Array(Math.max(report.length, code + length)).fill(0xff)
+      old.set(report)
+      old.fill(0xff, code, code + 1978)
+      old.set(Buffer.from(earlier, 'hex'), code)
+      expect(detectHacks(old).choices).toEqual(detectHacks(report).choices)
+      expect(intermissionReportOutdated(old)).toBe(true)
+      const upgraded = applyHacks({ ...opened, bytes: old }, detectHacks(old).choices).bytes
+      expect(Buffer.compare(Buffer.from(upgraded.subarray(0, report.length)), Buffer.from(report))).toBe(0)
+      expect(upgraded.subarray(report.length).every((byte) => byte === 0xff)).toBe(true)
+      expect(intermissionReportOutdated(upgraded)).toBe(false)
+      const oldBack = applyHacks({ ...opened, bytes: old }, { ...detectHacks(old).choices, intermissionReport: false }).bytes
+      expect(Buffer.compare(Buffer.from(oldBack.subarray(0, opened.bytes.length)), Buffer.from(opened.bytes))).toBe(0)
+    }
     expect(() => applyHacks(opened, { ...NO_HACKS, puckFriction: 0 })).toThrow('from 1 to 12')
   })
 

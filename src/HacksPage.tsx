@@ -650,7 +650,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('intermissionReport')}
             {intermissionReportOutdated(project.bytes) && putInCurrent}
           </>,
-          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to two pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the four that stand out most. Any button turns the page; START skips to the next period, as in the ticker. Not shown in a shootout. Made and tested in the game by the NHL94 Match Viewer project.",
+          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to two pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the four that stand out most. The pages turn by themselves. START skips to the next period, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Made and tested in the game by the NHL94 Match Viewer project.",
         )}
       </section>
 

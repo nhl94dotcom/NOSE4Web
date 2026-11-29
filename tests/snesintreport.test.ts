@@ -6,19 +6,22 @@ import { loRomOffset } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks, SnesHackError, snesIntermissionCode } from '../src/core/sneshacks'
 import {
   SNES_INTREPORT_2MB_V1,
+  SNES_INTREPORT_2MB_V2,
   SNES_INTREPORT_CODE16,
   SNES_INTREPORT_CODE24,
   SNES_INTREPORT_NT3,
   SNES_INTREPORT_RAM16,
   SNES_INTREPORT_RETAIL_V1,
+  SNES_INTREPORT_RETAIL_V2,
   SNES_INTREPORT_SA1_RAM_MOVE,
   SNES_INTREPORT_SA1_V1,
+  SNES_INTREPORT_SA1_V2,
 } from '../src/core/snesintreportcode'
 const readWord = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8)
 import { expectSameBytes } from './samebytes'
 import { otherSnesHacks, snesHackBase } from './sneshelp'
 
-// Match Viewer's intermission report on the SNES (sneshacks.ts, intermissionReport), version 2: the seven ROMs Match
+// Match Viewer's intermission report on the SNES (sneshacks.ts, intermissionReport), version 3: the seven ROMs Match
 // Viewer tested it on, each with the hooks and routine CRC32 of Match Viewer's settings.txt (the routine as assembled
 // at $A0:8000, its RAM at $7E:EF00 or $40:4800), and builds it is not made for. The placed code is checked by that
 // routine CRC32, once moved back to $A0:8000 (and the SA-1 RAM back to $40:4800).
@@ -39,18 +42,18 @@ const crc = (b: Uint8Array) => {
   return ((c ^ 0xffffffff) >>> 0).toString(16).toUpperCase().padStart(8, '0')
 }
 
-const RETAIL = { hookA: 0x9fa2e6, hookAOriginal: '227aa39f', hookB: 0x9fa393, hookBOriginal: 'ad2f0df022', routine: '6E2D052A', v1: SNES_INTREPORT_RETAIL_V1 }
+const RETAIL = { hookA: 0x9fa2e6, hookAOriginal: '227aa39f', hookB: 0x9fa393, hookBOriginal: 'ad2f0df022', routine: '332ECD37', v1: SNES_INTREPORT_RETAIL_V1, v2: SNES_INTREPORT_RETAIL_V2 }
 const BUILDS: Record<string, typeof RETAIL> = {
   'NHL94.smc': RETAIL,
   'NHL94_Classic.smc': RETAIL,
   'NHL94-2on2-xstioph-fix2.smc': RETAIL,
   'pond_hockey_nhl94_1min.smc': RETAIL,
-  'nhl94snes_2026.sfc': { hookA: 0x9fa2f5, hookAOriginal: '2289a39f', hookB: 0x9fa3a2, hookBOriginal: 'ad2f0df022', routine: '6DAB392F', v1: SNES_INTREPORT_2MB_V1 },
-  'nhl94_2026.sfc': { hookA: 0x9fa34f, hookAOriginal: '22e3a39f', hookB: 0x9fa3fc, hookBOriginal: 'ad2f6df022', routine: 'E58144D9', v1: SNES_INTREPORT_SA1_V1 },
-  'nhl94snes_SA1.sfc': { hookA: 0x9fa34f, hookAOriginal: '22e3a39f', hookB: 0x9fa3fc, hookBOriginal: 'ad2f6df022', routine: 'CA7B65F5', v1: SNES_INTREPORT_SA1_V1 },
+  'nhl94snes_2026.sfc': { hookA: 0x9fa2f5, hookAOriginal: '2289a39f', hookB: 0x9fa3a2, hookBOriginal: 'ad2f0df022', routine: '42869B32', v1: SNES_INTREPORT_2MB_V1, v2: SNES_INTREPORT_2MB_V2 },
+  'nhl94_2026.sfc': { hookA: 0x9fa34f, hookAOriginal: '22e3a39f', hookB: 0x9fa3fc, hookBOriginal: 'ad2f6df022', routine: '74F35B92', v1: SNES_INTREPORT_SA1_V1, v2: SNES_INTREPORT_SA1_V2 },
+  'nhl94snes_SA1.sfc': { hookA: 0x9fa34f, hookAOriginal: '22e3a39f', hookB: 0x9fa3fc, hookBOriginal: 'ad2f6df022', routine: 'AE77E232', v1: SNES_INTREPORT_SA1_V1, v2: SNES_INTREPORT_SA1_V2 },
 }
-const ROUTINE_LENGTH = 2411
-const V1_LENGTH = 2368
+const ROUTINE_LENGTH = 2400
+const EARLIER_LENGTHS = { 1: 2368, 2: 2411 }
 
 // The code at `at` (bank:address `target`) moved back to $A0:8000, where Match Viewer assembled it.
 function atA08000(code: Uint8Array, target: number, ramMove: number): Uint8Array {
@@ -115,29 +118,42 @@ for (const [name, build] of Object.entries(BUILDS)) {
       expectSameBytes(buildRom(applySnesHacks(reopened, { intermissionReport: false })), buildRom(project))
     })
 
-    it('recognises version 1 as an earlier version, and puts version 2 in its place', () => {
-      const project = open(name)
-      const on = applySnesHacks(project, { intermissionReport: true })
-      const hookA = offset(build.hookA)
-      const target = long(on.bytes, hookA + 1)
-      const at = offset(target)
-      // Version 1 at the same place, as NOSE4Web put it in (its NewTicker3Pos, relocations and SA-1 RAM move).
-      const ramMove = build.hookBOriginal === 'ad2f6df022' ? SNES_INTREPORT_SA1_RAM_MOVE : 0
-      const old = on.bytes.slice()
-      old.fill(0xff, at, at + ROUTINE_LENGTH)
-      old.set(snesIntermissionCode(build.v1, readWord(on.bytes, at + SNES_INTREPORT_NT3), at, ramMove, true), at)
-      expect(V1_LENGTH).toBe(build.v1.length / 2)
-      const read = detectSnesHacks(old)
-      expect(read.choices.intermissionReport).toBe(true)
-      expect(read.vaultVersions).toContain('intermissionReport')
-      expect(detectSnesHacks(on.bytes).vaultVersions ?? []).not.toContain('intermissionReport')
-      const oldProject = { ...on, bytes: old }
-      // Put in again as the current version: version 1's room given back, version 2 placed (here where it was).
-      const upgraded = applySnesHacks(oldProject, { intermissionReport: true }, true)
-      expectSameBytes(upgraded.bytes, on.bytes)
-      // Off, either way: the ROM as it was.
-      expectSameBytes(applySnesHacks(oldProject, { intermissionReport: false }).bytes, project.bytes)
-    })
+    for (const version of [1, 2] as const) {
+      it(`recognises version ${version} as an earlier version, and puts version 3 in its place`, () => {
+        const project = open(name)
+        const on = applySnesHacks(project, { intermissionReport: true })
+        const hookA = offset(build.hookA)
+        const target = long(on.bytes, hookA + 1)
+        const at = offset(target)
+        // The earlier version as NOSE4Web put it in (its NewTicker3Pos, relocations and SA-1 RAM move): ending where
+        // version 3 ends (the free room's end, as each version was placed), the two hooks calling it there.
+        const ramMove = build.hookBOriginal === 'ad2f6df022' ? SNES_INTREPORT_SA1_RAM_MOVE : 0
+        const code = version === 1 ? build.v1 : build.v2
+        const length = code.length / 2
+        expect(length).toBe(EARLIER_LENGTHS[version])
+        const oldAt = at + ROUTINE_LENGTH - length
+        const oldTarget = target + ROUTINE_LENGTH - length
+        expect(oldTarget >> 16).toBe(target >> 16)
+        expect(project.bytes.subarray(oldAt, oldAt + length).every((byte) => byte === 0xff)).toBe(true)
+        const old = on.bytes.slice()
+        old.fill(0xff, at, at + ROUTINE_LENGTH)
+        old.set(snesIntermissionCode(code, readWord(on.bytes, at + SNES_INTREPORT_NT3), oldAt, ramMove, version), oldAt)
+        const hookB = offset(build.hookB)
+        old.set([oldTarget & 0xff, (oldTarget >> 8) & 0xff, oldTarget >> 16], hookA + 1)
+        old.set([(oldTarget + 0x40) & 0xff, ((oldTarget + 0x40) >> 8) & 0xff, oldTarget >> 16], hookB + 1)
+        const read = detectSnesHacks(old)
+        expect(read.choices.intermissionReport).toBe(true)
+        expect(read.vaultVersions).toContain('intermissionReport')
+        expect(detectSnesHacks(on.bytes).vaultVersions ?? []).not.toContain('intermissionReport')
+        const oldProject = { ...on, bytes: old }
+        // Put in again as the current version: the earlier version's room given back, version 3 placed (here where it
+        // was).
+        const upgraded = applySnesHacks(oldProject, { intermissionReport: true }, true)
+        expectSameBytes(upgraded.bytes, on.bytes)
+        // Off, either way: the ROM as it was.
+        expectSameBytes(applySnesHacks(oldProject, { intermissionReport: false }).bytes, project.bytes)
+      })
+    }
 
     it('goes in with every other hack this ROM takes, and both are recognised', { timeout: 60_000 }, () => {
       const project = open(name)
