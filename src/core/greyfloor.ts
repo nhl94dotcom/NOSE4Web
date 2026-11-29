@@ -71,6 +71,8 @@ const CODE_B = (teamBlocks: number) => [
   ...hex('31C4 B026 48E7 80C0 41FA 0148 3018 43F9 00C0 0004 32BC 8F02 22BC 5000 0003 5949 2298 51C8 FFFC 4CDF 0301 4E75'),
 ]
 const B_AT = 128
+// The colour chosen, in the word after the code (the floor may have no pixels to show it by).
+const COLOUR_AT = 178
 const PLAY_AT = 180
 const REVERSE_AT = PLAY_AT + 2 + MAX_SPRITES * ENTRY
 const TILES_AT = REVERSE_AT + 2 + MAX_SPRITES * ENTRY
@@ -156,13 +158,19 @@ function layout(rom: Uint8Array, colour: number): { lists: Record<RinkView, Spri
       }
     }
   }
-  if (tiles.length === 0 || tiles.length > MAX_TILES || lists.play.length > MAX_SPRITES || lists.reverse.length > MAX_SPRITES) return null
+  // No see-through floor left (benches painted solid since): no sprites, and one blank tile, as setupice's loop writes
+  // at least one.
+  if (tiles.length === 0) tiles.push(new Array<number>(32).fill(0))
+  if (tiles.length > MAX_TILES || lists.play.length > MAX_SPRITES || lists.reverse.length > MAX_SPRITES) return null
   return { lists, tiles }
 }
 
+// The lists and tiles for the rink as it is; where it cannot be laid out (benches redrawn past the room), none, so no
+// stale floor shows over what is drawn now. False then.
 function writeData(rom: Uint8Array, at: number, colour: number): boolean {
-  const made = layout(rom, colour)
-  if (!made) return false
+  const laid = layout(rom, colour)
+  const made = laid ?? { lists: { play: [], reverse: [] }, tiles: [new Array<number>(32).fill(0)] }
+  writeU16(rom, at + COLOUR_AT, colour)
   for (const [view, start] of [
     ['play', PLAY_AT],
     ['reverse', REVERSE_AT],
@@ -183,7 +191,7 @@ function writeData(rom: Uint8Array, at: number, colour: number): boolean {
   rom.fill(0, at + TILES_AT, at + SIZE)
   writeU16(rom, at + TILES_AT, made.tiles.length * 8 - 1)
   made.tiles.forEach((bytes, i) => rom.set(bytes, at + TILES_AT + 2 + i * 32))
-  return true
+  return laid !== null
 }
 
 const isAt = (rom: Uint8Array, at: number, bytes: number[]) => at + bytes.length <= rom.length && bytes.every((b, i) => rom[at + i] === b)
@@ -197,15 +205,7 @@ function placed(rom: Uint8Array): number | null | undefined {
   return isAt(rom, at, CODE_A(readU32(rom, at + 2))) && isAt(rom, at + B_AT, CODE_B(readU32(rom, at + B_AT + 2))) ? at : undefined
 }
 
-// The colour the floor is drawn in, from its first sprite's palette line and its tiles' first pixel.
-function colourAt(rom: Uint8Array, at: number): number {
-  const line = readU16(rom, at + PLAY_AT + 2 + 6) >> 13
-  for (let i = at + TILES_AT + 2; i < at + SIZE; i++) {
-    if (rom[i] >> 4) return (line << 4) | (rom[i] >> 4)
-    if (rom[i] & 15) return (line << 4) | (rom[i] & 15)
-  }
-  return 0
-}
+const colourAt = (rom: Uint8Array, at: number) => readU16(rom, at + COLOUR_AT)
 
 // The rink colour (1-15 or 17-31) the benches' floor is drawn in, null for none (the original game's see-through
 // floor), or undefined where this ROM cannot have one (not NHL 94 on the Genesis, or other code where it hooks in).

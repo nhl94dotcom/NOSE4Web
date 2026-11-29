@@ -88,6 +88,16 @@ it.skipIf(!existsSync(path('nhl94.bin')))('follows the benches as they are when 
   const built = buildRom({ ...p, bytes: painted })
   const at = readU32(built, 0x15f02)
   checkOnFloor(built, at)
+  // Both benches painted solid: no floor left to draw on the rink in play, the colour still known, the reverse
+  // rink's as it was.
+  const solid = d.picture.pixels.slice(0, 384 * 680)
+  for (let y = 240; y < 472; y++) for (let x = 32; x < 48; x++) solid[y * 384 + x] = 5
+  const allPainted = importGenesisRink(floored, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: solid }, palette), width: 384, height: 680 }, palette, true).rom
+  const rebuilt = buildRom({ ...p, bytes: allPainted })
+  const at2 = readU32(rebuilt, 0x15f02)
+  expect([readU16(rebuilt, at2 + PLAY_AT), readU16(rebuilt, at2 + REVERSE_AT)]).toEqual([0, 6])
+  expect(readGreyFloor({ ...p, bytes: rebuilt })).toBe(5)
+  checkOnFloor(rebuilt, at2)
   // Refreshing a ROM without the floor does nothing.
   const plain = p.bytes.slice()
   refreshGreyFloor(plain)
