@@ -754,7 +754,7 @@ function BenchFloorChoice({ project, opened, onChange, onDone }: { project: RomP
       <span className="note">
         The dark shadows at the bench players' legs are drawn in each team's colour 2, black for every team in the
         original game. Here they can be any colour every team has the same, so both benches look alike whoever plays;
-        the players and the floor (the ice colour behind them) stay as they are.
+        the players stay as they are. For the floor around them, see <b>The benches' floor</b>, below.
         {floor.odd.length > 0 &&
           ` Some teams' own colour 2 is not the others' (${floor.odd.map((t) => teamDisplayName(project.teams[t])).join(', ')}), so their bench's shadows look different (pink or brown, say): choose a colour above to make them alike.`}{' '}
         Tested in the game by the NHL94 Match Viewer project.
