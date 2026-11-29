@@ -574,8 +574,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   )
 }
 
-// The benches' floor colour (NHL 94, readBenchFloor in genesisrink.ts): one of the colours every team has the same, so
-// both benches look alike whoever plays; and the teams whose own colours give the floor another.
+// The bench players' shadows (NHL 94, readBenchFloor in genesisrink.ts; colour 2 of the team lines, which Match Viewer
+// first read as the floor: the floor is the backdrop): one of the colours every team has the same, so both benches look
+// alike whoever plays; and the teams whose own colour 2 differs.
 function BenchFloorChoice({ project, opened, onChange, onDone }: { project: RomProject; opened: Uint8Array; onChange: (project: RomProject) => void; onDone: (text: string) => void }) {
   const floor = readBenchFloor(project, opened)
   if (!floor || floor.choices.length === 0) return null
@@ -587,13 +588,13 @@ function BenchFloorChoice({ project, opened, onChange, onDone }: { project: RomP
   return (
     <p>
       <label>
-        The benches' floor:{' '}
+        The bench players' shadows:{' '}
         <select
-          aria-label="The benches' floor colour"
+          aria-label="The bench players' shadows colour"
           value={floor.colour ?? ''}
           onChange={(e) => {
             onChange({ ...project, bytes: withBenchFloor(project.bytes, opened, Number(e.target.value)) })
-            onDone("The benches' floor is in its new colour, on the rink and the reverse angle replay's. Undo takes it back.")
+            onDone("The bench players' shadows are in their new colour, on the rink and the reverse angle replay's. Undo takes it back.")
           }}
         >
           {floor.colour === null && <option value="">Mixed</option>}
@@ -610,11 +611,12 @@ function BenchFloorChoice({ project, opened, onChange, onDone }: { project: RomP
         <span style={{ display: 'inline-block', width: '1.2em', height: '1.2em', verticalAlign: 'middle', border: '1px solid var(--line)', background: rgb(current.word) }} aria-hidden="true" />
       )}{' '}
       <span className="note">
-        The floor around the bench players, in a colour every team has the same, so both benches look alike whoever
-        plays; the players stay as they are.
+        The dark shadows at the bench players' legs are drawn in each team's colour 2, black for every team in the
+        original game. Here they can be any colour every team has the same, so both benches look alike whoever plays;
+        the players and the floor (the ice colour behind them) stay as they are.
         {floor.odd.length > 0 &&
-          ` Some teams' own colours give the floor another colour (${floor.odd.map((t) => teamDisplayName(project.teams[t])).join(', ')}), so their bench looks different: choose a colour above to make them alike.`}{' '}
-        Not yet tested in the game.
+          ` Some teams' own colour 2 is not the others' (${floor.odd.map((t) => teamDisplayName(project.teams[t])).join(', ')}), so their bench's shadows look different (pink or brown, say): choose a colour above to make them alike.`}{' '}
+        Tested in the game by the NHL94 Match Viewer project.
       </span>
     </p>
   )

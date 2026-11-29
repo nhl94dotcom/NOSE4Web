@@ -580,10 +580,11 @@ export function withGenesisRinkBytes(rom: Uint8Array, view: RinkView, bytes: Uin
   return out
 }
 
-// The benches' floor (NHL 94): the bench players are rink cells on a team's palette line (2 home, rows 47-58; 3
-// visitors, rows 30-41; columns 4-5, the reverse angle replay's rink mirrored in 42-43), so their floor, colour 2 of
-// the team line (Match Viewer, 2026-11-28: $000 for every team of the original game, the players never in it), can be
-// any colour the team lines share. Only colours every team has the same, home and away, keep both benches alike
+// The bench players' shadows (NHL 94): the bench players are rink cells on a team's palette line (2 home, rows 47-58;
+// 3 visitors, rows 30-41; columns 4-5, the reverse angle replay's rink mirrored in 42-43). Colour 2 of the team line
+// there is only the dark wedges at the seated players' legs (Match Viewer, 2026-11-28: $000 for every team of the
+// original game; the floor itself is see-through, the backdrop), so it can be any colour the team lines share. (Named
+// "floor" in the code: Match Viewer first read it so.) Only colours every team has the same, home and away, keep both benches alike
 // whoever plays. Which pixels are floor is read from the ROM as opened (colour 2 there), so the floor can be changed
 // again; where the benches have been redrawn since, it is not offered.
 const BENCH_FLOOR = 2
@@ -671,4 +672,4 @@ export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: numb
   }
   return out
 }
-
+
