@@ -47,6 +47,26 @@ it.skipIf(!existsSync(path('nhl94.bin')))('changes only the floor of both benche
   expect(Buffer.compare(Buffer.from(back), Buffer.from(p.bytes))).toBe(0)
 })
 
+// A league user painted the floor in front of the bench players and saw it change with the teams (2026-11-29): a bench
+// square the picture changes moves to the rink's colours; the others keep the teams'.
+it.skipIf(!existsSync(path('nhl94.bin')))("puts a painted bench square in the rink's colours", () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  const px = d.picture.pixels.slice(0, 384 * 680)
+  // The home bench's column 5, row 50: its bottom two pixel rows in rink colour 5.
+  for (let y = 50 * 8 + 6; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) px[y * 384 + x] = 5
+  const rom = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
+  const after = drawGenesisRink(rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  for (let y = 50 * 8 + 6; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) expect(after.picture.pixels[y * 384 + x]).toBe(5)
+  // The cell is on a rink line now; the bench squares not painted stay on the teams'.
+  expect(after.picture.pixels[(50 * 8 + 1) * 384 + 40] >> 4).toBeLessThan(2)
+  for (const row of [49, 51, 55]) for (const col of [4, 5]) expect([...Array(64).keys()].some((i) => after.picture.pixels[(row * 8 + (i >> 3)) * 384 + col * 8 + (i & 7)] >> 4 >= 2)).toBe(true)
+  // An import of the rink unchanged keeps every bench square on the teams' lines.
+  const same = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: d.picture.pixels.slice(0, 384 * 680) }, palette), width: 384, height: 680 }, palette).rom
+  expect(readBenchFloor({ ...p, bytes: same }, p.bytes)?.colour).toBe(2)
+})
+
 it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour gives the floor another", () => {
   const p = openRom(new Uint8Array(readFileSync(path('IDL5_v02.bin'))))
   const floor = readBenchFloor(p, p.bytes)!

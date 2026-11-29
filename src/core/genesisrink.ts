@@ -359,6 +359,23 @@ export function importGenesisRink(
 
   // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
   // (colour 0); a tie keeps what was there. A cell in line 0 or 1 takes the one of the two that fits it better.
+  // Whether the picture differs from the rink as drawn in the 8x8 cell at (cx, cy).
+  const picturedChanged = (image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number) => {
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const i = (cy + y) * image.width + cx + x
+        const was = original.pixels[i]
+        if (image.rgba[i * 4 + 3] < 128) {
+          if (was !== 0) return true
+          continue
+        }
+        // The backdrop, drawn solid in its colour (a picture made elsewhere), is the backdrop still.
+        const [r, g, b] = rgb[was]
+        if (image.rgba[i * 4] !== r || image.rgba[i * 4 + 1] !== g || image.rgba[i * 4 + 2] !== b) return true
+      }
+    }
+    return false
+  }
   const squareOf = new Map<number, Uint8Array>()
   const lineFor = new Map<number, number>()
   const lineAt = (id: number) => lineFor.get(id) ?? (wordOf(id) >> 13) & 3
@@ -399,6 +416,15 @@ export function importGenesisRink(
         chosen = other
         lineFor.set(id, 1 - own)
       }
+    }
+    // A cell in a team's line (the seated bench players) that the picture changes moves to the rink's lines: what is
+    // drawn there is meant to stay as drawn, and a team's line takes each team's colours (a league user found a painted
+    // bench floor changing with the teams, 2026-11-29). The players' pixels in that cell then keep the colours they
+    // have in the editor, for every team.
+    if (own >= 2 && picturedChanged(image, original, cx, cy)) {
+      const [a, b] = [inLine(0), inLine(1)]
+      chosen = b.total < a.total ? b : a
+      lineFor.set(id, b.total < a.total ? 1 : 0)
     }
     squareOf.set(id, chosen.bytes)
   }

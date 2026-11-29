@@ -15,7 +15,7 @@ import { RinkFitPreview, type FitBox } from './RinkFitPreview'
 
 // The rows of the rink the game shows in play, which the editor draws on.
 const SHOWN_ROWS = 85
-// The colours a stroke may paint with: the rink's two lines (the benches' squares take the teams' nearest).
+// The colours a stroke may paint with: the rink's two lines (a bench square painted on moves to them too).
 const RINK_COLOURS = [...Array.from({ length: 15 }, (_, i) => i + 1), ...Array.from({ length: 15 }, (_, i) => i + 17)]
 
 interface Props {
@@ -314,7 +314,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <b>Import a PNG</b> puts an edited picture back in place of the rink: the same size as the export (or only its
           top 680 rows), each square of 8 by 8 pixels in the colours its square has now (the rink's, or for the players on
           the benches the teams'), matched to the nearest; a rink square may move to the rink's other colour row where
-          its pixels fit that one better (the crowd's skin colours are only in theirs). The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
+          its pixels fit that one better (the crowd's skin colours are only in theirs). A bench square you change moves to
+          the rink's colours, so it looks the same whichever teams play; the players in that square keep the colours of
+          the teams shown here. The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
           stay as they are, and so do the boards and glass drawn in front of the players.{' '}
           {shared &&
             "On NHL '95 the reverse angle replay's rink is drawn from the same squares, so a picture for one keeps the other as it is, and the rink uses all its room already: new squares have to replace others (the page says how many), or Make it fit. "}

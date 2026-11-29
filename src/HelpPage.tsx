@@ -1709,7 +1709,8 @@ export function HelpPage() {
         game by the NHL94 Match Viewer project. On NHL '95 and the SNES, whose rink colours are shared with the score box,{' '}
         <b>Each home team's crowd colours</b> dresses the home crowd in two colours a team instead (from the banner, or
         chosen); tested in the game by the NHL94 Match Viewer project too. On NHL 94 and NHL '95, <b>Import a PNG</b> puts an edited picture back: each square of 8 by 8
-        pixels keeps the colours it has (the rink's, or the teams' for the players on the benches), though a rink square
+        pixels keeps the colours it has (the rink's, or the teams' for the players on the benches; a bench square you
+        change takes the rink's, so it looks the same whichever teams play), though a rink square
         may take the rink's other colour row if its pixels fit it better (the crowd's skin colours are only in that
         row), and the centre ice
         logo's block, the replay icon and the three stars box (in the rows below the rink) and the boards and glass drawn
