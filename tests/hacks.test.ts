@@ -466,6 +466,12 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     const empty = applyHacks(opened, { ...NO_HACKS, noFans: true }).bytes
     expect(at(empty, 0x16216, 4)).toBe('4e75b89a')
     expect(detectHacks(empty).choices.noFans).toBe(true)
+    // No title lettering: the block drawing TitleImg, $FF1C8-$FF1F3, is skipped by bra.w $FF1F4 (Match Viewer).
+    expect(at(opened.bytes, 0xff1c8, 4)).toBe('4eb90001')
+    const untitled = applyHacks(opened, { ...NO_HACKS, noTitleLettering: true }).bytes
+    expect(at(untitled, 0xff1c8, 4)).toBe('6000002a')
+    expect(detectHacks(untitled).choices.noTitleLettering).toBe(true)
+    expect(at(applyHacks({ ...opened, bytes: untitled }, NO_HACKS).bytes, 0xff1c8, 4)).toBe('4eb90001')
     // The intermission report (Match Viewer's): Intermission's bsr.w GetShifter / move.w d1,(TickerNum).w at $1315C
     // becomes jsr to its code (version 3: 1,978 bytes, CRC32 27D0DE19, at an even address) and a nop; off again, the
     // ROM is as it was.

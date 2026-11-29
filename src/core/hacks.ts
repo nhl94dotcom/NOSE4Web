@@ -216,6 +216,8 @@ export interface HackChoices {
   greenFan: boolean
   // No fans drawn over the stands (for a rink theme without a crowd).
   noFans: boolean
+  // No "NHL Hockey 94" lettering on the title screen (for a title picture with the league's own).
+  noTitleLettering: boolean
   // Match Viewer's intermission report: facts about the game in the ticker box between periods (intreportcode.ts).
   intermissionReport: boolean
   // Clockwise's touch-ups to the player sprites (clockwise.ts).
@@ -318,6 +320,7 @@ export type HackPart =
   | 'netColours'
   | 'greenFan'
   | 'noFans'
+  | 'noTitleLettering'
   | 'intermissionReport'
   | 'clockwiseSprites'
   | 'barrPick'
@@ -412,6 +415,7 @@ export const NO_HACKS: HackChoices = {
   netColours: 'rink',
   greenFan: false,
   noFans: false,
+  noTitleLettering: false,
   intermissionReport: false,
   clockwiseSprites: false,
   barrPick: false,
@@ -3368,6 +3372,13 @@ const barrCoin = switchPart(
 // out differently from one without after a few hundred frames (less work a frame, and some randomness is the beam's).
 const noFans = switchPart(0x16216, bytes('1038 B89A'), bytes('4E75 B89A'))
 
+// No "NHL Hockey 94" lettering on the title screen (Match Viewer, 2026-11-29), for a title picture with the league's
+// own. TitleImg (the whole "NHL HOCKEY 94", 151 tiles, palette row 3) is drawn by the block from the jsr printz with
+// CC_Font2Pri,1,$E at $FF1C8 through its jsr dobitmap (d5 = 8) ending at $FF1F4; that becomes bra.w $FF1F4. The shield,
+// the NHLPA logo and the credits are as before, and the screen's timing too; the credits' font loads at tile 605, not
+// 756, and prints the same.
+const noTitleLettering = switchPart(0xff1c8, bytes('4EB9 0001 1B92 0006 BE01 0E00 207C'), bytes('6000 002A 1B92 0006 BE01 0E00 207C'))
+
 // ------------------------------------------------------ intermission report
 // Match Viewer's (intreportcode.ts): Intermission's bsr.w GetShifter / move.w d1,(TickerNum).w at $1315C becomes jsr
 // to the code and a nop; the code does those two steps at its end. It calls eight of the game's routines by their
@@ -3991,6 +4002,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     netColours: found('netColours', netColours.detect(rom), NO_HACKS.netColours),
     greenFan: found('greenFan', greenFan.detect(rom), NO_HACKS.greenFan),
     noFans: found('noFans', noFans.detect(rom), NO_HACKS.noFans),
+    noTitleLettering: found('noTitleLettering', noTitleLettering.detect(rom), NO_HACKS.noTitleLettering),
     intermissionReport: found('intermissionReport', intermissionReport.detect(rom), NO_HACKS.intermissionReport),
     clockwiseSprites: found('clockwiseSprites', clockwiseState(rom), NO_HACKS.clockwiseSprites),
     barrPick: found('barrPick', barrPick.detect(rom), NO_HACKS.barrPick),
@@ -4129,6 +4141,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['netColours', () => netColours.remove(work.rom), () => netColours.apply(work, wanted.netColours)],
     ['greenFan', () => greenFan.remove(work.rom), () => greenFan.apply(work, wanted.greenFan)],
     ['noFans', () => noFans.remove(work.rom), () => noFans.apply(work, wanted.noFans)],
+    ['noTitleLettering', () => noTitleLettering.remove(work.rom), () => noTitleLettering.apply(work, wanted.noTitleLettering)],
     ['intermissionReport', () => intermissionReport.remove(work.rom), () => intermissionReport.apply(work, wanted.intermissionReport)],
     // Taken out only where the ROM has it all: a ROM with part of it keeps that part whatever else changes.
     // Left alone where it stays on and the ROM has none of NOSE4Web's tape (hasNoseTape): a league's own copy of
@@ -4432,6 +4445,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   netColours: 'Net colours',
   greenFan: 'The fan in green',
   noFans: 'No fans in the stands',
+  noTitleLettering: 'No "NHL Hockey 94" on the title screen',
   intermissionReport: 'Intermission report',
   clockwiseSprites: "Clockwise's sprite edit",
   barrPick: "Ron Barr's pick every game",
@@ -4521,6 +4535,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   netColours: 'netColours',
   greenFan: 'greenFan',
   noFans: 'noFans',
+  noTitleLettering: 'noTitleLettering',
   intermissionReport: 'intermissionReport',
   clockwiseSprites: 'clockwiseSprites',
   barrPick: 'barrPick',

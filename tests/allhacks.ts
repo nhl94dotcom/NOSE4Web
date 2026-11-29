@@ -84,6 +84,7 @@ export const ALL_HACKS: HackChoices = {
   netColours: 'rink',
   greenFan: true,
   noFans: true,
+  noTitleLettering: true,
   intermissionReport: true,
   clockwiseSprites: true,
   barrPick: true,
