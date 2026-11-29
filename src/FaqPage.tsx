@@ -94,6 +94,12 @@ export function FaqPage() {
           NHL94 Match Viewer project has tested it in the game, so you can try the others on their own first.
         </dd>
 
+        <dt>Can the game show stats between periods?</dt>
+        <dd>
+          Yes, on NHL 94 for the Genesis and on the SNES: <b>Intermission report</b> on the Hacks page, under
+          Statistics.
+        </dd>
+
         <dt>The same player is rated very differently in two seasons. Is that right?</dt>
         <dd>
           Yes. Real NHL season rates each player from that one season's stats, against that season's players. A rookie
@@ -121,7 +127,9 @@ export function FaqPage() {
         <dd>
           Yes, on the <b>Music</b> page: the organ songs the teams play and the game's other music.{' '}
           <b>Replace</b> puts a MIDI file of your own in; <b>Edit</b> opens a piece in the music editor, to change its
-          notes on a piano roll first. Walkthroughs' <i>Change a song or the game music</i> takes you through it.
+          notes on a piano roll first. Walkthroughs' <i>Change a song or the game music</i> takes you through it. On
+          the Genesis (NHL 94 and NHL '95), <b>Goal sounds</b> on the Music page picks the sound of each home team's
+          goals: the siren, the end of period horn, the crowd cheering or no siren, with one choice for visitors' goals.
         </dd>
 
         <dt>Can I carry my league's whole look to another ROM?</dt>
@@ -153,7 +161,27 @@ export function FaqPage() {
           Yes, on all three games: <b>Rink colours</b>, <b>Export as PNG</b>, then <b>Import a PNG…</b>, or draw them
           here with <b>Edit the rink…</b>. The walkthrough <i>Ads on the boards</i> takes you through it. On NHL 94 the
           side-on scoreboard (pause and intermission) can have ads too, and on the SNES the rows below the rink are its
-          pause scoreboard's.
+          pause scoreboard's. Both side views can be drawn here too: <b>Edit the side-on scoreboard…</b> (NHL 94) and{' '}
+          <b>Edit the pause side view…</b> (SNES).
+        </dd>
+
+        <dt>Why do some fans or crowd move over my drawing?</dt>
+        <dd>
+          On the Genesis, the fans who jump are sprites the game draws over the stands. Those over stands you change are
+          hidden; <b>Show the fans</b> hides or shows each one, and <b>No fans in the stands</b> (Hacks page) hides them
+          all. On the SNES the crowd moves by the game redrawing its own squares: a square you draw over stops moving.
+        </dd>
+
+        <dt>Why did squares elsewhere on the rink change (yellow outlines)?</dt>
+        <dd>
+          The rink was full, so to make room a stroke (at most 16 squares) or <b>Make it fit</b> merged nearly matching
+          squares with the closest ones. Undo takes it back.
+        </dd>
+
+        <dt>Why does one team's bench look different (pink or brown)?</dt>
+        <dd>
+          The shadows at the bench players' legs are drawn in each team's colour 2, and that team's differs. On NHL 94,
+          pick one colour for <b>The bench players' shadows</b> on Rink colours, and both benches match.
         </dd>
 
         <dt>Can each team have its own song before the game?</dt>

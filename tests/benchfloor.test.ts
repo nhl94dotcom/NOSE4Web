@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { drawGenesisRink, readBenchFloor, withBenchFloor } from '../src/core/genesisrink'
+import { drawGenesisRink, importGenesisRink, readBenchFloor, withBenchFloor } from '../src/core/genesisrink'
+import { pictureToImage } from '../src/core/graphics'
 import { openRom } from '../src/core/rom'
 
 // The benches' floor colour (NHL 94): colour 2 of the team lines in the bench squares, which Match Viewer found to be the
@@ -33,6 +34,14 @@ it.skipIf(!existsSync(path('nhl94.bin')))('changes only the floor of both benche
     }
     expect(changed).toBeGreaterThan(200)
   }
+  // After an import (which repacks the tiles), still offered and still only the shadows.
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  const picture = { width: 384, height: 680, pixels: d.picture.pixels.slice(0, 384 * 680) }
+  const imported = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage(picture, palette), width: 384, height: 680 }, palette).rom
+  expect(readBenchFloor({ ...p, bytes: imported }, p.bytes)?.colour).toBe(2)
+  const afterImport = withBenchFloor(imported, p.bytes, 1)
+  expect(readBenchFloor({ ...p, bytes: afterImport }, p.bytes)?.colour).toBe(1)
   // Changed again and back to the game's own: the ROM as it was.
   const back = withBenchFloor(withBenchFloor(grey, p.bytes, 14), p.bytes, 2)
   expect(Buffer.compare(Buffer.from(back), Buffer.from(p.bytes))).toBe(0)
@@ -43,6 +52,11 @@ it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour give
   const floor = readBenchFloor(p, p.bytes)!
   expect(floor.colour).toBe(2)
   expect(floor.odd).toContain(0)
+})
+
+it.skipIf(!existsSync(path('NHL 94 [h] EVO v0.4.0 - 2026 10 28.bin')))('is not offered where bench tiles show elsewhere too (EVO)', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('NHL 94 [h] EVO v0.4.0 - 2026 10 28.bin'))))
+  expect(readBenchFloor(p, p.bytes)).toBeNull()
 })
 
 it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95", () => {

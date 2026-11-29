@@ -313,7 +313,8 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         <p className="note">
           <b>Import a PNG</b> puts an edited picture back in place of the rink: the same size as the export (or only its
           top 680 rows), each square of 8 by 8 pixels in the colours its square has now (the rink's, or for the players on
-          the benches the teams'), matched to the nearest. The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
+          the benches the teams'), matched to the nearest; a rink square may move to the rink's other colour row where
+          its pixels fit that one better (the crowd's skin colours are only in theirs). The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
           stay as they are, and so do the boards and glass drawn in front of the players.{' '}
           {shared &&
             "On NHL '95 the reverse angle replay's rink is drawn from the same squares, so a picture for one keeps the other as it is, and the rink uses all its room already: new squares have to replace others (the page says how many), or Make it fit. "}
@@ -322,7 +323,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           nothing, and the page says when a picture needs more, and shows how <b>Make it fit</b> would put it in: click a
           swapped square to keep it exact, or choose the squares that may be merged yourself. The reverse angle replay has a rink of its own: put a
           picture in for it too, or its replays show the old rink. <b>Edit the rink…</b> draws on it here instead, with the
-          same rules: each stroke goes in as you draw (Undo takes it back), the page counts the squares, and{' '}
+          same rules: each stroke goes in as you draw (Undo takes it back), the page counts the squares, a stroke on a
+          full rink merges up to 16 nearly matching squares elsewhere to make room (outlined in yellow until Undo or
+          another change; one needing more is refused), and{' '}
           <b>Copy</b> and <b>Stamp</b> repeat an ad along the boards, snapped to the squares, for nothing.{' '}
           <b>Drawing guide</b> saves a picture to keep beside
           the export while you draw, not to import: the 8 by 8 grid the rink is made of, the boards (for ads), benches,
@@ -410,7 +413,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               try {
                 commit({ ...project, ...withRinkTheme(project, theme, drawn.files) })
                 const name = RINK_THEMES.find((t) => t.theme === theme)!.name
-                setMessage({ text: `${name} is in: the stands of the rink in play and the reverse angle replay's are redrawn, and the crowd behind the side-on scoreboard, and the fans over them are hidden. Undo takes it all back (Put back the original rink, and the side-on scoreboard's own Put back the original below, each take back their part).`, failed: false })
+                setMessage({ text: `${name} is in: the stands of the rink in play and the reverse angle replay's are redrawn, and the crowd behind the side-on scoreboard, and the fans over them are hidden. Undo takes it all back.`, failed: false })
               } catch (e) {
                 setMessage({ text: e instanceof RinkImportError ? e.message : String(e), failed: true })
               }
@@ -441,7 +444,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           )}
           <span className="note">
             {showFans
-              ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses). Click a fan's box to hide or show that fan. `
+              ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses; orange: partly hidden). Click a fan's box to hide or show that fan. `
               : ''}
             The fans who move are drawn over the stands by the game. Those over stands you change here (a picture, a stroke or a
             theme) are hidden as they change, and you can hide or show each one by hand. Tested in the game by the NHL94 Match Viewer project.

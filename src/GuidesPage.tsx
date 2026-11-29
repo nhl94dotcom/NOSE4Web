@@ -294,7 +294,8 @@ export function GuidesPage() {
         <li>
           The arena's look: on Rink colours, each home team's rink colours (NHL 94) or crowd colours (NHL '95, SNES), a
           <b> Rink theme</b> (NHL 94: Outdoor or Empty arena; the fans over the new stands are hidden with it, and{' '}
-          <b>Show the fans</b> hides or shows each one), and
+          <b>Show the fans</b> hides or shows each one), <b>The bench players' shadows</b> (NHL 94: the colour of the
+          dark shadows at the bench players' legs, one every team shares, so both benches match), and
           the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis) and the
           main menu background (Genesis NHL 94 and the SNES).
         </li>
@@ -323,7 +324,8 @@ export function GuidesPage() {
           Save as PNG at the same size and click <b>Import a PNG…</b>. If it says the picture needs too many squares, it
           names where the new ones are: simplify those, or use <b>Make it fit</b> below it. It shows the squares it would
           swap for the closest ones the rink has, outlined in yellow: click one to keep it exact, or pick{' '}
-          <b>I'll choose the squares</b> and click repeats that may be merged. Then <b>Put it in</b>.
+          <b>I'll choose the squares</b> and click repeats that may be merged (the dimmed squares free no room). Then{' '}
+          <b>Put it in</b>.
         </li>
         <li>
           Do the same for the reverse angle replays' rink (<b>Rink</b>, above the picture), or its replays show the boards
@@ -332,16 +334,19 @@ export function GuidesPage() {
       </ol>
       <p>
         Or draw them here: <b>Edit the rink…</b> opens the rink with the grid on, in the rink's own colours. Each stroke
-        goes in as you draw, the page counts the squares, and a stroke that needs too many is refused. Draw one ad, then{' '}
+        goes in as you draw and the page counts the squares. Where the rink is full, a stroke merges up to 16 nearly
+        matching squares elsewhere to make room, outlined in yellow (Undo takes them back); a stroke that needs more is
+        refused. Draw one ad, then{' '}
         <b>Copy</b> it (drag a rectangle round it) and <b>Stamp</b> it along the boards: stamps snap to the squares, so
         the copies cost nothing.
       </p>
       <p>
         On the SNES the rink's <b>Export as PNG</b>, <b>Import a PNG…</b> and <b>Edit the rink…</b> are at the top of
         Rink colours, with room for about 85 more squares (there is no Make it fit or drawing guide there); a picture of
-        all 904 rows puts ads on the pause scoreboard's side view too. On NHL 94, <b>Side-on scoreboard</b>, below the
-        rink, has its own <b>Export as PNG</b> and <b>Import a PNG…</b> for the pause and intermission screen, with room
-        for 454 squares.
+        all 904 rows puts ads on the pause scoreboard's side view too, and <b>Edit the pause side view…</b> draws on
+        those rows here. On NHL 94, <b>Side-on scoreboard</b>, below the rink on Rink colours, has its own{' '}
+        <b>Export as PNG</b>, <b>Import a PNG…</b> and <b>Edit the side-on scoreboard…</b> for the pause and
+        intermission screen, with room for 454 squares.
       </p>
       <p className="note">
         Skip a step and: without the grid, an ad drawn across squares can need far more squares than it looks; with
@@ -403,7 +408,8 @@ export function GuidesPage() {
       </ol>
       <p>
         A team's own song before its home games: <b>Pre-game songs</b>, below the game music, sets the matchup screen's
-        music for each home team (on the Genesis).
+        music for each home team (on the Genesis). The sound a goal makes in place of the siren: <b>Goal sounds</b> on
+        the Music page (Genesis NHL 94 and NHL '95).
       </p>
       <p>
         Things to know. Every organ note plays on the organ, drums left out, at most 4 at once (7 in NHL '95), each

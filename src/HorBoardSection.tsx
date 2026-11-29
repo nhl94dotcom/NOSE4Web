@@ -146,7 +146,7 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
             {showFans ? 'Hide the fan boxes' : 'Show the fans'}
           </button>{' '}
           <span className="note">
-            {showFans ? `${sideOn.length} groups of fans, ${sideOn.filter((f) => f.hidden).length} hidden (red crosses). Click a box to hide or show that group. ` : ''}
+            {showFans ? `${sideOn.length} groups of fans, ${sideOn.filter((f) => f.hidden).length} hidden (red crosses); an orange box is a group partly hidden. Click a box to hide or show that group. ` : ''}
             The fans who move are drawn over the crowd by the game. Those over a crowd you change here are hidden as it
             changes. Tested in the game by the NHL94 Match Viewer project.
           </span>

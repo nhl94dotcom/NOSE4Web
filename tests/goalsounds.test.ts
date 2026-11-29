@@ -47,6 +47,29 @@ for (const [name, site, sfx, gmode, home, nops] of [
   })
 }
 
+it.skipIf(!existsSync(path('NHL95/W18.bin')))('keeps a sound for every team of a 34-team league, past the first 32', () => {
+  const project = openRom(new Uint8Array(readFileSync(path('NHL95/W18.bin'))))
+  expect(project.teams.length).toBe(34)
+  const sounds = { home: project.teams.map((_, t) => (t >= 32 ? 0xb : t === 0 ? 4 : GOAL_SIREN)), visitors: 0xffff }
+  const on = withGoalSounds(project, sounds)
+  expect(readGoalSounds(on)).toEqual(sounds)
+  // The visitors' word follows all 34 (the code reads it at table + 68).
+  const code = readU32(on.bytes, 0x8c3b0 + 2)
+  expect((on.bytes[code + 30] << 8) | on.bytes[code + 31]).toBe(62 + 34 * 2 - 30)
+  expect(readGoalSounds(withGoalSounds(on, null))).toBeNull()
+  // On and off again and again: the same room each time, and the ROM back byte for byte (W18 keeps its own data at
+  // the end; room freed before it was once lost each time).
+  let rom = project
+  const places = new Set<number>()
+  for (let k = 0; k < 3; k++) {
+    rom = withGoalSounds(rom, sounds)
+    places.add(readU32(rom.bytes, 0x8c3b0 + 2))
+    rom = withGoalSounds(rom, null)
+  }
+  expect(places.size).toBe(1)
+  expect(Buffer.compare(Buffer.from(rom.bytes), Buffer.from(project.bytes))).toBe(0)
+})
+
 it.skipIf(!existsSync(path('NHL94.smc')))('is not offered on the SNES', () => {
   expect(goalSoundsSupported(openRom(new Uint8Array(readFileSync(path('NHL94.smc')))))).toBe(false)
 })

@@ -173,9 +173,12 @@ export function releaseSpace(rom: Uint8Array, parts: { start: number; end: numbe
     rom[end] = 0x60
     rom[end + 1] = 0xfe
   }
-  // What is left between other things is marked, where it is long enough to be.
+  // What is left between other things is marked, where it is long enough to be. Room with unused bytes right after
+  // it is part of that run already and is not marked: marked, it cut the run, and room claimed before the WN95HL's
+  // data at the end of their NHL '95 ROMs (claimBeforeTail) went after the mark each time, leaving what was freed
+  // (the review of 2026-11-28: about 130 bytes lost a feature turned off and on, on W18).
   for (const { start, end: stop } of parts) {
-    if (start < end && stop - start > TAG && allUnused(rom, start, stop)) {
+    if (start < end && stop - start > TAG && allUnused(rom, start, stop) && stop < rom.length && rom[stop] !== UNUSED) {
       rom.set([...FREED, (start >>> 24) & 0xff, (start >>> 16) & 0xff, (start >>> 8) & 0xff, start & 0xff], stop - TAG)
     }
   }

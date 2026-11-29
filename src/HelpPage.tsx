@@ -1314,6 +1314,11 @@ export function HelpPage() {
           one for line changes on. It counts checks only with bodycheck statistics on.
         </li>
         <li>
+          <b>Intermission report</b> (Genesis NHL 94 and SNES): between periods and at the end of the game, the ticker
+          box shows up to two pages of facts about the game. Not shown in a shootout. Tested in the game by the NHL94
+          Match Viewer project.
+        </li>
+        <li>
           <b>Rating scale:</b> ratings from 0 to 15 in place of 0 to 6, with overall rating formulas made for
           them.
         </li>
@@ -1704,29 +1709,38 @@ export function HelpPage() {
         game by the NHL94 Match Viewer project. On NHL '95 and the SNES, whose rink colours are shared with the score box,{' '}
         <b>Each home team's crowd colours</b> dresses the home crowd in two colours a team instead (from the banner, or
         chosen); tested in the game by the NHL94 Match Viewer project too. On NHL 94 and NHL '95, <b>Import a PNG</b> puts an edited picture back: each square of 8 by 8
-        pixels keeps the colours it has (the rink's, or the teams' for the players on the benches), and the centre ice
+        pixels keeps the colours it has (the rink's, or the teams' for the players on the benches), though a rink square
+        may take the rink's other colour row if its pixels fit it better (the crowd's skin colours are only in that
+        row), and the centre ice
         logo's block, the replay icon and the three stars box (in the rows below the rink) and the boards and glass drawn
         in front of the players stay as they are. The rink has room for only so many different squares; a square that
         repeats another, turned round or not, costs nothing; a picture over the limit can still go in with{' '}
         <b>Make it fit</b>, which shows first which squares it would swap for the closest ones (the least different
-        anywhere on the rink): click one to keep it exact, or choose the squares that may be merged yourself, then{' '}
+        anywhere on the rink): click one to keep it exact, or choose the squares that may be merged yourself (the
+        dimmed squares take none of the rink's room, so choosing them frees nothing), then{' '}
         <b>Put it in</b>. The reverse angle replay has its own rink, chosen under{' '}
         <b>Rink</b>: put a picture in for it too, or its replays show the old one. <b>Put back the original rink</b>{' '}
         undoes both. <b>Edit the rink…</b> draws on it here, a stroke at a time, with the same rules, the squares
-        counted as you draw, and <b>Copy</b> and <b>Stamp</b> to repeat a part (snapped to the squares). Tested in the
-        game by the NHL94 Match Viewer project. On NHL 94, <b>Rink theme</b> redraws the stands of both rinks, and the crowd behind the side-on scoreboard, in one
+        counted as you draw, and <b>Copy</b> and <b>Stamp</b> to repeat a part (snapped to the squares). Where the rink
+        is full, a stroke merges up to 16 nearly matching squares elsewhere to make room, outlined in yellow (Undo takes
+        them back); a stroke that needs more is refused. Tested in the
+        game by the NHL94 Match Viewer project. On NHL 94, <b>The bench players' shadows</b> picks the colour of the
+        dark shadows at the bench players' legs, one that every team shares, so both benches match; tested in the game by the NHL94 Match Viewer project too. On
+        NHL 94, <b>Rink theme</b> redraws the stands of both rinks, and the crowd behind the side-on scoreboard, in one
         go: <b>Outdoor</b> (snow and pine trees) or <b>Empty arena</b> (empty seats); the ice, boards, benches and
         penalty boxes stay. Tested in the game by the NHL94 Match Viewer project. The fans who move are sprites the game
         draws over the stands: on NHL 94 and NHL '95 those over stands changed here (a picture, a stroke or a theme) are
         hidden as they change, and <b>Show the fans</b> boxes each one on the rink (and on the side-on scoreboard) to
         hide or show it with a click; <b>No fans in the stands</b> (Hacks page) still hides them all. Tested in the game by
         the NHL94 Match Viewer project. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
-        behind the pause menu and the intermission, with its own <b>Export as PNG</b> and <b>Import a PNG…</b>, for a
-        logo or ads on its boards and glass, in the rink's colours; tested in the game by the NHL94 Match Viewer project. On the SNES the page's own picture of the rink, with the home team's
+        behind the pause menu and the intermission, with its own <b>Export as PNG</b>, <b>Import a PNG…</b> and{' '}
+        <b>Edit the side-on scoreboard…</b> (to draw on it here), for a logo or ads on its boards and glass, in the
+        rink's colours; tested in the game by the NHL94 Match Viewer project. On the SNES the page's own picture of the rink, with the home team's
         centre ice logo in place, has an <b>Export as PNG</b> button too, and <b>Import a PNG…</b> and{' '}
         <b>Edit the rink…</b> to put an edited one back, with room for about 85 more squares; the centre ice logo's
         place and the replay icon stay as they are; a moving crowd square drawn over stops moving, and the rows below
-        the rink (the pause scoreboard's side view) can take ads too. Tested in the game by the NHL94 Match Viewer project.
+        the rink (the pause scoreboard's side view) can take ads too, drawn here with <b>Edit the pause side view…</b>.
+        Tested in the game by the NHL94 Match Viewer project.
       </p>
 
       <h3 id="help-league">League</h3>

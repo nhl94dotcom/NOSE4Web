@@ -441,7 +441,12 @@ export function importGenesisRink(
   const pixelsOf = (bytes: Uint8Array) => [0, 0x800, 0x1000, 0x1800].map((flip) => Uint8Array.from({ length: 64 }, (_, i) => pixelOf(bytes, flip & 0x800 ? 7 - (i % 8) : i % 8, flip & 0x1000 ? 7 - (i >> 3) : i >> 3)))
   const lineDistance = [0, 1, 2, 3].map((line) => {
     const colour = (c: number) => rgb[c === 0 ? 0 : line * 16 + c]
+    // See-through (colour 0) is never like a solid colour, whatever their RGB: on a ROM where a line's colour 6 is the
+    // backdrop's $EEE (NHL '95 W18), they matched at no cost, and a stroke merged a see-through square into a solid one
+    // unseen (no outline, yet fans hidden over it; the review of 2026-11-28).
+    const OPAQUE_VS_CLEAR = 3 * 255 ** 2
     return Array.from({ length: 256 }, (_, k) => {
+      if ((k >> 4 === 0) !== ((k & 15) === 0)) return OPAQUE_VS_CLEAR
       const [a, b] = [colour(k >> 4), colour(k & 15)]
       return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
     })
@@ -629,6 +634,24 @@ export interface BenchFloor {
 }
 
 // The benches' floor, or null where the ROM's benches are not as the original game's (or have been redrawn).
+// Whether a tile a bench square shows is also shown by a cell outside the benches, on either rink.
+function benchTilesShared(rom: Uint8Array): boolean {
+  for (const view of ['play', 'reverse'] as const) {
+    const rink = readGenesisRink(rom, view)
+    if (!rink) continue
+    const bench = new Set<number>()
+    const isBench = (row: number, col: number) => BENCH_ROWS.some(([from, to]) => row >= from && row <= to) && BENCH_COLS[view].includes(col)
+    for (let row = 0; row < rink.height; row++) for (let col = 0; col < rink.width; col++) if (isBench(row, col) && ((rink.words[row * rink.width + col] >> 13) & 3) >= 2) bench.add(rink.words[row * rink.width + col] & 0x7ff)
+    for (let row = 0; row < rink.height; row++) {
+      for (let col = 0; col < rink.width; col++) {
+        const word = rink.words[row * rink.width + col]
+        if (bench.has(word & 0x7ff) && !(isBench(row, col) && ((word >> 13) & 3) >= 2)) return true
+      }
+    }
+  }
+  return false
+}
+
 export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>, opened: Uint8Array): BenchFloor | null {
   if (project.game.platform !== 'genesis' || project.game.edition === 95) return null
   const colours: number[] = []
@@ -639,13 +662,17 @@ export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'tea
       continue
     }
     // The benches as opened, but for the floor: drawn again since, the floor cannot be told.
+    // Pixel by pixel on the rink (the same cells, rows and columns in both), not by where the tiles are: an import
+    // repacks the tiles but keeps the benches (the review of 2026-11-28 found the choice gone after any).
     for (let i = 0; i < was.length; i++) {
-      if (was[i].at !== now[i].at) return null
       if (was[i].colour === BENCH_FLOOR) colours.push(now[i].colour)
       else if (was[i].colour !== now[i].colour) return null
     }
   }
   if (colours.length === 0) return null
+  // Only where the bench squares' tiles show nowhere else (EVO's show at a few other cells, which the colour would
+  // change too; the review of 2026-11-28).
+  if (benchTilesShared(project.bytes)) return null
   const teams = project.teams
   const same = (c: number) => teams.every((t) => t.palette[c] === teams[0].palette[c] && t.palette[16 + c] === teams[0].palette[c])
   const choices = Array.from({ length: 15 }, (_, i) => i + 1)
@@ -667,8 +694,13 @@ export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'tea
 export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: number): Uint8Array {
   const out = rom.slice()
   for (const view of ['play', 'reverse'] as const) {
-    const was = benchPixels(opened, view) ?? []
-    for (const { at, shift, colour: c } of was) if (c === BENCH_FLOOR) out[at] = (out[at] & ~(15 << shift)) | (colour << shift)
+    // The pixels that were colour 2 in the ROM as opened, where the tiles are now.
+    const [was, now] = [benchPixels(opened, view) ?? [], benchPixels(rom, view) ?? []]
+    if (was.length !== now.length) continue
+    was.forEach(({ colour: c }, i) => {
+      const { at, shift } = now[i]
+      if (c === BENCH_FLOOR) out[at] = (out[at] & ~(15 << shift)) | (colour << shift)
+    })
   }
   return out
 }

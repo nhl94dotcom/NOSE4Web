@@ -32,9 +32,13 @@ export const GOAL_SOUNDS = [
   { number: 0xffff, name: 'No siren' },
 ] as const
 
-const TABLE_TEAMS = 32
+// The table has a word for every team the ROM has (at least 32), then the visitors' word: the game reads HomeTeam's
+// with no limit, so a table shorter than the league (the first build's 32, on W18's 34 teams or EVO's 64) gave the
+// teams past it the visitors' sound or whatever followed (the review of 2026-11-28). The code's own pointer to the
+// visitors' word gives the size back.
+const MIN_TEAMS = 32
 const CODE_LENGTH = 62
-const TABLE_WORDS = TABLE_TEAMS + 1
+const tableTeamsOf = (teams: number) => Math.max(MIN_TEAMS, teams)
 
 interface Site {
   homeTeam: number
@@ -66,7 +70,7 @@ function only(rom: Uint8Array, pattern: string): number {
   return found
 }
 
-function code(site: Site, gmode: number, sfx: number): Uint8Array {
+function code(site: Site, gmode: number, sfx: number, teams: number): Uint8Array {
   const out = new Uint8Array(CODE_LENGTH)
   out.set(
     hex(
@@ -78,7 +82,7 @@ function code(site: Site, gmode: number, sfx: number): Uint8Array {
         '6008' +
         ('08380001' + word(gmode)) +
         '6706' +
-        ('303a' + word(CODE_LENGTH + TABLE_TEAMS * 2 - 30)) +
+        ('303a' + word(CODE_LENGTH + teams * 2 - 30)) +
         '600e' +
         ('3038' + word(site.homeTeam)) +
         'd040' +
@@ -95,7 +99,7 @@ function code(site: Site, gmode: number, sfx: number): Uint8Array {
 }
 
 // Where the push and call are, as the game has them or hooked; sfx; gmode; and for a hooked one, its code's table.
-function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; edition: 94 | 95; at: number; sfx: number; gmode: number; code: number | null; table: number } | null {
+function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; edition: 94 | 95; at: number; sfx: number; gmode: number; code: number | null; table: number; teams: number } | null {
   const edition = editionOf(project)
   if (!edition) return null
   const site = SITES[edition]
@@ -112,13 +116,16 @@ function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; editi
   const gmode = readU16(rom, after + 34)
   if (plain >= 0) {
     const sfx = edition === 94 ? at + 6 + ((readU16(rom, at + 6) << 16) >> 16) : readU32(rom, at + 6)
-    return { site, edition, at, sfx, gmode, code: null, table: 0 }
+    return { site, edition, at, sfx, gmode, code: null, table: 0, teams: 0 }
   }
   const target = readU32(rom, at + 2)
-  if (target % 2 !== 0 || target + CODE_LENGTH + TABLE_WORDS * 2 > rom.length) return null
+  if (target % 2 !== 0 || target + CODE_LENGTH + 4 > rom.length) return null
+  // The table's size, from the move.w table+teams*2(pc),d0 at 28 (its displacement word at 30).
+  const teams = (readU16(rom, target + 30) + 30 - CODE_LENGTH) / 2
+  if (!Number.isInteger(teams) || teams < MIN_TEAMS || teams > 256 || target + CODE_LENGTH + (teams + 1) * 2 > rom.length) return null
   const sfx = readU32(rom, target + 52)
-  if (!code(site, gmode, sfx).every((byte, i) => rom[target + i] === byte)) return null
-  return { site, edition, at, sfx, gmode, code: target, table: target + CODE_LENGTH }
+  if (!code(site, gmode, sfx, teams).every((byte, i) => rom[target + i] === byte)) return null
+  return { site, edition, at, sfx, gmode, code: target, table: target + CODE_LENGTH, teams }
 }
 
 export const goalSoundsSupported = (project: Pick<RomProject, 'game' | 'bytes'>) => place(project) !== null
@@ -135,8 +142,9 @@ export function readGoalSounds(project: Pick<RomProject, 'game' | 'bytes' | 'tea
   const found = place(project)
   if (!found || found.code === null) return null
   return {
-    home: project.teams.map((_, team) => readU16(project.bytes, found.table + Math.min(team, TABLE_TEAMS - 1) * 2)),
-    visitors: readU16(project.bytes, found.table + TABLE_TEAMS * 2),
+    // A team past an older, shorter table: what the game plays for it (the visitors' word, then whatever follows).
+    home: project.teams.map((_, team) => readU16(project.bytes, found.table + team * 2)),
+    visitors: readU16(project.bytes, found.table + found.teams * 2),
   }
 }
 
@@ -148,7 +156,7 @@ export function withGoalSounds(project: RomProject, sounds: GoalSounds | null): 
   if (!found) throw new GoalSoundError("This ROM's goal is not as the original game's, so its sound cannot be chosen by team.")
   let rom: Uint8Array = project.bytes.slice()
   if (found.code !== null) {
-    releaseSpace(rom, [{ start: found.code, end: found.table + TABLE_WORDS * 2 }])
+    releaseSpace(rom, [{ start: found.code, end: found.table + (found.teams + 1) * 2 }])
     rom.set(hex('3f3c0000'), found.at)
     if (found.edition === 94) {
       rom.set(hex('6100'), found.at + 4)
@@ -159,10 +167,11 @@ export function withGoalSounds(project: RomProject, sounds: GoalSounds | null): 
     }
   }
   if (sounds === null || (sounds.visitors === GOAL_SIREN && sounds.home.every((sound) => sound === GOAL_SIREN))) return { ...project, bytes: rom }
-  const bytes = new Uint8Array(CODE_LENGTH + TABLE_WORDS * 2)
-  bytes.set(code(found.site, found.gmode, found.sfx))
-  for (let team = 0; team < TABLE_TEAMS; team++) writeU16(bytes, CODE_LENGTH + team * 2, sounds.home[team] ?? GOAL_SIREN)
-  writeU16(bytes, CODE_LENGTH + TABLE_TEAMS * 2, sounds.visitors)
+  const teams = tableTeamsOf(project.teams.length)
+  const bytes = new Uint8Array(CODE_LENGTH + (teams + 1) * 2)
+  bytes.set(code(found.site, found.gmode, found.sfx, teams))
+  for (let team = 0; team < teams; team++) writeU16(bytes, CODE_LENGTH + team * 2, sounds.home[team] ?? GOAL_SIREN)
+  writeU16(bytes, CODE_LENGTH + teams * 2, sounds.visitors)
   const claimed = found.site.claim(rom, bytes.length)
   if (!claimed) throw new GoalSoundError('There is no room left in this ROM for the goal sounds.')
   rom = claimed.rom
