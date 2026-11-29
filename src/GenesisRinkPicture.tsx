@@ -30,6 +30,13 @@ interface Props {
 // The most squares a stroke in Edit the rink may merge elsewhere to make room for itself.
 const MOST_MERGED = 16
 
+// The squares of the rows in play outside `room` (corners as "x,y"), for Make it fit's preview to dim.
+function dimmed(room: Set<string>, height: number): FitBox[] {
+  const out: FitBox[] = []
+  for (let y = 0; y < Math.min(height, 680); y += 8) for (let x = 0; x < 384; x += 8) if (!room.has(`${x},${y}`)) out.push({ x, y, kind: 'none' })
+  return out
+}
+
 export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const [home, setHome] = useState(0)
   const [away, setAway] = useState(Math.min(1, project.teams.length - 1))
@@ -103,6 +110,24 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       return { result: null, rgba: fitting.image.rgba, width: fitting.image.width, height: fitting.image.height, problem: e instanceof Error ? e.message : String(e), over: e instanceof RinkImportError ? e.over : 0 }
     }
   }, [fitting, drawn, project, view, home, away])
+  // In 'choose', how many squares the picture needs merged with none chosen, for the counter's progress bar.
+  // And which squares take some of the room: only those can free any (the others are dimmed).
+  const { needed, room } = useMemo(() => {
+    const out = { needed: 0, room: new Set<string>() }
+    if (!fitting || fitting.mode !== 'choose' || !drawn) return out
+    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)) }
+    try {
+      importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, choice)
+    } catch (e) {
+      if (e instanceof RinkImportError) out.needed = e.over
+    }
+    return out
+  }, [fitting?.image, fitting?.mode, drawn, project, view]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The preview block, brought into view when it opens.
+  const fitBlock = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (fitting) fitBlock.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [fitting?.image]) // eslint-disable-line react-hooks/exhaustive-deps
   // In 'choose', the squares Pick for me would swap, tinted as those that differ least from another.
   // Only the picture and the rink matter, not the squares chosen.
   const hintImage = fitting?.mode === 'choose' ? fitting.image : null
@@ -187,6 +212,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     if (!fitting) return
     const same = (p: { x: number; y: number }) => p.x === at.x && p.y === at.y
     if (fitting.mode === 'choose') {
+      if (!room.has(`${at.x},${at.y}`)) {
+        setMessage({ text: "That square takes none of the rink's room (it repeats one the rink keeps anyway), so choosing it frees nothing: choose a bright one.", failed: false })
+        return
+      }
+      setMessage(null)
       setTooMany({ ...fitting, allow: fitting.allow.some(same) ? fitting.allow.filter((p) => !same(p)) : [...fitting.allow, at] })
     } else if (fitting.keep.some(same)) {
       setTooMany({ ...fitting, keep: fitting.keep.filter((p) => !same(p)) })
@@ -198,6 +228,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     ? []
     : [
         ...(fitting.mode === 'choose' ? hints.map((p) => ({ ...p, kind: 'hint' as const })) : []),
+        ...(fitting.mode === 'choose' && room.size > 0 ? dimmed(room, preview?.height ?? 0) : []),
         ...(preview?.result?.at ?? []).map((p) => ({ ...p, kind: 'swap' as const })),
         ...(fitting.mode === 'pick' ? fitting.keep.map((p) => ({ ...p, kind: 'kept' as const })) : fitting.allow.map((p) => ({ ...p, kind: 'chosen' as const }))),
       ]
@@ -443,18 +474,63 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         />
       )}
       {fitting && preview && (
-        <div className="fit-preview">
-          <p>
-            <b>The picture is not in yet</b>: the rink below, and Edit the rink…, are still the rink as it was.{' '}
-            <b>Make it fit</b> shows here how it would go in.{' '}
-            <label>
+        <div className="fit-preview" ref={fitBlock}>
+          <div className="fit-bar">
+            {fitting.mode === 'choose' && (
+              <p className={preview.result ? 'fit-count fit-ready' : 'fit-count'} role="status">
+                {preview.result ? 'Enough chosen: click Put it in.' : preview.over > 0 ? `Choose ${preview.over} more ${preview.over === 1 ? 'square' : 'squares'}` : preview.problem}
+                {needed > 0 && <progress max={needed} value={preview.result ? needed : Math.max(0, needed - preview.over)} aria-label="Squares chosen" />}
+              </p>
+            )}
+            {fitting.mode === 'pick' && (
+              <p className={preview.result ? 'fit-count fit-ready' : 'fit-count'} role="status">
+                {preview.result ? `${plural(preview.result.swapped, 'square', 'squares')} to swap, outlined in yellow` : `Too many kept: ${preview.over} more needed`}
+              </p>
+            )}
+            <p>
+              <button disabled={!preview.result} onClick={() => preview.result && putIn(fitting.image, preview.result)}>
+                Put it in
+              </button>{' '}
+              {fitting.mode === 'pick' ? (
+                <button disabled={fitting.keep.length === 0} onClick={() => setTooMany({ ...fitting, keep: [] })}>
+                  Keep none
+                </button>
+              ) : (
+                <button disabled={fitting.allow.length === 0} onClick={() => setTooMany({ ...fitting, allow: [] })}>
+                  Choose none
+                </button>
+              )}{' '}
+              <button
+                onClick={() => {
+                  setTooMany(null)
+                  setMessage(null)
+                }}
+              >
+                Cancel
+              </button>
+            </p>
+          </div>
+          <ol className="fit-steps">
+            <li>
+              <b>The picture is not in yet.</b> It needs more different squares than the rink has room for, so some must be
+              merged with the closest ones the rink has. Choose how:{' '}
+              <label>
               <input type="radio" name="fit-mode" checked={fitting.mode === 'pick'} onChange={() => setTooMany({ ...fitting, mode: 'pick' })} /> Pick for me
             </label>{' '}
             <label>
               <input type="radio" name="fit-mode" checked={fitting.mode === 'choose'} onChange={() => setTooMany({ ...fitting, mode: 'choose' })} /> I'll choose the squares
-            </label>
-          </p>
-          <p className="note" role="status">
+              </label>
+            </li>
+            <li>
+              {fitting.mode === 'choose'
+                ? "Click squares in the picture below that may be merged (blue; click again to undo). Only the bright squares count: the dimmed ones take none of the rink's room, so choosing them frees nothing. The tinted ones differ least from another, so they change the least. The count above goes down as you choose."
+                : 'Check the yellow squares in the picture below. Click one to keep it exact (green); another is swapped instead.'}
+            </li>
+            <li>
+              <b>Put it in</b> (at the top, it stays in view as you scroll). Undo takes it back.
+            </li>
+          </ol>
+          <p className="note">
             {fitting.mode === 'pick' &&
               (preview.result
                 ? `To fit, ${plural(preview.result.swapped, 'square', 'squares')} would be swapped for the closest ones the rink has (${plural(preview.result.pixels, 'pixel differs', 'pixels differ')}), outlined in yellow` +
@@ -471,29 +547,6 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
                   : preview.over > 0
                     ? `Choose ${preview.over} more ${preview.over === 1 ? 'square' : 'squares'} that may be merged.`
                     : preview.problem)}
-          </p>
-          <p>
-            <button disabled={!preview.result} onClick={() => preview.result && putIn(fitting.image, preview.result)}>
-              Put it in
-            </button>{' '}
-            {fitting.mode === 'pick' ? (
-              <button disabled={fitting.keep.length === 0} onClick={() => setTooMany({ ...fitting, keep: [] })}>
-                Keep none
-              </button>
-            ) : (
-              <button disabled={fitting.allow.length === 0} onClick={() => setTooMany({ ...fitting, allow: [] })}>
-                Choose none
-              </button>
-            )}{' '}
-            <button
-              onClick={() => {
-                setTooMany(null)
-                setMessage(null)
-              }}
-            >
-              Cancel
-            </button>{' '}
-            <span className="note">Undo takes it back once it is in.</span>
           </p>
           <div className="rink-picture">
             <RinkFitPreview rgba={preview.rgba} width={preview.width} height={preview.height} scale={2} boxes={fitBoxes} label="Make it fit preview" onSquare={fitSquare} />

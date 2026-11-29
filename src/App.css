@@ -1140,3 +1140,39 @@ main > [data-tab-hidden] {
 input.short {
   width: 5em;
 }
+
+/* Make it fit's preview: the count and buttons stay in view while the tall preview scrolls. */
+.fit-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--page);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.fit-bar p {
+  margin: 0.25rem 0;
+}
+.fit-count {
+  font-size: 1.3rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.fit-count progress {
+  width: 12rem;
+  height: 1rem;
+}
+.fit-ready {
+  color: light-dark(#1f7a33, #7ddc8f);
+}
+.fit-steps {
+  padding-left: 1.4rem;
+}
+.fit-steps li {
+  margin: 0.25rem 0;
+}

@@ -285,7 +285,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
-  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell> } = {},
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -420,6 +420,8 @@ export function importGenesisRink(
     // Only the picture's own map adds squares (the other's are there already).
     if (!before.has(turnings[0][0]) && cell < MAP_CELLS) added.push(cell)
   }
+  // `choice.room`: told which cells of this view show a square that takes some of the room (only those can free any).
+  if (choice.room) choice.room([...fresh.values()].flatMap((f) => f.cells.filter((c) => c < MAP_CELLS).map((c) => ({ x: (c % rink.width) * 8, y: Math.floor(c / rink.width) * 8 }))))
   const used = fresh.size
   if (used > free.length && !fit) {
     const spare = Math.max(0, free.length - usedBefore)

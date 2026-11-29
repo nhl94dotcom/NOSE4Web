@@ -601,10 +601,16 @@ test.describe('with the NHL 94 ROM', () => {
         for (let y = 0; y < c.height; y += 16) for (let x = 0; x < c.width; x += 16) if (is(x + 1, y + 1) && is(x + 14, y + 1) && is(x + 1, y + 14) && is(x + 14, y + 14)) return { x, y }
         return null
       }, colour)
+    // A click on the canvas at (x, y) of its own pixels (the bar pinned at the top can cover the square in view).
+    const clickAt = (x: number, y: number) =>
+      preview.evaluate((c: HTMLCanvasElement, [px, py]) => {
+        const r = c.getBoundingClientRect()
+        c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + (px * r.width) / c.width, clientY: r.top + (py * r.height) / c.height }))
+      }, [x, y])
     const swap = await outlined([255, 220, 0])
     expect(swap).not.toBeNull()
     // Clicked, it is kept exact (green), and another is swapped in its place.
-    await preview.click({ position: { x: swap!.x + 8, y: swap!.y + 8 } })
+    await clickAt(swap!.x + 8, swap!.y + 8)
     await expect(section.getByText(/1 square kept, outlined in green/)).toBeVisible()
     await expect.poll(() => outlined([40, 220, 90])).toEqual(swap)
     // I'll choose the squares: none chosen, so it says how many more; two noise squares chosen make it two fewer.
@@ -613,8 +619,8 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText(/Choose \d+ more squares? that may be merged/)).toBeVisible()
     await expect(section.getByRole('button', { name: 'Put it in' })).toBeDisabled()
     const before = await more()
-    await preview.click({ position: { x: 96 * 2 + 8, y: 96 * 2 + 8 } })
-    await preview.click({ position: { x: 112 * 2 + 8, y: 96 * 2 + 8 } })
+    await clickAt(96 * 2 + 8, 96 * 2 + 8)
+    await clickAt(112 * 2 + 8, 96 * 2 + 8)
     await expect.poll(more).toBe(before - 2)
     // Back to Pick for me, the kept square still kept: Put it in, and the rink changes, the swaps outlined.
     await section.getByLabel('Pick for me').check()
