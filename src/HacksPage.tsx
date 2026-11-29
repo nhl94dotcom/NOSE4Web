@@ -1331,7 +1331,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'noTitleLettering',
           onOff('noTitleLettering'),
-          'The title screen shows no "NHL Hockey 94" lettering, so a title picture can carry the league\'s own name (Game settings, Title screen picture). The NHL shield, the NHLPA logo and the credits still show. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
+          'The title screen shows no “NHL Hockey 94” lettering, so a title picture can carry the league\'s own name (Game settings, Title screen picture). The NHL shield, the NHLPA logo and the credits still show. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'clockwiseSprites',

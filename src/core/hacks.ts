@@ -4445,7 +4445,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   netColours: 'Net colours',
   greenFan: 'The fan in green',
   noFans: 'No fans in the stands',
-  noTitleLettering: 'No "NHL Hockey 94" on the title screen',
+  noTitleLettering: 'No “NHL Hockey 94” on the title screen',
   intermissionReport: 'Intermission report',
   clockwiseSprites: "Clockwise's sprite edit",
   barrPick: "Ron Barr's pick every game",
