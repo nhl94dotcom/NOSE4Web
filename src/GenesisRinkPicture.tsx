@@ -454,7 +454,8 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <span className="note">
             When a picture is imported, the benches and penalty boxes stay as this ROM has them, whatever the picture shows
             there. A picture drawn on another ROM's export (the original game's, say) has that ROM's benches and boxes in its
-            teams' colours. Untick it to put in benches or boxes you drew yourself.
+            teams' colours. Untick it to put in benches or boxes you drew yourself. Tested in the game by the NHL94 Match
+            Viewer project.
           </span>
         </p>
       )}
