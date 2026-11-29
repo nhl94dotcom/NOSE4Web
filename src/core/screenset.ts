@@ -4,7 +4,7 @@
 // alone, so a pack exported, partly edited and imported again changes only what was edited.
 
 import { SNES_COLORS } from './color'
-import { drawGenesisRink, importGenesisRink, readGenesisRink, RinkImportError, type RinkView } from './genesisrink'
+import { drawGenesisRink, importGenesisRink, readGenesisRink, RinkImportError, sharedTeamColours, type RinkView } from './genesisrink'
 import { pictureToImage, type Picture } from './graphics'
 import { readHorBoard, withHorBoardImage } from './horboard'
 import { menuPictureFromImage, menuPicturePalette, readMenuPicture, withMenuPicture } from './menupicture'
@@ -63,13 +63,14 @@ const SCREENS: Record<'genesis' | 'snes', Screen[]> = {
       file: 'rink.png',
       title: 'The rink',
       read: (project) => genesisRink(project, 'play'),
-      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette).rom }),
+      // Bench squares painted in colours every team shares keep the teams' colours, as on the Rink page.
+      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }),
     },
     {
       file: 'rink_reverse.png',
       title: "The reverse angle replay's rink",
       read: (project) => genesisRink(project, 'reverse'),
-      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'reverse', image, genesisRink(project, 'reverse')!.palette).rom }),
+      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'reverse', image, genesisRink(project, 'reverse')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }),
     },
     {
       file: 'side_on_scoreboard.png',

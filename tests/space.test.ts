@@ -23,6 +23,17 @@ describe('giving room back', () => {
     expect(a.rom).toEqual(before)
   })
 
+  it('marks room freed before something whose data starts with $FF, and takes it back once that is freed too', () => {
+    const before = marked()
+    const a = add(before, 0x100, 0xaa)
+    const b = add(a.rom, 0x80, 0xbb)
+    // B is a table beginning $FFFF.
+    b.rom[b.part.start] = b.rom[b.part.start + 1] = 0xff
+    releaseSpace(b.rom, [a.part])
+    releaseSpace(b.rom, [b.part])
+    expect(b.rom).toEqual(before)
+  })
+
   it('marks room freed between two things, and takes it back with what follows', () => {
     const before = marked()
     const a = add(before, 0x100, 0xaa)

@@ -68,6 +68,11 @@ it.skipIf(!existsSync(path('NHL95/W18.bin')))('keeps a sound for every team of a
   }
   expect(places.size).toBe(1)
   expect(Buffer.compare(Buffer.from(rom.bytes), Buffer.from(project.bytes))).toBe(0)
+  // A table an older version built for 32 teams: the teams past it read as the siren, not the bytes after the table.
+  const old = withGoalSounds({ ...project, teams: project.teams.slice(0, 32) }, { home: sounds.home.slice(0, 32), visitors: 0xffff })
+  const read = readGoalSounds({ ...old, teams: project.teams })!
+  expect(read.home.slice(32)).toEqual([GOAL_SIREN, GOAL_SIREN])
+  expect(read.home.slice(0, 32)).toEqual(sounds.home.slice(0, 32))
 })
 
 it.skipIf(!existsSync(path('NHL94.smc')))('is not offered on the SNES', () => {

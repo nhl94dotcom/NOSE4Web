@@ -118,14 +118,15 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const { needed, room } = useMemo(() => {
     const out = { needed: 0, room: new Set<string>() }
     if (!fitting || fitting.mode !== 'choose' || !drawn) return out
-    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)) }
+    // With the shared colours, as the import itself has them, so the counts agree (the review of 2026-11-29).
+    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)), shared: teamShared }
     try {
       importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, choice)
     } catch (e) {
       if (e instanceof RinkImportError) out.needed = e.over
     }
     return out
-  }, [fitting?.image, fitting?.mode, drawn, project, view]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fitting?.image, fitting?.mode, drawn, project, view, teamShared]) // eslint-disable-line react-hooks/exhaustive-deps
   // The preview block, brought into view when it opens.
   const fitBlock = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -137,11 +138,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const hints = useMemo(() => {
     if (!hintImage || !drawn) return []
     try {
-      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true).at
+      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true, undefined, { shared: teamShared }).at
     } catch {
       return []
     }
-  }, [hintImage, drawn, project.bytes, view])
+  }, [hintImage, drawn, project.bytes, view, teamShared])
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
@@ -297,7 +298,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   }
   const squaresUsed = (picture: Picture) => {
     try {
-      const result = importGenesisRink(project.bytes, view, asImage(picture), drawn.files)
+      const result = importGenesisRink(project.bytes, view, asImage(picture), drawn.files, false, undefined, { shared: teamShared })
       return { text: `It takes ${result.used} of the ${result.room} squares of 8 by 8 pixels the rink has room for.`, over: false }
     } catch (e) {
       return e instanceof RinkImportError ? { text: e.message, over: true } : null

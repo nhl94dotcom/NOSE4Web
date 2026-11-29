@@ -139,6 +139,9 @@ const allUnused = (rom: Uint8Array, from: number, to: number) => {
   return true
 }
 
+// How many unused bytes in a row count as open room rather than the start of something's data.
+const OPEN_RUN = 256
+
 function freedBefore(rom: Uint8Array, end: number): number | null {
   if (end < TAG || !FREED.every((b, i) => rom[end - TAG + i] === b)) return null
   const start = ((rom[end - 4] << 24) | (rom[end - 3] << 16) | (rom[end - 2] << 8) | rom[end - 1]) >>> 0
@@ -177,8 +180,16 @@ export function releaseSpace(rom: Uint8Array, parts: { start: number; end: numbe
   // it is part of that run already and is not marked: marked, it cut the run, and room claimed before the WN95HL's
   // data at the end of their NHL '95 ROMs (claimBeforeTail) went after the mark each time, leaving what was freed
   // (the review of 2026-11-28: about 130 bytes lost a feature turned off and on, on W18).
+  // Unused bytes right after: open room only where they run on a good way (or to the ROM's end); a few are the start
+  // of the next thing's data (a table beginning $FFFF, say), and the room is marked as before (the review of
+  // 2026-11-29: left unmarked, it was lost once the thing after it was freed too).
+  const openAfter = (stop: number) => {
+    let at = stop
+    while (at < rom.length && rom[at] === UNUSED && at - stop < OPEN_RUN) at++
+    return at === rom.length || at - stop >= OPEN_RUN
+  }
   for (const { start, end: stop } of parts) {
-    if (start < end && stop - start > TAG && allUnused(rom, start, stop) && stop < rom.length && rom[stop] !== UNUSED) {
+    if (start < end && stop - start > TAG && allUnused(rom, start, stop) && stop < rom.length && !openAfter(stop)) {
       rom.set([...FREED, (start >>> 24) & 0xff, (start >>> 16) & 0xff, (start >>> 8) & 0xff, start & 0xff], stop - TAG)
     }
   }

@@ -142,8 +142,9 @@ export function readGoalSounds(project: Pick<RomProject, 'game' | 'bytes' | 'tea
   const found = place(project)
   if (!found || found.code === null) return null
   return {
-    // A team past an older, shorter table: what the game plays for it (the visitors' word, then whatever follows).
-    home: project.teams.map((_, team) => readU16(project.bytes, found.table + team * 2)),
+    // A team past an older, shorter table (32 teams, on a league with more): the siren, not the bytes that follow the
+    // table, which an edit would otherwise write in as its sound (the review of 2026-11-29).
+    home: project.teams.map((_, team) => (team < found.teams ? readU16(project.bytes, found.table + team * 2) : GOAL_SIREN)),
     visitors: readU16(project.bytes, found.table + found.teams * 2),
   }
 }

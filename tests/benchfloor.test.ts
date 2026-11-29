@@ -109,6 +109,19 @@ it.skipIf(!existsSync(path('nhl94.bin')))("takes a play rink picture flipped for
   expect(checked).toBeGreaterThan(1000)
 })
 
+// A picture made elsewhere, its colours a little off the Genesis's: the bench squares stay as they are (the review of
+// 2026-11-29: every one moved to the rink's colours).
+it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches of a picture whose colours are a little off', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  const rgba = pictureToImage({ width: 384, height: 680, pixels: d.picture.pixels.slice(0, 384 * 680) }, palette)
+  for (let i = 0; i < rgba.length; i += 4) for (let k = 0; k < 3; k++) rgba[i + k] = rgba[i + k] + (((i >> 2) + k) % 3 === 0 ? 12 : -12)
+  const r = importGenesisRink(p.bytes, 'play', { rgba, width: 384, height: 680 }, palette, true, undefined, { shared: sharedTeamColours(p.teams) })
+  expect(r.movedToRink).toEqual([])
+  expect(readBenchFloor({ ...p, bytes: r.rom }, p.bytes)?.colour).toBe(2)
+})
+
 it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour gives the floor another", () => {
   const p = openRom(new Uint8Array(readFileSync(path('IDL5_v02.bin'))))
   const floor = readBenchFloor(p, p.bytes)!

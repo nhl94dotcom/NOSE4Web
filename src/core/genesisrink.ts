@@ -17,6 +17,9 @@ import type { RomProject } from './rom'
 
 const SETUP_PAL = [0x20, 0x7c, -1, -1, -1, -1, 0xd1, 0xd0, 0x70, 0x0f]
 const TILE = 32
+// Two colours this close (squared distance) are one Genesis colour: under half a step (255 / 7) in each channel, and
+// less than one full step in any one.
+const NEAR_COLOUR = 3 * 17 ** 2
 export const GENESIS_RINK_COLOURS = 64
 
 export interface GenesisRink {
@@ -359,8 +362,9 @@ export function importGenesisRink(
     for (const [key] of turnings) before.add(key)
   })
 
-  // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
-  // (colour 0); a tie keeps what was there. A cell in line 0 or 1 takes the one of the two that fits it better.
+  // Whether a picture's pixel is palette colour `c`: the same, or within half a step of the Genesis's colours (a
+  // picture made elsewhere may save them a little off; the review of 2026-11-29).
+  const near = (c: number, r: number, g: number, b: number) => (rgb[c][0] - r) ** 2 + (rgb[c][1] - g) ** 2 + (rgb[c][2] - b) ** 2 <= NEAR_COLOUR
   // Whether the picture differs from the rink as drawn in the 8x8 cell at (cx, cy).
   const picturedChanged = (image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number) => {
     for (let y = 0; y < 8; y++) {
@@ -372,8 +376,7 @@ export function importGenesisRink(
           continue
         }
         // The backdrop, drawn solid in its colour (a picture made elsewhere), is the backdrop still.
-        const [r, g, b] = rgb[was]
-        if (image.rgba[i * 4] !== r || image.rgba[i * 4 + 1] !== g || image.rgba[i * 4 + 2] !== b) return true
+        if (!near(was, image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2])) return true
       }
     }
     return false
@@ -395,11 +398,11 @@ export function importGenesisRink(
           let colour = 0
           if (image.rgba[i * 4 + 3] >= 128) {
             const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
-            const same = (c: number) => rgb[c][0] === r && rgb[c][1] === g && rgb[c][2] === b
+            const same = (c: number) => near(c, r, g, b)
+            // The backdrop, drawn solid in its colour, is the backdrop still (before a shared colour that looks alike).
+            if (was === 0 && same(0)) continue
             const c = was !== 0 && same(from * 16 + was) ? was : shared.find((s) => same(line * 16 + s))
             if (c === undefined) {
-              // The backdrop, drawn solid in its colour, is the backdrop still.
-              if (was === 0 && same(0)) continue
               fits = false
               break
             }
@@ -413,6 +416,8 @@ export function importGenesisRink(
     return null
   }
   const movedToRink: { x: number; y: number }[] = []
+  // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
+  // (colour 0); a tie keeps what was there. A cell in line 0 or 1 takes the one of the two that fits it better.
   const squareOf = new Map<number, Uint8Array>()
   const lineFor = new Map<number, number>()
   const lineAt = (id: number) => lineFor.get(id) ?? (wordOf(id) >> 13) & 3
@@ -732,9 +737,18 @@ export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'tea
   const colours: number[] = []
   for (const view of ['play', 'reverse'] as const) {
     const [was, now] = [benchPixels(opened, view), benchPixels(project.bytes, view)]
-    if (!was || !now || was.length !== now.length) {
-      if (view === 'play') return null
-      continue
+    // A view without benches as opened is skipped (none on the reverse rink); one whose benches have changed since
+    // (a square moved to the rink's colours) is not offered, or a colour would reach one rink's benches only.
+    if (!was && view === 'reverse') continue
+    if (!was || !now || was.length !== now.length) return null
+    // A stored pixel that is floor at one place and not at another (bench squares made one tile by an import): a colour
+    // would change both (the review of 2026-11-29).
+    const floorAt = new Map<number, boolean>()
+    for (let i = 0; i < was.length; i++) {
+      const key = now[i].at * 8 + now[i].shift
+      const floor = was[i].colour === BENCH_FLOOR
+      if (floorAt.get(key) === !floor) return null
+      floorAt.set(key, floor)
     }
     // The benches as opened, but for the floor: drawn again since, the floor cannot be told.
     // Pixel by pixel on the rink (the same cells, rows and columns in both), not by where the tiles are: an import
