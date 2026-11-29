@@ -518,8 +518,15 @@ test.describe('with the NHL 94 ROM', () => {
     const tab = page.getByRole('tab', { name: 'The whole rink' })
     if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
-    await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
-    await expect(section.getByText(/^Both benches, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
+    await section.getByLabel('Copy the benches and penalty boxes from another ROM').setInputFiles(romPath)
+    await expect(section.getByText(/^Both benches and both penalty boxes, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
+    // Keep this ROM's benches and penalty boxes is ticked to begin with.
+    await expect(section.getByLabel("Keep this ROM's benches and penalty boxes")).toBeChecked()
+    // The benches' floor in a rink colour, and back to the game's own.
+    await section.getByLabel("The benches' floor colour").selectOption('5')
+    await expect(section.getByText(/^The benches' floor is rink colour 5 \(\$AAA\)/)).toBeVisible()
+    await section.getByLabel("The benches' floor colour").selectOption('')
+    await expect(section.getByText(/^The benches' floor is see-through again/)).toBeVisible()
     // The shadows can still be chosen.
     await expect(section.getByLabel("The bench players' shadows colour")).toBeVisible()
   })

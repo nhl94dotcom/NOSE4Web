@@ -4,6 +4,7 @@
 // alone, so a pack exported, partly edited and imported again changes only what was edited.
 
 import { SNES_COLORS } from './color'
+import { withFansOverChangesHidden } from './crowdfans'
 import { drawGenesisRink, importGenesisRink, readGenesisRink, RinkImportError, sharedTeamColours, type RinkView } from './genesisrink'
 import { pictureToImage, type Picture } from './graphics'
 import { readHorBoard, withHorBoardImage } from './horboard'
@@ -63,8 +64,10 @@ const SCREENS: Record<'genesis' | 'snes', Screen[]> = {
       file: 'rink.png',
       title: 'The rink',
       read: (project) => genesisRink(project, 'play'),
-      // Bench squares painted in colours every team shares keep the teams' colours, as on the Rink page.
-      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }),
+      // Bench squares painted in colours every team shares keep the teams' colours, as on the Rink page; and the fans
+      // over stands the picture changes are hidden, as there (the review of 2026-11-29).
+      put: (project, image) =>
+        withFansOverChangesHidden(project, { ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }).project,
     },
     {
       file: 'rink_reverse.png',
@@ -76,7 +79,7 @@ const SCREENS: Record<'genesis' | 'snes', Screen[]> = {
       file: 'side_on_scoreboard.png',
       title: 'Side-on scoreboard',
       read: (project) => readHorBoard(project),
-      put: (project, image) => withHorBoardImage(project, image.rgba, image.width, image.height).project,
+      put: (project, image) => withFansOverChangesHidden(project, withHorBoardImage(project, image.rgba, image.width, image.height).project).project,
     },
   ],
   snes: [

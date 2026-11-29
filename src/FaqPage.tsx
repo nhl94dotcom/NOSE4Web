@@ -185,13 +185,29 @@ export function FaqPage() {
           pick one colour for <b>The bench players' shadows</b> on Rink colours, and both benches match.
         </dd>
 
+        <dt>Can the floor of the benches be grey instead of the ice's colour?</dt>
+        <dd>
+          On NHL 94, yes: <b>The benches' floor</b> on Rink colours picks one of the rink's own colours for it, and the
+          game draws it behind the seated players, in play and in replays. Don't paint the floor in the picture: a bench
+          square painted in the rink's colours takes its players' team colours with it.
+        </dd>
+
         <dt>I painted over the benches and the players lost their team colours. How do I get them back?</dt>
         <dd>
           A bench square holds the floor and the seated players together, and paint in a colour the teams do not all
           share moves the whole square to the rink's colours. On NHL 94, open Rink colours, The whole rink, and use{' '}
-          <b>Copy the benches from another ROM</b> with the original game's ROM: both benches, on both rinks, come back
-          in each team's colours, and the rest of your rink stays as it is. Importing the original game's picture does
-          not work for an edited ROM, as the benches in a picture are in that ROM's team colours.
+          <b>Copy the benches and penalty boxes from another ROM</b> with the original game's ROM (or your league's from
+          before): both benches and both penalty boxes, on both rinks, come back as that ROM has them, and the rest of
+          your rink stays as it is. Importing the original game's picture does not work for an edited ROM, as the
+          benches in a picture are in that ROM's team colours.
+        </dd>
+
+        <dt>I imported my rink picture and my penalty boxes or benches went back to the original game's.</dt>
+        <dd>
+          A picture drawn on the original game's export has the original's benches and penalty boxes in it. On NHL 94,
+          leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
+          they then stay as your ROM has them. To bring back ones already lost, use <b>Copy the benches and penalty boxes
+          from another ROM</b> with your league's ROM from before the import.
         </dd>
 
         <dt>Can each team have its own song before the game?</dt>

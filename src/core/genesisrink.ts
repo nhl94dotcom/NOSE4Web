@@ -176,6 +176,33 @@ export interface RinkImport {
 
 const CENTRE_TILES = 24
 const SHOWN_ROWS = 85
+
+// The squares of NHL 94's rink drawn in the teams' palette lines in the original game: the benches (the seated players)
+// and the penalty boxes (the seat in the teams' colour 14, the floor see-through), on the rink and, mirrored, on the
+// reverse angle replay's. A league redraws them in its own colours, and a picture exported from another ROM (the
+// original game's, often) shows that ROM's: an import can keep them as the ROM has them (a league user, 2026-11-29:
+// the league's penalty boxes and benches lost to a picture drawn on the original game's export).
+const BENCH_COLS: Record<RinkView, number[]> = { play: [4, 5], reverse: [42, 43] }
+const BENCH_ROWS = [
+  [30, 41],
+  [47, 58],
+]
+const BOX_COLS: Record<RinkView, number[]> = { play: [42, 43], reverse: [4, 5] }
+const BOX_ROWS = [
+  [38, 42],
+  [49, 53],
+]
+// The cells (row by row, `width` across) of the benches and penalty boxes of a view.
+function teamAreaCells(view: RinkView, width: number): Set<number> {
+  const cells = new Set<number>()
+  for (const [cols, rows] of [
+    [BENCH_COLS[view], BENCH_ROWS],
+    [BOX_COLS[view], BOX_ROWS],
+  ] as const) {
+    for (const [first, last] of rows) for (let row = first; row <= last; row++) for (const col of cols) cells.add(row * width + col)
+  }
+  return cells
+}
 const KEPT_AREAS: Record<RinkView, { col: [number, number]; row: [number, number] }[]> = {
   play: [
     { col: [32, 39], row: [85, 88] },
@@ -283,7 +310,8 @@ export type RinkCell = number | { x: number; y: number }
 // picture for the other view's map too (which shares the tiles), in place of its own drawing.
 // `choice.keep`: cells of this view whose squares stay exactly as the picture has them (wherever else they show, the
 // other view's map too); `choice.allow`: where given, only the squares these cells show may be swapped. Where that
-// leaves too little room, the import is refused (`over`: how many more squares must go).
+// leaves too little room, the import is refused (`over`: how many more squares must go). `choice.hold`: the benches and
+// penalty boxes (NHL 94) stay as the ROM has them, whatever the picture shows there.
 export function importGenesisRink(
   rom: Uint8Array,
   view: RinkView,
@@ -291,7 +319,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
-  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[]; squares?: Map<number, { bytes: Uint8Array; line: number }> } = {},
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[]; squares?: Map<number, { bytes: Uint8Array; line: number }>; hold?: boolean } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -321,10 +349,17 @@ export function importGenesisRink(
   const MAP_CELLS = 0x10000
   const mapOf = (id: number) => maps[Math.floor(id / MAP_CELLS)]
   const centreFrom = rink.tileCount - CENTRE_TILES
+  // The benches and penalty boxes, where they are to stay (NHL 94: its two views have tiles of their own).
+  const held = choice.hold && !sharing ? teamAreaCells(view, rink.width) : new Set<number>()
   const kept = (id: number) => {
     const { rink: r, view: v, image: img } = mapOf(id)
     const cell = id % MAP_CELLS
     const [col, row] = [cell % r.width, Math.floor(cell / r.width)]
+    // The reverse angle's rows past those the game shows hold nothing of a picture's: a play picture flipped for it
+    // (as leagues make them) would put the play rink's hidden rows there, mirrored, using up room (the review of
+    // 2026-11-29).
+    if (v === 'reverse' && row >= SHOWN_ROWS) return true
+    if (id < MAP_CELLS && held.has(cell)) return true
     return row >= img.height / 8 || (r.words[cell] & 0x7ff) >= centreFrom || KEPT_AREAS[v].some((a) => col >= a.col[0] && col <= a.col[1] && row >= a.row[0] && row <= a.row[1])
   }
   const ids = maps.flatMap((m, k) => m.rink.words.map((_, cell) => k * MAP_CELLS + cell))
@@ -387,33 +422,79 @@ export function importGenesisRink(
   // top), so a play rink picture flipped for it shows each bench in the other team's colours (a league user,
   // 2026-11-29: jerseys wrong in the reverse angle). The players keep their colour numbers, on the cell's own line.
   const shared = choice.shared ?? []
+  // Each line exactly first, then with the shared colours: a team whose own colours equal the shared ones (black and
+  // dark grey, say) would otherwise fit its own line by those, never trying the other, and its players' pixels would
+  // stay black whoever plays (the review of 2026-11-29).
   const inTeamLine = (image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number) => {
-    for (const from of [line, line === 2 ? 3 : 2]) {
-      const bytes = new Uint8Array(TILE)
-      let fits = true
-      for (let y = 0; y < 8 && fits; y++) {
-        for (let x = 0; x < 8; x++) {
-          const i = (cy + y) * image.width + cx + x
-          const was = original.pixels[i] & 15
-          let colour = 0
-          if (image.rgba[i * 4 + 3] >= 128) {
-            const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
-            const same = (c: number) => near(c, r, g, b)
-            // The backdrop, drawn solid in its colour, is the backdrop still (before a shared colour that looks alike).
-            if (was === 0 && same(0)) continue
-            const c = was !== 0 && same(from * 16 + was) ? was : shared.find((s) => same(line * 16 + s))
-            if (c === undefined) {
-              fits = false
-              break
+    for (const withShared of [false, true]) {
+      for (const from of [line, line === 2 ? 3 : 2]) {
+        const bytes = new Uint8Array(TILE)
+        let fits = true
+        for (let y = 0; y < 8 && fits; y++) {
+          for (let x = 0; x < 8; x++) {
+            const i = (cy + y) * image.width + cx + x
+            const was = original.pixels[i] & 15
+            let colour = 0
+            if (image.rgba[i * 4 + 3] >= 128) {
+              const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
+              const same = (c: number) => near(c, r, g, b)
+              // The backdrop, drawn solid in its colour, is the backdrop still (before a shared colour that looks alike).
+              if (was === 0 && same(0)) continue
+              const c = was !== 0 && same(from * 16 + was) ? was : withShared ? shared.find((s) => same(line * 16 + s)) : undefined
+              if (c === undefined) {
+                fits = false
+                break
+              }
+              colour = c
             }
-            colour = c
+            bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
           }
-          bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
         }
+        if (fits) return bytes
       }
-      if (fits) return bytes
     }
     return null
+  }
+  // A picture made from another ROM (the original game's, often) shows the team lines' squares in that ROM's team
+  // colours, which differ from this one's: every bench square then looked changed, and lost its team colours or took
+  // the other ROM's art (the review of 2026-11-29). So each team line's colours in the picture are read from the
+  // picture itself: for each colour number, the colour most of that line's pixels showing it have. A square that is
+  // those colours, pixel for pixel, is the ROM's own square, unchanged.
+  const pictureColours = maps.map(({ rink: r, image: img, original }) => {
+    const counts = [2, 3].map(() => Array.from({ length: 16 }, () => new Map<string, number>()))
+    for (let cell = 0; cell < r.words.length; cell++) {
+      const line = (r.words[cell] >> 13) & 3
+      const [cx, cy] = [(cell % r.width) * 8, Math.floor(cell / r.width) * 8]
+      if (line < 2 || cy + 8 > img.height) continue
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i = (cy + y) * img.width + cx + x
+          const n = original.pixels[i] & 15
+          if (n === 0 || img.rgba[i * 4 + 3] < 128) continue
+          const key = `${img.rgba[i * 4]},${img.rgba[i * 4 + 1]},${img.rgba[i * 4 + 2]}`
+          const count = counts[line - 2][n]
+          count.set(key, (count.get(key) ?? 0) + 1)
+        }
+      }
+    }
+    return counts.map((line) => line.map((count) => [...count].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number)))
+  })
+  const asPictured = (k: number, image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number) => {
+    const colours = pictureColours[k][line - 2]
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const i = (cy + y) * image.width + cx + x
+        const n = original.pixels[i] & 15
+        const clear = image.rgba[i * 4 + 3] < 128
+        if (n === 0) {
+          if (!clear && !near(0, image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2])) return false
+          continue
+        }
+        const want = colours[n]
+        if (clear || !want || (want[0] - image.rgba[i * 4]) ** 2 + (want[1] - image.rgba[i * 4 + 1]) ** 2 + (want[2] - image.rgba[i * 4 + 2]) ** 2 > NEAR_COLOUR) return false
+      }
+    }
+    return true
   }
   const movedToRink: { x: number; y: number }[] = []
   // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
@@ -472,7 +553,13 @@ export function importGenesisRink(
     // keeps its team line, the players' pixels their team colours. Otherwise it moves to the rink's lines, and the
     // players' pixels in it keep the colours they have in the editor, for every team (Match Viewer, 2026-11-29: the
     // jerseys' and pants' colours lost in those cells).
-    if (own >= 2 && picturedChanged(image, original, cx, cy)) {
+    const k = Math.floor(id / MAP_CELLS)
+    if (own >= 2 && (!picturedChanged(image, original, cx, cy) || asPictured(k, image, original, cx, cy, own))) {
+      // The ROM's own square, colour number for colour number.
+      const bytes = new Uint8Array(TILE)
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bytes[y * 4 + (x >> 1)] |= (original.pixels[(cy + y) * image.width + cx + x] & 15) << (x & 1 ? 0 : 4)
+      chosen = { bytes, total: 0 }
+    } else if (own >= 2) {
       const kept = inTeamLine(image, original, cx, cy, own)
       if (kept) chosen = { bytes: kept, total: 0 }
       else {
@@ -571,7 +658,9 @@ export function importGenesisRink(
     }
     const keep = keysAt(choice.keep ?? [])
     const allow = choice.allow && keysAt(choice.allow)
-    const may = (key: string) => !keep.has(key) && (!allow || allow.has(key))
+    // A team line's square (the bench players) is never merged: two that look alike in the two teams the page draws
+    // can differ in another's colours (the review of 2026-11-29).
+    const may = (key: string) => !keep.has(key) && (!allow || allow.has(key)) && lineOf(key) < 2
     // Make it fit swaps whichever squares look least different, the rink's own too: at first it swapped only those
     // the picture adds (the review of 2026-11-27), but users want what they drew kept, and merging nearly identical
     // squares of boards or ice shows less; the page previews every swap before it goes in, and keeps the squares
@@ -675,11 +764,6 @@ export function withGenesisRinkBytes(rom: Uint8Array, view: RinkView, bytes: Uin
 // whoever plays. Which pixels are floor is read from the ROM as opened (colour 2 there), so the floor can be changed
 // again; where the benches have been redrawn since, it is not offered.
 const BENCH_FLOOR = 2
-const BENCH_COLS: Record<RinkView, number[]> = { play: [4, 5], reverse: [42, 43] }
-const BENCH_ROWS = [
-  [30, 41],
-  [47, 58],
-]
 type FloorPixel = { at: number; shift: number }
 function benchPixels(rom: Uint8Array, view: RinkView): (FloorPixel & { colour: number })[] | null {
   const rink = readGenesisRink(rom, view)
@@ -800,9 +884,9 @@ export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: numb
   return out
 }
 
-// The ROM with both benches, on the rink and the reverse angle replay's, as another ROM has them (the original
-// game, say), by colour number and palette line: so each team's colours show on them, whatever that ROM's teams
-// look like. A picture cannot do this, its bench colours being one ROM's two teams' (a league user, 2026-11-29:
+// The ROM with both benches and both penalty boxes, on the rink and the reverse angle replay's, as another ROM has
+// them (the original game, or the league's own before a picture went in), by colour number and palette line: so each
+// team's colours show on them, whatever that ROM's teams look like. A picture cannot do this, its bench colours being one ROM's two teams' (a league user, 2026-11-29:
 // benches painted over in an edited ROM, and the original game's exported picture no longer fitting it). NHL 94 only.
 // Room is made as for a stroke, from the rink's nearly matching squares, where there is too little.
 export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: number[]): RinkImport[] {
@@ -816,24 +900,21 @@ export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: nu
     const drawn = drawGenesisRink(out, palette.slice(32, 48), palette.slice(48, 64), view)!.picture
     const pixels = drawn.pixels.slice()
     const squares = new Map<number, { bytes: Uint8Array; line: number }>()
-    for (const [first, last] of BENCH_ROWS) {
-      for (let row = first; row <= last; row++) {
-        for (const col of BENCH_COLS[view]) {
-          const word = from.words[row * from.width + col]
-          const line = (word >> 13) & 3
-          const bytes = new Uint8Array(TILE)
-          for (let y = 0; y < 8; y++) {
-            for (let x = 0; x < 8; x++) {
-              const [px, py] = [word & 0x800 ? 7 - x : x, word & 0x1000 ? 7 - y : y]
-              const byte = source[from.tilesAt + (word & 0x7ff) * TILE + py * 4 + (px >> 1)]
-              const colour = px & 1 ? byte & 15 : byte >> 4
-              bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
-              pixels[(row * 8 + y) * drawn.width + col * 8 + x] = colour ? line * 16 + colour : 0
-            }
-          }
-          squares.set(row * to.width + col, { bytes, line })
+    for (const cell of teamAreaCells(view, to.width)) {
+      const [col, row] = [cell % to.width, Math.floor(cell / to.width)]
+      const word = from.words[row * from.width + col]
+      const line = (word >> 13) & 3
+      const bytes = new Uint8Array(TILE)
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const [px, py] = [word & 0x800 ? 7 - x : x, word & 0x1000 ? 7 - y : y]
+          const byte = source[from.tilesAt + (word & 0x7ff) * TILE + py * 4 + (px >> 1)]
+          const colour = px & 1 ? byte & 15 : byte >> 4
+          bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
+          pixels[(row * 8 + y) * drawn.width + col * 8 + x] = colour ? line * 16 + colour : 0
         }
       }
+      squares.set(cell, { bytes, line })
     }
     const rgba = new Uint8Array(pixels.length * 4)
     pixels.forEach((c, i) => {

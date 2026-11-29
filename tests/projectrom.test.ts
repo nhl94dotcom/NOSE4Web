@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { withGenesisBloodAdded } from '../src/core/genesisblood'
 import { genesisScoreLogo, withGenesisScoreLogo, withGenesisScoreLogosAdded } from '../src/core/genesisscorelogos'
 import { rinkLogo, withRinkLogo } from '../src/core/graphics'
+import { readGreyFloor, withGreyFloor } from '../src/core/greyfloor'
 import { teamPhotos, withPhoto } from '../src/core/photos'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
@@ -53,6 +54,15 @@ describe.skipIf(!existsSync(GENESIS))('project files with work kept only in the 
     project = withTeamOrder(project, teamMovedTo(28, 3, 12))
     const { text, exact } = roundTrip(GENESIS, project)
     expect(JSON.parse(text).rom).toBeUndefined()
+    expect(exact).toBe(true)
+  })
+
+  it("keeps the benches' floor colour in the file itself", () => {
+    const project = { ...fresh(GENESIS), bytes: withGreyFloor(fresh(GENESIS).bytes, 5) }
+    const { text, back, exact } = roundTrip(GENESIS, project)
+    expect(JSON.parse(text).screens.benchFloor).toBe(5)
+    expect(JSON.parse(text).rom).toBeUndefined()
+    expect(readGreyFloor(back)).toBe(5)
     expect(exact).toBe(true)
   })
 

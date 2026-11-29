@@ -130,6 +130,8 @@ it.skipIf(!existsSync(path('nhl94.bin')))("copies the benches back from the orig
   const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
   const px = d.picture.pixels.slice(0, 384 * 680)
   for (let y = 33 * 8; y < 41 * 8; y++) for (let x = 32; x < 48; x++) px[y * 384 + x] = 5
+  // And a penalty box (columns 42-43, rows 38-40), which the copy brings back too.
+  for (let y = 38 * 8; y < 41 * 8; y++) for (let x = 336; x < 352; x++) px[y * 384 + x] = 6
   const painted = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
   expect(readBenchFloor({ ...p, bytes: painted }, p.bytes)).toBeNull()
   const results = withBenchesFrom(painted, p.bytes, palette)
@@ -142,6 +144,55 @@ it.skipIf(!existsSync(path('nhl94.bin')))("copies the benches back from the orig
   }
   // And the shadows can be chosen again.
   expect(readBenchFloor({ ...p, bytes: back }, p.bytes)?.colour).toBe(2)
+})
+
+// A picture drawn on another ROM's export (the original game's, often) shows the benches and penalty boxes in that
+// ROM's team colours (a league user, 2026-11-29: the league's penalty boxes and benches lost to such a picture). Here
+// the picture is the rink in two teams' colours, put in while the page draws the teams in two others': the team
+// squares are read as unchanged, and stay exactly as they are.
+it.skipIf(!existsSync(path('nhl94.bin')))("keeps the team squares of a picture made in another ROM's team colours", () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  for (const view of ['play', 'reverse'] as const) {
+    const made = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    const madeIn = [...p.rinkPalette.slice(0, 32), ...made.palette.slice(32)]
+    const page = drawGenesisRink(p.bytes, p.teams[5].palette.slice(0, 16), p.teams[9].palette.slice(16, 32), view)!
+    const pageColours = [...p.rinkPalette.slice(0, 32), ...page.palette.slice(32)]
+    const rgba = pictureToImage({ width: 384, height: 680, pixels: made.picture.pixels.slice(0, 384 * 680) }, madeIn)
+    const r = importGenesisRink(p.bytes, view, { rgba, width: 384, height: 680 }, pageColours, true, undefined, { shared: sharedTeamColours(p.teams) })
+    expect(r.movedToRink).toEqual([])
+    const after = drawGenesisRink(r.rom, p.teams[5].palette.slice(0, 16), p.teams[9].palette.slice(16, 32), view)!
+    let differ = 0
+    for (let i = 0; i < 384 * 680; i++) if (page.picture.pixels[i] !== after.picture.pixels[i]) differ++
+    expect(differ).toBe(0)
+  }
+})
+
+// Keep this ROM's benches and penalty boxes: whatever a picture shows there, they stay; unticked, the picture's go in.
+it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches and penalty boxes when asked', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  for (const view of ['play', 'reverse'] as const) {
+    const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+    const px = d.picture.pixels.slice(0, 384 * 680)
+    // A penalty box (play columns 42-43, reverse 4-5, rows 38-40) and a bench square painted grey, and the ice.
+    const box = view === 'play' ? 336 : 32
+    const bench = view === 'play' ? 32 : 336
+    for (let y = 38 * 8; y < 41 * 8; y++) for (let x = box; x < box + 16; x++) px[y * 384 + x] = 6
+    for (let y = 50 * 8; y < 51 * 8; y++) for (let x = bench; x < bench + 16; x++) px[y * 384 + x] = 6
+    for (let y = 100; y < 108; y++) for (let x = 192; x < 200; x++) px[y * 384 + x] = 6
+    const image = { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }
+    const held = drawGenesisRink(importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true }).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    const free = drawGenesisRink(importGenesisRink(p.bytes, view, image, palette, true).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    for (const [x, y] of [
+      [box + 3, 38 * 8 + 3],
+      [bench + 3, 50 * 8 + 3],
+    ]) {
+      expect(held.picture.pixels[y * 384 + x]).toBe(d.picture.pixels[y * 384 + x])
+      expect(free.picture.pixels[y * 384 + x]).toBe(6)
+    }
+    // The rest of the picture goes in either way.
+    expect(held.picture.pixels[103 * 384 + 195]).toBe(6)
+  }
 })
 
 it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour gives the floor another", () => {

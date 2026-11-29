@@ -7,6 +7,7 @@ import { menuPictureBytes, withMenuPictureBytes, withOriginalMenuPicture } from 
 import { titlePictureBytes, withOriginalTitlePicture, withTitlePictureBytes } from './titlepicture'
 import { horBoardBytes, withHorBoardBytes, withOriginalHorBoard } from './horboard'
 import { genesisRinkBytes, withGenesisRinkBytes } from './genesisrink'
+import { readGreyFloor, withGreyFloor } from './greyfloor'
 import { fanChanges, withFanChanges } from './crowdfans'
 import { snesSetupPictureBytes, withOriginalSnesSetupPicture, withSnesSetupPictureBytes } from './snessetuppicture'
 import { splashBytes, withOriginalSplash, withSplashBytes } from './splash'
@@ -108,6 +109,8 @@ interface ProjectFile {
     horBoard?: { original: true } | { bytes: string }
     // The Genesis rinks' tiles and maps, where an imported picture or a theme changed them (in place, so as bytes).
     rinks?: { play?: { bytes: string }; reverse?: { bytes: string } }
+    // The benches' floor colour (NHL 94, greyfloor.ts): a rink colour, or null for the original's see-through floor.
+    benchFloor?: number | null
     // The fans in the stands hidden or shown again since the ROM was opened (crowdfans.ts): [frame, entry] pairs.
     fans?: { hide: number[][]; show: number[][] }
     announcer?: { original: true } | { bytes: string }
@@ -653,9 +656,11 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
     if (now && !sameBytes(now, genesisRinkBytes(opened.bytes, view))) rinks[view] = { bytes: pack(now) }
   }
   if (rinks.play || rinks.reverse) screens.rinks = rinks
+  const floor = readGreyFloor(project)
+  if (floor !== undefined && floor !== readGreyFloor(opened)) screens.benchFloor = floor
   const fans = fanChanges(project, opened)
   if (fans) screens.fans = fans
-  return screens.splash || screens.menuPicture || screens.titlePicture || screens.horBoard || screens.rinks || screens.fans || screens.announcer ? screens : undefined
+  return screens.splash || screens.menuPicture || screens.titlePicture || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
 }
 
 // The project's splash screen and main menu background put in, where this ROM can take them.
@@ -752,6 +757,13 @@ function withSavedScreens(project: RomProject, screens: ProjectFile['screens'], 
       if (!sameBytes(genesisRinkBytes(project.bytes, view), bytes)) project = { ...project, bytes: withGenesisRinkBytes(project.bytes, view, bytes) }
     } catch {
       left.push(view === 'play' ? 'rink' : "reverse angle replay's rink")
+    }
+  }
+  if (screens.benchFloor !== undefined) {
+    try {
+      if (readGreyFloor(project) !== screens.benchFloor) project = { ...project, bytes: withGreyFloor(project.bytes, screens.benchFloor) }
+    } catch {
+      left.push("benches' floor colour")
     }
   }
   if (screens.fans) {

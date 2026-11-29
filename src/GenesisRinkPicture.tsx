@@ -11,6 +11,8 @@ import { PixelEditor } from './PixelEditor'
 import { RINK_THEMES, rinkThemesSupported, withRinkTheme, type RinkTheme } from './core/rinkthemes'
 import { readCrowdFans, withFansAsOpened, withFansHidden, withFansOverChangesHidden } from './core/crowdfans'
 import { FansPicture } from './FansPicture'
+import { horBoardBytes } from './core/horboard'
+import { readGreyFloor, withGreyFloor } from './core/greyfloor'
 import { RinkFitPreview, type FitBox } from './RinkFitPreview'
 
 // The rows of the rink the game shows in play, which the editor draws on.
@@ -45,6 +47,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null)
   // Benches copied from another ROM: the bytes just after, which the shadows choice reads the shadows from.
   const [benchBase, setBenchBase] = useState<Uint8Array | null>(null)
+  // A picture put in leaves the ROM's benches and penalty boxes as they are (NHL 94): a picture drawn on another ROM's
+  // export (the original game's, often) shows that ROM's, in its teams' colours (a league user, 2026-11-29).
+  const [holdBoxes, setHoldBoxes] = useState(true)
   // Drawing on the rink here, and why the last stroke was refused.
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState('')
@@ -105,30 +110,31 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const fitting = tooMany && tooMany.view === view && drawn ? tooMany : null
   // The team colours every team has the same: a bench square painted only in those keeps the teams' colours.
   const teamShared = useMemo(() => sharedTeamColours(project.teams), [project.teams])
+  const hold = holdBoxes && !shared
   const preview = useMemo(() => {
     if (!fitting || !drawn) return null
     try {
-      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep, shared: teamShared } : { allow: fitting.allow, shared: teamShared })
+      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep, shared: teamShared, hold } : { allow: fitting.allow, shared: teamShared, hold })
       const after = drawGenesisRink(result.rom, project.teams[home]?.palette.slice(0, 16), project.teams[away]?.palette.slice(16, 32), view)!.picture
       return { result, rgba: pictureToImage(after, drawn.palette), width: after.width, height: after.height, problem: '', over: 0 }
     } catch (e) {
       return { result: null, rgba: fitting.image.rgba, width: fitting.image.width, height: fitting.image.height, problem: e instanceof Error ? e.message : String(e), over: e instanceof RinkImportError ? e.over : 0 }
     }
-  }, [fitting, drawn, project, view, home, away, teamShared])
+  }, [fitting, drawn, project, view, home, away, teamShared, hold])
   // In 'choose', how many squares the picture needs merged with none chosen, for the counter's progress bar.
   // And which squares take some of the room: only those can free any (the others are dimmed).
   const { needed, room } = useMemo(() => {
     const out = { needed: 0, room: new Set<string>() }
     if (!fitting || fitting.mode !== 'choose' || !drawn) return out
     // With the shared colours, as the import itself has them, so the counts agree (the review of 2026-11-29).
-    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)), shared: teamShared }
+    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)), shared: teamShared, hold }
     try {
       importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, choice)
     } catch (e) {
       if (e instanceof RinkImportError) out.needed = e.over
     }
     return out
-  }, [fitting?.image, fitting?.mode, drawn, project, view, teamShared]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fitting?.image, fitting?.mode, drawn, project, view, teamShared, hold]) // eslint-disable-line react-hooks/exhaustive-deps
   // The preview block, brought into view when it opens.
   const fitBlock = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -140,11 +146,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const hints = useMemo(() => {
     if (!hintImage || !drawn) return []
     try {
-      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true, undefined, { shared: teamShared }).at
+      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true, undefined, { shared: teamShared, hold }).at
     } catch {
       return []
     }
-  }, [hintImage, drawn, project.bytes, view, teamShared])
+  }, [hintImage, drawn, project.bytes, view, teamShared, hold])
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
@@ -193,7 +199,13 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     }
     onChange(withFansAsOpened({ ...project, bytes }, opened, ['rink']))
     setFanNote('')
-    setMessage({ text: 'The rink and its fans are as the ROM had them when it was opened. Undo takes it back.', failed: false })
+    // A theme redraws the side-on scoreboard's crowd too, which has its own Put back (the review of 2026-11-29).
+    const [sideNow, sideWas] = [horBoardBytes(project), horBoardBytes(opened)]
+    const sideChanged = sideNow?.length !== sideWas?.length || (sideNow !== null && sideWas !== null && sideNow.some((b, i) => b !== sideWas[i]))
+    setMessage({
+      text: `The rink and its fans are as the ROM had them when it was opened.${sideChanged ? ' The side-on scoreboard keeps its picture: its own Put back the original is in its section, below.' : ''} Undo takes it back.`,
+      failed: false,
+    })
   }
   const copyBenches = async (file: File) => {
     try {
@@ -204,7 +216,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       commit({ ...project, bytes })
       setBenchBase(bytes)
       setMessage({
-        text: `Both benches, on the rink and the reverse angle replay's, are as ${file.name} has them, in each team's colours.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
+        text: `Both benches and both penalty boxes, on the rink and the reverse angle replay's, are as ${file.name} has them.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
         failed: false,
       })
     } catch (e) {
@@ -228,7 +240,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const putIn = (image: Awaited<ReturnType<typeof readImage>>, fitted?: RinkImport) => {
     setTooMany(null)
     try {
-      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files, false, undefined, { shared: teamShared })
+      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files, false, undefined, { shared: teamShared, hold })
       mark(result.at, false, commit({ ...project, bytes: result.rom }))
       const swapped = result.swapped
         ? ` To fit, ${result.swapped} squares were swapped for the closest ones the rink has: ${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} in ${result.places} ${result.places === 1 ? 'place' : 'places'} differ from the picture, outlined in yellow.`
@@ -434,6 +446,18 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         )}{' '}
         {opened && onChange && (changed('play') || changed('reverse')) && <button onClick={putBack}>Put back the original rink</button>}
       </p>
+      {importable(view) && !shared && (
+        <p>
+          <label>
+            <input type="checkbox" checked={holdBoxes} onChange={(e) => setHoldBoxes(e.target.checked)} /> Keep this ROM's benches and penalty boxes
+          </label>{' '}
+          <span className="note">
+            When a picture is imported, the benches and penalty boxes stay as this ROM has them, whatever the picture shows
+            there. A picture drawn on another ROM's export (the original game's, say) has that ROM's benches and boxes in its
+            teams' colours. Untick it to put in benches or boxes you drew yourself.
+          </span>
+        </p>
+      )}
       {onChange && rinkThemesSupported(project) && (
         <p>
           <label>
@@ -467,15 +491,16 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         </p>
       )}
       {onChange && opened && <BenchFloorChoice project={project} opened={benchBase && readBenchFloor(project, benchBase) ? benchBase : opened.bytes} onChange={onChange} onDone={(text) => setMessage({ text, failed: false })} />}
+      {onChange && <GreyFloorChoice project={project} onChange={onChange} onDone={(text, failed) => setMessage({ text, failed })} />}
       {onChange && !shared && (
         <p>
           <label className="button">
-            Copy the benches from another ROM…
+            Copy the benches and penalty boxes from another ROM…
             <input
               type="file"
               accept=".bin,.md,.gen,.smd"
               hidden
-              aria-label="Copy the benches from another ROM"
+              aria-label="Copy the benches and penalty boxes from another ROM"
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
@@ -484,10 +509,11 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             />
           </label>{' '}
           <span className="note">
-            Puts both benches, on the rink and the reverse angle replay's, back as another NHL 94 ROM has them (the
-            original game's, say), with each team's colours on them. Use it when painted benches have lost the players'
-            team colours: a picture cannot bring them back, as its benches are in one ROM's team colours. The rest of the
-            rink stays as it is. Tested in the game by the NHL94 Match Viewer project.
+            Puts both benches and both penalty boxes, on the rink and the reverse angle replay's, back as another NHL 94
+            ROM has them (the original game's, or your league's from before), with each team's colours where that ROM has
+            them. Use it when painted benches have lost the players' team colours: a picture cannot bring them back, as
+            its benches are in one ROM's team colours. The rest of the rink stays as it is. Benches tested in the game by
+            the NHL94 Match Viewer project; penalty boxes not yet tested in the game.
           </span>
         </p>
       )}
@@ -636,6 +662,55 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         )}
       </div>
     </section>
+  )
+}
+
+// The benches' floor (NHL 94, greyfloor.ts): see-through as in the original game, the ice showing, or one of the rink's
+// own colours, drawn by the game over it.
+function GreyFloorChoice({ project, onChange, onDone }: { project: RomProject; onChange: (project: RomProject) => void; onDone: (text: string, failed: boolean) => void }) {
+  const colour = readGreyFloor(project)
+  if (colour === undefined) return null
+  const word = (c: number) => `$${project.rinkPalette[c].toString(16).toUpperCase().padStart(3, '0')}`
+  const [r, g, b] = colour ? colorRgb(project.rinkPalette[colour]) : [0, 0, 0]
+  return (
+    <p>
+      <label>
+        The benches' floor:{' '}
+        <select
+          aria-label="The benches' floor colour"
+          value={colour ?? ''}
+          onChange={(e) => {
+            try {
+              const next = e.target.value === '' ? null : Number(e.target.value)
+              onChange({ ...project, bytes: withGreyFloor(project.bytes, next) })
+              onDone(
+                next === null
+                  ? "The benches' floor is see-through again, as in the original game: the ice shows there. Undo takes it back."
+                  : `The benches' floor is rink colour ${next} (${word(next)}), on the rink and the reverse angle replay's. Undo takes it back.`,
+                false,
+              )
+            } catch (err) {
+              onDone(err instanceof Error ? err.message : String(err), true)
+            }
+          }}
+        >
+          <option value="">See-through: the ice shows (the game's own)</option>
+          {RINK_COLOURS.map((c) => (
+            <option key={c} value={c}>
+              Rink colour {c}: {word(c)}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      {colour !== null && <span style={{ display: 'inline-block', width: '1.2em', height: '1.2em', verticalAlign: 'middle', border: '1px solid var(--line)', background: `rgb(${r}, ${g}, ${b})` }} aria-hidden="true" />}{' '}
+      <span className="note">
+        The floor around the seated players is see-through in the original game, so it shows the ice's colour. Here the
+        game can draw it in one of the rink's own colours instead (a light grey, say), on both benches, in play and in
+        replays, with the players in front. It follows the benches as they are when the ROM is saved, so paint them first
+        or after, as you like. On a very busy frame (mostly the faceoff close-up) a little of it may wait a frame.
+        Tested in the game by the NHL94 Match Viewer project.
+      </span>
+    </p>
   )
 }
 
