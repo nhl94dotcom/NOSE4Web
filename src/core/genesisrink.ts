@@ -167,6 +167,8 @@ export interface RinkImport {
   pixels: number
   // Where on this view's picture those places are (each square's top left corner, in pixels).
   at: { x: number; y: number }[]
+  // The bench squares of this view moved to the rink's colours (their players' pixels no longer the teams').
+  movedToRink: { x: number; y: number }[]
 }
 
 const CENTRE_TILES = 24
@@ -286,7 +288,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
-  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void } = {},
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[] } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -376,6 +378,32 @@ export function importGenesisRink(
     }
     return false
   }
+  // A changed cell of team line `line` as that line's square: each unchanged pixel its colour, each changed one the
+  // colour every team has the same that it is exactly; null where a changed pixel is none of those.
+  const shared = choice.shared ?? []
+  const inTeamLine = (image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number) => {
+    const bytes = new Uint8Array(TILE)
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const i = (cy + y) * image.width + cx + x
+        const was = original.pixels[i]
+        let colour = 0
+        if (image.rgba[i * 4 + 3] >= 128) {
+          const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
+          const same = (c: number) => rgb[c][0] === r && rgb[c][1] === g && rgb[c][2] === b
+          if (was !== 0 && same(was)) colour = was - line * 16
+          else {
+            const c = shared.find((s) => same(line * 16 + s))
+            if (c === undefined) return null
+            colour = c
+          }
+        }
+        bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
+      }
+    }
+    return bytes
+  }
+  const movedToRink: { x: number; y: number }[] = []
   const squareOf = new Map<number, Uint8Array>()
   const lineFor = new Map<number, number>()
   const lineAt = (id: number) => lineFor.get(id) ?? (wordOf(id) >> 13) & 3
@@ -417,14 +445,21 @@ export function importGenesisRink(
         lineFor.set(id, 1 - own)
       }
     }
-    // A cell in a team's line (the seated bench players) that the picture changes moves to the rink's lines: what is
-    // drawn there is meant to stay as drawn, and a team's line takes each team's colours (a league user found a painted
-    // bench floor changing with the teams, 2026-11-29). The players' pixels in that cell then keep the colours they
-    // have in the editor, for every team.
+    // A cell in a team's line (the seated bench players) that the picture changes: what is drawn there is meant to stay
+    // as drawn, and a team's line takes each team's colours (a league user found a painted bench floor changing with
+    // the teams, 2026-11-29). Where every changed pixel is a colour all teams have the same (`choice.shared`), the cell
+    // keeps its team line, the players' pixels their team colours. Otherwise it moves to the rink's lines, and the
+    // players' pixels in it keep the colours they have in the editor, for every team (Match Viewer, 2026-11-29: the
+    // jerseys' and pants' colours lost in those cells).
     if (own >= 2 && picturedChanged(image, original, cx, cy)) {
-      const [a, b] = [inLine(0), inLine(1)]
-      chosen = b.total < a.total ? b : a
-      lineFor.set(id, b.total < a.total ? 1 : 0)
+      const kept = inTeamLine(image, original, cx, cy, own)
+      if (kept) chosen = { bytes: kept, total: 0 }
+      else {
+        const [a, b] = [inLine(0), inLine(1)]
+        chosen = b.total < a.total ? b : a
+        lineFor.set(id, b.total < a.total ? 1 : 0)
+        if (id < MAP_CELLS) movedToRink.push({ x: cx, y: cy })
+      }
     }
     squareOf.set(id, chosen.bytes)
   }
@@ -587,7 +622,7 @@ export function importGenesisRink(
     words[Math.floor(id / MAP_CELLS)][id % MAP_CELLS] = (word & 0x8000) | (lineAt(id) << 13) | place.flip | place.tile
   }
   maps.forEach((m, k) => words[k].forEach((word, cell) => writeU16(out, m.rink.mapAt + 4 + cell * 2, word)))
-  return { rom: out, used: Math.min(used, free.length), room: free.length, swapped: swappedKeys.size, places, pixels, at }
+  return { rom: out, used: Math.min(used, free.length), room: free.length, swapped: swappedKeys.size, places, pixels, at, movedToRink }
 }
 
 // A rink's tiles and map words as they are in the ROM, for a project file (an imported picture or a theme changes
@@ -678,6 +713,11 @@ function benchTilesShared(rom: Uint8Array): boolean {
   return false
 }
 
+// The colours (1-15) of the team lines every team has the same, home and away.
+export function sharedTeamColours(teams: Pick<RomProject, 'teams'>['teams']): number[] {
+  return Array.from({ length: 15 }, (_, i) => i + 1).filter((c) => teams.every((t) => t.palette[c] === teams[0].palette[c] && t.palette[16 + c] === teams[0].palette[c]))
+}
+
 export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>, opened: Uint8Array): BenchFloor | null {
   if (project.game.platform !== 'genesis' || project.game.edition === 95) return null
   const colours: number[] = []
@@ -700,10 +740,9 @@ export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'tea
   // change too; the review of 2026-11-28).
   if (benchTilesShared(project.bytes)) return null
   const teams = project.teams
-  const same = (c: number) => teams.every((t) => t.palette[c] === teams[0].palette[c] && t.palette[16 + c] === teams[0].palette[c])
-  const choices = Array.from({ length: 15 }, (_, i) => i + 1)
-    .filter(same)
-    .map((colour) => ({ colour, word: teams[0].palette[colour] }))
+  const sharedColours = sharedTeamColours(teams)
+  const same = (c: number) => sharedColours.includes(c)
+  const choices = sharedColours.map((colour) => ({ colour, word: teams[0].palette[colour] }))
   const colour = colours.every((c) => c === colours[0]) ? colours[0] : null
   // The most common home colour for the floor's index, and the teams with another.
   let odd: number[] = []

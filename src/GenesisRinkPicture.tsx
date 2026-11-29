@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARENA_SLOTS, readArenaColours, RINK_OWN } from './core/arenacolours'
-import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readBenchFloor, readGenesisRink, RinkImportError, withBenchFloor, type RinkImport, type RinkView } from './core/genesisrink'
+import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readBenchFloor, readGenesisRink, RinkImportError, sharedTeamColours, withBenchFloor, type RinkImport, type RinkView } from './core/genesisrink'
 import { pictureToImage, type Picture } from './core/graphics'
 import { colorRgb } from './core/color'
 import type { RomProject } from './core/rom'
@@ -101,16 +101,18 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   // Make it fit's preview: the rink as the picture would go in, or why it cannot yet (`over`: how many more squares
   // must go).
   const fitting = tooMany && tooMany.view === view && drawn ? tooMany : null
+  // The team colours every team has the same: a bench square painted only in those keeps the teams' colours.
+  const teamShared = useMemo(() => sharedTeamColours(project.teams), [project.teams])
   const preview = useMemo(() => {
     if (!fitting || !drawn) return null
     try {
-      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep } : { allow: fitting.allow })
+      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep, shared: teamShared } : { allow: fitting.allow, shared: teamShared })
       const after = drawGenesisRink(result.rom, project.teams[home]?.palette.slice(0, 16), project.teams[away]?.palette.slice(16, 32), view)!.picture
       return { result, rgba: pictureToImage(after, drawn.palette), width: after.width, height: after.height, problem: '', over: 0 }
     } catch (e) {
       return { result: null, rgba: fitting.image.rgba, width: fitting.image.width, height: fitting.image.height, problem: e instanceof Error ? e.message : String(e), over: e instanceof RinkImportError ? e.over : 0 }
     }
-  }, [fitting, drawn, project, view, home, away])
+  }, [fitting, drawn, project, view, home, away, teamShared])
   // In 'choose', how many squares the picture needs merged with none chosen, for the counter's progress bar.
   // And which squares take some of the room: only those can free any (the others are dimmed).
   const { needed, room } = useMemo(() => {
@@ -190,17 +192,30 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     setFanNote('')
     setMessage({ text: 'The rink and its fans are as the ROM had them when it was opened. Undo takes it back.', failed: false })
   }
+  // Bench squares that left the teams' colours, said plainly.
+  const benchNote = (result: RinkImport) => {
+    const n = result.movedToRink.length
+    if (n === 0) return ''
+    // Those shared colours the rink's paint colours have too (retail: $000, $222 and $66A).
+    const words = [...new Set(teamShared.map((c) => project.teams[0]?.palette[c] ?? -1))]
+      .filter((w) => RINK_COLOURS.some((i) => project.rinkPalette[i] === w))
+      .map((w) => `$${w.toString(16).toUpperCase().padStart(3, '0')}`)
+    return (
+      ` ${n} bench ${n === 1 ? 'square' : 'squares'} now ${n === 1 ? 'takes' : 'take'} the rink's colours, so the seated players in ${n === 1 ? 'it' : 'them'} no longer wear their team's colours.` +
+      (words.length > 0 ? ` To keep those, paint bench squares only in colours every team shares (${words.join(', ')}).` : '')
+    )
+  }
   // A picture put in: as it is, or as Make it fit's preview has it (`fitted`).
   const putIn = (image: Awaited<ReturnType<typeof readImage>>, fitted?: RinkImport) => {
     setTooMany(null)
     try {
-      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files)
+      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files, false, undefined, { shared: teamShared })
       mark(result.at, false, commit({ ...project, bytes: result.rom }))
       const swapped = result.swapped
         ? ` To fit, ${result.swapped} squares were swapped for the closest ones the rink has: ${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} in ${result.places} ${result.places === 1 ? 'place' : 'places'} differ from the picture, outlined in yellow.`
         : ''
       setMessage({
-        text: `${view === 'play' ? 'The rink' : "The reverse angle replay's rink"} is now the picture: it takes ${result.used} of the ${result.room} squares of 8 by 8 pixels there is room for.${swapped} Undo takes it back.`,
+        text: `${view === 'play' ? 'The rink' : "The reverse angle replay's rink"} is now the picture: it takes ${result.used} of the ${result.room} squares of 8 by 8 pixels there is room for.${swapped}${benchNote(result)} Undo takes it back.`,
         failed: false,
       })
     } catch (e) {
@@ -252,7 +267,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     try {
       // Where the rink has no room for a new square (NHL '95 has none), room is made from its own nearly matching
       // squares, and the stroke stays as drawn.
-      const result = importGenesisRink(project.bytes, view, asImage(picture), drawn.files, 'keep-new')
+      const result = importGenesisRink(project.bytes, view, asImage(picture), drawn.files, 'keep-new', undefined, { shared: teamShared })
       // A stroke may make room by merging a few squares, not by wearing the rink down (a scribble over it all).
       if (result.swapped > MOST_MERGED) {
         setRefused(
@@ -268,10 +283,12 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
                 `To make room, ${result.swapped} nearly matching ${result.swapped === 1 ? 'square' : 'squares'} elsewhere on the rink ${result.swapped === 1 ? 'was' : 'were'} merged with the closest, ` +
                 `${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} changed` +
                 (result.at.length > 0 ? `, at ${result.at.slice(0, 6).map((p) => `x ${p.x}, y ${p.y}`).join('; ')}${result.at.length > 6 ? ` and ${result.at.length - 6} more` : ''}` : '') +
-                ', outlined in yellow. Undo takes it back.',
+                `, outlined in yellow.${benchNote(result)} Undo takes it back.`,
               failed: false,
             }
-          : null,
+          : result.movedToRink.length > 0
+            ? { text: `${benchNote(result).trim()} Undo takes it back.`, failed: false }
+            : null,
       )
       setRefused('')
     } catch (e) {
@@ -314,9 +331,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           <b>Import a PNG</b> puts an edited picture back in place of the rink: the same size as the export (or only its
           top 680 rows), each square of 8 by 8 pixels in the colours its square has now (the rink's, or for the players on
           the benches the teams'), matched to the nearest; a rink square may move to the rink's other colour row where
-          its pixels fit that one better (the crowd's skin colours are only in theirs). A bench square you change moves to
-          the rink's colours, so it looks the same whichever teams play; the players in that square keep the colours of
-          the teams shown here. The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
+          its pixels fit that one better (the crowd's skin colours are only in theirs). A bench square you change keeps the
+          teams' colours if you only use colours every team shares; otherwise it moves to the rink's colours, so it
+          looks the same whichever teams play, and the seated players in that square lose their team's colours. The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
           stay as they are, and so do the boards and glass drawn in front of the players.{' '}
           {shared &&
             "On NHL '95 the reverse angle replay's rink is drawn from the same squares, so a picture for one keeps the other as it is, and the rink uses all its room already: new squares have to replace others (the page says how many), or Make it fit. "}

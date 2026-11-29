@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { drawGenesisRink, importGenesisRink, readBenchFloor, withBenchFloor } from '../src/core/genesisrink'
+import { drawGenesisRink, importGenesisRink, readBenchFloor, sharedTeamColours, withBenchFloor } from '../src/core/genesisrink'
 import { pictureToImage } from '../src/core/graphics'
 import { openRom } from '../src/core/rom'
 
@@ -56,11 +56,22 @@ it.skipIf(!existsSync(path('nhl94.bin')))("puts a painted bench square in the ri
   const px = d.picture.pixels.slice(0, 384 * 680)
   // The home bench's column 5, row 50: its bottom two pixel rows in rink colour 5.
   for (let y = 50 * 8 + 6; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) px[y * 384 + x] = 5
-  const rom = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
+  const shared = sharedTeamColours(p.teams)
+  expect(shared).toEqual([1, 2, 6, 7, 14, 15])
+  const imported = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true, undefined, { shared })
+  const rom = imported.rom
+  expect(imported.movedToRink).toEqual([{ x: 40, y: 400 }])
   const after = drawGenesisRink(rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
   for (let y = 50 * 8 + 6; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) expect(after.picture.pixels[y * 384 + x]).toBe(5)
   // The cell is on a rink line now; the bench squares not painted stay on the teams'.
   expect(after.picture.pixels[(50 * 8 + 1) * 384 + 40] >> 4).toBeLessThan(2)
+  // Painted only in a colour every team shares (team colour 6, $88C): the square keeps its team line and its players.
+  const px2 = d.picture.pixels.slice(0, 384 * 680)
+  for (let y = 50 * 8 + 6; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) px2[y * 384 + x] = 32 + 6
+  const kept = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px2 }, palette), width: 384, height: 680 }, palette, true, undefined, { shared })
+  expect(kept.movedToRink).toEqual([])
+  const keptDrawn = drawGenesisRink(kept.rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  for (let y = 50 * 8; y < 50 * 8 + 8; y++) for (let x = 40; x < 48; x++) expect(keptDrawn.picture.pixels[y * 384 + x]).toBe(px2[y * 384 + x])
   for (const row of [49, 51, 55]) for (const col of [4, 5]) expect([...Array(64).keys()].some((i) => after.picture.pixels[(row * 8 + (i >> 3)) * 384 + col * 8 + (i & 7)] >> 4 >= 2)).toBe(true)
   // An import of the rink unchanged keeps every bench square on the teams' lines.
   const same = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: d.picture.pixels.slice(0, 384 * 680) }, palette), width: 384, height: 680 }, palette).rom
