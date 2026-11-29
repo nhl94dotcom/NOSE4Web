@@ -487,7 +487,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             Puts both benches, on the rink and the reverse angle replay's, back as another NHL 94 ROM has them (the
             original game's, say), with each team's colours on them. Use it when painted benches have lost the players'
             team colours: a picture cannot bring them back, as its benches are in one ROM's team colours. The rest of the
-            rink stays as it is. Not yet tested in the game.
+            rink stays as it is. Tested in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}
