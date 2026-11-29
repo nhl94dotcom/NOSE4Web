@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARENA_SLOTS, readArenaColours, RINK_OWN } from './core/arenacolours'
-import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readGenesisRink, RinkImportError, type RinkImport, type RinkView } from './core/genesisrink'
+import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readBenchFloor, readGenesisRink, RinkImportError, withBenchFloor, type RinkImport, type RinkView } from './core/genesisrink'
 import { pictureToImage, type Picture } from './core/graphics'
+import { colorRgb } from './core/color'
 import type { RomProject } from './core/rom'
 import { teamDisplayName } from './core/team'
 import { download } from './download'
@@ -424,6 +425,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           </span>
         </p>
       )}
+      {onChange && opened && <BenchFloorChoice project={project} opened={opened.bytes} onChange={onChange} onDone={(text) => setMessage({ text, failed: false })} />}
       {message && <p className={message.failed ? 'error' : 'note'}>{message.text}</p>}
       {onChange && fans && view === 'play' && (
         <p>
@@ -569,5 +571,51 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
         )}
       </div>
     </section>
+  )
+}
+
+// The benches' floor colour (NHL 94, readBenchFloor in genesisrink.ts): one of the colours every team has the same, so
+// both benches look alike whoever plays; and the teams whose own colours give the floor another.
+function BenchFloorChoice({ project, opened, onChange, onDone }: { project: RomProject; opened: Uint8Array; onChange: (project: RomProject) => void; onDone: (text: string) => void }) {
+  const floor = readBenchFloor(project, opened)
+  if (!floor || floor.choices.length === 0) return null
+  const current = floor.choices.find((c) => c.colour === floor.colour)
+  const rgb = (word: number) => {
+    const [r, g, b] = colorRgb(word)
+    return `rgb(${r}, ${g}, ${b})`
+  }
+  return (
+    <p>
+      <label>
+        The benches' floor:{' '}
+        <select
+          aria-label="The benches' floor colour"
+          value={floor.colour ?? ''}
+          onChange={(e) => {
+            onChange({ ...project, bytes: withBenchFloor(project.bytes, opened, Number(e.target.value)) })
+            onDone("The benches' floor is in its new colour, on the rink and the reverse angle replay's. Undo takes it back.")
+          }}
+        >
+          {floor.colour === null && <option value="">Mixed</option>}
+          {floor.colour !== null && !current && <option value={floor.colour}>Colour {floor.colour} (differs by team)</option>}
+          {floor.choices.map((c) => (
+            <option key={c.colour} value={c.colour}>
+              Colour {c.colour}: ${c.word.toString(16).toUpperCase().padStart(3, '0')}
+              {c.colour === 2 ? " (the game's own)" : ''}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      {current && (
+        <span style={{ display: 'inline-block', width: '1.2em', height: '1.2em', verticalAlign: 'middle', border: '1px solid var(--line)', background: rgb(current.word) }} aria-hidden="true" />
+      )}{' '}
+      <span className="note">
+        The floor around the bench players, in a colour every team has the same, so both benches look alike whoever
+        plays; the players stay as they are.
+        {floor.odd.length > 0 &&
+          ` Some teams' own colours give the floor another colour (${floor.odd.map((t) => teamDisplayName(project.teams[t])).join(', ')}), so their bench looks different: choose a colour above to make them alike.`}{' '}
+        Not yet tested in the game.
+      </span>
+    </p>
   )
 }

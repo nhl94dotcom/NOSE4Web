@@ -1,6 +1,7 @@
 import { readU16, readU32, writeU16 } from './bytes'
 import { colorRgb } from './color'
 import type { Picture } from './graphics'
+import type { RomProject } from './rom'
 
 // The ice rink of NHL 94 on the Genesis (graphics94.asm's Rinktilelist, IceRink94.map.jim): the whole rink the game
 // scrolls over, boards, benches, penalty boxes and ice markings. Its header: a long, the palette's offset from it (two
@@ -578,3 +579,96 @@ export function withGenesisRinkBytes(rom: Uint8Array, view: RinkView, bytes: Uin
   out.set(bytes.subarray(rink.tileCount * TILE), rink.mapAt + 4)
   return out
 }
+
+// The benches' floor (NHL 94): the bench players are rink cells on a team's palette line (2 home, rows 47-58; 3
+// visitors, rows 30-41; columns 4-5, the reverse angle replay's rink mirrored in 42-43), so their floor, colour 2 of
+// the team line (Match Viewer, 2026-11-28: $000 for every team of the original game, the players never in it), can be
+// any colour the team lines share. Only colours every team has the same, home and away, keep both benches alike
+// whoever plays. Which pixels are floor is read from the ROM as opened (colour 2 there), so the floor can be changed
+// again; where the benches have been redrawn since, it is not offered.
+const BENCH_FLOOR = 2
+const BENCH_COLS: Record<RinkView, number[]> = { play: [4, 5], reverse: [42, 43] }
+const BENCH_ROWS = [
+  [30, 41],
+  [47, 58],
+]
+type FloorPixel = { at: number; shift: number }
+function benchPixels(rom: Uint8Array, view: RinkView): (FloorPixel & { colour: number })[] | null {
+  const rink = readGenesisRink(rom, view)
+  if (!rink || rink.height < 59) return null
+  const out: (FloorPixel & { colour: number })[] = []
+  for (const [from, to] of BENCH_ROWS) {
+    for (let row = from; row <= to; row++) {
+      for (const col of BENCH_COLS[view]) {
+        const word = rink.words[row * rink.width + col]
+        if (((word >> 13) & 3) < 2) continue
+        const tile = word & 0x7ff
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 8; x++) {
+            const tx = word & 0x800 ? 7 - x : x
+            const ty = word & 0x1000 ? 7 - y : y
+            const at = rink.tilesAt + tile * TILE + ty * 4 + (tx >> 1)
+            const shift = tx & 1 ? 0 : 4
+            out.push({ at, shift, colour: (rom[at] >> shift) & 15 })
+          }
+        }
+      }
+    }
+  }
+  return out.length > 0 ? out : null
+}
+
+export interface BenchFloor {
+  // The colour (of the team lines) the floor is in now, or null where its pixels differ.
+  colour: number | null
+  // The colours a floor may take: those every team has the same, home and away, with that colour word.
+  choices: { colour: number; word: number }[]
+  // Teams whose own colour for the floor now differs from the rest (both benches then differ in that team's games).
+  odd: number[]
+}
+
+// The benches' floor, or null where the ROM's benches are not as the original game's (or have been redrawn).
+export function readBenchFloor(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>, opened: Uint8Array): BenchFloor | null {
+  if (project.game.platform !== 'genesis' || project.game.edition === 95) return null
+  const colours: number[] = []
+  for (const view of ['play', 'reverse'] as const) {
+    const [was, now] = [benchPixels(opened, view), benchPixels(project.bytes, view)]
+    if (!was || !now || was.length !== now.length) {
+      if (view === 'play') return null
+      continue
+    }
+    // The benches as opened, but for the floor: drawn again since, the floor cannot be told.
+    for (let i = 0; i < was.length; i++) {
+      if (was[i].at !== now[i].at) return null
+      if (was[i].colour === BENCH_FLOOR) colours.push(now[i].colour)
+      else if (was[i].colour !== now[i].colour) return null
+    }
+  }
+  if (colours.length === 0) return null
+  const teams = project.teams
+  const same = (c: number) => teams.every((t) => t.palette[c] === teams[0].palette[c] && t.palette[16 + c] === teams[0].palette[c])
+  const choices = Array.from({ length: 15 }, (_, i) => i + 1)
+    .filter(same)
+    .map((colour) => ({ colour, word: teams[0].palette[colour] }))
+  const colour = colours.every((c) => c === colours[0]) ? colours[0] : null
+  // The most common home colour for the floor's index, and the teams with another.
+  let odd: number[] = []
+  if (colour !== null && !same(colour)) {
+    const counts = new Map<number, number>()
+    for (const t of teams) for (const w of [t.palette[colour], t.palette[16 + colour]]) counts.set(w, (counts.get(w) ?? 0) + 1)
+    const usual = [...counts].sort((a, b) => b[1] - a[1])[0][0]
+    odd = teams.flatMap((t, i) => (t.palette[colour] !== usual || t.palette[16 + colour] !== usual ? [i] : []))
+  }
+  return { colour, choices, odd }
+}
+
+// The ROM with the benches' floor in `colour` (of the team lines), on both rinks.
+export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: number): Uint8Array {
+  const out = rom.slice()
+  for (const view of ['play', 'reverse'] as const) {
+    const was = benchPixels(opened, view) ?? []
+    for (const { at, shift, colour: c } of was) if (c === BENCH_FLOOR) out[at] = (out[at] & ~(15 << shift)) | (colour << shift)
+  }
+  return out
+}
+
