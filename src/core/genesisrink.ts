@@ -378,30 +378,39 @@ export function importGenesisRink(
     }
     return false
   }
-  // A changed cell of team line `line` as that line's square: each unchanged pixel its colour, each changed one the
-  // colour every team has the same that it is exactly; null where a changed pixel is none of those.
+  // A changed cell of team line `line` as that line's square: each pixel the colour the cell has there now, or a colour
+  // every team has the same; null where a pixel is neither. The cell's colours are read in its own team's line, or
+  // else in the other team's: the reverse angle's rink has the benches the other way round (home on line 2 at the
+  // top), so a play rink picture flipped for it shows each bench in the other team's colours (a league user,
+  // 2026-11-29: jerseys wrong in the reverse angle). The players keep their colour numbers, on the cell's own line.
   const shared = choice.shared ?? []
   const inTeamLine = (image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number) => {
-    const bytes = new Uint8Array(TILE)
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
-        const i = (cy + y) * image.width + cx + x
-        const was = original.pixels[i]
-        let colour = 0
-        if (image.rgba[i * 4 + 3] >= 128) {
-          const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
-          const same = (c: number) => rgb[c][0] === r && rgb[c][1] === g && rgb[c][2] === b
-          if (was !== 0 && same(was)) colour = was - line * 16
-          else {
-            const c = shared.find((s) => same(line * 16 + s))
-            if (c === undefined) return null
+    for (const from of [line, line === 2 ? 3 : 2]) {
+      const bytes = new Uint8Array(TILE)
+      let fits = true
+      for (let y = 0; y < 8 && fits; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i = (cy + y) * image.width + cx + x
+          const was = original.pixels[i] & 15
+          let colour = 0
+          if (image.rgba[i * 4 + 3] >= 128) {
+            const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
+            const same = (c: number) => rgb[c][0] === r && rgb[c][1] === g && rgb[c][2] === b
+            const c = was !== 0 && same(from * 16 + was) ? was : shared.find((s) => same(line * 16 + s))
+            if (c === undefined) {
+              // The backdrop, drawn solid in its colour, is the backdrop still.
+              if (was === 0 && same(0)) continue
+              fits = false
+              break
+            }
             colour = c
           }
+          bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
         }
-        bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
       }
+      if (fits) return bytes
     }
-    return bytes
+    return null
   }
   const movedToRink: { x: number; y: number }[] = []
   const squareOf = new Map<number, Uint8Array>()

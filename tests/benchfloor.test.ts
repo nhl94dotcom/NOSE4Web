@@ -78,6 +78,37 @@ it.skipIf(!existsSync(path('nhl94.bin')))("puts a painted bench square in the ri
   expect(readBenchFloor({ ...p, bytes: same }, p.bytes)?.colour).toBe(2)
 })
 
+// A league user imported their rink, and a copy flipped left to right as the reverse angle's (2026-11-29): the
+// reverse rink has the benches the other way round (home on line 2 at the top), so the flipped picture shows each
+// bench in the other team's colours. The bench squares keep their team lines and their players' colour numbers.
+it.skipIf(!existsSync(path('nhl94.bin')))("takes a play rink picture flipped for the reverse angle, benches and all", () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  const flipped = new Uint8Array(384 * 680)
+  for (let y = 0; y < 680; y++) for (let x = 0; x < 384; x++) flipped[y * 384 + x] = d.picture.pixels[y * 384 + 383 - x]
+  const r = importGenesisRink(p.bytes, 'reverse', { rgba: pictureToImage({ width: 384, height: 680, pixels: flipped }, palette), width: 384, height: 680 }, palette, true, undefined, { shared: sharedTeamColours(p.teams) })
+  expect(r.movedToRink).toEqual([])
+  const before = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'reverse')!
+  const after = drawGenesisRink(r.rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'reverse')!
+  let checked = 0
+  for (const [from, to] of [
+    [30, 41],
+    [47, 58],
+  ]) {
+    for (let y = from * 8; y < to * 8 + 8; y++) {
+      for (let x = 42 * 8; x < 44 * 8; x++) {
+        const i = y * 384 + x
+        // On the reverse rink's own team line, with the flipped play rink's colour numbers.
+        if (before.picture.pixels[i] >> 4 >= 2) expect(after.picture.pixels[i] >> 4).toBe(before.picture.pixels[i] >> 4)
+        expect(after.picture.pixels[i] & 15).toBe(flipped[i] & 15)
+        checked++
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(1000)
+})
+
 it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour gives the floor another", () => {
   const p = openRom(new Uint8Array(readFileSync(path('IDL5_v02.bin'))))
   const floor = readBenchFloor(p, p.bytes)!
