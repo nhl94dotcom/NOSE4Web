@@ -291,7 +291,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
-  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[] } = {},
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[]; squares?: Map<number, { bytes: Uint8Array; line: number }> } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -425,6 +425,13 @@ export function importGenesisRink(
     if (kept(id)) continue
     const { rink: r, image, original } = mapOf(id)
     const cell = id % MAP_CELLS
+    // A square given as it is, colour numbers and line (benches copied from another ROM).
+    const given = id < MAP_CELLS ? choice.squares?.get(cell) : undefined
+    if (given) {
+      squareOf.set(id, given.bytes)
+      lineFor.set(id, given.line)
+      continue
+    }
     const own = (r.words[cell] >> 13) & 3
     const [cx, cy] = [(cell % r.width) * 8, Math.floor(cell / r.width) * 8]
     const inLine = (line: number) => {
@@ -791,5 +798,51 @@ export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: numb
     })
   }
   return out
+}
+
+// The ROM with both benches, on the rink and the reverse angle replay's, as another ROM has them (the original
+// game, say), by colour number and palette line: so each team's colours show on them, whatever that ROM's teams
+// look like. A picture cannot do this, its bench colours being one ROM's two teams' (a league user, 2026-11-29:
+// benches painted over in an edited ROM, and the original game's exported picture no longer fitting it). NHL 94 only.
+// Room is made as for a stroke, from the rink's nearly matching squares, where there is too little.
+export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: number[]): RinkImport[] {
+  const results: RinkImport[] = []
+  let out = rom
+  for (const view of ['play', 'reverse'] as const) {
+    const [from, to] = [readGenesisRink(source, view), readGenesisRink(out, view)]
+    if (!from || !to || from.width !== to.width || from.height < 59 || to.height < SHOWN_ROWS || from.tilesAt === readGenesisRink(source, view === 'play' ? 'reverse' : 'play')?.tilesAt) {
+      throw new RinkImportError("The benches can only be copied between NHL 94 ROMs whose rinks are laid out as the original game's.")
+    }
+    const drawn = drawGenesisRink(out, palette.slice(32, 48), palette.slice(48, 64), view)!.picture
+    const pixels = drawn.pixels.slice()
+    const squares = new Map<number, { bytes: Uint8Array; line: number }>()
+    for (const [first, last] of BENCH_ROWS) {
+      for (let row = first; row <= last; row++) {
+        for (const col of BENCH_COLS[view]) {
+          const word = from.words[row * from.width + col]
+          const line = (word >> 13) & 3
+          const bytes = new Uint8Array(TILE)
+          for (let y = 0; y < 8; y++) {
+            for (let x = 0; x < 8; x++) {
+              const [px, py] = [word & 0x800 ? 7 - x : x, word & 0x1000 ? 7 - y : y]
+              const byte = source[from.tilesAt + (word & 0x7ff) * TILE + py * 4 + (px >> 1)]
+              const colour = px & 1 ? byte & 15 : byte >> 4
+              bytes[y * 4 + (x >> 1)] |= x & 1 ? colour : colour << 4
+              pixels[(row * 8 + y) * drawn.width + col * 8 + x] = colour ? line * 16 + colour : 0
+            }
+          }
+          squares.set(row * to.width + col, { bytes, line })
+        }
+      }
+    }
+    const rgba = new Uint8Array(pixels.length * 4)
+    pixels.forEach((c, i) => {
+      if (c) rgba.set([...colorRgb(palette[c]), 255], i * 4)
+    })
+    const result = importGenesisRink(out, view, { rgba, width: drawn.width, height: drawn.height }, palette, 'keep-new', undefined, { squares })
+    results.push(result)
+    out = result.rom
+  }
+  return results
 }
 

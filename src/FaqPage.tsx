@@ -184,6 +184,15 @@ export function FaqPage() {
           pick one colour for <b>The bench players' shadows</b> on Rink colours, and both benches match.
         </dd>
 
+        <dt>I painted over the benches and the players lost their team colours. How do I get them back?</dt>
+        <dd>
+          A bench square holds the floor and the seated players together, and paint in a colour the teams do not all
+          share moves the whole square to the rink's colours. On NHL 94, open Rink colours, The whole rink, and use{' '}
+          <b>Copy the benches from another ROM</b> with the original game's ROM: both benches, on both rinks, come back
+          in each team's colours, and the rest of your rink stays as it is. Importing the original game's picture does
+          not work for an edited ROM, as the benches in a picture are in that ROM's team colours.
+        </dd>
+
         <dt>Can each team have its own song before the game?</dt>
         <dd>
           On the Genesis, yes: <b>Pre-game songs</b> on the Music page picks the music the matchup screen plays

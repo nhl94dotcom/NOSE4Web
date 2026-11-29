@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ARENA_SLOTS, readArenaColours, RINK_OWN } from './core/arenacolours'
-import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readBenchFloor, readGenesisRink, RinkImportError, sharedTeamColours, withBenchFloor, type RinkImport, type RinkView } from './core/genesisrink'
+import { drawGenesisRink, genesisRinkGuide, importGenesisRink, readBenchFloor, readGenesisRink, RinkImportError, sharedTeamColours, withBenchesFrom, withBenchFloor, type RinkImport, type RinkView } from './core/genesisrink'
 import { pictureToImage, type Picture } from './core/graphics'
 import { colorRgb } from './core/color'
 import type { RomProject } from './core/rom'
@@ -43,6 +43,8 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const [away, setAway] = useState(Math.min(1, project.teams.length - 1))
   const [view, setView] = useState<RinkView>('play')
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null)
+  // Benches copied from another ROM: the bytes just after, which the shadows choice reads the shadows from.
+  const [benchBase, setBenchBase] = useState<Uint8Array | null>(null)
   // Drawing on the rink here, and why the last stroke was refused.
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState('')
@@ -192,6 +194,22 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     onChange(withFansAsOpened({ ...project, bytes }, opened, ['rink']))
     setFanNote('')
     setMessage({ text: 'The rink and its fans are as the ROM had them when it was opened. Undo takes it back.', failed: false })
+  }
+  const copyBenches = async (file: File) => {
+    try {
+      const source = new Uint8Array(await file.arrayBuffer())
+      const results = withBenchesFrom(project.bytes, source, drawn.files)
+      const bytes = results[results.length - 1].rom
+      const merged = results.reduce((n, r) => n + r.swapped, 0)
+      commit({ ...project, bytes })
+      setBenchBase(bytes)
+      setMessage({
+        text: `Both benches, on the rink and the reverse angle replay's, are as ${file.name} has them, in each team's colours.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
+        failed: false,
+      })
+    } catch (e) {
+      setMessage({ text: e instanceof RinkImportError ? e.message : `${file.name} could not be read as an NHL 94 ROM.`, failed: true })
+    }
   }
   // Bench squares that left the teams' colours, said plainly.
   const benchNote = (result: RinkImport) => {
@@ -448,7 +466,31 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           </span>
         </p>
       )}
-      {onChange && opened && <BenchFloorChoice project={project} opened={opened.bytes} onChange={onChange} onDone={(text) => setMessage({ text, failed: false })} />}
+      {onChange && opened && <BenchFloorChoice project={project} opened={benchBase && readBenchFloor(project, benchBase) ? benchBase : opened.bytes} onChange={onChange} onDone={(text) => setMessage({ text, failed: false })} />}
+      {onChange && !shared && (
+        <p>
+          <label className="button">
+            Copy the benches from another ROM…
+            <input
+              type="file"
+              accept=".bin,.md,.gen,.smd"
+              hidden
+              aria-label="Copy the benches from another ROM"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void copyBenches(file)
+              }}
+            />
+          </label>{' '}
+          <span className="note">
+            Puts both benches, on the rink and the reverse angle replay's, back as another NHL 94 ROM has them (the
+            original game's, say), with each team's colours on them. Use it when painted benches have lost the players'
+            team colours: a picture cannot bring them back, as its benches are in one ROM's team colours. The rest of the
+            rink stays as it is. Not yet tested in the game.
+          </span>
+        </p>
+      )}
       {message && <p className={message.failed ? 'error' : 'note'}>{message.text}</p>}
       {onChange && fans && view === 'play' && (
         <p>

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { drawGenesisRink, importGenesisRink, readBenchFloor, sharedTeamColours, withBenchFloor } from '../src/core/genesisrink'
+import { drawGenesisRink, importGenesisRink, readBenchFloor, sharedTeamColours, withBenchesFrom, withBenchFloor } from '../src/core/genesisrink'
 import { pictureToImage } from '../src/core/graphics'
 import { openRom } from '../src/core/rom'
 
@@ -120,6 +120,28 @@ it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches of a picture whose 
   const r = importGenesisRink(p.bytes, 'play', { rgba, width: 384, height: 680 }, palette, true, undefined, { shared: sharedTeamColours(p.teams) })
   expect(r.movedToRink).toEqual([])
   expect(readBenchFloor({ ...p, bytes: r.rom }, p.bytes)?.colour).toBe(2)
+})
+
+// A league user's benches painted over, and the original game's picture no longer fitting their edited teams
+// (2026-11-29): the benches copied from the original game, by colour number and line, are the original's again.
+it.skipIf(!existsSync(path('nhl94.bin')))("copies the benches back from the original game's ROM", () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  const px = d.picture.pixels.slice(0, 384 * 680)
+  for (let y = 33 * 8; y < 41 * 8; y++) for (let x = 32; x < 48; x++) px[y * 384 + x] = 5
+  const painted = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
+  expect(readBenchFloor({ ...p, bytes: painted }, p.bytes)).toBeNull()
+  const results = withBenchesFrom(painted, p.bytes, palette)
+  const back = results[results.length - 1].rom
+  for (const view of ['play', 'reverse'] as const) {
+    const [a, b] = [drawGenesisRink(p.bytes, p.teams[3].palette.slice(0, 16), p.teams[7].palette.slice(16, 32), view)!, drawGenesisRink(back, p.teams[3].palette.slice(0, 16), p.teams[7].palette.slice(16, 32), view)!]
+    let differ = 0
+    for (let i = 0; i < 384 * 680; i++) if (a.picture.pixels[i] !== b.picture.pixels[i]) differ++
+    expect(differ).toBe(0)
+  }
+  // And the shadows can be chosen again.
+  expect(readBenchFloor({ ...p, bytes: back }, p.bytes)?.colour).toBe(2)
 })
 
 it.skipIf(!existsSync(path('IDL5_v02.bin')))("names a team whose own colour gives the floor another", () => {

@@ -512,6 +512,18 @@ test.describe('with the NHL 94 ROM', () => {
     expect(reverse.suggestedFilename()).toBe('rink_reverse.png')
   })
 
+  test('copies the benches from another ROM, and the shadows can still be chosen', async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Rink colours').click()
+    const tab = page.getByRole('tab', { name: 'The whole rink' })
+    if (await tab.isVisible()) await tab.click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
+    await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
+    await expect(section.getByText(/^Both benches, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
+    // The shadows can still be chosen.
+    await expect(section.getByLabel("The bench players' shadows colour")).toBeVisible()
+  })
+
   test('edits the rink here: a stroke goes in, Copy and Stamp repeat it, and a stroke over the room is refused', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()

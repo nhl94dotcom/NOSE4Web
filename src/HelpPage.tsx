@@ -1727,7 +1727,9 @@ export function HelpPage() {
         is full, a stroke merges up to 16 nearly matching squares elsewhere to make room, outlined in yellow (Undo takes
         them back); a stroke that needs more is refused. Tested in the
         game by the NHL94 Match Viewer project. On NHL 94, <b>The bench players' shadows</b> picks the colour of the
-        dark shadows at the bench players' legs, one that every team shares, so both benches match; tested in the game by the NHL94 Match Viewer project too. On
+        dark shadows at the bench players' legs, one that every team shares, so both benches match; tested in the game by the NHL94 Match Viewer project too.
+        <b>Copy the benches from another ROM</b> puts both benches, on both rinks, back as another NHL 94 ROM has them
+        (the original game's, say), in each team's colours, where painting has lost them; not yet tested in the game. On
         NHL 94, <b>Rink theme</b> redraws the stands of both rinks, and the crowd behind the side-on scoreboard, in one
         go: <b>Outdoor</b> (snow and pine trees) or <b>Empty arena</b> (empty seats); the ice, boards, benches and
         penalty boxes stay. Tested in the game by the NHL94 Match Viewer project. The fans who move are sprites the game
