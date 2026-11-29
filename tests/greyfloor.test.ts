@@ -73,6 +73,11 @@ it.skipIf(!existsSync(path('nhl94.bin')))("draws the benches' floor in a rink co
   expect(Array.from(out.subarray(0x15f00, 0x15f06))).toEqual(Array.from(p.bytes.subarray(0x15f00, 0x15f06)))
   expect(Array.from(out.subarray(0x16afa, 0x16b02))).toEqual(Array.from(p.bytes.subarray(0x16afa, 0x16b02)))
   expect(() => withGreyFloor(bytes, 16)).toThrow()
+  // A ROM from the first build, without the colour word: the colour read from the sprites and tiles.
+  const first = bytes.slice()
+  first[at + 178] = first[at + 179] = 0
+  expect(readGreyFloor({ ...p, bytes: first })).toBe(5)
+  expect(readGreyFloor({ ...p, bytes: (() => { const b = withGreyFloor(bytes, 20); b[at + 178] = b[at + 179] = 0; return b })() })).toBe(20)
 })
 
 // A bench painted after the floor went in: the ROM as built has the floor of the benches as they are then.

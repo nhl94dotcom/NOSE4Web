@@ -167,6 +167,30 @@ it.skipIf(!existsSync(path('nhl94.bin')))("keeps the team squares of a picture m
   }
 })
 
+// One colour of a team line repainted all over (every home shadow, every home box seat) is a repaint, not a picture
+// from another ROM: it goes in (the review of 2026-11-29 found it undone, without a word).
+it.skipIf(!existsSync(path('nhl94.bin')))('puts in one team colour repainted all over', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+  const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+  for (const target of [32 + 2, 32 + 14]) {
+    const px = d.picture.pixels.slice(0, 384 * 680)
+    let painted = 0
+    for (let i = 0; i < px.length; i++) {
+      if (px[i] === target) {
+        px[i] = 6
+        painted++
+      }
+    }
+    expect(painted).toBeGreaterThan(100)
+    const r = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true)
+    const after = drawGenesisRink(r.rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), 'play')!
+    let shown = 0
+    for (let i = 0; i < px.length; i++) if (d.picture.pixels[i] === target && after.picture.pixels[i] === 6) shown++
+    expect(shown).toBe(painted)
+  }
+})
+
 // Keep this ROM's benches and penalty boxes: whatever a picture shows there, they stay; unticked, the picture's go in.
 it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches and penalty boxes when asked', () => {
   const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))

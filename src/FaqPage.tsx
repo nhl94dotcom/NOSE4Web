@@ -206,7 +206,8 @@ export function FaqPage() {
         <dd>
           A picture drawn on the original game's export has the original's benches and penalty boxes in it. On NHL 94,
           leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
-          they then stay as your ROM has them. To bring back ones already lost, use <b>Copy the benches and penalty boxes
+          they then stay as your ROM has them. A zip from <b>Export all pictures</b> imported on Picture files brings its
+          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches and penalty boxes
           from another ROM</b> with your league's ROM from before the import.
         </dd>
 

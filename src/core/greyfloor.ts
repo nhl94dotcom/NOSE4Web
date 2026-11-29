@@ -205,7 +205,18 @@ function placed(rom: Uint8Array): number | null | undefined {
   return isAt(rom, at, CODE_A(readU32(rom, at + 2))) && isAt(rom, at + B_AT, CODE_B(readU32(rom, at + B_AT + 2))) ? at : undefined
 }
 
-const colourAt = (rom: Uint8Array, at: number) => readU16(rom, at + COLOUR_AT)
+// The colour chosen. A ROM saved by the first build of this (24eefaa, 29 November 2026) has no colour word: there it
+// is read from the first sprite's palette line and the tiles' first drawn pixel (the review of 2026-11-29).
+function colourAt(rom: Uint8Array, at: number): number {
+  const word = readU16(rom, at + COLOUR_AT)
+  if (word) return word
+  const line = readU16(rom, at + PLAY_AT + 2 + 6) >> 13
+  for (let i = at + TILES_AT + 2; i < at + SIZE; i++) {
+    if (rom[i] >> 4) return (line << 4) | (rom[i] >> 4)
+    if (rom[i] & 15) return (line << 4) | (rom[i] & 15)
+  }
+  return 0
+}
 
 // The rink colour (1-15 or 17-31) the benches' floor is drawn in, null for none (the original game's see-through
 // floor), or undefined where this ROM cannot have one (not NHL 94 on the Genesis, or other code where it hooks in).

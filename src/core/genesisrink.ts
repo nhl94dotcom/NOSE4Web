@@ -477,10 +477,23 @@ export function importGenesisRink(
         }
       }
     }
-    return counts.map((line) => line.map((count) => [...count].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number)))
+    // Taken as other team colours only where two or more of a line's colour numbers show colours other than the page's
+    // (other teams differ in several; many colours are every team's): a picture of this ROM with one colour repainted
+    // all over (every shadow, every box seat) is a repaint, to go in (the review of 2026-11-29).
+    return counts.map((line, k) => {
+      const colours = line.map((count) => [...count].sort((a, b) => b[1] - a[1])[0]?.[0].split(',').map(Number))
+      let other = 0
+      colours.forEach((c, n) => {
+        if (!c || [...line[n].values()].reduce((a, b) => a + b, 0) < 8) return
+        const page = rgb[(k + 2) * 16 + n]
+        if ((page[0] - c[0]) ** 2 + (page[1] - c[1]) ** 2 + (page[2] - c[2]) ** 2 > NEAR_COLOUR) other++
+      })
+      return other >= 2 ? colours : null
+    })
   })
   const asPictured = (k: number, image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number) => {
     const colours = pictureColours[k][line - 2]
+    if (!colours) return false
     for (let y = 0; y < 8; y++) {
       for (let x = 0; x < 8; x++) {
         const i = (cy + y) * image.width + cx + x
@@ -591,7 +604,8 @@ export function importGenesisRink(
     if (!before.has(turnings[0][0]) && cell < MAP_CELLS) added.push(cell)
   }
   // `choice.room`: told which cells of this view show a square that takes some of the room (only those can free any).
-  if (choice.room) choice.room([...fresh.values()].flatMap((f) => f.cells.filter((c) => c < MAP_CELLS).map((c) => ({ x: (c % rink.width) * 8, y: Math.floor(c / rink.width) * 8 }))))
+  // A team line's square is never merged (below), so it is not offered.
+  if (choice.room) choice.room([...fresh.values()].flatMap((f) => f.cells.filter((c) => c < MAP_CELLS && lineAt(c) < 2).map((c) => ({ x: (c % rink.width) * 8, y: Math.floor(c / rink.width) * 8 }))))
   const used = fresh.size
   if (used > free.length && !fit) {
     const spare = Math.max(0, free.length - usedBefore)
@@ -675,8 +689,12 @@ export function importGenesisRink(
       }
       if (!cheapest) {
         const short = keptKeys.size - free.length
+        // Only bench and penalty box squares left that could go, and those are never merged.
+        const teamOnly = ![...keptKeys].some((key) => !keep.has(key) && (!allow || allow.has(key)) && lineOf(key) < 2)
         const error = new RinkImportError(
-          allow
+          teamOnly && keep.size === 0 && !allow
+            ? `The picture's bench and penalty box squares alone need ${short} more different ${short === 1 ? 'square' : 'squares'} than the rink has room for, and those are never merged: change fewer of them.`
+            : allow
             ? `Choose ${short} more ${short === 1 ? 'square' : 'squares'} that may be merged: the picture still needs ${short} more different squares than the rink has room for.`
             : `With the squares kept exact, the picture still needs ${short} more different ${short === 1 ? 'square' : 'squares'} than the rink has room for: keep fewer.`,
         )
