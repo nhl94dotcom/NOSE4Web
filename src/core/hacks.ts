@@ -3377,7 +3377,53 @@ const noFans = switchPart(0x16216, bytes('1038 B89A'), bytes('4E75 B89A'))
 // CC_Font2Pri,1,$E at $FF1C8 through its jsr dobitmap (d5 = 8) ending at $FF1F4; that becomes bra.w $FF1F4. The shield,
 // the NHLPA logo and the credits are as before, and the screen's timing too; the credits' font loads at tile 605, not
 // 756, and prints the same.
-const noTitleLettering = switchPart(0xff1c8, bytes('4EB9 0001 1B92 0006 BE01 0E00 207C'), bytes('6000 002A 1B92 0006 BE01 0E00 207C'))
+// TitleImg also loads palette row 3, which a title picture may draw in (titlepicture.ts): without it, row 3 keeps the
+// NHL shield's ($52DAA, loaded with d5 = 8), whose row 3 is unused filler, all $0E0, and a league's title picture
+// showed bright green squares (a league user, 2026-11-29). So the shield's row 3 takes the lettering's colours: the
+// screen's row 3 is then as with the lettering, the shield drawing in row 1 only. Version 1 (that morning) had the
+// branch only.
+const TITLE_BRANCH = switchPart(0xff1c8, bytes('4EB9 0001 1B92 0006 BE01 0E00 207C'), bytes('6000 002A 1B92 0006 BE01 0E00 207C'))
+// The shield's `movea.l #...,a0` (its image) and the lettering's.
+const TITLE_SHIELD = 0xff17c
+const TITLE_LETTERING = 0xff1d4
+const SHIELD_ROW3 = bytes('0000 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0 00E0')
+// Where an image's palette row 3 is (the image's first long is its palette's offset), if the instruction is there.
+function titleRow3(rom: Uint8Array, at: number): number | null {
+  if (at + 6 > rom.length || readU16(rom, at) !== 0x207c) return null
+  const image = readU32(rom, at + 2)
+  if (image + 4 > rom.length) return null
+  const row3 = image + readU32(rom, image) + 48 * 2
+  return row3 + 32 <= rom.length ? row3 : null
+}
+const titleRows = (rom: Uint8Array) => {
+  const [shield, lettering] = [titleRow3(rom, TITLE_SHIELD), titleRow3(rom, TITLE_LETTERING)]
+  return shield === null || lettering === null ? null : { shield, lettering }
+}
+// Version 1: the branch in, the shield's row 3 still its filler.
+export const titleLetteringOutdated = (rom: Uint8Array): boolean => {
+  const rows = titleRows(rom)
+  return TITLE_BRANCH.detect(rom) === true && rows !== null && is(rom, rows.shield, SHIELD_ROW3)
+}
+const noTitleLettering: Part<boolean> = {
+  detect(rom) {
+    const on = TITLE_BRANCH.detect(rom)
+    if (on === undefined || !titleRows(rom)) return undefined
+    return on
+  },
+  // Only where it is in: the shield's row 3 back to its filler where it has the lettering's colours.
+  remove(rom) {
+    if (TITLE_BRANCH.detect(rom) !== true) return
+    TITLE_BRANCH.remove(rom)
+    const rows = titleRows(rom)
+    if (rows && is(rom, rows.shield, rom.slice(rows.lettering, rows.lettering + 32))) rom.set(SHIELD_ROW3, rows.shield)
+  },
+  apply(work, value) {
+    if (!value) return
+    TITLE_BRANCH.apply(work, true)
+    const rows = titleRows(work.rom)!
+    work.rom.set(work.rom.slice(rows.lettering, rows.lettering + 32), rows.shield)
+  },
+}
 
 // ------------------------------------------------------ intermission report
 // Match Viewer's (intreportcode.ts): Intermission's bsr.w GetShifter / move.w d1,(TickerNum).w at $1315C becomes jsr

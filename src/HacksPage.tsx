@@ -10,6 +10,7 @@ import {
   blockedShotsOutdated,
   giveawaysOutdated,
   intermissionReportOutdated,
+  titleLetteringOutdated,
   plusMinusOutdated,
   shootoutOutdated,
   threeStarsOutdated,
@@ -1330,8 +1331,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'noTitleLettering',
-          onOff('noTitleLettering'),
-          'The title screen shows no “NHL Hockey 94” lettering, so a title picture can carry the league\'s own name (Game settings, Title screen picture). The NHL shield, the NHLPA logo and the credits still show. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
+          <>
+            {onOff('noTitleLettering')}
+            {titleLetteringOutdated(project.bytes) && putInCurrent}
+          </>,
+          'The title screen shows no “NHL Hockey 94” lettering, so a title picture can carry the league\'s own name (Game settings, Title screen picture). The NHL shield, the NHLPA logo and the credits still show. The first version (29 November 2026) turned some squares of a title picture bright green; this one keeps their colours. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.',
         )}
         {hack(
           'clockwiseSprites',

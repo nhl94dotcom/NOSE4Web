@@ -15,6 +15,7 @@ import {
   detectHacks,
   intermissionReportOutdated,
   shootoutOutdated,
+  titleLetteringOutdated,
   hackChanges,
   HackError,
   hackRom,
@@ -471,7 +472,23 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     const untitled = applyHacks(opened, { ...NO_HACKS, noTitleLettering: true }).bytes
     expect(at(untitled, 0xff1c8, 4)).toBe('6000002a')
     expect(detectHacks(untitled).choices.noTitleLettering).toBe(true)
-    expect(at(applyHacks({ ...opened, bytes: untitled }, NO_HACKS).bytes, 0xff1c8, 4)).toBe('4eb90001')
+    // The NHL shield's palette row 3 ($52DAA's palette at +$6E, its filler all $0E0) takes the lettering's ($5394E's),
+    // which the screen's row 3 then is, as with the lettering (a league user's title picture went green without it).
+    const row3At = (rom: Uint8Array, image: number) => image + ((rom[image] << 24) | (rom[image + 1] << 16) | (rom[image + 2] << 8) | rom[image + 3]) + 96
+    const row3 = (rom: Uint8Array, image: number) => at(rom, row3At(rom, image), 32)
+    expect(row3(opened.bytes, 0x52daa)).toBe('000000e0'.repeat(1) + '00e0'.repeat(14))
+    expect(row3(untitled, 0x52daa)).toBe(row3(opened.bytes, 0x5394e))
+    expect(titleLetteringOutdated(untitled)).toBe(false)
+    // Version 1 (the branch only) reads as on, and earlier; applying puts the current one in.
+    const v1 = untitled.slice()
+    v1.set(opened.bytes.subarray(row3At(opened.bytes, 0x52daa), row3At(opened.bytes, 0x52daa) + 32), row3At(opened.bytes, 0x52daa))
+    expect(row3(v1, 0x52daa)).toBe(row3(opened.bytes, 0x52daa))
+    expect(titleLetteringOutdated(v1)).toBe(true)
+    expect(row3(applyHacks({ ...opened, bytes: v1 }, { ...detectHacks(v1).choices }).bytes, 0x52daa)).toBe(row3(opened.bytes, 0x5394e))
+    // Off again: the ROM as it was there.
+    const off = applyHacks({ ...opened, bytes: untitled }, NO_HACKS).bytes
+    expect(at(off, 0xff1c8, 4)).toBe('4eb90001')
+    expect(row3(off, 0x52daa)).toBe(row3(opened.bytes, 0x52daa))
     // The intermission report (Match Viewer's): Intermission's bsr.w GetShifter / move.w d1,(TickerNum).w at $1315C
     // becomes jsr to its code (version 3: 1,978 bytes, CRC32 27D0DE19, at an even address) and a nop; off again, the
     // ROM is as it was.
