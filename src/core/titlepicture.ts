@@ -329,3 +329,34 @@ export function withOriginalTitlePicture(project: RomProject): RomProject {
 }
 
 export const titlePictureColour = (palette: number[], index: number) => colorRgb(palette[index])
+
+// A league's logo on the title screen (a league's request, 2026-11-30): painted into the picture, which then goes in as
+// any picture does, colours fitted again. The NHL 94 shield and NHLPA logo are 48 x 56 at cells (1, 1) and (25, 1) and
+// draw in the picture's rows 0-1 (Match Viewer: no reason to give a logo its own image), so a logo where one of them
+// is goes with that one turned off on the Hacks page. Its see-through pixels (alpha under half) show the picture. It
+// may be as large as the screen above the credits, which roll over rows 184-223.
+export type TitleLogoPlace = 'shield' | 'nhlpa' | 'centre'
+export const TITLE_LOGO_MOST = { width: TITLE_WIDTH - 16, height: 176 }
+export function titleLogoAt(place: TitleLogoPlace, width: number): { x: number; y: number } {
+  const slot = place === 'shield' ? 8 : place === 'nhlpa' ? 200 : (TITLE_WIDTH - 48) / 2
+  return { x: Math.max(0, Math.min(TITLE_WIDTH - width, Math.round(slot + (48 - width) / 2))), y: 8 }
+}
+export function titlePictureWithLogo(project: Pick<RomProject, 'game' | 'bytes'>, logo: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number }, place: TitleLogoPlace): TitleImage {
+  const title = readTitlePicture(project)
+  const fixed = titlePicturePalette(project)
+  if (!title || !fixed) throw new Error("This ROM's title screen is not as the original game has it, so a logo cannot be put on it.")
+  if (logo.width > TITLE_LOGO_MOST.width || logo.height > TITLE_LOGO_MOST.height) {
+    throw new Error(`A logo can be at most ${TITLE_LOGO_MOST.width} by ${TITLE_LOGO_MOST.height} pixels (the credits roll over the rows below); this one is ${logo.width} by ${logo.height}.`)
+  }
+  const rgba = new Uint8Array(TITLE_WIDTH * TITLE_HEIGHT * 4)
+  title.picture.pixels.forEach((c, i) => rgba.set([...colorRgb(title.palette[c]), 255], i * 4))
+  const { x, y } = titleLogoAt(place, logo.width)
+  for (let ly = 0; ly < logo.height; ly++) {
+    for (let lx = 0; lx < logo.width; lx++) {
+      const from = (ly * logo.width + lx) * 4
+      if (logo.rgba[from + 3] < 128) continue
+      rgba.set([logo.rgba[from], logo.rgba[from + 1], logo.rgba[from + 2], 255], ((y + ly) * TITLE_WIDTH + x + lx) * 4)
+    }
+  }
+  return titlePictureFromImage(project, rgba, TITLE_WIDTH, TITLE_HEIGHT, fixed)
+}

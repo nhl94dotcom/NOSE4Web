@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import type { RomProject } from './core/rom'
-import { readTitlePicture, titlePictureColours, titlePictureFromImage, titlePicturePalette, withOriginalTitlePicture, withTitlePicture } from './core/titlepicture'
+import {
+  readTitlePicture,
+  TITLE_LOGO_MOST,
+  titlePictureColours,
+  titlePictureFromImage,
+  titlePicturePalette,
+  titlePictureWithLogo,
+  withOriginalTitlePicture,
+  withTitlePicture,
+  type TitleLogoPlace,
+} from './core/titlepicture'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
@@ -18,6 +28,7 @@ interface Props {
 export function TitlePictureSection({ project, opened, onChange }: Props) {
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState(false)
+  const [logoPlace, setLogoPlace] = useState<TitleLogoPlace>('shield')
   const title = readTitlePicture(project)
   if (!title) return null
   const wasOriginal = readTitlePicture(opened)?.original ?? true
@@ -35,6 +46,29 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
       onChange(withTitlePicture(project, made))
       const colours = made.colours > made.kept ? ` Its ${made.colours} colours were brought down to ${made.kept}.` : ''
       setNotice(`${file.name} is now the title screen's picture.${colours} Undo takes it back.`)
+      setFailed(false)
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e))
+      setFailed(true)
+    }
+  }
+
+  async function addLogo(file: File) {
+    try {
+      let image
+      try {
+        image = await readImage(file)
+      } catch {
+        throw new Error(`${file.name} could not be read as an image.`)
+      }
+      const made = titlePictureWithLogo(project, image, logoPlace)
+      onChange(withTitlePicture(project, made))
+      const off =
+        nhl95 || logoPlace === 'centre'
+          ? ''
+          : ` To show it, turn off ${logoPlace === 'shield' ? 'the NHL shield' : 'the NHLPA logo'} on the Hacks page (Looks and sound): it slides in over this spot.`
+      const colours = made.colours > made.kept ? ` The picture's ${made.colours} colours were brought down to ${made.kept}.` : ''
+      setNotice(`${file.name} is now part of the title screen's picture.${off}${colours} Undo takes it back.`)
       setFailed(false)
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e))
@@ -102,6 +136,37 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
         </span>
       </p>
       {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+      <h3>A logo of your own</h3>
+      <p className="note">
+        A PNG painted into the picture{nhl95 ? ' at the top' : ', where the NHL shield or the NHLPA logo is or between them'}, its see-through pixels
+        showing the picture; up to {TITLE_LOGO_MOST.width} by {TITLE_LOGO_MOST.height} pixels, as the credits roll over the
+        rows below. Its colours share the picture's, which are fitted again.
+        {nhl95 ? '' : ' To show it where the shield or the NHLPA logo is, turn that one off on the Hacks page (Looks and sound).'}
+      </p>
+      <p>
+        <label>
+          Where{' '}
+          <select value={logoPlace} onChange={(e) => setLogoPlace(e.target.value as TitleLogoPlace)}>
+            <option value="shield">{nhl95 ? 'Top left' : 'Where the NHL shield is (top left)'}</option>
+            <option value="centre">Top centre</option>
+            <option value="nhlpa">{nhl95 ? 'Top right' : 'Where the NHLPA logo is (top right)'}</option>
+          </select>
+        </label>{' '}
+        <label className="button">
+          Add a logo…
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Add a logo to the title screen picture"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void addLogo(file)
+            }}
+          />
+        </label>
+      </p>
       {!nhl95 && <LetteringBlock project={project} onChange={onChange} />}
     </section>
   )

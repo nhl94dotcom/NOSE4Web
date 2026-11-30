@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { pictureToImage } from '../src/core/graphics'
 import { buildRom, openRom } from '../src/core/rom'
-import { readTitlePicture, titlePictureBytes, titlePictureFromImage, titlePicturePalette, withOriginalTitlePicture, withTitlePicture, withTitlePictureBytes } from '../src/core/titlepicture'
+import { colorRgb } from '../src/core/color'
+import { readTitlePicture, titleLogoAt, titlePictureBytes, titlePictureFromImage, titlePicturePalette, titlePictureWithLogo, withOriginalTitlePicture, withTitlePicture, withTitlePictureBytes } from '../src/core/titlepicture'
 
 // The Genesis title screen's picture (titlepicture.ts), NHL 94 and NHL '95.
 
@@ -61,6 +62,29 @@ for (const [name, pointers, original] of [
     })
   })
 }
+
+// A logo painted into the picture where the shield is: its solid pixels in a colour near its own, its see-through ones
+// the picture as it was; one too large refused (a league's request, 2026-11-30).
+it.skipIf(!existsSync(path('nhl94.bin')))('paints a logo into the title picture', () => {
+  const project = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const before = readTitlePicture(project)!
+  // 40 x 40: a yellow square with a see-through hole in the middle.
+  const [w, h] = [40, 40]
+  const rgba = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 10 || x >= 30 || y < 10 || y >= 30) rgba.set([255, 255, 0, 255], (y * w + x) * 4)
+  const { x: lx, y: ly } = titleLogoAt('shield', w)
+  expect([lx, ly]).toEqual([12, 8])
+  const after = readTitlePicture(withTitlePicture(project, titlePictureWithLogo(project, { rgba, width: w, height: h }, 'shield')))!
+  const rgb = (t: typeof after, x: number, y: number) => colorRgb(t.palette[t.picture.pixels[y * 256 + x]])
+  const [r, g, b] = rgb(after, lx + 2, ly + 2)
+  expect(r).toBeGreaterThan(180)
+  expect(g).toBeGreaterThan(180)
+  expect(b).toBeLessThan(80)
+  // The hole shows the picture (as near as the fitted colours give it).
+  const [was, now] = [rgb(before, lx + 20, ly + 20), rgb(after, lx + 20, ly + 20)]
+  expect(was.reduce((s, v, i) => s + Math.abs(v - now[i]), 0)).toBeLessThan(120)
+  expect(() => titlePictureWithLogo(project, { rgba: new Uint8Array(250 * 10 * 4), width: 250, height: 10 }, 'centre')).toThrow(/at most 240 by 176/)
+})
 
 it.skipIf(!existsSync(path('NHL94.smc')))('is not offered on the SNES', () => {
   expect(readTitlePicture(openRom(new Uint8Array(readFileSync(path('NHL94.smc')))))).toBeNull()
