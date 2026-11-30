@@ -182,6 +182,8 @@ export interface HackChoices {
   seasonTies: SeasonTies
   // Edit Lines lists every skater for every position, and saves such lines.
   anyPosition: boolean
+  // With line changes On, the NLC line comes on when a user lets the faceoff line change box run out (even strength).
+  nlcDefault: boolean
   // Energy a skater loses when knocked down, and when a hold or hook catches them (0 to $1000 is empty to full): 0 is the original game.
   hitEnergy: number
   holdEnergy: number
@@ -305,6 +307,7 @@ export type HackPart =
   | 'fourthPeriodOvertime'
   | 'seasonTies'
   | 'anyPosition'
+  | 'nlcDefault'
   | 'hitEnergy'
   | 'holdEnergy'
   | 'injuryBonus'
@@ -402,6 +405,7 @@ export const NO_HACKS: HackChoices = {
   fourthPeriodOvertime: 0,
   seasonTies: 'tie',
   anyPosition: false,
+  nlcDefault: false,
   hitEnergy: 0,
   holdEnergy: 0,
   injuryBonus: 0,
@@ -3409,6 +3413,81 @@ const noFans: Part<boolean> = {
 const noTitleShield = switchPart(0xff170, bytes('4EB9 0001 1B92 0006 BE01 0100 207C'), bytes('6000 002A 1B92 0006 BE01 0100 207C'))
 const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 207C'), bytes('6000 002A 1B92 0006 BE19 0100 207C'))
 
+// ------------------------------------------------------ the NLC line when no line is chosen
+// With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line (the
+// team data's line 1, which the game leaves out of tmlines with line changes On), at even strength only; on a power
+// play or penalty kill the time-out picks row A as before (a league's request, 2026-11-30; Match Viewer's patch the
+// same day). A team on NLC has tmflags bit 5 set (bits 0-4 are the game's) and tmline 0 (Sc1's slot), so the line
+// change box, the computer's line matching and the penalty code see Sc1; the flag counts only while tmline is 0.
+// - $F69C (UpdateFaceoffLineChangeTimer's clr.w d2 / bsr.w lcfound): at even strength (the two teams' tmap equal, as
+//   getlchoice compares them), lcfound with row A, then tmline 0, the flag and setpersonel; otherwise lcfound as
+//   before. (Match Viewer's draft cleared d2 after the compare, which sets Z: it is cleared first here.)
+// - $BB2C (lcfound's move.w d0,tmline(a2) / jsr setpersonel): clears the flag where a line is set, not at lcfound's
+//   start, which returns early for a row with no line.
+// - $1584C (SetPlList's line): the ROM's NLC line (tmdata + its LineSets word at +6) for a flagged team on tmline 0.
+// - $12EB8 (getlinee): line 7 is the NLC line, for the closed box's energy bar.
+// - $B974 (SetLCmode2's closed box row): line 7 for a flagged team; $B980 is a branch target and stays.
+// - $FBD0 (puckfaceoff2's names): line 7 for a flagged team on tmline 0.
+// - linelist ($191A6, 7 strings of 6 bytes, the position names right after it) is copied to free room with 'NLC' as
+//   the 8th, and the box's and puckfaceoff2's movea.l operands ($B996, $FBF0, $FC00) point at the copy; the line
+//   editor's ($860E) stays.
+// NLC carries over an intermission (SetupTeamForIntermission sets tmline 0 at even strength); the first faceoff's
+// box decides as any other.
+const NLC_HOOKS: { hook: Hook; code: Uint8Array }[] = [
+  {
+    hook: { at: 0xf69c, original: bytes('4242 6100 C466') },
+    code: bytes('4242 302A 0024 B4FC C6CE 6606 B078 CA56 6004 B078 C6F2 6616 4EB9 0000 BB06 426A 0016 08EA 0005 0030 4EF9 0001 5788 4EF9 0000 BB06'),
+  },
+  { hook: { at: 0xbb2c, original: bytes('3540 0016 4EB9 0001 5788') }, code: bytes('3540 0016 08AA 0005 0030 4EF9 0001 5788') },
+  { hook: { at: 0x1584c, original: bytes('43EA 016A 302A 0016 E740 D2C0') }, code: bytes('43EA 016A 302A 0016 6612 082A 0005 0030 670A 226A 001E D2E9 0006 4E75 E740 D2C0 4E75') },
+  { hook: { at: 0x12eb8, original: bytes('43EA 016A E740 D2C0') }, code: bytes('0C40 0007 670A 43EA 016A E740 D2C0 4E75 226A 001E D2E9 0006 4E75') },
+  { hook: { at: 0xb974, original: bytes('B86A 002E 6600') }, code: bytes('B86A 002E 6612 302A 0016 660A 082A 0005 0030 6702 7007 B040 4E75') },
+  { hook: { at: 0xfbd0, original: bytes('3038 C6E4 3238 CA48') }, code: bytes('3038 C6E4 660A 0838 0005 C6FE 6702 7007 3238 CA48 660A 0838 0005 CA62 6702 7207 4E75') },
+]
+// The closed box row's bne.w .up, moved past the jsr: from $B97C to $B9A8 as before.
+const NLC_ROW_EDIT = { at: 0xb97a, original: bytes('002E 302A 0016'), hacked: bytes('6600 002C 4E71') }
+const LINELIST = 0x191a6
+const LINELIST_USES = [0xb996, 0xfbf0, 0xfc00]
+const LINELIST_SIZE = 42
+const NLC_NAME = bytes('0006 4E4C 4300')
+// The copy a ROM's movea.l operands point at, if they all point at one with 'NLC' as its 8th string.
+function nlcListIn(rom: Uint8Array): number | null {
+  const at = readU32(rom, LINELIST_USES[0])
+  if (!LINELIST_USES.every((use) => readU32(rom, use) === at) || at === LINELIST || at + LINELIST_SIZE + NLC_NAME.length > rom.length) return null
+  return is(rom, at + LINELIST_SIZE, NLC_NAME) && is(rom, at, rom.subarray(LINELIST, LINELIST + LINELIST_SIZE)) ? at : null
+}
+const nlcDefault: Part<boolean> = {
+  detect(rom) {
+    const original = NLC_HOOKS.every(({ hook }) => is(rom, hook.at, hook.original)) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.original) && LINELIST_USES.every((use) => readU32(rom, use) === LINELIST)
+    if (original) return false
+    const hacked = NLC_HOOKS.every(({ hook, code }) => hooked(rom, hook, code) !== null) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.hacked) && nlcListIn(rom) !== null
+    return hacked ? true : undefined
+  },
+  remove(rom) {
+    if (nlcDefault.detect(rom) !== true) return
+    const list = nlcListIn(rom)!
+    erase(rom, list, LINELIST_SIZE + NLC_NAME.length)
+    for (const use of LINELIST_USES) writeU32(rom, use, LINELIST)
+    for (const { hook, code } of NLC_HOOKS) {
+      erase(rom, hooked(rom, hook, code)!, code.length)
+      rom.set(hook.original, hook.at)
+    }
+    rom.set(NLC_ROW_EDIT.original, NLC_ROW_EDIT.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    // The code and the list first: placing them can replace work.rom with a larger copy.
+    const targets = NLC_HOOKS.map(({ code }) => place(work, code))
+    const list = new Uint8Array(LINELIST_SIZE + NLC_NAME.length)
+    list.set(work.rom.subarray(LINELIST, LINELIST + LINELIST_SIZE))
+    list.set(NLC_NAME, LINELIST_SIZE)
+    const listAt = place(work, list)
+    NLC_HOOKS.forEach(({ hook }, k) => writeHook(work.rom, hook, targets[k]))
+    work.rom.set(NLC_ROW_EDIT.hacked, NLC_ROW_EDIT.at)
+    for (const use of LINELIST_USES) writeU32(work.rom, use, listAt)
+  },
+}
+
 // No "NHL Hockey 94" lettering on the title screen (Match Viewer, 2026-11-29), for a title picture with the league's
 // own. TitleImg (the whole "NHL HOCKEY 94", 151 tiles, palette row 3) is drawn by the block from the jsr printz with
 // CC_Font2Pri,1,$E at $FF1C8 through its jsr dobitmap (d5 = 8) ending at $FF1F4; that becomes bra.w $FF1F4. The shield,
@@ -4067,6 +4146,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fourthPeriodOvertime: found('fourthPeriodOvertime', fourthPeriodOvertime.detect(rom), NO_HACKS.fourthPeriodOvertime),
     seasonTies: found('seasonTies', seasonTies.detect(rom), NO_HACKS.seasonTies),
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
+    nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
     holdEnergy: found('holdEnergy', holdEnergy.detect(rom), NO_HACKS.holdEnergy),
     injuryBonus: found('injuryBonus', injury?.bonus, NO_HACKS.injuryBonus),
@@ -4207,6 +4287,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fourthPeriodOvertime', () => fourthPeriodOvertime.remove(work.rom), () => fourthPeriodOvertime.apply(work, wanted.fourthPeriodOvertime)],
     ['seasonTies', () => seasonTies.remove(work.rom), () => seasonTies.apply(work, wanted.seasonTies)],
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
+    ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['hitEnergy', () => hitHook.remove(work.rom), () => hitHook.apply(work, { energy: wanted.hitEnergy, counting: wanted.injuryBonus > 0 })],
     ['injuryBonus', () => injuryRisk.remove(work.rom), () => injuryRisk.apply(work, { bonus: wanted.injuryBonus, cap: wanted.injuryCap })],
     ['holdEnergy', () => holdEnergy.remove(work.rom), () => holdEnergy.apply(work, wanted.holdEnergy)],
@@ -4514,6 +4595,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   introWait: 'Intro screen wait',
   fourthPeriodOvertime: 'Extra period length with its own overtime',
   anyPosition: 'Any skater at any position in Edit Lines',
+  nlcDefault: 'The NLC line when no line is chosen',
   hitEnergy: 'Energy lost when knocked down',
   injuryBonus: 'Injury risk added by each knockdown',
   injuryCap: 'Most injury risk knockdowns can add',
@@ -4606,6 +4688,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   introWait: 'introWait',
   fourthPeriodOvertime: 'fourthPeriodOvertime',
   anyPosition: 'anyPosition',
+  nlcDefault: 'nlcDefault',
   hitEnergy: 'hitEnergy',
   injuryBonus: 'injuryBonus',
   injuryCap: 'injuryCap',

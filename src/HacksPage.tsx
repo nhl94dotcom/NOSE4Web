@@ -252,7 +252,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'clockwiseSprites' | 'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
+  const onOff = (key: 'clockwiseSprites' | 'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -1280,6 +1280,17 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             NOSE4Web's own line editor offers any skater at any position whatever the ROM has. As McMarkis's SNES hack
             in NHL94SNESVault, brought to the Genesis by the NHL94 Match Viewer project. Tested in the game by the NHL94
             Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'nlcDefault',
+          onOff('nlcDefault'),
+          <>
+            With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line,
+            and the faceoff screen shows “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on a
+            power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it
+            offers from Sc1, and picking a line leaves NLC. NLC can't be changed in the game's own Edit Lines. Worked out
+            with the NHL94 Match Viewer project. Not yet tested in the game.
           </>,
         )}
       </section>

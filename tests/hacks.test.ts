@@ -1179,3 +1179,28 @@ describe.skipIf(!hasRom)('hacks going in and out together (found by trying every
     expect(Buffer.compare(applyHacks(on, choices).bytes, base.bytes)).toBe(0)
   })
 })
+
+// The NLC line when no line is chosen (Match Viewer's patch, 2026-11-30).
+it.skipIf(!hasRom)('puts in the NLC line hooks, the 8-name line list, and takes them out again', () => {
+  const at = (rom: Uint8Array, offset: number, length: number) => Buffer.from(rom.subarray(offset, offset + length)).toString('hex')
+  const opened = openRom(stock())
+  expect(detectHacks(opened.bytes).choices.nlcDefault).toBe(false)
+  const on = applyHacks(opened, { ...NO_HACKS, nlcDefault: true }).bytes
+  expect(detectHacks(on).choices.nlcDefault).toBe(true)
+  // Each hook a jsr; the closed box row's bne.w .up after it still lands on $B9A8.
+  for (const site of [0xf69c, 0xbb2c, 0x1584c, 0x12eb8, 0xb974, 0xfbd0]) expect(at(on, site, 2)).toBe('4eb9')
+  expect(at(on, 0xb97a, 6)).toBe('6600002c4e71')
+  expect(0xb97c + readU16(on, 0xb97c)).toBe(0xb9a8)
+  // The time-out's code clears d2 before it compares the two teams' tmap (clr.w sets Z).
+  const timeout = readU32(on, 0xf69e)
+  expect(at(on, timeout, 4)).toBe('4242302a')
+  // The three uses of linelist point at one copy: the 7 names, then 'NLC'.
+  const list = readU32(on, 0xb996)
+  expect([readU32(on, 0xfbf0), readU32(on, 0xfc00)]).toEqual([list, list])
+  expect(at(on, list, 42)).toBe(at(opened.bytes, 0x191a6, 42))
+  expect(readAscii(on, list + 44, 3)).toBe('NLC')
+  // The editor's own use stays.
+  expect(readU32(on, 0x860e + 2)).toBe(0x191a6)
+  // Off again: the original game, byte for byte.
+  expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+})
