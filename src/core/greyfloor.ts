@@ -87,41 +87,56 @@ interface Sprite {
   flip: boolean
 }
 
-// The floor's pixels of one view's rink, a bench at a time: 16 pixels across, 96 down.
-function floorMasks(rom: Uint8Array, view: RinkView): { x: number; y: number; mask: boolean[][] }[] | null {
+// The penalty boxes, with "and the penalty boxes' floor" (a league user's boxes showed the ice, 2026-11-30): play
+// columns 42-43, reverse 4-5, rows 38-42 and 49-53; the stands are on the other side from the benches'.
+const BOX_COLS: Record<RinkView, number[]> = { play: [42, 43], reverse: [4, 5] }
+const BOX_ROWS = [
+  [38, 42],
+  [49, 53],
+]
+// The colour word's bit for the boxes too (a floor put in before has it clear: the benches only).
+const BOXES_BIT = 0x8000
+
+// The floor's pixels of one view's rink, a bench (and with `boxes`, a penalty box) at a time: 16 pixels across.
+function floorMasks(rom: Uint8Array, view: RinkView, boxes = false): { x: number; y: number; mask: boolean[][] }[] | null {
   const rink = readGenesisRink(rom, view)
-  if (!rink || rink.height < 59 || rink.width <= BENCH_COLS[view][1]) return null
+  if (!rink || rink.height < 59 || rink.width <= Math.max(BENCH_COLS[view][1], BOX_COLS[view][1]) + 1) return null
   const pixel = (cx: number, cy: number, x: number, y: number) => {
     const word = rink.words[cy * rink.width + cx]
     const [px, py] = [word & 0x800 ? 7 - x : x, word & 0x1000 ? 7 - y : y]
     const byte = rom[rink.tilesAt + (word & 0x7ff) * 32 + py * 4 + (px >> 1)]
     return px & 1 ? byte & 15 : byte >> 4
   }
-  const cols = BENCH_COLS[view]
-  // The pixel just outside the bench, on the side away from the ice (the stands' side).
-  const [outCol, outX] = view === 'play' ? [cols[0] - 1, 7] : [cols[1] + 1, 0]
-  return BENCH_ROWS.map(([first, last]) => {
-    const mask: boolean[][] = []
-    for (let y = 0; y < (last - first + 1) * 8; y++) {
-      const row = Array.from({ length: cols.length * 8 }, (_, x) => pixel(cols[x >> 3], first + (y >> 3), x & 7, y & 7))
-      // A row with some of the bench drawn; or one see-through all across that a wall closes off on the stands'
-      // side (a league's grey wall below the bench: a league user found that strip left as ice, 2026-11-29). In
-      // the original game such rows are the open walkway between the benches, left as they are.
-      const drawn = row.some((c) => c !== 0) || pixel(outCol, first + (y >> 3), outX, y & 7) !== 0
-      mask.push(row.map((c) => drawn && c === 0))
-    }
-    return { x: cols[0] * 8, y: first * 8, mask }
+  const areas = [
+    { cols: BENCH_COLS[view], rows: BENCH_ROWS, standsLeft: view === 'play' },
+    ...(boxes ? [{ cols: BOX_COLS[view], rows: BOX_ROWS, standsLeft: view !== 'play' }] : []),
+  ]
+  return areas.flatMap(({ cols, rows, standsLeft }) => {
+    // The pixel just outside the bench or box, on the side away from the ice (the stands' side).
+    const [outCol, outX] = standsLeft ? [cols[0] - 1, 7] : [cols[1] + 1, 0]
+    return rows.map(([first, last]) => {
+      const mask: boolean[][] = []
+      for (let y = 0; y < (last - first + 1) * 8; y++) {
+        const row = Array.from({ length: cols.length * 8 }, (_, x) => pixel(cols[x >> 3], first + (y >> 3), x & 7, y & 7))
+        // A row with some of the bench drawn; or one see-through all across that a wall closes off on the stands'
+        // side (a league's grey wall below the bench: a league user found that strip left as ice, 2026-11-29). In
+        // the original game such rows are the open walkway between the benches, left as they are.
+        const drawn = row.some((c) => c !== 0) || pixel(outCol, first + (y >> 3), outX, y & 7) !== 0
+        mask.push(row.map((c) => drawn && c === 0))
+      }
+      return { x: cols[0] * 8, y: first * 8, mask }
+    })
   })
 }
 
 // The sprites and tiles for both views: each bench cut into pieces at most 4 squares down, as wide as their floor
 // needs; a piece the same as one already made, or its mirror image (the reverse rink's), uses its tiles.
-function layout(rom: Uint8Array, colour: number): { lists: Record<RinkView, Sprite[]>; tiles: number[][] } | null {
+function layout(rom: Uint8Array, colour: number, boxes = false): { lists: Record<RinkView, Sprite[]>; tiles: number[][] } | null {
   const tiles: number[][] = []
   const pieces = new Map<string, number>()
   const lists: Record<RinkView, Sprite[]> = { play: [], reverse: [] }
   for (const view of ['play', 'reverse'] as const) {
-    const benches = floorMasks(rom, view)
+    const benches = floorMasks(rom, view, boxes)
     if (!benches) return null
     for (const bench of benches) {
       const down = bench.mask.length / 8
@@ -172,10 +187,13 @@ function layout(rom: Uint8Array, colour: number): { lists: Record<RinkView, Spri
 
 // The lists and tiles for the rink as it is; where it cannot be laid out (benches redrawn past the room), none, so no
 // stale floor shows over what is drawn now. False then.
-function writeData(rom: Uint8Array, at: number, colour: number): boolean {
-  const laid = layout(rom, colour)
+// With `boxes`, the penalty boxes' floor too where it fits in the room (12 sprites a view, 96 tiles), else the
+// benches' only (and the colour word says so).
+function writeData(rom: Uint8Array, at: number, colour: number, boxes = false): boolean {
+  const withBoxes = boxes ? layout(rom, colour, true) : null
+  const laid = withBoxes ?? layout(rom, colour)
   const made = laid ?? { lists: { play: [], reverse: [] }, tiles: [new Array<number>(32).fill(0)] }
-  writeU16(rom, at + COLOUR_AT, colour)
+  writeU16(rom, at + COLOUR_AT, colour | (withBoxes ? BOXES_BIT : 0))
   for (const [view, start] of [
     ['play', PLAY_AT],
     ['reverse', REVERSE_AT],
@@ -213,7 +231,7 @@ function placed(rom: Uint8Array): number | null | undefined {
 // The colour chosen. A ROM saved by the first build of this (24eefaa, 29 November 2026) has no colour word: there it
 // is read from the first sprite's palette line and the tiles' first drawn pixel (the review of 2026-11-29).
 function colourAt(rom: Uint8Array, at: number): number {
-  const word = readU16(rom, at + COLOUR_AT)
+  const word = readU16(rom, at + COLOUR_AT) & ~BOXES_BIT
   if (word) return word
   const line = readU16(rom, at + PLAY_AT + 2 + 6) >> 13
   for (let i = at + TILES_AT + 2; i < at + SIZE; i++) {
@@ -303,10 +321,19 @@ export function greyFloorCapped(rom: Uint8Array): boolean {
 // as the original game's).
 export const greyFloorPossible = (rom: Uint8Array): boolean => placed(rom) !== undefined && floorMasks(rom, 'play') !== null && floorMasks(rom, 'reverse') !== null
 
-// The ROM with the floor in `colour` (a rink colour, 1-15 or 17-31), or as the original game has it (null).
-export function withGreyFloor(rom: Uint8Array, colour: number | null): Uint8Array {
+// Whether the floor covers the penalty boxes' too (false where there is no floor).
+export function readGreyFloorBoxes(project: Pick<RomProject, 'game' | 'bytes'>): boolean {
+  if (readGreyFloor(project) === undefined) return false
+  const at = placed(project.bytes)
+  return typeof at === 'number' && (readU16(project.bytes, at + COLOUR_AT) & BOXES_BIT) !== 0
+}
+
+// The ROM with the floor in `colour` (a rink colour, 1-15 or 17-31), or as the original game has it (null); `boxes`:
+// the penalty boxes' floor too, or not (left out: as the ROM has it).
+export function withGreyFloor(rom: Uint8Array, colour: number | null, boxes?: boolean): Uint8Array {
   const at = placed(rom)
   if (at === undefined) throw new Error('This ROM cannot have a colour for the benches’ floor.')
+  const withBoxes = boxes ?? (typeof at === 'number' && (readU16(rom, at + COLOUR_AT) & BOXES_BIT) !== 0)
   let out: Uint8Array = rom.slice()
   if (colour === null) {
     if (at === null) return out
@@ -335,7 +362,8 @@ export function withGreyFloor(rom: Uint8Array, colour: number | null): Uint8Arra
     writeU32(out, SETUPICE_HOOK.at + 2, code + B_AT)
     writeU16(out, SETUPICE_HOOK.at + 6, OP_NOP)
   }
-  if (!writeData(out, code, colour)) throw new Error('The benches’ floor could not be laid out on this rink.')
+  if (!writeData(out, code, colour, withBoxes)) throw new Error('The benches’ floor could not be laid out on this rink.')
+  if (withBoxes && !(readU16(out, code + COLOUR_AT) & BOXES_BIT)) throw new Error('The penalty boxes’ floor does not fit with the benches’ in the room the floor has (12 sprites a rink).')
   return withCap(out, code, false)
 }
 
@@ -345,7 +373,7 @@ export function refreshGreyFloor(rom: Uint8Array): void {
   const at = placed(rom)
   if (at === undefined || at === null) return
   const colour = colourAt(rom, at)
-  if (colour) writeData(rom, at, colour)
+  if (colour) writeData(rom, at, colour, (readU16(rom, at + COLOUR_AT) & BOXES_BIT) !== 0)
   // A floor put in before the cap code (30 November 2026) gets it, where there is room without growing the ROM.
   withCap(rom, at, true)
 }

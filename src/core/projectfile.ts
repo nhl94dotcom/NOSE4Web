@@ -8,7 +8,7 @@ import { titlePictureBytes, withOriginalTitlePicture, withTitlePictureBytes } fr
 import { titleLetteringSaved, withTitleLettering } from './titlelettering'
 import { horBoardBytes, withHorBoardBytes, withOriginalHorBoard } from './horboard'
 import { genesisRinkBytes, withGenesisRinkBytes } from './genesisrink'
-import { readGreyFloor, withGreyFloor } from './greyfloor'
+import { readGreyFloor, readGreyFloorBoxes, withGreyFloor } from './greyfloor'
 import { fanChanges, withFanChanges } from './crowdfans'
 import { snesSetupPictureBytes, withOriginalSnesSetupPicture, withSnesSetupPictureBytes } from './snessetuppicture'
 import { splashBytes, withOriginalSplash, withSplashBytes } from './splash'
@@ -114,6 +114,8 @@ interface ProjectFile {
     rinks?: { play?: { bytes: string }; reverse?: { bytes: string } }
     // The benches' floor colour (NHL 94, greyfloor.ts): a rink colour, or null for the original's see-through floor.
     benchFloor?: number | null
+    // With it, the penalty boxes' floor too (left out: the benches' only).
+    benchFloorBoxes?: boolean
     // The fans in the stands hidden or shown again since the ROM was opened (crowdfans.ts): [frame, entry] pairs.
     fans?: { hide: number[][]; show: number[][] }
     announcer?: { original: true } | { bytes: string }
@@ -662,7 +664,11 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
   }
   if (rinks.play || rinks.reverse) screens.rinks = rinks
   const floor = readGreyFloor(project)
-  if (floor !== undefined && floor !== readGreyFloor(opened)) screens.benchFloor = floor
+  const boxes = readGreyFloorBoxes(project)
+  if (floor !== undefined && (floor !== readGreyFloor(opened) || boxes !== readGreyFloorBoxes(opened))) {
+    screens.benchFloor = floor
+    if (boxes) screens.benchFloorBoxes = true
+  }
   const fans = fanChanges(project, opened)
   if (fans) screens.fans = fans
   return screens.splash || screens.menuPicture || screens.titlePicture || screens.titleLettering || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
@@ -776,7 +782,10 @@ function withSavedScreens(project: RomProject, screens: ProjectFile['screens'], 
   }
   if (screens.benchFloor !== undefined) {
     try {
-      if (readGreyFloor(project) !== screens.benchFloor) project = { ...project, bytes: withGreyFloor(project.bytes, screens.benchFloor) }
+      const boxes = screens.benchFloor !== null && screens.benchFloorBoxes === true
+      if (readGreyFloor(project) !== screens.benchFloor || readGreyFloorBoxes(project) !== boxes) {
+        project = { ...project, bytes: withGreyFloor(project.bytes, screens.benchFloor, screens.benchFloor === null ? undefined : boxes) }
+      }
     } catch {
       left.push("benches' floor colour")
     }

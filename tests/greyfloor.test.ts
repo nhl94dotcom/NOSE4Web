@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { readU16, readU32 } from '../src/core/bytes'
 import { drawGenesisRink, importGenesisRink } from '../src/core/genesisrink'
 import { pictureToImage } from '../src/core/graphics'
-import { greyFloorCapped, readGreyFloor, refreshGreyFloor, withGreyFloor } from '../src/core/greyfloor'
+import { greyFloorCapped, readGreyFloor, readGreyFloorBoxes, refreshGreyFloor, withGreyFloor } from '../src/core/greyfloor'
 import { buildRom, openRom } from '../src/core/rom'
 
 // The benches' floor in a rink colour (NHL 94), drawn by the game as sprites over the see-through floor (Match
@@ -15,15 +15,16 @@ const PLAY_AT = 180
 const REVERSE_AT = 326
 const TILES_AT = 472
 
-// Every floor sprite's pixels, drawn where the game draws them, are on see-through pixels of the bench squares.
-function checkOnFloor(rom: Uint8Array, at: number) {
+// Every floor sprite's pixels, drawn where the game draws them, are on see-through pixels of the bench squares (and with
+// `boxes`, the penalty boxes').
+function checkOnFloor(rom: Uint8Array, at: number, boxes = false) {
   let pixels = 0
   for (const [view, list] of [
     ['play', PLAY_AT],
     ['reverse', REVERSE_AT],
   ] as const) {
     const { picture } = drawGenesisRink(rom, undefined, undefined, view)!
-    const cols = view === 'play' ? [4, 5] : [42, 43]
+    const cols = [...(view === 'play' ? [4, 5] : [42, 43]), ...(boxes ? (view === 'play' ? [42, 43] : [4, 5]) : [])]
     for (let s = 0; s < readU16(rom, at + list); s++) {
       const e = at + list + 2 + s * 12
       const [x, y, size, attr] = [readU16(rom, e), readU16(rom, e + 2), readU16(rom, e + 4) >> 8, readU16(rom, e + 6)]
@@ -116,6 +117,34 @@ it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95", ()
 
 // The floor's room in the sprite list (Match Viewer, 2026-11-30): setvideo's jsr AddArenaAnimSprite counts the floor
 // sprites on screen and keeps $40 less that at $FFF9A0, and the bench animation's and showcrowd's caps compare with it.
+// The penalty boxes' floor too (a league user's boxes showed the ice, 2026-11-30): their see-through pixels covered,
+// nothing else; the setting kept through a colour change and a rebuild, and not on a floor made before.
+it.skipIf(!existsSync(path('nhl94.bin')))("draws the penalty boxes' floor too when asked", () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const benches = withGreyFloor(p.bytes, 5)
+  expect(readGreyFloorBoxes({ ...p, bytes: benches })).toBe(false)
+  const at = readU32(benches, 0x15f02)
+  const benchPixels = checkOnFloor(benches, at)
+  const both = withGreyFloor(benches, 5, true)
+  expect(readGreyFloorBoxes({ ...p, bytes: both })).toBe(true)
+  expect(readGreyFloor({ ...p, bytes: both })).toBe(5)
+  const [playSprites, reverseSprites] = [readU16(both, at + PLAY_AT), readU16(both, at + REVERSE_AT)]
+  expect(playSprites).toBeGreaterThan(6)
+  expect(playSprites).toBeLessThanOrEqual(12)
+  expect(reverseSprites).toBe(playSprites)
+  const boxPixels = checkOnFloor(both, at, true) - benchPixels
+  expect(boxPixels).toBeGreaterThan(200)
+  // The colour changed: the boxes stay in; rebuilt: the same.
+  const other = withGreyFloor(both, 20)
+  expect(readGreyFloorBoxes({ ...p, bytes: other })).toBe(true)
+  expect(readGreyFloor({ ...p, bytes: other })).toBe(20)
+  const rebuilt = other.slice()
+  refreshGreyFloor(rebuilt)
+  expect(Buffer.compare(rebuilt, other)).toBe(0)
+  // Unticked: the benches' only again.
+  expect(Buffer.compare(withGreyFloor(both, 5, false), benches)).toBe(0)
+})
+
 it.skipIf(!existsSync(path('nhl94.bin')))('keeps room for the floor in the sprite list, and takes it out with the floor', () => {
   const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
   const hex = (rom: Uint8Array, at: number, n: number) => Buffer.from(rom.subarray(at, at + n)).toString('hex')

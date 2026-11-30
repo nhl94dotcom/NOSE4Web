@@ -12,7 +12,7 @@ import { RINK_THEMES, rinkThemesSupported, withRinkTheme, type RinkTheme } from 
 import { readCrowdFans, withFansAsOpened, withFansHidden, withFansOverChangesHidden } from './core/crowdfans'
 import { FansPicture } from './FansPicture'
 import { horBoardBytes } from './core/horboard'
-import { readGreyFloor, withGreyFloor } from './core/greyfloor'
+import { readGreyFloor, readGreyFloorBoxes, withGreyFloor } from './core/greyfloor'
 import { RinkFitPreview, type FitBox } from './RinkFitPreview'
 
 // The rows of the rink the game shows in play, which the editor draws on.
@@ -717,12 +717,34 @@ function GreyFloorChoice({ project, onChange, onDone }: { project: RomProject; o
         </select>
       </label>{' '}
       {colour !== null && <span style={{ display: 'inline-block', width: '1.2em', height: '1.2em', verticalAlign: 'middle', border: '1px solid var(--line)', background: `rgb(${r}, ${g}, ${b})` }} aria-hidden="true" />}{' '}
+      <label>
+        <input
+          type="checkbox"
+          checked={readGreyFloorBoxes(project)}
+          disabled={colour === null}
+          onChange={(e) => {
+            try {
+              onChange({ ...project, bytes: withGreyFloor(project.bytes, colour, e.target.checked) })
+              onDone(
+                e.target.checked
+                  ? `The penalty boxes' floor is rink colour ${colour} (${word(colour!)}) too. Undo takes it back.`
+                  : "The penalty boxes' floor is as the rink has it again. Undo takes it back.",
+                false,
+              )
+            } catch (err) {
+              onDone(err instanceof Error ? err.message : String(err), true)
+            }
+          }}
+        />{' '}
+        and the penalty boxes' floor
+      </label>{' '}
       <span className="note">
         The floor around the seated players is see-through in the original game, so it shows the ice's colour. Here the
         game can draw it in one of the rink's own colours instead (a light grey, say), on both benches, in play and in
         replays, with the players in front. It follows the benches as they are when the ROM is saved, so paint them first
         or after, as you like. On a very busy frame (mostly the faceoff close-up) a little of it may wait a frame.
-        Tested in the game by the NHL94 Match Viewer project.
+        Tested in the game by the NHL94 Match Viewer project. Ticked, the penalty boxes' see-through floor takes the same
+        colour, the players in the box in front; the boxes are otherwise left as they are. Not yet tested in the game.
       </span>
     </p>
   )
