@@ -1301,7 +1301,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With line changes Off, the game plays each team's NLC line all game. With this on it plays Sc1 instead, so
             NLC is free for <b>The NLC line when no line is chosen</b>. The game's own Edit Lines then edits and saves
             Sc1 with line changes Off, as it does with them On. Line changes On and Auto are as before. Worked out with
-            the NHL94 Match Viewer project. Not yet tested in the game.
+            the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
