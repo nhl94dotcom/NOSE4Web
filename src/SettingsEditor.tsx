@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { readClipboard, writeClipboard } from './clipboard'
 import { copyDraws, pasteDraws } from './core/clipboard'
-import type { GameConfig } from './core/games'
+import { isGenesis94, type GameConfig } from './core/games'
 import { CREDITS_LINE_LENGTH, CREDITS_PAGE_LINES, creditsFit, creditsText, creditsUsed } from './core/credits'
 import { SNES_CREDITS_LINE_LENGTH, SNES_CREDITS_PAGE_LINES, snesCreditsText } from './core/snescredits'
 import { isAllStarTeam } from './core/league'
@@ -384,6 +384,13 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
           <p className="note">
             Several messages appear more than once because the game keeps separate copies for different situations.
           </p>
+          {isGenesis94(game) && (
+            <p className="note">
+              The original game sends two fighters off together, with no power play, only when their fights are 5
+              minutes. NOSE4Web makes that follow Fighting and Fighting * when both have the same minutes and no other
+              penalty has as many. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+            </p>
+          )}
         </section>
       )}
 

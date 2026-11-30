@@ -68,6 +68,7 @@ export const ALL_HACKS: HackChoices = {
   anyPosition: true,
   nlcDefault: true,
   offPlaysSc1: true,
+  lineBoxSeconds: 4,
   lineNames: 'Ln1|Ln2|Chk|PP1|PP2|PK1|PK2|NLC',
   hitEnergy: 204,
   holdEnergy: 102,

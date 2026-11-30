@@ -1205,6 +1205,24 @@ it.skipIf(!hasRom)('writes the line names, in the NLC copy too, and keeps the NL
   expect(() => applyHacks(opened, { ...NO_HACKS, lineNames: '  |Sc2|Chk|PP1|PP2|PK1|PK2|NLC' })).toThrow(HackError)
 })
 
+// The line change box time (Match Viewer, 2026-11-30): StartFaceoffLineChange's two move.w immediates, in frames.
+it.skipIf(!hasRom)('sets both line change box timers to the same number of seconds', () => {
+  const opened = openRom(stock())
+  const at = (rom: Uint8Array) => Buffer.from(rom.subarray(0xf5f2, 0xf5f8)).toString('hex') + Buffer.from(rom.subarray(0xf602, 0xf608)).toString('hex')
+  expect(at(opened.bytes)).toBe('357c01680042' + '357c02580040')
+  expect(detectHacks(opened.bytes).choices.lineBoxSeconds).toBe(0)
+  const four = applyHacks(opened, { ...NO_HACKS, lineBoxSeconds: 4 }).bytes
+  expect(at(four)).toBe('357c00f00042' + '357c00f00040')
+  expect(detectHacks(four).choices.lineBoxSeconds).toBe(4)
+  const ten = applyHacks({ ...opened, bytes: four }, { ...NO_HACKS, lineBoxSeconds: 10 }).bytes
+  expect(detectHacks(ten).choices.lineBoxSeconds).toBe(10)
+  expect(Buffer.compare(applyHacks({ ...opened, bytes: four }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+  // Times it did not set are not read as a choice.
+  const odd = opened.bytes.slice()
+  odd[0xf605] = 0x01
+  expect(detectHacks(odd).unknown).toContain('lineBoxSeconds')
+})
+
 // Line changes Off plays Sc1 (Match Viewer, 2026-11-30): CopyTeamLines' test of OptLine becomes btst #1 of its low
 // byte, so Off copies lines 2-8 as On does.
 it.skipIf(!hasRom)('makes line changes Off copy the lines as On does', () => {

@@ -12,6 +12,29 @@ const hasRom = existsSync(romPath)
 describe.skipIf(!hasRom)('game settings', () => {
   const original = hasRom ? new Uint8Array(readFileSync(romPath)) : new Uint8Array()
 
+  // InProgress pairs coincidental majors by minutes: cmp.b #5,d2 at $1228C (Match Viewer, 2026-11-30).
+  it("pairs fighters' majors at the fights' own minutes", () => {
+    const project = openRom(original)
+    const pairs = (rom: Uint8Array) => Buffer.from(rom.subarray(0x1228c, 0x12290)).toString('hex')
+    expect(pairs(buildRom(project))).toBe('b43c0005')
+    const fights = (minutes: number, starred = minutes) => ({
+      ...project,
+      settings: {
+        ...project.settings,
+        rules: project.settings.rules.map((rule) =>
+          rule.text === 'Fighting' ? { ...rule, penaltyMinutes: minutes } : rule.text === 'Fighting *' ? { ...rule, penaltyMinutes: starred } : rule,
+        ),
+      },
+    })
+    const four = buildRom(fights(4))
+    expect(pairs(four)).toBe('b43c0004')
+    // Back to 5, as the original game, from a ROM that had 4.
+    expect(pairs(buildRom({ ...fights(5), bytes: four }))).toBe('b43c0005')
+    // Left as it is when the two differ, or when a minor has as many minutes (which would pair minors too).
+    expect(pairs(buildRom(fights(4, 3)))).toBe('b43c0005')
+    expect(pairs(buildRom(fights(2)))).toBe('b43c0005')
+  })
+
   it('reads the clock, menu, rules and playoff draws', () => {
     const { settings, teams } = openRom(original)
     expect(settings.periodLengths.map((p) => p.seconds)).toEqual([300, 600, 1200, 30])

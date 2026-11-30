@@ -186,6 +186,8 @@ export interface HackChoices {
   nlcDefault: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
+  // How long the faceoff's line change box stays open, in seconds, both teams: 0 is the original game (10 home, 6 visitors).
+  lineBoxSeconds: number
   // The line names the game prints (Sc1 to PK2, then NLC), '|' between: lineNamesOf.
   lineNames: string
   // Energy a skater loses when knocked down, and when a hold or hook catches them (0 to $1000 is empty to full): 0 is the original game.
@@ -313,6 +315,7 @@ export type HackPart =
   | 'anyPosition'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'lineBoxSeconds'
   | 'lineNames'
   | 'hitEnergy'
   | 'holdEnergy'
@@ -413,6 +416,7 @@ export const NO_HACKS: HackChoices = {
   anyPosition: false,
   nlcDefault: false,
   offPlaysSc1: false,
+  lineBoxSeconds: 0,
   lineNames: 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC',
   hitEnergy: 0,
   holdEnergy: 0,
@@ -469,6 +473,7 @@ export const HACK_RANGES = {
   puckFriction: [1, 12],
   penaltySeconds: [1, 255],
   fightSeconds: [0, 2047],
+  lineBoxSeconds: [0, 10],
 } satisfies Partial<Record<keyof HackChoices, [number, number]>>
 
 export class HackError extends Error {}
@@ -3291,8 +3296,8 @@ const clutchTime: Part<boolean> = {
 // $26 and $28, the latter the winner's, which chaos's patch calls; the
 // penalty is (a0), the PenBuf entry), puts the set time in d2's time bits,
 // keeping its flags, then does the store and the andi. The penalty's minutes
-// are as before (the statistics, and the 5-minute mark for coincidental
-// majors), and both fighters get the same time, so they still match as
+// are as before (the statistics, and the minutes InProgress pairs as
+// coincidental, settings.ts syncFightPairing), and both fighters get the same time, so they still match as
 // coincidental. 0 is off. Under 4096 seconds, as the time word's flags start
 // at bit 12.
 const FIGHT_TIME_HOOK: Hook = { at: 0x1232c, original: bytes('3582 0066 0242 EFFF') }
@@ -3429,6 +3434,31 @@ const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 20
 // when no line is chosen). With Off nothing changes tmline, the goalie comes from tmgoalie (not a line's G byte), and
 // the game's Edit Lines and saves then hold Sc1 in the first line, as with On.
 const offPlaysSc1 = switchPart(0x171ce, bytes('4A78 D058 6700 0020'), bytes('0838 0001 D059 671E'))
+
+// ------------------------------------------------------ line change box time
+// How long the faceoff's line change box stays open, in real seconds, for both teams. StartFaceoffLineChange stores
+// frames in the puck's temp1 / temp2: move.w #$258,$40(a2) for home (immediate at $F604, 10 s) and move.w
+// #$168,$42(a2) for the visitors ($F5F4, 6 s); UpdateFaceoffLineChangeTimer takes off the frames gone by and, at
+// zero with the box still open, picks row A (or NLC, nlcDefault). Nothing else reads them (Match Viewer, 2026-11-30;
+// NHLPA '93 and NHL '95 have the same 10 s / 6 s). 0 is off; 1 to 10 sets both to N x 60 frames.
+const LINE_BOX_HOME = 0xf602
+const LINE_BOX_AWAY = 0xf5f2
+const lineBoxTimes = (home: number, away: number) => [
+  { at: LINE_BOX_HOME, bytes: bytes(`357C ${home.toString(16).padStart(4, '0')} 0040`) },
+  { at: LINE_BOX_AWAY, bytes: bytes(`357C ${away.toString(16).padStart(4, '0')} 0042`) },
+]
+const lineBoxSeconds: Part<number> = {
+  detect(rom) {
+    if (lineBoxTimes(0x258, 0x168).every((p) => is(rom, p.at, p.bytes))) return 0
+    const frames = readU16(rom, LINE_BOX_HOME + 2)
+    const seconds = frames / 60
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= 10 && lineBoxTimes(frames, frames).every((p) => is(rom, p.at, p.bytes))
+      ? seconds
+      : undefined
+  },
+  remove: (rom) => lineBoxTimes(0x258, 0x168).forEach((p) => rom.set(p.bytes, p.at)),
+  apply: (work, value) => void (value > 0 && lineBoxTimes(value * 60, value * 60).forEach((p) => work.rom.set(p.bytes, p.at))),
+}
 
 // ------------------------------------------------------ the NLC line when no line is chosen
 // With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line (the
@@ -4201,6 +4231,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
+    lineBoxSeconds: found('lineBoxSeconds', lineBoxSeconds.detect(rom), NO_HACKS.lineBoxSeconds),
     lineNames: found('lineNames', lineNames.detect(rom), NO_HACKS.lineNames),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
     holdEnergy: found('holdEnergy', holdEnergy.detect(rom), NO_HACKS.holdEnergy),
@@ -4349,6 +4380,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
+    ['lineBoxSeconds', () => lineBoxSeconds.remove(work.rom), () => lineBoxSeconds.apply(work, wanted.lineBoxSeconds)],
     // After nlcDefault, whose copy of the names it writes too.
     ['lineNames', () => lineNames.remove(work.rom), () => lineNames.apply(work, wanted.lineNames)],
     ['hitEnergy', () => hitHook.remove(work.rom), () => hitHook.apply(work, { energy: wanted.hitEnergy, counting: wanted.injuryBonus > 0 })],
@@ -4660,6 +4692,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  lineBoxSeconds: 'Line change box time',
   lineNames: 'Line names',
   hitEnergy: 'Energy lost when knocked down',
   injuryBonus: 'Injury risk added by each knockdown',
@@ -4755,6 +4788,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
   offPlaysSc1: 'offPlaysSc1',
+  lineBoxSeconds: 'lineBoxSeconds',
   lineNames: 'lineNames',
   hitEnergy: 'hitEnergy',
   injuryBonus: 'injuryBonus',
@@ -4840,6 +4874,8 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'speedBurst' && choices.speedBurst === 0) return "the original game's"
   if (key === 'penaltySeconds') return penaltyTimeText(choices.penaltySeconds)
   if (key === 'fightSeconds') return fightTimeText(choices.fightSeconds)
+  if (key === 'lineBoxSeconds')
+    return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} seconds`
   if (typeof value === 'number') return String(value)
   if (key === 'checkFix') return choices.checkFix === 'all120' ? 'everyone checks as the computer' : choices.checkFix === 'all240' ? 'everyone checks as a person' : 'off'
   if (value === 'simple') return 'the earlier, simpler fix'

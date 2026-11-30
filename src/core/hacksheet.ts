@@ -139,6 +139,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   anyPosition: () => "The game's Edit Lines offers every skater for every position, and keeps such lines when they are saved; a player plays the position the line gives them.",
   lineNames: (c) => `The game names the lines ${c.lineNames.split('|').slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${c.lineNames.split('|')[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
   offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  lineBoxSeconds: (c) =>
+    `The line change box before a faceoff stays open ${c.lineBoxSeconds} second${c.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`,
   nlcDefault: () =>'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',
   fourthPeriodOvertime: (c) =>
     `The main menu offers an extra period length, and a regular-season game played at it has ${clockText(c.fourthPeriodOvertime)} of overtime; the other lengths keep theirs, and playoff overtime is as long as a period.`,
@@ -190,6 +192,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   weightFix: "An earlier fix of the same weight bug (smozoma's); the one above replaces it.",
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
+  lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
   threeStars: 'How the three stars of the game are picked.',
   bonuses: 'Whether players are hot or cold each game, and whether Edit Lines shows it truthfully.',

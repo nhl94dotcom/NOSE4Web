@@ -36,7 +36,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
   },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },
-  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineNames'] },
+  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['puckColours', 'netColours', 'greenFan', 'noFans', 'noTitleLettering', 'noTitleShield', 'noTitleNhlpa', 'clockwiseSprites', 'barrPick', 'barrCoin', 'introWait', 'headBleeding', 'organResume'] },
   { id: 'legacy', title: 'Legacy hacks', hacks: ['weightFix'] },
 ]
