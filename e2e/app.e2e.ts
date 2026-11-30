@@ -521,7 +521,7 @@ test.describe('with the NHL 94 ROM', () => {
     await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
     await expect(section.getByText(/^Both benches, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
     // The penalty boxes too, when ticked.
-    await section.getByLabel('and the penalty boxes').check()
+    await section.getByLabel('and the penalty boxes', { exact: true }).check()
     await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
     await expect(section.getByText(/^Both benches and both penalty boxes, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
     // Keep this ROM's benches and penalty boxes is ticked to begin with.

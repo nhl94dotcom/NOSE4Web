@@ -744,7 +744,8 @@ function GreyFloorChoice({ project, onChange, onDone }: { project: RomProject; o
         replays, with the players in front. It follows the benches as they are when the ROM is saved, so paint them first
         or after, as you like. On a very busy frame (mostly the faceoff close-up) a little of it may wait a frame.
         Tested in the game by the NHL94 Match Viewer project. Ticked, the penalty boxes' see-through floor takes the same
-        colour, the players in the box in front; the boxes are otherwise left as they are. Not yet tested in the game.
+        colour, the players in the box in front; the boxes are otherwise left as they are. Tested in the game by the NHL94
+        Match Viewer project too.
       </span>
     </p>
   )
