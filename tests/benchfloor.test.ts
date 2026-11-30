@@ -134,7 +134,12 @@ it.skipIf(!existsSync(path('nhl94.bin')))("copies the benches back from the orig
   for (let y = 38 * 8; y < 41 * 8; y++) for (let x = 336; x < 352; x++) px[y * 384 + x] = 6
   const painted = importGenesisRink(p.bytes, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
   expect(readBenchFloor({ ...p, bytes: painted }, p.bytes)).toBeNull()
-  const results = withBenchesFrom(painted, p.bytes, palette)
+  // Benches only: the painted penalty box stays painted.
+  const benchesOnly = withBenchesFrom(painted, p.bytes, palette)
+  const only = drawGenesisRink(benchesOnly[benchesOnly.length - 1].rom, undefined, undefined, 'play')!.picture
+  expect(only.pixels[(38 * 8 + 3) * 384 + 340]).toBe(6)
+  expect(only.pixels[(35 * 8 + 3) * 384 + 40]).toBe(drawGenesisRink(p.bytes, undefined, undefined, 'play')!.picture.pixels[(35 * 8 + 3) * 384 + 40])
+  const results = withBenchesFrom(painted, p.bytes, palette, true)
   const back = results[results.length - 1].rom
   for (const view of ['play', 'reverse'] as const) {
     const [a, b] = [drawGenesisRink(p.bytes, p.teams[3].palette.slice(0, 16), p.teams[7].palette.slice(16, 32), view)!, drawGenesisRink(back, p.teams[3].palette.slice(0, 16), p.teams[7].palette.slice(16, 32), view)!]

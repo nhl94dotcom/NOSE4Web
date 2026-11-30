@@ -196,9 +196,8 @@ export function FaqPage() {
         <dd>
           A bench square holds the floor and the seated players together, and paint in a colour the teams do not all
           share moves the whole square to the rink's colours. On NHL 94, open Rink colours, The whole rink, and use{' '}
-          <b>Copy the benches and penalty boxes from another ROM</b> with the original game's ROM (or your league's from
-          before): both benches and both penalty boxes, on both rinks, come back as that ROM has them, and the rest of
-          your rink stays as it is. Importing the original game's picture does not work for an edited ROM, as the
+          <b>Copy the benches from another ROM</b> with the original game's ROM (or your league's from before): both
+          benches, on both rinks, come back as that ROM has them, and the rest of your rink stays as it is. Importing the original game's picture does not work for an edited ROM, as the
           benches in a picture are in that ROM's team colours.
         </dd>
 
@@ -207,8 +206,8 @@ export function FaqPage() {
           A picture drawn on the original game's export has the original's benches and penalty boxes in it. On NHL 94,
           leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
           they then stay as your ROM has them. A zip from <b>Export all pictures</b> imported on Picture files brings its
-          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches and penalty boxes
-          from another ROM</b> with your league's ROM from before the import.
+          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches from another ROM</b>
+          with <b>and the penalty boxes</b> ticked, and your league's ROM from before the import.
         </dd>
 
         <dt>Can each team have its own song before the game?</dt>

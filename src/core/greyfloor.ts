@@ -98,11 +98,16 @@ function floorMasks(rom: Uint8Array, view: RinkView): { x: number; y: number; ma
     return px & 1 ? byte & 15 : byte >> 4
   }
   const cols = BENCH_COLS[view]
+  // The pixel just outside the bench, on the side away from the ice (the stands' side).
+  const [outCol, outX] = view === 'play' ? [cols[0] - 1, 7] : [cols[1] + 1, 0]
   return BENCH_ROWS.map(([first, last]) => {
     const mask: boolean[][] = []
     for (let y = 0; y < (last - first + 1) * 8; y++) {
       const row = Array.from({ length: cols.length * 8 }, (_, x) => pixel(cols[x >> 3], first + (y >> 3), x & 7, y & 7))
-      const drawn = row.some((c) => c !== 0)
+      // A row with some of the bench drawn; or one see-through all across that a wall closes off on the stands'
+      // side (a league's grey wall below the bench: a league user found that strip left as ice, 2026-11-29). In
+      // the original game such rows are the open walkway between the benches, left as they are.
+      const drawn = row.some((c) => c !== 0) || pixel(outCol, first + (y >> 3), outX, y & 7) !== 0
       mask.push(row.map((c) => drawn && c === 0))
     }
     return { x: cols[0] * 8, y: first * 8, mask }

@@ -1732,9 +1732,10 @@ export function HelpPage() {
         of the rink's own colours instead (a light grey, say), which the game draws over the floor of both benches, in
         play and in replays, the players in front; it follows the benches as they are when the ROM is saved. Tested in
         the game by the NHL94 Match Viewer project.
-        <b>Copy the benches and penalty boxes from another ROM</b> puts both benches and both penalty boxes, on both
-        rinks, back as another NHL 94 ROM has them (the original game's, or your league's from before), where painting
-        or a picture has lost them; the benches tested in the game by the NHL94 Match Viewer project too. On NHL 94,{' '}
+        <b>Copy the benches from another ROM</b> puts both benches, on both rinks, back as another NHL 94 ROM has them
+        (the original game's, or your league's from before), where painting or a picture has lost them, and with{' '}
+        <b>and the penalty boxes</b> ticked the penalty boxes too; tested in the game by the NHL94 Match Viewer project
+        too. On NHL 94,{' '}
         <b>Keep this ROM's benches and penalty boxes</b> (ticked to begin with) leaves them as the ROM has them when a
         picture is imported, so a picture drawn on another ROM's export (the original game's, say) cannot bring that
         ROM's in. A picture made in other team colours is read as it was made: bench squares it shows unchanged stay

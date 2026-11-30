@@ -50,6 +50,9 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   // A picture put in leaves the ROM's benches and penalty boxes as they are (NHL 94): a picture drawn on another ROM's
   // export (the original game's, often) shows that ROM's, in its teams' colours (a league user, 2026-11-29).
   const [holdBoxes, setHoldBoxes] = useState(true)
+  // Copy the benches: the penalty boxes too, by choice (unticked: copied from the original game, they replace a
+  // league's own).
+  const [copyBoxes, setCopyBoxes] = useState(false)
   // Drawing on the rink here, and why the last stroke was refused.
   const [editing, setEditing] = useState(false)
   const [refused, setRefused] = useState('')
@@ -210,13 +213,13 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const copyBenches = async (file: File) => {
     try {
       const source = new Uint8Array(await file.arrayBuffer())
-      const results = withBenchesFrom(project.bytes, source, drawn.files)
+      const results = withBenchesFrom(project.bytes, source, drawn.files, copyBoxes)
       const bytes = results[results.length - 1].rom
       const merged = results.reduce((n, r) => n + r.swapped, 0)
       commit({ ...project, bytes })
       setBenchBase(bytes)
       setMessage({
-        text: `Both benches and both penalty boxes, on the rink and the reverse angle replay's, are as ${file.name} has them.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
+        text: `Both benches${copyBoxes ? ' and both penalty boxes' : ''}, on the rink and the reverse angle replay's, are as ${file.name} has them.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
         failed: false,
       })
     } catch (e) {
@@ -496,12 +499,12 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       {onChange && !shared && (
         <p>
           <label className="button">
-            Copy the benches and penalty boxes from another ROM…
+            Copy the benches from another ROM…
             <input
               type="file"
               accept=".bin,.md,.gen,.smd"
               hidden
-              aria-label="Copy the benches and penalty boxes from another ROM"
+              aria-label="Copy the benches from another ROM"
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
@@ -509,12 +512,16 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               }}
             />
           </label>{' '}
+          <label>
+            <input type="checkbox" checked={copyBoxes} onChange={(e) => setCopyBoxes(e.target.checked)} /> and the penalty boxes
+          </label>{' '}
           <span className="note">
-            Puts both benches and both penalty boxes, on the rink and the reverse angle replay's, back as another NHL 94
-            ROM has them (the original game's, or your league's from before), with each team's colours where that ROM has
-            them. Use it when painted benches have lost the players' team colours: a picture cannot bring them back, as
-            its benches are in one ROM's team colours. The rest of the rink stays as it is. Benches tested in the game by
-            the NHL94 Match Viewer project; penalty boxes not yet tested in the game.
+            Puts both benches, on the rink and the reverse angle replay's, back as another NHL 94 ROM has them (the
+            original game's, or your league's from before), with each team's colours on them. Use it when painted
+            benches have lost the players' team colours: a picture cannot bring them back, as its benches are in one
+            ROM's team colours. Tick <b>and the penalty boxes</b> to copy those too, from your league's own ROM, say: from
+            the original game's they are an orange seat on the ice's colour. The rest of the rink stays as it is. Tested
+            in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}

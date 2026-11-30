@@ -193,11 +193,11 @@ const BOX_ROWS = [
   [49, 53],
 ]
 // The cells (row by row, `width` across) of the benches and penalty boxes of a view.
-function teamAreaCells(view: RinkView, width: number): Set<number> {
+function teamAreaCells(view: RinkView, width: number, boxes = true): Set<number> {
   const cells = new Set<number>()
   for (const [cols, rows] of [
     [BENCH_COLS[view], BENCH_ROWS],
-    [BOX_COLS[view], BOX_ROWS],
+    ...(boxes ? [[BOX_COLS[view], BOX_ROWS] as const] : []),
   ] as const) {
     for (const [first, last] of rows) for (let row = first; row <= last; row++) for (const col of cols) cells.add(row * width + col)
   }
@@ -902,12 +902,14 @@ export function withBenchFloor(rom: Uint8Array, opened: Uint8Array, colour: numb
   return out
 }
 
-// The ROM with both benches and both penalty boxes, on the rink and the reverse angle replay's, as another ROM has
+// The ROM with both benches (and both penalty boxes), on the rink and the reverse angle replay's, as another ROM has
 // them (the original game, or the league's own before a picture went in), by colour number and palette line: so each
 // team's colours show on them, whatever that ROM's teams look like. A picture cannot do this, its bench colours being one ROM's two teams' (a league user, 2026-11-29:
 // benches painted over in an edited ROM, and the original game's exported picture no longer fitting it). NHL 94 only.
-// Room is made as for a stroke, from the rink's nearly matching squares, where there is too little.
-export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: number[]): RinkImport[] {
+// Room is made as for a stroke, from the rink's nearly matching squares, where there is too little. `boxes`: the
+// penalty boxes too (by choice: copied from the original game, they brought back its orange seats on ice over a
+// league's own grey boxes, 2026-11-29).
+export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: number[], boxes = false): RinkImport[] {
   const results: RinkImport[] = []
   let out = rom
   for (const view of ['play', 'reverse'] as const) {
@@ -918,7 +920,7 @@ export function withBenchesFrom(rom: Uint8Array, source: Uint8Array, palette: nu
     const drawn = drawGenesisRink(out, palette.slice(32, 48), palette.slice(48, 64), view)!.picture
     const pixels = drawn.pixels.slice()
     const squares = new Map<number, { bytes: Uint8Array; line: number }>()
-    for (const cell of teamAreaCells(view, to.width)) {
+    for (const cell of teamAreaCells(view, to.width, boxes)) {
       const [col, row] = [cell % to.width, Math.floor(cell / to.width)]
       const word = from.words[row * from.width + col]
       const line = (word >> 13) & 3
