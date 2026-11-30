@@ -1315,7 +1315,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             How long the line change box before a faceoff stays open, in real seconds, for both teams. When it runs out
             the team gets the box's first line, or NLC at even strength with <b>The NLC line when no line is chosen</b>. 0 is off, as the original game:
             10 seconds for the home team and 6 for the visitors. Picking a line still closes the box at once. Worked out
-            with the NHL94 Match Viewer project. Not yet tested in the game.
+            with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

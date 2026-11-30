@@ -388,7 +388,8 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
             <p className="note">
               The original game sends two fighters off together, with no power play, only when their fights are 5
               minutes. NOSE4Web makes that follow Fighting and Fighting * when both have the same minutes and no other
-              penalty has as many. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+              penalty has as many. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match
+              Viewer project.
             </p>
           )}
         </section>
