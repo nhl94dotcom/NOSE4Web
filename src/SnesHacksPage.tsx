@@ -70,13 +70,15 @@ const RECOMMENDED_AMOUNTS: Record<SnesAmount, number> = {
   speedBurst: SNES_AMOUNT_OFF.speedBurst,
   turnRate: SNES_AMOUNT_OFF.turnRate,
   puckFriction: SNES_AMOUNT_OFF.puckFriction,
+  lineBoxSeconds: SNES_AMOUNT_OFF.lineBoxSeconds,
 }
 // The amounts whose button puts back the original game's.
-const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}` }
+const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}`, lineBoxSeconds: "Use the original game's" }
 const SKATING_TEXT: Partial<Record<SnesAmount, (value: number) => string>> = {
   speedBurst: (value) => (value === 0 ? "0: the original game's push, from the player's energy." : `the push for every player, tired or not (the original gives a fresh player 35).`),
   turnRate: (value) => (value === SNES_AMOUNT_OFF.turnRate ? 'the original game.' : value > SNES_AMOUNT_OFF.turnRate ? 'stops sooner than the original game.' : 'a longer, sliding stop than the original game.'),
   puckFriction: (value) => (value === SNES_AMOUNT_OFF.puckFriction ? 'the original game.' : value < SNES_AMOUNT_OFF.puckFriction ? 'the puck slows faster than in the original game.' : 'the puck slides further than in the original game.'),
+  lineBoxSeconds: (value) => (value === 0 ? 'seconds: off, 10 for the home team and 6 for the visitors.' : 'seconds for both teams.'),
 }
 // The goalie settings, a number each as on the Genesis's page: the hold time in seconds, the rest in the game's units.
 const GOALIE_AMOUNTS: SnesHack[] = ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine']
@@ -239,6 +241,8 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "How quickly a skater stops and turns when they reverse. A larger number stops them sooner; a small one gives a long, sliding stop. Each player's leg strength rating adds a little more (0 to 15). The original game has 112, at most 225. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   puckFriction:
     "How fast the puck slows down on the ice, on the same scale as the Genesis setting. A smaller number slows it faster: 8 slows it twice as fast as the original 9, and 10 half as fast. At 8 a loose puck keeps about 78% of its speed each second, where at 9 it keeps about 88%. A player gliding to take a pass slows the same way, as the game uses this setting for them too. Choppy ice, below, adds to it as before. It does not apply to a puck in the air. From chaos's forum post. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
+  lineBoxSeconds:
+    "How long the line change box before a faceoff stays open, in real seconds, the same for both teams. In the original game the home team gets 10 seconds and the visitors 6: a visitors' box that runs out takes its first line while the faceoff waits for the home box. When the box runs out the team gets the box's first line, and picking a line still closes it at once. 0 is off, as the original game. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Not yet tested in the game.",
   choppyIce:
     "An option, from a community idea: the ice wears as each period goes on, so the puck slows a little more, up to a quarter more by the period's end, and the ice is fresh again at the start of each period and overtime. Only the puck: skaters glide as before. Works in every build. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   nhlShootout:

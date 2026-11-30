@@ -116,6 +116,7 @@ export type SnesHack =
   | 'speedBurst'
   | 'turnRate'
   | 'puckFriction'
+  | 'lineBoxSeconds'
 
 interface Site {
   // The game's address.
@@ -407,6 +408,7 @@ export const SNES_HACKS: SnesHack[] = [
   'speedBurst',
   'turnRate',
   'puckFriction',
+  'lineBoxSeconds',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -487,6 +489,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   speedBurst: 'Speed burst',
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
+  lineBoxSeconds: 'Line change box time',
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -616,8 +619,8 @@ const FOURTH_OVERTIME = 99 * 60
 // The hacks whose new code holds an amount: energy (0 to $1000) a skater
 // loses. 0 is off. The recommended amounts are Match Viewer's, from measured
 // shifts: a burst's cost for a knockdown, half that for a hold; up to a quarter of full energy.
-export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction'
-export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction']
+export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds'
+export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds']
 // The amount that is the original game, the hack off: none, but 60 seconds for each penalty minute.
 // Fighting's amount is its bonus to the fighting ratings, which can be 0 with the fights in: off is -1.
 // The injuries choice's amount: 0 the original game.
@@ -664,6 +667,8 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
     case 'turnRate':
     case 'puckFriction':
       return String(value)
+    case 'lineBoxSeconds':
+      return value === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${value} seconds`
     default:
       return value === SNES_AMOUNT_OFF[hack] ? 'off' : String(value)
   }
@@ -680,7 +685,7 @@ export const SNES_GOALIE_WIDTH = 48
 export const SNES_GOALIE_OUT = 228
 export const SNES_GOALIE_LINE = 187
 export const SNES_GOALIE_LINE_MOST = 210
-export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9 }
+export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0 }
 export const RECOMMENDED_SNES_HIT_ENERGY = 204
 export const RECOMMENDED_SNES_HOLD_ENERGY = 102
 // Energy lost only to hits, as on the Genesis: skating and bursts cost nothing, a knockdown a third of full energy, a hold half that.
@@ -690,7 +695,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 2], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 2], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -3899,6 +3904,32 @@ function turnRatePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   return [{ at: found + 1, original: bytesOf(word(SNES_TURN_RATE_ORIGINAL)), hacked: bytesOf(word(value)), amount: value }]
 }
 
+// The line change box time, as on the Genesis (hacks.ts, lineBoxSeconds): puckfaceoff gives a pad's team a timer in
+// frames when its faceoff line change box opens, lda #$0168 / sta temp2,y (visitors, 6 s) then bra, and lda #$0258 /
+// sta temp1,y (home, 10 s), each followed by txa / lsr / sta temp4 or temp3; it counts down by d7 (frames gone by) and
+// at zero, the box still open, takes the first row (stz d2 / jsl lcfound). The faceoff waits for both. The same code,
+// 13 bytes apart, in every build (the original, the 2 MB, SA-1 and 60 fps builds, NHLPA '93). 1 to 10 seconds sets
+// both to N x 60; off is the original pair.
+const LINE_BOX_SITE = 'a9....99....8a4a99....80..a9....99....8a4a99'
+const LINE_BOX_HOME = 13
+const SNES_LINE_BOX = { away: 0x168, home: 0x258 }
+function lineBoxPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
+  const found = only(rom, LINE_BOX_SITE)
+  if (found < 0) return null
+  const [away, home] = [readU16(rom, found + 1), readU16(rom, found + LINE_BOX_HOME + 1)]
+  const isOriginal = away === SNES_LINE_BOX.away && home === SNES_LINE_BOX.home
+  const [least, most] = SNES_AMOUNT_RANGES.lineBoxSeconds
+  const now = home / 60
+  if (!isOriginal && (away !== home || !Number.isInteger(now) || now < Math.max(least, 1) || now > most)) return null
+  // Turned on without a number (as when every hack is chosen): the ROM's, else 5 (a league's choice, 2026-11-30).
+  const value = amount || (isOriginal ? 5 : now)
+  if (value < 1 || value > most) return null
+  return [
+    { at: found + 1, original: bytesOf(word(SNES_LINE_BOX.away)), hacked: bytesOf(word(value * 60)), amount: value },
+    { at: found + LINE_BOX_HOME + 1, original: bytesOf(word(SNES_LINE_BOX.home)), hacked: bytesOf(word(value * 60)) },
+  ]
+}
+
 // Speed burst, as on the Genesis (hacks.ts, speedBurst): burst (A without the puck) works its push out from the
 // player's energy after the burst's cost (or $1000 with Auto line changes): lda d0 / ldx #$0233 / jsl Mul16U / ldx a3 /
 // lda r2+2 / sta burstspeed, 35 at full energy, then adds push x the facing's dirtab (200) to their speed. The jsl
@@ -4769,6 +4800,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   speedBurst: (rom, _source, amount) => speedBurstPlaces(rom, amount),
   turnRate: (rom, _source, amount) => turnRatePlaces(rom, amount),
   puckFriction: (rom, _source, amount) => puckFrictionPlaces(rom, amount),
+  lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   clutchTime: (rom) => clutchTimePlaces(rom),
   fightTime: (rom, _source, amount) => fightTimePlaces(rom, amount),
   fightMomentum: (rom) => fightMomentumPlaces(rom),
@@ -6026,7 +6058,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction',
+  'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.

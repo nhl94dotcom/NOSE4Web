@@ -322,6 +322,7 @@ const SNES: Record<SnesHack, string> = {
   speedBurst: 'How much push a speed burst (A without the puck) gives.',
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
+  lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
 }
 
 // The goalie settings on the sheet, with their amounts.
@@ -382,6 +383,8 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
         ? `Skaters ${more(amounts.turnRate, SNES_AMOUNT_OFF.turnRate, 'stop and turn more sharply', 'take a longer, sliding stop')} when they reverse (${amounts.turnRate}, where the original has ${SNES_AMOUNT_OFF.turnRate}).`
         : hack === 'puckFriction' && amounts
         ? `The puck slows ${amounts.puckFriction < SNES_AMOUNT_OFF.puckFriction ? 'faster' : 'more slowly'} on the ice than in the original game (and so does a skater gliding to take a pass).`
+        : hack === 'lineBoxSeconds' && amounts
+        ? `The line change box before a faceoff stays open ${amounts.lineBoxSeconds} second${amounts.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`
         : hack === 'penaltyTime' && amounts
         ? `Penalties last ${amounts.penaltyTime < 60 ? 'less' : 'longer'} than they say: each penalty minute is ${amounts.penaltyTime} seconds in the box, so ${penaltyLengths(amounts.penaltyTime)}. The statistics still show the usual penalty minutes.`
         : SNES_GOALIE_SHEET[hack] && amounts
