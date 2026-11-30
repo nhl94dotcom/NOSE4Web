@@ -1289,8 +1289,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line,
             and the faceoff screen shows “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on a
             power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it
-            offers from Sc1, and picking a line leaves NLC. NLC can't be changed in the game's own Edit Lines. Worked out
-            with the NHL94 Match Viewer project. Not yet tested in the game.
+            offers from Sc1, and picking a line leaves NLC. NLC stays on through an intermission. NLC can't be changed in
+            the game's own Edit Lines. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94
+            Match Viewer project.
           </>,
         )}
       </section>
