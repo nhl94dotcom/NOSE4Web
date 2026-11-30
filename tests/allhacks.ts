@@ -67,6 +67,7 @@ export const ALL_HACKS: HackChoices = {
   seasonTies: 'overtime',
   anyPosition: true,
   nlcDefault: true,
+  offPlaysSc1: true,
   hitEnergy: 204,
   holdEnergy: 102,
   injuryBonus: 2,

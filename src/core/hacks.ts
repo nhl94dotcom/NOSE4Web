@@ -184,6 +184,8 @@ export interface HackChoices {
   anyPosition: boolean
   // With line changes On, the NLC line comes on when a user lets the faceoff line change box run out (even strength).
   nlcDefault: boolean
+  // With line changes Off, the teams play Sc1 instead of NLC.
+  offPlaysSc1: boolean
   // Energy a skater loses when knocked down, and when a hold or hook catches them (0 to $1000 is empty to full): 0 is the original game.
   hitEnergy: number
   holdEnergy: number
@@ -308,6 +310,7 @@ export type HackPart =
   | 'seasonTies'
   | 'anyPosition'
   | 'nlcDefault'
+  | 'offPlaysSc1'
   | 'hitEnergy'
   | 'holdEnergy'
   | 'injuryBonus'
@@ -406,6 +409,7 @@ export const NO_HACKS: HackChoices = {
   seasonTies: 'tie',
   anyPosition: false,
   nlcDefault: false,
+  offPlaysSc1: false,
   hitEnergy: 0,
   holdEnergy: 0,
   injuryBonus: 0,
@@ -3413,6 +3417,15 @@ const noFans: Part<boolean> = {
 const noTitleShield = switchPart(0xff170, bytes('4EB9 0001 1B92 0006 BE01 0100 207C'), bytes('6000 002A 1B92 0006 BE01 0100 207C'))
 const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 207C'), bytes('6000 002A 1B92 0006 BE19 0100 207C'))
 
+// ------------------------------------------------------ line changes Off plays Sc1
+// With line changes Off the game plays the team data's line 1 (NLC) all game: CopyTeamLines ($171CE) copies NLC and
+// lines 3-8 to tmlines unless OptLine is 0 (On), when it copies lines 2-8 (Sc1 first). Its tst.w (OptLine).w / beq.w
+// becomes btst #1,(OptLine+1).w / beq.s, so Off (1) copies as On does and plays Sc1; Auto (2) as before, though
+// SetupStart makes Auto 0 before a game anyway (Match Viewer, 2026-11-30, a league's request: NLC kept for The NLC line
+// when no line is chosen). With Off nothing changes tmline, the goalie comes from tmgoalie (not a line's G byte), and
+// the game's Edit Lines and saves then hold Sc1 in the first line, as with On.
+const offPlaysSc1 = switchPart(0x171ce, bytes('4A78 D058 6700 0020'), bytes('0838 0001 D059 671E'))
+
 // ------------------------------------------------------ the NLC line when no line is chosen
 // With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line (the
 // team data's line 1, which the game leaves out of tmlines with line changes On), at even strength only; on a power
@@ -4147,6 +4160,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     seasonTies: found('seasonTies', seasonTies.detect(rom), NO_HACKS.seasonTies),
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
+    offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
     holdEnergy: found('holdEnergy', holdEnergy.detect(rom), NO_HACKS.holdEnergy),
     injuryBonus: found('injuryBonus', injury?.bonus, NO_HACKS.injuryBonus),
@@ -4288,6 +4302,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['seasonTies', () => seasonTies.remove(work.rom), () => seasonTies.apply(work, wanted.seasonTies)],
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
+    ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
     ['hitEnergy', () => hitHook.remove(work.rom), () => hitHook.apply(work, { energy: wanted.hitEnergy, counting: wanted.injuryBonus > 0 })],
     ['injuryBonus', () => injuryRisk.remove(work.rom), () => injuryRisk.apply(work, { bonus: wanted.injuryBonus, cap: wanted.injuryCap })],
     ['holdEnergy', () => holdEnergy.remove(work.rom), () => holdEnergy.apply(work, wanted.holdEnergy)],
@@ -4596,6 +4611,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fourthPeriodOvertime: 'Extra period length with its own overtime',
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
+  offPlaysSc1: 'Line changes Off plays Sc1',
   hitEnergy: 'Energy lost when knocked down',
   injuryBonus: 'Injury risk added by each knockdown',
   injuryCap: 'Most injury risk knockdowns can add',
@@ -4689,6 +4705,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fourthPeriodOvertime: 'fourthPeriodOvertime',
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
+  offPlaysSc1: 'offPlaysSc1',
   hitEnergy: 'hitEnergy',
   injuryBonus: 'injuryBonus',
   injuryCap: 'injuryCap',

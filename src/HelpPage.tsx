@@ -625,7 +625,8 @@ export function HelpPage() {
       <h3 id="help-lines">Lines</h3>
       <p>
         Each row is one of the game's line combinations, and each column a position on the ice. Choose a player for
-        every position. The first line on the list, NLC, is the one used when line changes are off. With line
+        every position. The first line on the list, NLC, is the one used when line changes are off (Sc1 is, with
+        <b>Line changes Off plays Sc1</b> on the Hacks page). With line
         changes on Auto it also takes Sc1's place as the first line in the rotation; with them On, Sc1 is used and
         NLC not at all, unless <b>The NLC line when no line is chosen</b> (Hacks page) is on: then NLC comes on when
         a user lets the line change box before a faceoff run out at even strength.

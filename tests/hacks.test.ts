@@ -1180,6 +1180,21 @@ describe.skipIf(!hasRom)('hacks going in and out together (found by trying every
   })
 })
 
+// Line changes Off plays Sc1 (Match Viewer, 2026-11-30): CopyTeamLines' test of OptLine becomes btst #1 of its low
+// byte, so Off copies lines 2-8 as On does.
+it.skipIf(!hasRom)('makes line changes Off copy the lines as On does', () => {
+  const opened = openRom(stock())
+  const at = (rom: Uint8Array) => Buffer.from(rom.subarray(0x171ce, 0x171d6)).toString('hex')
+  expect(at(opened.bytes)).toBe('4a78d05867000020')
+  expect(detectHacks(opened.bytes).choices.offPlaysSc1).toBe(false)
+  const on = applyHacks(opened, { ...NO_HACKS, offPlaysSc1: true }).bytes
+  expect(at(on)).toBe('08380001d059671e')
+  // The beq.s lands where the beq.w did ($171F4, the copy of lines 2-8).
+  expect(0x171d6 + on[0x171d5]).toBe(0x171f4)
+  expect(detectHacks(on).choices.offPlaysSc1).toBe(true)
+  expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+})
+
 // The NLC line when no line is chosen (Match Viewer's patch, 2026-11-30).
 it.skipIf(!hasRom)('puts in the NLC line hooks, the 8-name line list, and takes them out again', () => {
   const at = (rom: Uint8Array, offset: number, length: number) => Buffer.from(rom.subarray(offset, offset + length)).toString('hex')
