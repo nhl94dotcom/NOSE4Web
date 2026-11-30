@@ -728,20 +728,21 @@ test.describe('with the NHL 94 ROM', () => {
     if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await section.getByRole('button', { name: 'Show the fans' }).click()
-    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
+    // 102 of the crowd and 61 of the stands' arena animations.
+    await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
     const canvas = section.getByLabel('The whole rink, with its fans')
     await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
     // The first fan's box: x 8 to 31, y 0 to 22 of the rink.
     const box = (await canvas.boundingBox())!
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
-    await expect(section.getByText(/^102 fans, 1 hidden/)).toBeVisible()
+    await expect(section.getByText(/^163 fans, 1 hidden/)).toBeVisible()
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
-    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
+    await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Put in the theme' }).click()
     await expect(section.getByText(/^\d+ fans over the changed stands were hidden/)).toBeVisible()
-    await expect(section.getByText(/^102 fans, [1-9]\d* hidden/)).toBeVisible()
+    await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Show them all' }).click()
-    await expect(section.getByText(/^102 fans, 0 hidden/)).toBeVisible()
+    await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
   })
 
   test('exports the title screen picture, puts it back in, and puts the original back', async ({ page }) => {
