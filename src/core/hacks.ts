@@ -218,6 +218,9 @@ export interface HackChoices {
   noFans: boolean
   // No "NHL Hockey 94" lettering on the title screen (for a title picture with the league's own).
   noTitleLettering: boolean
+  // No NHL shield, no NHLPA logo on the title screen.
+  noTitleShield: boolean
+  noTitleNhlpa: boolean
   // Match Viewer's intermission report: facts about the game in the ticker box between periods (intreportcode.ts).
   intermissionReport: boolean
   // Clockwise's touch-ups to the player sprites (clockwise.ts).
@@ -321,6 +324,8 @@ export type HackPart =
   | 'greenFan'
   | 'noFans'
   | 'noTitleLettering'
+  | 'noTitleShield'
+  | 'noTitleNhlpa'
   | 'intermissionReport'
   | 'clockwiseSprites'
   | 'barrPick'
@@ -416,6 +421,8 @@ export const NO_HACKS: HackChoices = {
   greenFan: false,
   noFans: false,
   noTitleLettering: false,
+  noTitleShield: false,
+  noTitleNhlpa: false,
   intermissionReport: false,
   clockwiseSprites: false,
   barrPick: false,
@@ -3370,7 +3377,37 @@ const barrCoin = switchPart(
 // registers), as the game itself skips the crowd in a reverse angle replay. The crowd's level and noise go on; the
 // goal celebration's jumping fans and the side-on scoreboard's go too; the boxed players stay. A game with it plays
 // out differently from one without after a few hundred frames (less work a frame, and some randomness is the beam's).
-const noFans = switchPart(0x16216, bytes('1038 B89A'), bytes('4E75 B89A'))
+const NO_FANS_CROWD = switchPart(0x16216, bytes('1038 B89A'), bytes('4E75 B89A'))
+// Version 2 (Match Viewer, 2026-11-29): the arena animations in the stands too (the hat throwers on a home hat trick,
+// the man who bangs on the glass, the fans cheering and walking to their seats at faceoffs). AddArenaAnimSprite's
+// `tst.w (arenaanim).w / bmi.w .x2` ($FD78A) becomes `cmpi.w #6,(arenaanim).w / blt.s $FD7EE` (an rts before it
+// pushes anything): none and animations 0-5 draw nothing, 6 and 7 (the bench players standing up) still do. The
+// animations still run, unseen, so the faceoff's wait ($10E frames for 0, 1, 2, 4 and 5) is as before. Version 1 had
+// the crowd's only.
+const NO_FANS_ARENA = switchPart(0xfd78a, bytes('4A78 D6B4 6B00 0108'), bytes('0C78 0006 D6B4 6D5C'))
+export const noFansOutdated = (rom: Uint8Array): boolean => NO_FANS_CROWD.detect(rom) === true && NO_FANS_ARENA.detect(rom) === false
+const noFans: Part<boolean> = {
+  detect: (rom) => NO_FANS_CROWD.detect(rom),
+  remove(rom) {
+    NO_FANS_CROWD.remove(rom)
+    if (NO_FANS_ARENA.detect(rom) === true) NO_FANS_ARENA.remove(rom)
+  },
+  apply(work, value) {
+    NO_FANS_CROWD.apply(work, value)
+    // Where the arena animations' code is the original game's.
+    if (value && NO_FANS_ARENA.detect(work.rom) === false) NO_FANS_ARENA.apply(work, true)
+  },
+}
+
+// No NHL shield, no NHLPA logo on the title screen (Match Viewer, 2026-11-29, each played from power-on against
+// retail, alone and together with the lettering's): the blocks that draw them, the shield's from its jsr printz at
+// $FF170 (1,1; $52DAA, d5 = 8) and the logo's at $FF19C ($19,1; $5338C, d5 = 0), each 44 bytes, skipped by bra.w as
+// for the lettering. The images after take lower tile numbers; the slide-in, credits and timing are as before. The
+// shield's d5 = 8 copies its palette line 3 only (filler); both draw in lines 0-1, the picture's colours. With the
+// shield and the lettering both off, row 3 keeps the title picture's own (NOSE4Web's pictures have the lettering's
+// colours there).
+const noTitleShield = switchPart(0xff170, bytes('4EB9 0001 1B92 0006 BE01 0100 207C'), bytes('6000 002A 1B92 0006 BE01 0100 207C'))
+const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 207C'), bytes('6000 002A 1B92 0006 BE19 0100 207C'))
 
 // No "NHL Hockey 94" lettering on the title screen (Match Viewer, 2026-11-29), for a title picture with the league's
 // own. TitleImg (the whole "NHL HOCKEY 94", 151 tiles, palette row 3) is drawn by the block from the jsr printz with
@@ -4049,6 +4086,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     greenFan: found('greenFan', greenFan.detect(rom), NO_HACKS.greenFan),
     noFans: found('noFans', noFans.detect(rom), NO_HACKS.noFans),
     noTitleLettering: found('noTitleLettering', noTitleLettering.detect(rom), NO_HACKS.noTitleLettering),
+    noTitleShield: found('noTitleShield', noTitleShield.detect(rom), NO_HACKS.noTitleShield),
+    noTitleNhlpa: found('noTitleNhlpa', noTitleNhlpa.detect(rom), NO_HACKS.noTitleNhlpa),
     intermissionReport: found('intermissionReport', intermissionReport.detect(rom), NO_HACKS.intermissionReport),
     clockwiseSprites: found('clockwiseSprites', clockwiseState(rom), NO_HACKS.clockwiseSprites),
     barrPick: found('barrPick', barrPick.detect(rom), NO_HACKS.barrPick),
@@ -4188,6 +4227,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['greenFan', () => greenFan.remove(work.rom), () => greenFan.apply(work, wanted.greenFan)],
     ['noFans', () => noFans.remove(work.rom), () => noFans.apply(work, wanted.noFans)],
     ['noTitleLettering', () => noTitleLettering.remove(work.rom), () => noTitleLettering.apply(work, wanted.noTitleLettering)],
+    ['noTitleShield', () => noTitleShield.remove(work.rom), () => noTitleShield.apply(work, wanted.noTitleShield)],
+    ['noTitleNhlpa', () => noTitleNhlpa.remove(work.rom), () => noTitleNhlpa.apply(work, wanted.noTitleNhlpa)],
     ['intermissionReport', () => intermissionReport.remove(work.rom), () => intermissionReport.apply(work, wanted.intermissionReport)],
     // Taken out only where the ROM has it all: a ROM with part of it keeps that part whatever else changes.
     // Left alone where it stays on and the ROM has none of NOSE4Web's tape (hasNoseTape): a league's own copy of
@@ -4492,6 +4533,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   greenFan: 'The fan in green',
   noFans: 'No fans in the stands',
   noTitleLettering: 'No “NHL Hockey 94” on the title screen',
+  noTitleShield: 'No NHL shield on the title screen',
+  noTitleNhlpa: 'No NHLPA logo on the title screen',
   intermissionReport: 'Intermission report',
   clockwiseSprites: "Clockwise's sprite edit",
   barrPick: "Ron Barr's pick every game",
@@ -4582,6 +4625,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   greenFan: 'greenFan',
   noFans: 'noFans',
   noTitleLettering: 'noTitleLettering',
+  noTitleShield: 'noTitleShield',
+  noTitleNhlpa: 'noTitleNhlpa',
   intermissionReport: 'intermissionReport',
   clockwiseSprites: 'clockwiseSprites',
   barrPick: 'barrPick',

@@ -85,6 +85,8 @@ export const ALL_HACKS: HackChoices = {
   greenFan: true,
   noFans: true,
   noTitleLettering: true,
+  noTitleShield: true,
+  noTitleNhlpa: true,
   intermissionReport: true,
   clockwiseSprites: true,
   barrPick: true,

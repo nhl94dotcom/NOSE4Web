@@ -135,6 +135,65 @@ function entriesOf(rom: Uint8Array, layout: Layout, view: FanView, opened?: Uint
   return { entries, lost }
 }
 
+// NHL 94's arena animations in the stands (Match Viewer, 2026-11-29): AddArenaAnimSprite draws ArenaAnims' sprite
+// lists ($FE364: 8 animations, 8 bytes each, the list's address at +4), entries laid out as CrowdSprites' and placed
+// on the rink picture's pixels; its view window skips an entry whose x has $4000 added too. Animations 0-5 are in the
+// stands at the top end (0: the hat throwers, whose hats land on the ice; 1 and 2: the man who walks down and bangs on
+// the glass; 3: fans cheering; 4, never played; 5: fans walking to their seats), from lists $EA2EC, $EAB10 (1 and 2),
+// $EB816 and $EC284 (4 and 5); 6 and 7 are the bench players standing up ($ED1B0), left alone. Each animation's pieces
+// across its frames make one or more fans as the crowd's do (a fan must have all its pieces, or some flicker); the
+// blank placeholder pieces at (0, 0) are left out. Found from RunArenaAnim: asl.w #3,d0 / movea.l #ArenaAnims,a0 /
+// move.l 0(a0,d0.w),(arenaframelist).w.
+const RUN_ARENA = [0xe7, 0x40, 0x20, 0x7c, -1, -1, -1, -1, 0x21, 0xf0, 0x00, 0x00]
+const ARENA_FRAME = 1000
+function arenaEntries(project: Pick<RomProject, 'game' | 'bytes'>, opened?: Uint8Array): FanEntry[] {
+  if (project.game.platform !== 'genesis' || project.game.edition === 95) return []
+  const rom = project.bytes
+  let anims: number | null = null
+  for (let at = rom.indexOf(0xe7); at >= 0 && at + RUN_ARENA.length <= rom.length; at = rom.indexOf(0xe7, at + 1)) {
+    if (at & 1 || !RUN_ARENA.every((byte, i) => byte < 0 || rom[at + i] === byte)) continue
+    if (anims !== null) return []
+    anims = readU32(rom, at + 4)
+  }
+  if (anims === null || anims + 64 > rom.length) return []
+  const bench = new Set([readU32(rom, anims + 6 * 8 + 4), readU32(rom, anims + 7 * 8 + 4)])
+  const lists = [...new Set(Array.from({ length: 6 }, (_, a) => readU32(rom, anims! + a * 8 + 4)))].filter((list) => !bench.has(list))
+  const out: FanEntry[] = []
+  lists.forEach((list, k) => {
+    if (list + 8 > rom.length) return
+    const table = list + readU32(rom, list + 4)
+    if (table & 1 || table + 4 > rom.length) return
+    const words = readU16(rom, table + 2) / 2
+    if (!Number.isInteger(words) || words < 2 || table + words * 2 > rom.length) return
+    const found: FanEntry[] = []
+    for (let frame = 1; frame < words - 1; frame++) {
+      const [from, to] = [readU16(rom, table + frame * 2), readU16(rom, table + frame * 2 + 2)]
+      if (to < from || (to - from) % 8 || table + to > rom.length) return
+      for (let index = 0; index < (to - from) / 8; index++) {
+        const at = table + from + index * 8
+        const y = signed(readU16(rom, at + 2))
+        const size = rom[at + 7]
+        let x = signed(readU16(rom, at))
+        let hidden = false
+        if (Math.abs(x - HIDDEN) < SHOWN_UP_TO) {
+          x -= HIDDEN
+          hidden = true
+        } else if (Math.abs(x) >= SHOWN_UP_TO) {
+          hidden = true
+          const was = opened && opened.length >= at + 2 ? signed(readU16(opened, at)) : SHOWN_UP_TO
+          if (Math.abs(was) >= SHOWN_UP_TO) continue
+          x = was
+        }
+        if (x === 0 && y === 0) continue
+        if (size > 15 || x >= 512 || y >= 1024 || x < -64 || y < -64) return
+        found.push({ frame: ARENA_FRAME + k * 100 + frame, index, at, xAt: at, x, y, width: ((size >> 2) + 1) * 8, height: ((size & 3) + 1) * 8, hidden })
+      }
+    }
+    out.push(...found)
+  })
+  return out
+}
+
 // The entries joined into fans: those whose boxes overlap, across frames.
 function fansOf(entries: FanEntry[]): Fan[] {
   const parent = entries.map((_, i) => i)
@@ -167,7 +226,12 @@ export function readCrowdFans(project: Pick<RomProject, 'game' | 'bytes'>, opene
   const rink = entriesOf(project.bytes, layout, 'rink', opened)
   const sideOn = entriesOf(project.bytes, layout, 'sideOn', opened)
   if (!rink || !sideOn || rink.entries.length === 0) return null
-  return { rink: fansOf(rink.entries), sideOn: fansOf(sideOn.entries), lost: rink.lost + sideOn.lost }
+  // The stands' animations after the crowd's fans, as fans of their own.
+  // Each animation's sprite list on its own: one animation's fans do not take in another's that overlap them.
+  const arena = arenaEntries(project, opened)
+  const lists = [...new Set(arena.map((e) => Math.floor((e.frame - ARENA_FRAME) / 100)))]
+  const arenaFans = lists.flatMap((k) => fansOf(arena.filter((e) => Math.floor((e.frame - ARENA_FRAME) / 100) === k)))
+  return { rink: [...fansOf(rink.entries), ...arenaFans], sideOn: fansOf(sideOn.entries), lost: rink.lost + sideOn.lost }
 }
 
 const putX = (rom: Uint8Array, entry: FanEntry, hidden: boolean) => writeU16(rom, entry.xAt, (hidden ? HIDDEN + entry.x : entry.x) & 0xffff)
@@ -271,7 +335,7 @@ export function withFansAsOpened(project: RomProject, opened: RomProject, views:
   const bytes = project.bytes.slice()
   for (const view of views) {
     const entries = entriesOf(project.bytes, layout, view, opened.bytes)
-    for (const e of entries?.entries ?? []) bytes.set(opened.bytes.subarray(e.xAt, e.xAt + 2), e.xAt)
+    for (const e of [...(entries?.entries ?? []), ...(view === 'rink' ? arenaEntries(project, opened.bytes) : [])]) bytes.set(opened.bytes.subarray(e.xAt, e.xAt + 2), e.xAt)
   }
   return { ...project, bytes }
 }

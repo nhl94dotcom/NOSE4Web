@@ -28,7 +28,8 @@ const GAMES = [
   // The penalty boxes' entries (Match Viewer's listing): NHL 94's frames 26-31 and 57-62, NHL '95's 12-17.
   {
     name: 'nhl94.bin',
-    fans: 102,
+    // 102 of the crowd, then 61 of the stands' arena animations (2026-11-29).
+    fans: 163,
     sideOn: true,
     table: 0xa5a9e,
     penalty: [
@@ -92,6 +93,34 @@ for (const game of GAMES) {
     })
   })
 }
+
+// The stands' arena animations (Match Viewer, 2026-11-29): each animation's pieces make fans of their own, after the
+// crowd's; the man who bangs on the glass (list $EAB10) is two, one each side of centre, and the bench players
+// standing up ($ED1B0) are not fans.
+describe.skipIf(!existsSync(path('nhl94.bin')))('the arena animations as fans', () => {
+  it('reads them, hides one by its x words only, and shows it again', () => {
+    const project = open('nhl94.bin')
+    const fans = readCrowdFans(project)!
+    const arena = fans.rink.slice(102)
+    expect(arena).toHaveLength(61)
+    const pieces = arena.flatMap((f) => f.entries)
+    // Lists $EA2EC, $EAB10, $EB816, $EC284: none of the bench's ($ED1B0 on), no blank (0, 0) piece.
+    expect(pieces.every((e) => e.at >= 0xea2ec && e.at < 0xed1b0)).toBe(true)
+    expect(pieces.some((e) => e.x === 0 && e.y === 0)).toBe(false)
+    const glass = arena.filter((f) => f.entries[0].at >= 0xeab10 && f.entries[0].at < 0xeb816)
+    expect(glass.map((f) => [f.x, f.y])).toEqual([
+      [112, 16],
+      [248, 16],
+    ])
+    const n = fans.rink.indexOf(glass[0])
+    const hidden = withFansHidden(project, 'rink', [n], true)
+    const xs = new Set(glass[0].entries.flatMap((e) => [e.xAt, e.xAt + 1]))
+    expect(differing(project.bytes, hidden.bytes).every((i) => xs.has(i))).toBe(true)
+    expect(readCrowdFans(hidden)!.rink[n].hidden).toBe(true)
+    expect(differing(project.bytes, withFansHidden(hidden, 'rink', [n], false).bytes)).toEqual([])
+    expect(differing(project.bytes, withFansAsOpened(hidden, project).bytes)).toEqual([])
+  })
+})
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('the fans with a rink theme', () => {
   it('hides the fans over the themed stands, on the rink and the side-on scoreboard, and keeps them in a project file', () => {

@@ -11,6 +11,7 @@ import {
   giveawaysOutdated,
   intermissionReportOutdated,
   titleLetteringOutdated,
+  noFansOutdated,
   plusMinusOutdated,
   shootoutOutdated,
   threeStarsOutdated,
@@ -251,7 +252,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'clockwiseSprites' | 'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
+  const onOff = (key: 'clockwiseSprites' | 'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -1326,8 +1327,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'noFans',
-          onOff('noFans'),
-          "No fans are drawn in the stands: for a rink theme (Rink colours page) with snow, trees or empty seats in place of the crowd. The fans who move, and jump at a goal, are drawn by the game over the stands; with this they are not, on the side-on scoreboard either. The crowd is still heard, and players in the penalty box are still drawn. A game with it plays out differently from one without, so recordings of the two will not line up. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
+          <>
+            {onOff('noFans')}
+            {noFansOutdated(project.bytes) && putInCurrent}
+          </>,
+          "No fans are drawn in the stands: for a rink theme (Rink colours page) with snow, trees or empty seats in place of the crowd. The fans who move, and jump at a goal, are drawn by the game over the stands; with this they are not, on the side-on scoreboard either, and nor are the stands' animations: the hats thrown on a hat trick, the man who bangs on the glass, the fans cheering and walking to their seats at faceoffs. The crowd is still heard, players in the penalty box are still drawn, and so are the bench players standing up. A game with it plays out differently from one without, so recordings of the two will not line up. The first version (27 November 2026) left the stands' animations in. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.",
         )}
         {hack(
           'noTitleLettering',
@@ -1336,6 +1340,16 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {titleLetteringOutdated(project.bytes) && putInCurrent}
           </>,
           'The title screen shows no “NHL Hockey 94” lettering, so a title picture can carry the league\'s own name (Game settings, Title screen picture). The NHL shield, the NHLPA logo and the credits still show. The first version (29 November 2026) turned some squares of a title picture bright green; this one keeps their colours. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
+        )}
+        {hack(
+          'noTitleShield',
+          onOff('noTitleShield'),
+          'The title screen shows no NHL shield. The NHLPA logo, the lettering and the credits still show, as their own options leave them. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.',
+        )}
+        {hack(
+          'noTitleNhlpa',
+          onOff('noTitleNhlpa'),
+          'The title screen shows no NHLPA logo. The NHL shield, the lettering and the credits still show, as their own options leave them. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.',
         )}
         {hack(
           'clockwiseSprites',

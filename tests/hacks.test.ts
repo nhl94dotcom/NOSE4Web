@@ -16,6 +16,7 @@ import {
   intermissionReportOutdated,
   shootoutOutdated,
   titleLetteringOutdated,
+  noFansOutdated,
   hackChanges,
   HackError,
   hackRom,
@@ -467,6 +468,22 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     const empty = applyHacks(opened, { ...NO_HACKS, noFans: true }).bytes
     expect(at(empty, 0x16216, 4)).toBe('4e75b89a')
     expect(detectHacks(empty).choices.noFans).toBe(true)
+    // Version 2: AddArenaAnimSprite's tst.w / bmi.w at $FD78A becomes cmpi.w #6 / blt.s $FD7EE (Match Viewer).
+    expect(at(opened.bytes, 0xfd78a, 8)).toBe('4a78d6b46b000108')
+    expect(at(empty, 0xfd78a, 8)).toBe('0c780006d6b46d5c')
+    expect(noFansOutdated(empty)).toBe(false)
+    const fansV1 = empty.slice()
+    fansV1.set(opened.bytes.subarray(0xfd78a, 0xfd792), 0xfd78a)
+    expect(noFansOutdated(fansV1)).toBe(true)
+    expect(at(applyHacks({ ...opened, bytes: fansV1 }, detectHacks(fansV1).choices).bytes, 0xfd78a, 8)).toBe('0c780006d6b46d5c')
+    const fansOff = applyHacks({ ...opened, bytes: empty }, NO_HACKS).bytes
+    expect([at(fansOff, 0x16216, 4), at(fansOff, 0xfd78a, 8)]).toEqual(['1038b89a', '4a78d6b46b000108'])
+    // No shield, no NHLPA logo: their title blocks skipped by bra.w (Match Viewer).
+    const logos = applyHacks(opened, { ...NO_HACKS, noTitleShield: true, noTitleNhlpa: true }).bytes
+    expect([at(logos, 0xff170, 4), at(logos, 0xff19c, 4)]).toEqual(['6000002a', '6000002a'])
+    expect([detectHacks(logos).choices.noTitleShield, detectHacks(logos).choices.noTitleNhlpa]).toEqual([true, true])
+    const logosBack = applyHacks({ ...opened, bytes: logos }, NO_HACKS).bytes
+    expect([at(logosBack, 0xff170, 4), at(logosBack, 0xff19c, 4)]).toEqual(['4eb90001', '4eb90001'])
     // No title lettering: the block drawing TitleImg, $FF1C8-$FF1F3, is skipped by bra.w $FF1F4 (Match Viewer).
     expect(at(opened.bytes, 0xff1c8, 4)).toBe('4eb90001')
     const untitled = applyHacks(opened, { ...NO_HACKS, noTitleLettering: true }).bytes
