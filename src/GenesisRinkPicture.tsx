@@ -542,11 +542,14 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               <button disabled={!fans.rink.some((f) => f.hidden || f.partly)} onClick={() => onChange(withFansHidden(project, 'rink', fans.rink.map((_, n) => n), false, opened?.bytes))}>
                 Show them all
               </button>{' '}
+              <button disabled={fans.rink.every((f) => f.hidden)} onClick={() => onChange(withFansHidden(project, 'rink', fans.rink.map((_, n) => n), true, opened?.bytes))}>
+                Hide them all
+              </button>{' '}
             </>
           )}
           <span className="note">
             {showFans
-              ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses; orange: partly hidden). Click a fan's box to hide or show that fan. `
+              ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses; orange: partly hidden). Click a fan's box to hide or show that fan, or drag a box over the picture to hide every fan it touches (hold Shift to show them instead). The small boxes at the top end are the hats thrown at a goal, which land on the ice. `
               : ''}
             The fans who move are drawn over the stands by the game. Those over stands you change here (a picture, a stroke or a
             theme) are hidden as they change, and you can hide or show each one by hand. Tested in the game by the NHL94 Match Viewer project.
@@ -670,6 +673,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             label="The whole rink, with its fans"
             marks={marks}
             onToggle={(n) => onChange!(withFansHidden(project, 'rink', [n], !fans.rink[n].hidden, opened?.bytes))}
+            onArea={(touched, hide) => onChange!(withFansHidden(project, 'rink', touched, hide, opened?.bytes))}
           />
         ) : (
           <canvas ref={canvas} width={drawn.picture.width} height={drawn.picture.height} aria-label="The whole rink" />

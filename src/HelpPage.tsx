@@ -1750,7 +1750,8 @@ export function HelpPage() {
         penalty boxes stay. Tested in the game by the NHL94 Match Viewer project. The fans who move are sprites the game
         draws over the stands: on NHL 94 and NHL '95 those over stands changed here (a picture, a stroke or a theme) are
         hidden as they change, and <b>Show the fans</b> boxes each one on the rink (and on the side-on scoreboard) to
-        hide or show it with a click; <b>No fans in the stands</b> (Hacks page) still hides them all. Tested in the game by
+        hide or show it with a click, or a box dragged over an area hides every fan it touches (Shift shows them), and{' '}
+        <b>Hide them all</b> hides every one; <b>No fans in the stands</b> (Hacks page) still hides them all. Tested in the game by
         the NHL94 Match Viewer project. On NHL 94, <b>Side-on scoreboard</b> is the rink seen from the side
         behind the pause menu and the intermission, with its own <b>Export as PNG</b>, <b>Import a PNG…</b> and{' '}
         <b>Edit the side-on scoreboard…</b> (to draw on it here), for a logo or ads on its boards and glass, in the

@@ -738,6 +738,18 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText(/^163 fans, 1 hidden/)).toBeVisible()
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
+    // A box dragged over the top left corner (0-60, 0-30) hides the fans it touches; Hide them all and Show them all.
+    const point = (x: number, y: number) => [box.x + (x * box.width) / 384, box.y + (y * box.height) / 904] as const
+    await page.mouse.move(...point(1, 1))
+    await page.mouse.down()
+    await page.mouse.move(...point(30, 15), { steps: 4 })
+    await page.mouse.move(...point(60, 30), { steps: 4 })
+    await page.mouse.up()
+    await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()
+    await section.getByRole('button', { name: 'Hide them all' }).click()
+    await expect(section.getByText(/^163 fans, 163 hidden/)).toBeVisible()
+    await section.getByRole('button', { name: 'Show them all' }).click()
+    await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Put in the theme' }).click()
     await expect(section.getByText(/^\d+ fans over the changed stands were hidden/)).toBeVisible()
     await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()

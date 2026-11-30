@@ -93,6 +93,7 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
           scale={2}
           label="Side-on scoreboard, with its fans"
           onToggle={(n) => onChange(withFansHidden(project, 'sideOn', [n], !sideOn[n].hidden, opened.bytes))}
+          onArea={(touched, hide) => onChange(withFansHidden(project, 'sideOn', touched, hide, opened.bytes))}
         />
       ) : (
         <PictureView picture={board.picture} palette={board.palette} scale={2} />
