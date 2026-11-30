@@ -45,7 +45,12 @@ export function letteringFromText(text: string, palette: number[]): Picture {
   }
   context.font = `${size}px ${FONT}`
   context.textAlign = 'center'
-  context.textBaseline = 'middle'
+  context.textBaseline = 'alphabetic'
+  // Each line's baseline, so that its letters (their own top and bottom, not the font's) sit in the middle of its room:
+  // placed by the font's middle, capitals sat high and their tops, edge and outline went off the box (a league user,
+  // 2026-11-30: "top gets cut off").
+  const metrics = lines.map((line) => context.measureText(line))
+  const baselines = metrics.map((m, n) => Math.round(3 + (room.height + 2) * n + (room.height - (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent)) / 2 + m.actualBoundingBoxAscent))
   const rowY = (n: number) => 3 + (room.height + 2) * n + room.height / 2
   // A mask of the text drawn one way: shifted and stroked (stroke 0: filled only).
   const mask = (dx: number, dy: number, stroke: number) => {
@@ -56,8 +61,8 @@ export function letteringFromText(text: string, palette: number[]): Picture {
     context.lineWidth = stroke / squeeze
     context.lineJoin = 'round'
     lines.forEach((line, n) => {
-      if (stroke) context.strokeText(line, width / 2 - 1 + dx, rowY(n) + dy)
-      context.fillText(line, width / 2 - 1 + dx, rowY(n) + dy)
+      if (stroke) context.strokeText(line, width / 2 - 1 + dx, baselines[n] + dy)
+      context.fillText(line, width / 2 - 1 + dx, baselines[n] + dy)
     })
     const data = context.getImageData(0, 0, width, height).data
     return Uint8Array.from({ length: width * height }, (_, i) => (data[i * 4 + 3] >= 128 ? 1 : 0))
