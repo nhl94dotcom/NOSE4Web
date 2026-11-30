@@ -5,6 +5,7 @@
 
 import { menuPictureBytes, withMenuPictureBytes, withOriginalMenuPicture } from './menupicture'
 import { titlePictureBytes, withOriginalTitlePicture, withTitlePictureBytes } from './titlepicture'
+import { titleLetteringSaved, withTitleLettering } from './titlelettering'
 import { horBoardBytes, withHorBoardBytes, withOriginalHorBoard } from './horboard'
 import { genesisRinkBytes, withGenesisRinkBytes } from './genesisrink'
 import { readGreyFloor, withGreyFloor } from './greyfloor'
@@ -106,6 +107,8 @@ interface ProjectFile {
     splash?: { original: true } | { bytes: string; ownColours: boolean }
     menuPicture?: { original: true } | { bytes: string }
     titlePicture?: { original: true } | { bytes: string }
+    // NHL 94's title lettering, where the league has its own (titlelettering.ts).
+    titleLettering?: { original: true } | { bytes: string }
     horBoard?: { original: true } | { bytes: string }
     // The Genesis rinks' tiles and maps, where an imported picture or a theme changed them (in place, so as bytes).
     rinks?: { play?: { bytes: string }; reverse?: { bytes: string } }
@@ -646,6 +649,8 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
   if (!sameBytes(menu, menuPictureBytes(opened.bytes))) screens.menuPicture = menu ? { bytes: pack(menu) } : { original: true }
   const title = titlePictureBytes(project)
   if (!sameBytes(title, titlePictureBytes(opened))) screens.titlePicture = title ? { bytes: pack(title) } : { original: true }
+  const lettering = titleLetteringSaved(project)
+  if (!sameBytes(lettering, titleLetteringSaved(opened))) screens.titleLettering = lettering ? { bytes: pack(lettering) } : { original: true }
   const hor = horBoardBytes(project)
   if (!sameBytes(hor, horBoardBytes(opened))) screens.horBoard = hor ? { bytes: pack(hor) } : { original: true }
   const announcer = genesisAnnouncerBytes(project)
@@ -660,7 +665,7 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
   if (floor !== undefined && floor !== readGreyFloor(opened)) screens.benchFloor = floor
   const fans = fanChanges(project, opened)
   if (fans) screens.fans = fans
-  return screens.splash || screens.menuPicture || screens.titlePicture || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
+  return screens.splash || screens.menuPicture || screens.titlePicture || screens.titleLettering || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
 }
 
 // The project's splash screen and main menu background put in, where this ROM can take them.
@@ -721,6 +726,16 @@ function withSavedScreens(project: RomProject, screens: ProjectFile['screens'], 
       }
     } catch {
       left.push('main menu background')
+    }
+  }
+  // The lettering before the picture: the picture was saved fitted to it.
+  const lettering = screens.titleLettering
+  if (lettering) {
+    try {
+      const bytes = 'original' in lettering ? null : unpack(lettering.bytes)
+      if (!sameBytes(titleLetteringSaved(project), bytes)) project = withTitleLettering(project, bytes, false).project
+    } catch {
+      left.push('title screen lettering')
     }
   }
   const title = screens.titlePicture

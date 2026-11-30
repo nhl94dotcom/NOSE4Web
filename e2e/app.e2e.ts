@@ -755,8 +755,25 @@ test.describe('with the NHL 94 ROM', () => {
     await section.getByLabel('Import a title screen picture').setInputFiles(await png.path())
     await expect(section.getByText(/ is now the title screen's picture\./)).toBeVisible()
     await expect(section.getByText('A picture of your own.')).toBeVisible()
-    await section.getByRole('button', { name: 'Put back the original' }).click()
+    await section.getByRole('button', { name: 'Put back the original', exact: true }).click()
     await expect(section.getByText("The original game's picture.")).toBeVisible()
+  })
+
+  test("types the title screen's lettering, and puts the original back", async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Game settings').click()
+    await page.getByRole('tab', { name: 'Pictures' }).click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Title screen picture' }) })
+    await expect(section.getByRole('button', { name: 'Put back the original lettering' })).toBeDisabled()
+    await section.getByLabel('Lettering text').fill('GLHL HOCKEY 26')
+    await section.getByRole('button', { name: 'Put in this text' }).click()
+    await expect(section.getByText(/^“GLHL HOCKEY 26” is now the title screen's lettering\./)).toBeVisible()
+    const png = await downloadFrom(page, section.getByRole('button', { name: 'Export the lettering as PNG' }))
+    expect(png.suggestedFilename()).toBe('title_lettering.png')
+    await section.getByLabel('Import a title lettering picture').setInputFiles(await png.path())
+    await expect(section.getByText(/ is now the title screen's lettering\./)).toBeVisible()
+    await section.getByRole('button', { name: 'Put back the original lettering' }).click()
+    await expect(section.getByText(/^The original game's lettering is back\./)).toBeVisible()
   })
 
   test('exports and replaces team logos and banners', async ({ page }) => {

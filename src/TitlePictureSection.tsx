@@ -4,6 +4,9 @@ import { readTitlePicture, titlePictureColours, titlePictureFromImage, titlePict
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
+import { readTitleLettering, titleLetteringBytes, titleLetteringFromImage, withTitleLettering } from './core/titlelettering'
+import { letteringFromText } from './letteringText'
+import { PixelEditor } from './PixelEditor'
 
 interface Props {
   project: RomProject
@@ -99,6 +102,116 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
         </span>
       </p>
       {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+      {!nhl95 && <LetteringBlock project={project} onChange={onChange} />}
     </section>
+  )
+}
+
+// The "NHL Hockey 94" lettering (NHL 94, titlelettering.ts): typed, drawn here, or a PNG of the league's own, sliding
+// in as the original does.
+function LetteringBlock({ project, onChange }: { project: RomProject; onChange: (project: RomProject) => void }) {
+  const [text, setText] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [failed, setFailed] = useState(false)
+  const lettering = readTitleLettering(project)
+  if (!lettering) return null
+  const tell = (message: string, bad = false) => {
+    setNotice(message)
+    setFailed(bad)
+  }
+  // The lettering put in, and the title picture fitted again if its colours changed under it.
+  const putIn = (bytes: Uint8Array | null, done: string) => {
+    try {
+      const result = withTitleLettering(project, bytes)
+      onChange(result.project)
+      tell(`${done}${result.refitted ? ' The title picture draws partly in the lettering’s colours, so it was fitted again to the new ones.' : ''} Undo takes it back.`)
+    } catch (e) {
+      tell(e instanceof Error ? e.message : String(e), true)
+    }
+  }
+  async function importLettering(file: File) {
+    try {
+      let image
+      try {
+        image = await readImage(file)
+      } catch {
+        throw new Error(`${file.name} could not be read as an image.`)
+      }
+      const made = titleLetteringFromImage(image.rgba, image.width, image.height)
+      const colours = made.colours > made.kept ? ` Its ${made.colours} colours were brought down to ${made.kept}.` : ''
+      putIn(titleLetteringBytes(made.picture, made.palette), `${file.name} is now the title screen's lettering.${colours}`)
+    } catch (e) {
+      tell(e instanceof Error ? e.message : String(e), true)
+    }
+  }
+  const colours = Array.from({ length: 15 }, (_, i) => 49 + i)
+  return (
+    <>
+      <h3>The “NHL Hockey 94” lettering</h3>
+      <p className="note">
+        The lettering that slides in over the picture, 240 by 48 pixels, in up to 15 colours of its own; where it is
+        see-through, the picture shows. Type your league's name to have it drawn in the original's style (red letters,
+        light grey edge, dark shadow, in the lettering's colours), draw it here with <b>Edit the lettering…</b>, or
+        export it as a PNG, change it and import it. <b>No “NHL Hockey 94” on the title screen</b> (Hacks page) leaves
+        it out instead. Not yet tested in the game.
+      </p>
+      <PictureView picture={lettering.picture} palette={lettering.palette} scale={2} />
+      <p>
+        <label>
+          Text{' '}
+          <textarea aria-label="Lettering text" rows={2} cols={24} value={text} placeholder={'GLHL HOCKEY 26'} onChange={(e) => setText(e.target.value)} />
+        </label>{' '}
+        <button disabled={!text.trim()} onClick={() => putIn(titleLetteringBytes(letteringFromText(text, lettering.palette), lettering.palette), `“${text.trim().replace(/\s*\n\s*/g, ' / ')}” is now the title screen's lettering.`)}>
+          Put in this text
+        </button>{' '}
+        <span className="note">One line, or two (Enter between them).</span>
+      </p>
+      <p>
+        <button aria-pressed={editing} onClick={() => setEditing(!editing)}>
+          {editing ? 'Stop editing' : 'Edit the lettering…'}
+        </button>{' '}
+        <label className="button">
+          Import a PNG…
+          <input
+            type="file"
+            accept="image/png,image/*"
+            hidden
+            aria-label="Import a title lettering picture"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void importLettering(file)
+            }}
+          />
+        </label>{' '}
+        <button
+          onClick={() =>
+            void pictureToPng(lettering.picture, lettering.palette)
+              .then((png) => download(png, 'title_lettering.png', 'image/png'))
+              .catch((e) => tell(e instanceof Error ? e.message : String(e), true))
+          }
+        >
+          Export the lettering as PNG
+        </button>{' '}
+        <button disabled={lettering.original} onClick={() => putIn(null, "The original game's lettering is back.")}>
+          Put back the original lettering
+        </button>
+      </p>
+      {editing && (
+        <PixelEditor
+          title="Title lettering"
+          picture={lettering.picture}
+          palette={lettering.palette}
+          colours={colours}
+          editable={{ slots: colours, onChange: (palette) => putIn(titleLetteringBytes(lettering.picture, palette), "The lettering's colours are changed.") }}
+          snap={8}
+          startZoom={4}
+          onCommit={(picture) => putIn(titleLetteringBytes(picture, lettering.palette), 'The lettering is as drawn.')}
+          onClose={() => setEditing(false)}
+        />
+      )}
+      {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+    </>
   )
 }
