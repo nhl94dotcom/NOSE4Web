@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { readU16, readU32 } from '../src/core/bytes'
 import { drawGenesisRink, importGenesisRink } from '../src/core/genesisrink'
 import { pictureToImage } from '../src/core/graphics'
-import { readGreyFloor, refreshGreyFloor, withGreyFloor } from '../src/core/greyfloor'
+import { greyFloorCapped, readGreyFloor, refreshGreyFloor, withGreyFloor } from '../src/core/greyfloor'
 import { buildRom, openRom } from '../src/core/rom'
 
 // The benches' floor in a rink colour (NHL 94), drawn by the game as sprites over the see-through floor (Match
@@ -112,4 +112,33 @@ it.skipIf(!existsSync(path('nhl94.bin')))('follows the benches as they are when 
 it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95", () => {
   const p = openRom(new Uint8Array(readFileSync(path('NHL95/NHL_95.bin'))))
   expect(readGreyFloor(p)).toBeUndefined()
+})
+
+// The floor's room in the sprite list (Match Viewer, 2026-11-30): setvideo's jsr AddArenaAnimSprite counts the floor
+// sprites on screen and keeps $40 less that at $FFF9A0, and the bench animation's and showcrowd's caps compare with it.
+it.skipIf(!existsSync(path('nhl94.bin')))('keeps room for the floor in the sprite list, and takes it out with the floor', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const hex = (rom: Uint8Array, at: number, n: number) => Buffer.from(rom.subarray(at, at + n)).toString('hex')
+  const SITES = [0xfd7f6, 0xfd886, 0x1625a, 0x162ea]
+  const on = withGreyFloor(p.bytes, 5)
+  expect(greyFloorCapped(on)).toBe(true)
+  for (const s of SITES) expect(hex(on, s, 4)).toBe('bc78f9a0')
+  const code = readU32(on, 0x15ef4)
+  expect(hex(on, 0x15ef2, 2)).toBe('4eb9')
+  // It counts with the floor's own lists, and goes on to AddArenaAnimSprite.
+  const floor = readU32(on, 0x15f02)
+  expect([readU32(on, code + 0x10), readU32(on, code + 0x1e)]).toEqual([floor + PLAY_AT, floor + REVERSE_AT])
+  expect(hex(on, code + 0x70, 6)).toBe('4ef9000fd78a')
+  // Off: the original game's five places, byte for byte.
+  const off = withGreyFloor(on, null)
+  expect(greyFloorCapped(off)).toBe(false)
+  expect(Buffer.compare(off.subarray(0, p.bytes.length), p.bytes)).toBe(0)
+  // A floor put in before the cap code gets it as the ROM is built.
+  const old = on.slice()
+  old.set([0x4e, 0xb9, 0x00, 0x0f, 0xd7, 0x8a], 0x15ef2)
+  for (const s of SITES) old.set([0xbc, 0x7c, 0x00, 0x40], s)
+  old.fill(0xff, code, code + 0x76)
+  expect(greyFloorCapped(old)).toBe(false)
+  refreshGreyFloor(old)
+  expect(greyFloorCapped(old)).toBe(true)
 })

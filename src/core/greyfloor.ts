@@ -232,6 +232,73 @@ export function readGreyFloor(project: Pick<RomProject, 'game' | 'bytes'>): numb
   return at === null ? null : colourAt(project.bytes, at)
 }
 
+// The floor's room in the sprite list (Match Viewer, 2026-11-30, from a league user's clip): setvideo's routines stop
+// adding sprites at $40 in d6 (63 sprites), and the floor goes last, so with the bench players standing up (27 and 30
+// pieces in the animation's two biggest frames) and the players, the whole floor of both benches went for about 20
+// frames at a time. So room for it is kept: setvideo's jsr AddArenaAnimSprite ($15EF2) calls code that counts the
+// floor sprites on screen this frame (the floor code's own test and list) and keeps $40 less that count at $FFF9A0
+// (RAM the game never writes, Match Viewer: $FFE000-$FFFEBF), then goes on to AddArenaAnimSprite; and the caps of
+// AddArenaAnimSprite ($FD7F6, $FD886) and showcrowd ($1625A, $162EA), cmp.w #$40,d6, compare with that word instead.
+// A full frame then drops up to 6 small pieces of the visitors' standing players (listed last) rather than the floor.
+// The caps before them (showzam's, $16178 and $161BC) stay. Only where all five places are as the original game has
+// them (or as this has made them).
+const CAP_HOOK = { at: 0x15ef2, original: [0x4e, 0xb9, 0x00, 0x0f, 0xd7, 0x8a] }
+const CAP_SITES = [0xfd7f6, 0xfd886, 0x1625a, 0x162ea]
+const CAP_ORIGINAL = [0xbc, 0x7c, 0x00, 0x40]
+const FLOOR_CAP_RAM = 0xf9a0
+const CAP_HACKED = [0xbc, 0x78, FLOOR_CAP_RAM >> 8, FLOOR_CAP_RAM & 0xff]
+//   movem.l d0-d7/a0,-(sp) / moveq #0,d2 / btst #7,(sflags).w / bne .store / lea PLAY,a0 / btst #4,(sflags4).w /
+//   beq.s / lea REVERSE,a0 / move.w (a0)+,d3 / bra .next / .loop: x + $40 - Hpos, y + Vpos - $80, width, height (as
+//   the floor code) / on screen: addq.w #1,d2 / .next: dbf d3,.loop / .store: move.w #$40,d0 / sub.w d2,d0 /
+//   move.w d0,(FloorCap).w / movem.l (sp)+,d0-d7/a0 / jmp AddArenaAnimSprite
+const CODE_CAP = (play: number, reverse: number, arena: number) => [
+  ...hex('48E7 FF80 7400 0838 0007 C2EC 6654 41F9'),
+  ...long(play),
+  ...hex('0838 0004 C2F4 6706 41F9'),
+  ...long(reverse),
+  ...hex('3618 6038 3018 0640 0040 9078 BD1C 3218 D278 BD18 0441 0080 5848 3A18 3E18'),
+  ...hex('0C40 0180 6C18 DA40 0C45 0080 6F10 0C41 0160 6C0A DE41 0C47 0080 6F02 5242 51CB FFC6'),
+  ...hex('303C 0040 9042 31C0'),
+  ...[FLOOR_CAP_RAM >> 8, FLOOR_CAP_RAM & 0xff],
+  ...hex('4CDF 01FF 4EF9'),
+  ...long(arena),
+]
+const CAP_SIZE = CODE_CAP(0, 0, 0).length
+// Where the cap code is (its lists those of the floor at `at`): null where the five places are the original game's,
+// undefined where they are neither.
+function capPlaced(rom: Uint8Array, at: number): number | null | undefined {
+  if (isAt(rom, CAP_HOOK.at, CAP_HOOK.original) && CAP_SITES.every((s) => isAt(rom, s, CAP_ORIGINAL))) return null
+  if (readU16(rom, CAP_HOOK.at) !== OP_JSR || !CAP_SITES.every((s) => isAt(rom, s, CAP_HACKED))) return undefined
+  const code = readU32(rom, CAP_HOOK.at + 2)
+  if (code + CAP_SIZE > rom.length) return undefined
+  return isAt(rom, code, CODE_CAP(at + PLAY_AT, at + REVERSE_AT, readU32(rom, code + CAP_SIZE - 4))) ? code : undefined
+}
+// The cap code put in for the floor at `at`, where the places are the original game's; `inPlace`: only where the ROM
+// need not grow (as a ROM is built). The ROM, or a larger copy.
+function withCap(rom: Uint8Array, at: number, inPlace: boolean): Uint8Array {
+  if (capPlaced(rom, at) !== null) return rom
+  const claimed = claimSpace(rom, CAP_SIZE + 1, true, inPlace)
+  if (!claimed || (inPlace && claimed.rom !== rom)) return rom
+  const out = claimed.rom
+  const code = claimed.at + (claimed.at & 1)
+  out.set(CODE_CAP(at + PLAY_AT, at + REVERSE_AT, readU32(out, CAP_HOOK.at + 2)), code)
+  writeU32(out, CAP_HOOK.at + 2, code)
+  for (const site of CAP_SITES) out.set(CAP_HACKED, site)
+  return out
+}
+function withoutCap(rom: Uint8Array, at: number): void {
+  const code = capPlaced(rom, at)
+  if (code === null || code === undefined) return
+  writeU32(rom, CAP_HOOK.at + 2, readU32(rom, code + CAP_SIZE - 4))
+  for (const site of CAP_SITES) rom.set(CAP_ORIGINAL, site)
+  releaseSpace(rom, [{ start: code, end: code + CAP_SIZE }])
+}
+// Whether this ROM keeps the floor's room in the sprite list (for tests and the reference).
+export function greyFloorCapped(rom: Uint8Array): boolean {
+  const at = placed(rom)
+  return typeof at === 'number' && typeof capPlaced(rom, at) === 'number'
+}
+
 // Whether this ROM's benches can have a floor colour (the hooks the original game's or this code, both rinks laid out
 // as the original game's).
 export const greyFloorPossible = (rom: Uint8Array): boolean => placed(rom) !== undefined && floorMasks(rom, 'play') !== null && floorMasks(rom, 'reverse') !== null
@@ -243,6 +310,7 @@ export function withGreyFloor(rom: Uint8Array, colour: number | null): Uint8Arra
   let out: Uint8Array = rom.slice()
   if (colour === null) {
     if (at === null) return out
+    withoutCap(out, at)
     out.set(SETVIDEO_HOOK.original, SETVIDEO_HOOK.at)
     out.set(SETUPICE_HOOK.original, SETUPICE_HOOK.at)
     releaseSpace(out, [{ start: at, end: at + SIZE }])
@@ -268,7 +336,7 @@ export function withGreyFloor(rom: Uint8Array, colour: number | null): Uint8Arra
     writeU16(out, SETUPICE_HOOK.at + 6, OP_NOP)
   }
   if (!writeData(out, code, colour)) throw new Error('The benches’ floor could not be laid out on this rink.')
-  return out
+  return withCap(out, code, false)
 }
 
 // The floor made again from the rink as it is now (a picture imported, a bench painted since), in place: as the ROM
@@ -278,4 +346,6 @@ export function refreshGreyFloor(rom: Uint8Array): void {
   if (at === undefined || at === null) return
   const colour = colourAt(rom, at)
   if (colour) writeData(rom, at, colour)
+  // A floor put in before the cap code (30 November 2026) gets it, where there is room without growing the ROM.
+  withCap(rom, at, true)
 }
