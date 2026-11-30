@@ -67,13 +67,13 @@ const SCREENS: Record<'genesis' | 'snes', Screen[]> = {
       // Bench squares painted in colours every team shares keep the teams' colours, as on the Rink page; and the fans
       // over stands the picture changes are hidden, as there (the review of 2026-11-29).
       put: (project, image) =>
-        withFansOverChangesHidden(project, { ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }).project,
+        withFansOverChangesHidden(project, { ...project, bytes: importGenesisRink(project.bytes, 'play', image, genesisRink(project, 'play')!.palette, false, undefined, { shared: sharedTeamColours(project.teams), floor: true }).rom }).project,
     },
     {
       file: 'rink_reverse.png',
       title: "The reverse angle replay's rink",
       read: (project) => genesisRink(project, 'reverse'),
-      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'reverse', image, genesisRink(project, 'reverse')!.palette, false, undefined, { shared: sharedTeamColours(project.teams) }).rom }),
+      put: (project, image) => ({ ...project, bytes: importGenesisRink(project.bytes, 'reverse', image, genesisRink(project, 'reverse')!.palette, false, undefined, { shared: sharedTeamColours(project.teams), floor: true }).rom }),
     },
     {
       file: 'side_on_scoreboard.png',

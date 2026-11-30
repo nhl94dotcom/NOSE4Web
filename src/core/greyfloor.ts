@@ -232,6 +232,10 @@ export function readGreyFloor(project: Pick<RomProject, 'game' | 'bytes'>): numb
   return at === null ? null : colourAt(project.bytes, at)
 }
 
+// Whether this ROM's benches can have a floor colour (the hooks the original game's or this code, both rinks laid out
+// as the original game's).
+export const greyFloorPossible = (rom: Uint8Array): boolean => placed(rom) !== undefined && floorMasks(rom, 'play') !== null && floorMasks(rom, 'reverse') !== null
+
 // The ROM with the floor in `colour` (a rink colour, 1-15 or 17-31), or as the original game has it (null).
 export function withGreyFloor(rom: Uint8Array, colour: number | null): Uint8Array {
   const at = placed(rom)

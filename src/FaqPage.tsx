@@ -188,8 +188,9 @@ export function FaqPage() {
         <dt>Can the floor of the benches be grey instead of the ice's colour?</dt>
         <dd>
           On NHL 94, yes: <b>The benches' floor</b> on Rink colours picks one of the rink's own colours for it, and the
-          game draws it behind the seated players, in play and in replays. Don't paint the floor in the picture: a bench
-          square painted in the rink's colours takes its players' team colours with it.
+          game draws it behind the seated players, in play and in replays. A picture with the floor painted in one of the
+          rink's colours does the same when imported: the floor becomes <b>The benches' floor</b> and the players keep
+          their team colours. Painting the floor in Edit the rink doesn't: those squares take the rink's colours.
         </dd>
 
         <dt>I painted over the benches and the players lost their team colours. How do I get them back?</dt>

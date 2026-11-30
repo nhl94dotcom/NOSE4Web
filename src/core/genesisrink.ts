@@ -1,6 +1,7 @@
 import { readU16, readU32, writeU16 } from './bytes'
 import { colorRgb } from './color'
 import type { Picture } from './graphics'
+import { greyFloorPossible, withGreyFloor } from './greyfloor'
 import type { RomProject } from './rom'
 
 // The ice rink of NHL 94 on the Genesis (graphics94.asm's Rinktilelist, IceRink94.map.jim): the whole rink the game
@@ -172,6 +173,8 @@ export interface RinkImport {
   at: { x: number; y: number }[]
   // The bench squares of this view moved to the rink's colours (their players' pixels no longer the teams').
   movedToRink: { x: number; y: number }[]
+  // The rink colour a picture painted the benches' see-through floor in, now the benches' floor (greyfloor.ts).
+  floor?: number
 }
 
 const CENTRE_TILES = 24
@@ -327,7 +330,8 @@ export type RinkCell = number | { x: number; y: number }
 // `choice.keep`: cells of this view whose squares stay exactly as the picture has them (wherever else they show, the
 // other view's map too); `choice.allow`: where given, only the squares these cells show may be swapped. Where that
 // leaves too little room, the import is refused (`over`: how many more squares must go). `choice.hold`: the benches and
-// penalty boxes (NHL 94) stay as the ROM has them, whatever the picture shows there.
+// penalty boxes (NHL 94) stay as the ROM has them where the picture shows them as the original game or this ROM has
+// them. `choice.floor` (pictures, not strokes): a bench floor painted in a rink colour goes in as the benches' floor.
 export function importGenesisRink(
   rom: Uint8Array,
   view: RinkView,
@@ -335,7 +339,7 @@ export function importGenesisRink(
   palette: number[],
   fit: boolean | 'keep-new' = false,
   other?: { rgba: Uint8Array | Uint8ClampedArray; width: number; height: number },
-  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[]; squares?: Map<number, { bytes: Uint8Array; line: number }>; hold?: boolean } = {},
+  choice: { keep?: Iterable<RinkCell>; allow?: Iterable<RinkCell>; room?: (cells: { x: number; y: number }[]) => void; shared?: number[]; squares?: Map<number, { bytes: Uint8Array; line: number }>; hold?: boolean; floor?: boolean } = {},
 ): RinkImport {
   const rink = readGenesisRink(rom, view)
   if (!rink || rink.height < SHOWN_ROWS) throw new RinkImportError("This ROM's rink is not laid out as the original game's, so a picture cannot be put in.")
@@ -547,6 +551,43 @@ export function importGenesisRink(
     }
     return true
   }
+  // A bench square whose only change is its see-through floor painted in one rink colour (a league user painting the
+  // floor grey found the squares leaving the teams' lines, their grey and players a shade off, 2026-11-30): where the
+  // ROM can have the benches' floor (NHL 94), the square stays as the ROM has it and that colour becomes the floor's.
+  // Pictures only (`choice.floor`): a stroke in Edit the rink is drawn as it is.
+  const floorCells = choice.floor && !sharing && greyFloorPossible(rom) ? teamAreaCells(view, rink.width, false) : new Set<number>()
+  const floorColours = new Map<number, number>()
+  const RINK_COLOURS = [...Array.from({ length: 15 }, (_, i) => i + 1), ...Array.from({ length: 15 }, (_, i) => i + 17)]
+  const floorOnly = (k: number, image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number): number | null => {
+    let colour: number | null = null
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        const i = (cy + y) * image.width + cx + x
+        const was = original.pixels[i] & 15
+        const clear = image.rgba[i * 4 + 3] < 128
+        const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
+        if (was === 0) {
+          if (clear || near(0, r, g, b)) continue
+          const c: number | undefined = colour !== null && near(colour, r, g, b) ? colour : RINK_COLOURS.find((n) => near(n, r, g, b))
+          if (c === undefined || (colour !== null && c !== colour)) return null
+          colour = c
+          continue
+        }
+        // The players and the bench as they are, in either team's colours or the picture's own for them (a square in
+        // the rink's lines: in its own line).
+        if (clear) return null
+        if (line < 2) {
+          if (!near(line * 16 + was, r, g, b)) return null
+          continue
+        }
+        const pictured = pictureColours[k][line - 2]?.[was]
+        const asBefore =
+          near(line * 16 + was, r, g, b) || near((line === 2 ? 3 : 2) * 16 + was, r, g, b) || (pictured !== undefined && (pictured[0] - r) ** 2 + (pictured[1] - g) ** 2 + (pictured[2] - b) ** 2 <= NEAR_COLOUR)
+        if (!asBefore) return null
+      }
+    }
+    return colour
+  }
   const movedToRink: { x: number; y: number }[] = []
   // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
   // (colour 0); a tie keeps what was there. A cell in line 0 or 1 takes the one of the two that fits it better.
@@ -597,6 +638,16 @@ export function importGenesisRink(
         chosen = other
         lineFor.set(id, 1 - own)
       }
+      // A bench square in the rink's lines (the benches' edges) with only its floor painted, in a colour neither line
+      // can give it with the rest: as the team-line squares below, the floor goes in as the benches' floor.
+      const floor = chosen.total > 0 && floorCells.has(id) ? floorOnly(Math.floor(id / MAP_CELLS), image, original, cx, cy, own) : null
+      if (floor !== null) {
+        const bytes = new Uint8Array(TILE)
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bytes[y * 4 + (x >> 1)] |= (original.pixels[(cy + y) * image.width + cx + x] & 15) << (x & 1 ? 0 : 4)
+        chosen = { bytes, total: 0 }
+        lineFor.delete(id)
+        floorColours.set(floor, (floorColours.get(floor) ?? 0) + 1)
+      }
     }
     // A cell in a team's line (the seated bench players) that the picture changes: what is drawn there is meant to stay
     // as drawn, and a team's line takes each team's colours (a league user found a painted bench floor changing with
@@ -612,8 +663,16 @@ export function importGenesisRink(
       chosen = { bytes, total: 0 }
     } else if (own >= 2) {
       const kept = inTeamLine(image, original, cx, cy, own)
+      const floor = kept || !floorCells.has(id) ? null : floorOnly(k, image, original, cx, cy, own)
       if (kept) chosen = { bytes: kept, total: 0 }
-      else {
+      else if (floor !== null) {
+        // Only the bench's floor painted, in a rink colour no team line has: the square stays the ROM's (players in
+        // their team colours, the floor see-through) and the floor goes in as the benches' floor (greyfloor.ts).
+        const bytes = new Uint8Array(TILE)
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bytes[y * 4 + (x >> 1)] |= (original.pixels[(cy + y) * image.width + cx + x] & 15) << (x & 1 ? 0 : 4)
+        chosen = { bytes, total: 0 }
+        floorColours.set(floor, (floorColours.get(floor) ?? 0) + 1)
+      } else {
         const [a, b] = [inLine(0), inLine(1)]
         chosen = b.total < a.total ? b : a
         lineFor.set(id, b.total < a.total ? 1 : 0)
@@ -788,7 +847,10 @@ export function importGenesisRink(
     words[Math.floor(id / MAP_CELLS)][id % MAP_CELLS] = (word & 0x8000) | (lineAt(id) << 13) | place.flip | place.tile
   }
   maps.forEach((m, k) => words[k].forEach((word, cell) => writeU16(out, m.rink.mapAt + 4 + cell * 2, word)))
-  return { rom: out, used: Math.min(used, free.length), room: free.length, swapped: swappedKeys.size, places, pixels, at, movedToRink }
+  // The painted floor's colour (the one most squares show) as the benches' floor.
+  const floor = [...floorColours].sort((a, b) => b[1] - a[1])[0]?.[0]
+  const rom2 = floor === undefined ? out : withGreyFloor(out, floor)
+  return { rom: rom2, used: Math.min(used, free.length), room: free.length, swapped: swappedKeys.size, places, pixels, at, movedToRink, floor }
 }
 
 // A rink's tiles and map words as they are in the ROM, for a project file (an imported picture or a theme changes

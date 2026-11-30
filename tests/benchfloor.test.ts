@@ -4,7 +4,10 @@ import { expect, it } from 'vitest'
 import { drawGenesisRink, importGenesisRink, readBenchFloor, readGenesisRink, sharedTeamColours, withBenchesFrom, withBenchFloor } from '../src/core/genesisrink'
 import { colorRgb } from '../src/core/color'
 import { pictureToImage } from '../src/core/graphics'
+import { readGreyFloor } from '../src/core/greyfloor'
 import { openRom } from '../src/core/rom'
+
+const readBenchFloorColour = (rom: Uint8Array) => readGreyFloor({ game: openRom(rom).game, bytes: rom })
 
 // The benches' floor colour (NHL 94): colour 2 of the team lines in the bench squares, which Match Viewer found to be the
 // floor only (2026-11-28), changed to a colour every team has the same.
@@ -247,6 +250,44 @@ it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches and penalty boxes w
       expect(free.picture.pixels[y * 384 + x]).not.toBe(drawnIn.picture.pixels[y * 384 + x])
     }
     expect(held.picture.pixels[103 * 384 + 195]).toBe(6)
+  }
+})
+
+// A picture with the benches' floor painted in a rink colour no team has: the squares stay the ROM's (the players in
+// their team colours) and the colour becomes the benches' floor; a stroke in Edit the rink is drawn as it is (a league
+// user's grey floor came back a shade off, 2026-11-30).
+it.skipIf(!existsSync(path('nhl94.bin')))('takes a painted bench floor as the benches’ floor', () => {
+  const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  for (const view of ['play', 'reverse'] as const) {
+    const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
+    const px = d.picture.pixels.slice(0, 384 * 680)
+    const bench = view === 'play' ? 32 : 336
+    let painted = 0
+    for (const [a, z] of [
+      [30, 41],
+      [47, 58],
+    ]) {
+      for (let y = a * 8; y < (z + 1) * 8; y++) {
+        for (let x = bench; x < bench + 16; x++) {
+          if (px[y * 384 + x] !== 0) continue
+          px[y * 384 + x] = 6
+          painted++
+        }
+      }
+    }
+    expect(painted).toBeGreaterThan(100)
+    const image = { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }
+    const shared = sharedTeamColours(p.teams)
+    const result = importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true, shared, floor: true })
+    expect(result.floor).toBe(6)
+    expect(result.movedToRink).toEqual([])
+    expect(readBenchFloorColour(result.rom)).toBe(6)
+    // The benches as the ROM has them, colour number for colour number.
+    const after = drawGenesisRink(result.rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!.picture
+    for (let y = 30 * 8; y < 59 * 8; y++) for (let x = bench; x < bench + 16; x++) expect(after.pixels[y * 384 + x]).toBe(d.picture.pixels[y * 384 + x])
+    // Without `floor` (a stroke), no floor.
+    expect(importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true, shared }).floor).toBeUndefined()
   }
 })
 

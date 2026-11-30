@@ -117,7 +117,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const preview = useMemo(() => {
     if (!fitting || !drawn) return null
     try {
-      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep, shared: teamShared, hold } : { allow: fitting.allow, shared: teamShared, hold })
+      const result = importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, fitting.mode === 'pick' ? { keep: fitting.keep, shared: teamShared, hold, floor: true } : { allow: fitting.allow, shared: teamShared, hold, floor: true })
       const after = drawGenesisRink(result.rom, project.teams[home]?.palette.slice(0, 16), project.teams[away]?.palette.slice(16, 32), view)!.picture
       return { result, rgba: pictureToImage(after, drawn.palette), width: after.width, height: after.height, problem: '', over: 0 }
     } catch (e) {
@@ -130,7 +130,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     const out = { needed: 0, room: new Set<string>() }
     if (!fitting || fitting.mode !== 'choose' || !drawn) return out
     // With the shared colours, as the import itself has them, so the counts agree (the review of 2026-11-29).
-    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)), shared: teamShared, hold }
+    const choice = { allow: [], room: (cells: { x: number; y: number }[]) => cells.forEach((p) => out.room.add(`${p.x},${p.y}`)), shared: teamShared, hold, floor: true }
     try {
       importGenesisRink(project.bytes, view, fitting.image, drawn.files, true, undefined, choice)
     } catch (e) {
@@ -149,7 +149,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
   const hints = useMemo(() => {
     if (!hintImage || !drawn) return []
     try {
-      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true, undefined, { shared: teamShared, hold }).at
+      return importGenesisRink(project.bytes, view, hintImage, drawn.files, true, undefined, { shared: teamShared, hold, floor: true }).at
     } catch {
       return []
     }
@@ -239,17 +239,22 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       (words.length > 0 ? ` To keep those, paint bench squares only in colours every team shares (${words.join(', ')}).` : '')
     )
   }
+  // A painted bench floor taken as the benches' floor, said plainly.
+  const floorNote = (result: RinkImport) =>
+    result.floor === undefined
+      ? ''
+      : ` The benches' floor you painted is now The benches' floor (below), in $${project.rinkPalette[result.floor].toString(16).toUpperCase().padStart(3, '0')}, so the seated players keep their team colours.`
   // A picture put in: as it is, or as Make it fit's preview has it (`fitted`).
   const putIn = (image: Awaited<ReturnType<typeof readImage>>, fitted?: RinkImport) => {
     setTooMany(null)
     try {
-      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files, false, undefined, { shared: teamShared, hold })
+      const result = fitted ?? importGenesisRink(project.bytes, view, image, drawn.files, false, undefined, { shared: teamShared, hold, floor: true })
       mark(result.at, false, commit({ ...project, bytes: result.rom }))
       const swapped = result.swapped
         ? ` To fit, ${result.swapped} squares were swapped for the closest ones the rink has: ${result.pixels} ${result.pixels === 1 ? 'pixel' : 'pixels'} in ${result.places} ${result.places === 1 ? 'place' : 'places'} differ from the picture, outlined in yellow.`
         : ''
       setMessage({
-        text: `${view === 'play' ? 'The rink' : "The reverse angle replay's rink"} is now the picture: it takes ${result.used} of the ${result.room} squares of 8 by 8 pixels there is room for.${swapped}${benchNote(result)} Undo takes it back.`,
+        text: `${view === 'play' ? 'The rink' : "The reverse angle replay's rink"} is now the picture: it takes ${result.used} of the ${result.room} squares of 8 by 8 pixels there is room for.${swapped}${benchNote(result)}${floorNote(result)} Undo takes it back.`,
         failed: false,
       })
     } catch (e) {

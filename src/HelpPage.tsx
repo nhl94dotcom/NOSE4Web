@@ -1732,7 +1732,8 @@ export function HelpPage() {
         <b>The benches' floor</b> (NHL 94) is see-through in the original game, showing the ice's colour; it can be one
         of the rink's own colours instead (a light grey, say), which the game draws over the floor of both benches, in
         play and in replays, the players in front; it follows the benches as they are when the ROM is saved. Tested in
-        the game by the NHL94 Match Viewer project.
+        the game by the NHL94 Match Viewer project. An imported picture whose bench floor is painted in one of the
+        rink's colours sets it to that colour, the benches' squares staying as they are.
         <b>Copy the benches from another ROM</b> puts both benches, on both rinks, back as another NHL 94 ROM has them
         (the original game's, or your league's from before), where painting or a picture has lost them, and with{' '}
         <b>and the penalty boxes</b> ticked the penalty boxes too; tested in the game by the NHL94 Match Viewer project
