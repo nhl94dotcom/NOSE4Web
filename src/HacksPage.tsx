@@ -1328,7 +1328,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             The names the game prints for the lines, in the line change box, the faceoff window and its own Edit Lines: Sc1,
             Sc2, Chk, PP1, PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b>. Up to 3 letters, digits,
             spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces. The Team Roster's page titles keep
-            theirs. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+            theirs. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
