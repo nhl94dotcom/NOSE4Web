@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { drawGenesisRink, importGenesisRink, readBenchFloor, sharedTeamColours, withBenchesFrom, withBenchFloor } from '../src/core/genesisrink'
+import { drawGenesisRink, importGenesisRink, readBenchFloor, readGenesisRink, sharedTeamColours, withBenchesFrom, withBenchFloor } from '../src/core/genesisrink'
+import { colorRgb } from '../src/core/color'
 import { pictureToImage } from '../src/core/graphics'
 import { openRom } from '../src/core/rom'
 
@@ -196,30 +197,55 @@ it.skipIf(!existsSync(path('nhl94.bin')))('puts in one team colour repainted all
   }
 })
 
-// Keep this ROM's benches and penalty boxes: whatever a picture shows there, they stay; unticked, the picture's go in.
-it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches and penalty boxes when asked', () => {
+// Keep this ROM's benches and penalty boxes: where a picture shows them as the original game has them (another ROM's
+// export), this ROM's stay; boxes or benches drawn otherwise go in, ticked or not (a league user's grey penalty boxes
+// put back clear, 2026-11-30).
+it.skipIf(!existsSync(path('nhl94.bin')))('keeps the benches and penalty boxes when asked, but not ones drawn anew', () => {
   const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
   for (const view of ['play', 'reverse'] as const) {
     const d = drawGenesisRink(p.bytes, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
     const palette = [...p.rinkPalette.slice(0, 32), ...d.palette.slice(32)]
     const px = d.picture.pixels.slice(0, 384 * 680)
-    // A penalty box (play columns 42-43, reverse 4-5, rows 38-40) and a bench square painted grey, and the ice.
+    // A penalty box (play columns 42-43, reverse 4-5, rows 38-40) painted grey, a bench's floor (its see-through
+    // pixels, rows 47-57: row 58 is in the rink's lines) grey, and the ice.
     const box = view === 'play' ? 336 : 32
     const bench = view === 'play' ? 32 : 336
+    const spots: number[][] = []
     for (let y = 38 * 8; y < 41 * 8; y++) for (let x = box; x < box + 16; x++) px[y * 384 + x] = 6
-    for (let y = 50 * 8; y < 51 * 8; y++) for (let x = bench; x < bench + 16; x++) px[y * 384 + x] = 6
+    spots.push([box + 3, 38 * 8 + 3])
+    const words = readGenesisRink(p.bytes, view)!.words
+    for (let y = 47 * 8; y < 58 * 8; y++) {
+      for (let x = bench; x < bench + 16; x++) {
+        // Only the squares in the teams' lines (a few edge squares are the rink's, their colours its own).
+        if (px[y * 384 + x] !== 0 || ((words[(y >> 3) * 48 + (x >> 3)] >> 13) & 3) < 2) continue
+        px[y * 384 + x] = 6
+        spots.push([x, y])
+      }
+    }
+    expect(spots.length).toBeGreaterThan(20)
     for (let y = 100; y < 108; y++) for (let x = 192; x < 200; x++) px[y * 384 + x] = 6
     const image = { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }
-    const held = drawGenesisRink(importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true }).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
-    const free = drawGenesisRink(importGenesisRink(p.bytes, view, image, palette, true).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
-    for (const [x, y] of [
-      [box + 3, 38 * 8 + 3],
-      [bench + 3, 50 * 8 + 3],
-    ]) {
-      expect(held.picture.pixels[y * 384 + x]).toBe(d.picture.pixels[y * 384 + x])
-      expect(free.picture.pixels[y * 384 + x]).toBe(6)
+    // Drawn anew: in, tick box or not.
+    const league = importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true }).rom
+    const drawnIn = drawGenesisRink(league, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    // (Grey, or a square moved to the rink's lines its nearest there: never see-through as it was.)
+    const grey = colorRgb(palette[6])
+    const greyish = (c: number) => c !== 0 && colorRgb(palette[c]).every((v, i) => Math.abs(v - grey[i]) <= 40)
+    const wrong = spots.filter(([x, y]) => !greyish(drawnIn.picture.pixels[y * 384 + x]))
+    expect(wrong.map(([x, y]) => `${x},${y}:${drawnIn.picture.pixels[y * 384 + x]}`).slice(0, 12)).toEqual([])
+    expect(drawnIn.picture.pixels[103 * 384 + 195]).toBe(6)
+    // That league ROM, given the original game's picture (its export) with the ice repainted: its grey boxes stay when
+    // ticked, the original's go in when not.
+    const plain = d.picture.pixels.slice(0, 384 * 680)
+    for (let y = 100; y < 108; y++) for (let x = 192; x < 200; x++) plain[y * 384 + x] = 6
+    const original = { rgba: pictureToImage({ width: 384, height: 680, pixels: plain }, palette), width: 384, height: 680 }
+    const held = drawGenesisRink(importGenesisRink(league, view, original, palette, true, undefined, { hold: true }).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    const free = drawGenesisRink(importGenesisRink(league, view, original, palette, true).rom, p.teams[0].palette.slice(0, 16), p.teams[1].palette.slice(16, 32), view)!
+    for (const [x, y] of spots) {
+      expect(held.picture.pixels[y * 384 + x]).toBe(drawnIn.picture.pixels[y * 384 + x])
+      // (The original's, as near as the squares' lines now have it: no longer the league's grey.)
+      expect(free.picture.pixels[y * 384 + x]).not.toBe(drawnIn.picture.pixels[y * 384 + x])
     }
-    // The rest of the picture goes in either way.
     expect(held.picture.pixels[103 * 384 + 195]).toBe(6)
   }
 })

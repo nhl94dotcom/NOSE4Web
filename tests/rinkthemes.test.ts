@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { drawGenesisRink } from '../src/core/genesisrink'
+import { drawGenesisRink, teamAreaCells } from '../src/core/genesisrink'
 import { compareProjects } from '../src/core/compare'
 import { readHorBoard } from '../src/core/horboard'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
@@ -39,6 +39,14 @@ for (const name of ['nhl94.bin']) {
           let nets = 0
           for (const row of [14, 77]) for (let y = row * 8; y < row * 8 + 8; y++) for (let x = 23 * 8; x < 25 * 8; x++) if (was.pixels[y * 384 + x] !== now.pixels[y * 384 + x]) nets++
           expect(nets).toBe(0)
+          // The benches and penalty boxes are as they were (Match Viewer found snow in the benches' left column, under the
+          // bench players' standing-up animation, 2026-11-29).
+          let team = 0
+          for (const cell of teamAreaCells(view, 48)) {
+            const [cx, cy] = [(cell % 48) * 8, Math.floor(cell / 48) * 8]
+            for (let y = cy; y < cy + 8; y++) for (let x = cx; x < cx + 8; x++) if (was.pixels[y * 384 + x] !== now.pixels[y * 384 + x]) team++
+          }
+          expect(team).toBe(0)
         }
         // The side-on scoreboard's crowd (rows 12-17) in the theme too; the rest of its picture as it was.
         const [sideWas, sideNow] = [readHorBoard(project)!.picture, readHorBoard(after)!.picture]

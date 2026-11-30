@@ -1738,7 +1738,8 @@ export function HelpPage() {
         too. On NHL 94,{' '}
         <b>Keep this ROM's benches and penalty boxes</b> (ticked to begin with) leaves them as the ROM has them when a
         picture is imported, so a picture drawn on another ROM's export (the original game's, say) cannot bring that
-        ROM's in. A picture made in other team colours is read as it was made: bench squares it shows unchanged stay
+        ROM's in. Benches or boxes drawn anew in the picture (grey penalty boxes over clear ones, say) still go in. A
+        picture made in other team colours is read as it was made: bench squares it shows unchanged stay
         exactly as they are. Tested in the game by the NHL94 Match Viewer project. On
         NHL 94, <b>Rink theme</b> redraws the stands of both rinks, and the crowd behind the side-on scoreboard, in one
         go: <b>Outdoor</b> (snow and pine trees) or <b>Empty arena</b> (empty seats); the ice, boards, benches and

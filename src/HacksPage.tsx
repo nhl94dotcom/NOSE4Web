@@ -1331,7 +1331,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('noFans')}
             {noFansOutdated(project.bytes) && putInCurrent}
           </>,
-          "No fans are drawn in the stands: for a rink theme (Rink colours page) with snow, trees or empty seats in place of the crowd. The fans who move, and jump at a goal, are drawn by the game over the stands; with this they are not, on the side-on scoreboard either, and nor are the stands' animations: the hats thrown on a hat trick, the man who bangs on the glass, the fans cheering and walking to their seats at faceoffs. The crowd is still heard, players in the penalty box are still drawn, and so are the bench players standing up. A game with it plays out differently from one without, so recordings of the two will not line up. The first version (27 November 2026) left the stands' animations in. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.",
+          "No fans are drawn in the stands: for a rink theme (Rink colours page) with snow, trees or empty seats in place of the crowd. The fans who move, and jump at a goal, are drawn by the game over the stands; with this they are not, on the side-on scoreboard either, and nor are the stands' animations: the hats thrown on a hat trick, the man who bangs on the glass, the fans cheering and walking to their seats at faceoffs. The crowd is still heard, players in the penalty box are still drawn, and so are the bench players standing up. A game with it plays out differently from one without, so recordings of the two will not line up. The first version (27 November 2026) left the stands' animations in. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'noTitleLettering',
@@ -1344,13 +1344,13 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'noTitleShield',
           onOff('noTitleShield'),
-          'The title screen shows no NHL shield. The NHLPA logo, the lettering and the credits still show, as their own options leave them. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.',
-        )}
+          'The title screen shows no NHL shield. The NHLPA logo, the lettering and the credits still show, as their own options leave them. Tested in the game by the NHL94 Match Viewer project.',
+)}
         {hack(
           'noTitleNhlpa',
           onOff('noTitleNhlpa'),
-          'The title screen shows no NHLPA logo. The NHL shield, the lettering and the credits still show, as their own options leave them. Worked out by the NHL94 Match Viewer project. Not yet tested in the game.',
-        )}
+          'The title screen shows no NHLPA logo. The NHL shield, the lettering and the credits still show, as their own options leave them. Tested in the game by the NHL94 Match Viewer project.',
+)}
         {hack(
           'clockwiseSprites',
           <>

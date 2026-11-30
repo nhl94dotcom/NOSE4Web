@@ -10,7 +10,7 @@ export const rinkThemesSupported = (project: Pick<RomProject, 'game' | 'bytes'>)
   project.game.platform === 'genesis' && project.game.edition !== 95 && (readGenesisRink(project.bytes, 'play')?.height ?? 0) === 113
 
 import { colorRgb } from './color'
-import { drawGenesisRink, importGenesisRink, readGenesisRink, type RinkView } from './genesisrink'
+import { drawGenesisRink, importGenesisRink, readGenesisRink, teamAreaCells, type RinkView } from './genesisrink'
 import { readHorBoard, withHorBoardImage } from './horboard'
 import type { RomProject } from './rom'
 
@@ -77,7 +77,10 @@ export function themedRink(rom: Uint8Array, view: RinkView, palette: number[], t
   // The stands: squares neither ice nor within two of it, and reachable from the picture's edge through such squares,
   // so nothing the boards enclose is ever redrawn (Match Viewer found two plain ice squares before each net, darker
   // than the test for ice, painted over by the first build).
-  const open = (cell: number) => !ice.has(cell) && !nearIce(cell) && (rink.words[cell] & 0x7ff) < centreFrom
+  // Nor are the benches and penalty boxes, whatever they look like: Match Viewer found the bench players' standing-up
+  // animation drawn over a theme's snow in their left column (2026-11-29).
+  const team = teamAreaCells(view, across)
+  const open = (cell: number) => !ice.has(cell) && !nearIce(cell) && !team.has(cell) && (rink.words[cell] & 0x7ff) < centreFrom
   const stands = new Set<number>()
   const queue: number[] = []
   for (let cell = 0; cell < across * down; cell++) {

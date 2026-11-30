@@ -192,8 +192,24 @@ const BOX_ROWS = [
   [38, 42],
   [49, 53],
 ]
+// The original game's benches and penalty boxes: each square's see-through pixels (64 of '1' see-through or '0', row
+// by row) hashed (32-bit FNV-1a, 8 hex digits), the squares in teamAreaCells' order sorted. Only those squares a
+// picture shows as the original game or this ROM has them are held on an import: a league user drew grey penalty
+// boxes and found them put back clear by the tick box (2026-11-30).
+const ORIGINAL_TEAM_AREAS: Record<RinkView, string> = {
+  play:
+    '1f21484ac6037216fd9e81a5f0b7425dc7d96ac5218897cec7d96ac58d1c522ec7d96ac58d1c522ec7d96ac58d1c522ec7d96ac58d1c522ec7d96ac58d1c522ec7d96ac58d1c522e9c96df055ea30c45c7d96ac58d1c522e9c96df055ea30c45dc58880553ad785f9c96df055ea30c4552a148d54bb6c1e49c96df052dc70095dce9358ddce9358d1f21484ac6037216fd9e81a5f0b7425dc7d96ac5218897ce9c96df055ea30c45c7d96ac58d1c522e9c96df055ea30c45c7d96ac58d1c522e9c96df055ea30c45c7d96ac58d1c522efe43eb8a9bb7b9fcc7d96ac58d1c522eabee26f2e355b157c7d96ac58d1c522ec7d96ac58d1c522ec7d96ac58d1c522edc58880553ad785f52a148d54bb6c1e4',
+  reverse:
+    '09753f30c6330f949b26ebb195b595e59df92594c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac549af45459c96df05ed0de728c7d96ac549af45459c96df05ed0de728c7d96ac549af45459c96df05ca354bc3bc2e8b8552a148d59c96df05d1cbb28a2dc70095dce9358ddce9358d09753f30c6330f949b26ebb195b595e549af45459c96df059df92594c7d96ac549af45459c96df05ed0de728c7d96ac549af45459c96df05ed0de728c7d96ac55e08ae5e8f082b44ed0de728c7d96ac533b1331750c23204ed0de728c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac5ed0de728c7d96ac5ca354bc3bc2e8b85d1cbb28a2dc70095',
+}
+const shapeHash = (shape: string) => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < shape.length; i++) h = Math.imul(h ^ shape.charCodeAt(i), 0x01000193) >>> 0
+  return h.toString(16).padStart(8, '0')
+}
+
 // The cells (row by row, `width` across) of the benches and penalty boxes of a view.
-function teamAreaCells(view: RinkView, width: number, boxes = true): Set<number> {
+export function teamAreaCells(view: RinkView, width: number, boxes = true): Set<number> {
   const cells = new Set<number>()
   for (const [cols, rows] of [
     [BENCH_COLS[view], BENCH_ROWS],
@@ -350,7 +366,29 @@ export function importGenesisRink(
   const mapOf = (id: number) => maps[Math.floor(id / MAP_CELLS)]
   const centreFrom = rink.tileCount - CENTRE_TILES
   // The benches and penalty boxes, where they are to stay (NHL 94: its two views have tiles of their own).
-  const held = choice.hold && !sharing ? teamAreaCells(view, rink.width) : new Set<number>()
+  // Only the squares the picture shows with the see-through pixels of the original game's or this ROM's (a picture
+  // drawn on another ROM's export): a square drawn otherwise (grey penalty boxes over clear ones) goes in.
+  const held = new Set<number>()
+  if (choice.hold && !sharing) {
+    const back = colorRgb(palette[0])
+    const cells = [...teamAreaCells(view, rink.width)].sort((a, b) => a - b)
+    const original = ORIGINAL_TEAM_AREAS[view].length === cells.length * 8 ? ORIGINAL_TEAM_AREAS[view] : ''
+    cells.forEach((cell, k) => {
+      const [cx, cy] = [(cell % rink.width) * 8, Math.floor(cell / rink.width) * 8]
+      let [pictured, own] = ['', '']
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const i = (cy + y) * image.width + cx + x
+          const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
+          // The backdrop drawn solid in its colour is see-through still.
+          const clear = image.rgba[i * 4 + 3] < 128 || (back[0] - r) ** 2 + (back[1] - g) ** 2 + (back[2] - b) ** 2 <= NEAR_COLOUR
+          pictured += clear ? '1' : '0'
+          own += maps[0].original.pixels[i] === 0 ? '1' : '0'
+        }
+      }
+      if (pictured === own || shapeHash(pictured) === original.slice(k * 8, k * 8 + 8)) held.add(cell)
+    })
+  }
   const kept = (id: number) => {
     const { rink: r, view: v, image: img } = mapOf(id)
     const cell = id % MAP_CELLS

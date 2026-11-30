@@ -154,7 +154,7 @@ function LetteringBlock({ project, onChange }: { project: RomProject; onChange: 
         see-through, the picture shows. Type your league's name to have it drawn in the original's style (red letters,
         light grey edge, dark shadow, in the lettering's colours), draw it here with <b>Edit the lettering…</b>, or
         export it as a PNG, change it and import it. <b>No “NHL Hockey 94” on the title screen</b> (Hacks page) leaves
-        it out instead. Not yet tested in the game.
+        it out instead. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <PictureView picture={lettering.picture} palette={lettering.palette} scale={2} />
       <p>
