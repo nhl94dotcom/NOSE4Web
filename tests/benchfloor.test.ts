@@ -288,6 +288,12 @@ it.skipIf(!existsSync(path('nhl94.bin')))('takes a painted bench floor as the be
     for (let y = 30 * 8; y < 59 * 8; y++) for (let x = bench; x < bench + 16; x++) expect(after.pixels[y * 384 + x]).toBe(d.picture.pixels[y * 384 + x])
     // Without `floor` (a stroke), no floor.
     expect(importGenesisRink(p.bytes, view, image, palette, true, undefined, { hold: true, shared }).floor).toBeUndefined()
+    // One stray pixel on the floor is not a painted floor (the review of 2026-11-30).
+    const stray = d.picture.pixels.slice(0, 384 * 680)
+    const spot = [...Array(12 * 8).keys()].map((k) => (32 * 8 + k) * 384 + bench + 3).find((i) => stray[i] === 0)!
+    stray[spot] = 6
+    const strayImage = { rgba: pictureToImage({ width: 384, height: 680, pixels: stray }, palette), width: 384, height: 680 }
+    expect(importGenesisRink(p.bytes, view, strayImage, palette, true, undefined, { hold: true, shared, floor: true }).floor).toBeUndefined()
   }
 })
 

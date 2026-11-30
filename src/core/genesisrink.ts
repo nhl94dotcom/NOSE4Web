@@ -558,8 +558,11 @@ export function importGenesisRink(
   const floorCells = choice.floor && !sharing && greyFloorPossible(rom) ? teamAreaCells(view, rink.width, false) : new Set<number>()
   const floorColours = new Map<number, number>()
   const RINK_COLOURS = [...Array.from({ length: 15 }, (_, i) => i + 1), ...Array.from({ length: 15 }, (_, i) => i + 17)]
+  // Only a square most of whose see-through pixels are painted (three in four) counts: a stray pixel or two drawn on the
+  // floor (a stick's end) would otherwise turn the whole floor of both benches its colour (the review of 2026-11-30).
   const floorOnly = (k: number, image: { rgba: Uint8Array | Uint8ClampedArray; width: number }, original: Picture, cx: number, cy: number, line: number): number | null => {
     let colour: number | null = null
+    let [painted, left] = [0, 0]
     for (let y = 0; y < 8; y++) {
       for (let x = 0; x < 8; x++) {
         const i = (cy + y) * image.width + cx + x
@@ -567,10 +570,14 @@ export function importGenesisRink(
         const clear = image.rgba[i * 4 + 3] < 128
         const [r, g, b] = [image.rgba[i * 4], image.rgba[i * 4 + 1], image.rgba[i * 4 + 2]]
         if (was === 0) {
-          if (clear || near(0, r, g, b)) continue
+          if (clear || near(0, r, g, b)) {
+            left++
+            continue
+          }
           const c: number | undefined = colour !== null && near(colour, r, g, b) ? colour : RINK_COLOURS.find((n) => near(n, r, g, b))
           if (c === undefined || (colour !== null && c !== colour)) return null
           colour = c
+          painted++
           continue
         }
         // The players and the bench as they are, in either team's colours or the picture's own for them (a square in
@@ -586,7 +593,7 @@ export function importGenesisRink(
         if (!asBefore) return null
       }
     }
-    return colour
+    return painted >= 3 * left ? colour : null
   }
   const movedToRink: { x: number; y: number }[] = []
   // Each cell's square from the picture: each pixel to the nearest of the cell's line's colours, or the backdrop
