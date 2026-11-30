@@ -186,6 +186,8 @@ export interface HackChoices {
   nlcDefault: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
+  // The line names the game prints (Sc1 to PK2, then NLC), '|' between: lineNamesOf.
+  lineNames: string
   // Energy a skater loses when knocked down, and when a hold or hook catches them (0 to $1000 is empty to full): 0 is the original game.
   hitEnergy: number
   holdEnergy: number
@@ -311,6 +313,7 @@ export type HackPart =
   | 'anyPosition'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'lineNames'
   | 'hitEnergy'
   | 'holdEnergy'
   | 'injuryBonus'
@@ -410,6 +413,7 @@ export const NO_HACKS: HackChoices = {
   anyPosition: false,
   nlcDefault: false,
   offPlaysSc1: false,
+  lineNames: 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC',
   hitEnergy: 0,
   holdEnergy: 0,
   injuryBonus: 0,
@@ -3463,11 +3467,47 @@ const LINELIST = 0x191a6
 const LINELIST_USES = [0xb996, 0xfbf0, 0xfc00]
 const LINELIST_SIZE = 42
 const NLC_NAME = bytes('0006 4E4C 4300')
-// The copy a ROM's movea.l operands point at, if they all point at one with 'NLC' as its 8th string.
+// One line name's entry: the String macro's length word (6), three characters, 0.
+const isLineEntry = (rom: Uint8Array, at: number) => at + 6 <= rom.length && readU16(rom, at) === 6 && rom[at + 5] === 0 && [2, 3, 4].every((k) => rom[at + k] >= 0x20 && rom[at + k] < 0x80)
+// The copy a ROM's movea.l operands point at, if they all point at one with the seven names as linelist has them and an
+// 8th (NLC's, or the league's name for it: lineNames).
 function nlcListIn(rom: Uint8Array): number | null {
   const at = readU32(rom, LINELIST_USES[0])
   if (!LINELIST_USES.every((use) => readU32(rom, use) === at) || at === LINELIST || at + LINELIST_SIZE + NLC_NAME.length > rom.length) return null
-  return is(rom, at + LINELIST_SIZE, NLC_NAME) && is(rom, at, rom.subarray(LINELIST, LINELIST + LINELIST_SIZE)) ? at : null
+  return isLineEntry(rom, at + LINELIST_SIZE) && is(rom, at, rom.subarray(LINELIST, LINELIST + LINELIST_SIZE)) ? at : null
+}
+
+// ------------------------------------------------------ line names
+// The line names the line change box, the faceoff window and the game's Edit Lines print (Sc1 to PK2, and NLC with the
+// NLC line when no line is chosen): linelist's seven entries rewritten in place, and the NLC copy's eight (Match Viewer,
+// 2026-11-30, a league's request). Each prints exactly three cells: the box draws the energy bar where the name ends and
+// steps back five, the faceoff window adds four after the first, so a name is padded with spaces to three (a 0 in it
+// moves the rows a column, a fourth letter runs past the frame). The small font draws A-Z, a-z, 0-9, space and
+// ! " ' ( ) , - . / : ? _ (O and 0 share a tile); others draw marks or nothing, and bytes from $80 crash. Team Roster's
+// page titles ($8CC6) are strings of their own, not changed.
+export const LINE_NAME_CHARACTERS = /^[A-Za-z0-9 !"'(),\-./:?_]{1,3}$/
+const DEFAULT_LINE_NAMES = 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC'
+// The names as a setting: eight, '|' between, trailing spaces left off.
+export const lineNamesOf = (value: string): string[] => value.split('|')
+const lineNames: Part<string> = {
+  detect(rom) {
+    if (!Array.from({ length: 7 }, (_, k) => isLineEntry(rom, LINELIST + k * 6)).every(Boolean)) return undefined
+    const read = (at: number) => String.fromCharCode(rom[at + 2], rom[at + 3], rom[at + 4]).trimEnd()
+    const nlc = nlcListIn(rom)
+    return [...Array.from({ length: 7 }, (_, k) => read(LINELIST + k * 6)), nlc === null ? 'NLC' : read(nlc + LINELIST_SIZE)].join('|')
+  },
+  remove(rom) {
+    lineNames.apply({ rom }, DEFAULT_LINE_NAMES)
+  },
+  apply(work, value) {
+    const names = lineNamesOf(value)
+    const nlc = nlcListIn(work.rom)
+    const put = (at: number, name: string) => work.rom.set(ascii(name.padEnd(3, ' ')), at + 2)
+    names.slice(0, 7).forEach((name, k) => put(LINELIST + k * 6, name))
+    if (nlc === null) return
+    names.slice(0, 7).forEach((name, k) => put(nlc + k * 6, name))
+    put(nlc + LINELIST_SIZE, names[7])
+  },
 }
 const nlcDefault: Part<boolean> = {
   detect(rom) {
@@ -4161,6 +4201,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
+    lineNames: found('lineNames', lineNames.detect(rom), NO_HACKS.lineNames),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
     holdEnergy: found('holdEnergy', holdEnergy.detect(rom), NO_HACKS.holdEnergy),
     injuryBonus: found('injuryBonus', injury?.bonus, NO_HACKS.injuryBonus),
@@ -4217,6 +4258,11 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     throw new HackError("Ron Barr's pick every game and the pick by a coin flip cannot both be on: Ron Barr picks one way or the other.")
   }
   const { unknown, choices } = detectHacks(rom)
+  // Line names checked where they change (a league ROM's own may have other characters already).
+  const names = lineNamesOf(wanted.lineNames)
+  if (wanted.lineNames !== choices.lineNames && (names.length !== 8 || names.some((name) => !LINE_NAME_CHARACTERS.test(name) || !name.trim()))) {
+    throw new HackError('Each line name is 1 to 3 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
+  }
   const work: Work = { rom: rom.slice(), smozRom }
   // Fighting that stays in is left as it is, but for its menu's starting
   // choice. Head bleeding goes on top of everything: it comes out first, and
@@ -4303,6 +4349,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
+    // After nlcDefault, whose copy of the names it writes too.
+    ['lineNames', () => lineNames.remove(work.rom), () => lineNames.apply(work, wanted.lineNames)],
     ['hitEnergy', () => hitHook.remove(work.rom), () => hitHook.apply(work, { energy: wanted.hitEnergy, counting: wanted.injuryBonus > 0 })],
     ['injuryBonus', () => injuryRisk.remove(work.rom), () => injuryRisk.apply(work, { bonus: wanted.injuryBonus, cap: wanted.injuryCap })],
     ['holdEnergy', () => holdEnergy.remove(work.rom), () => holdEnergy.apply(work, wanted.holdEnergy)],
@@ -4612,6 +4660,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  lineNames: 'Line names',
   hitEnergy: 'Energy lost when knocked down',
   injuryBonus: 'Injury risk added by each knockdown',
   injuryCap: 'Most injury risk knockdowns can add',
@@ -4706,6 +4755,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
   offPlaysSc1: 'offPlaysSc1',
+  lineNames: 'lineNames',
   hitEnergy: 'hitEnergy',
   injuryBonus: 'injuryBonus',
   injuryCap: 'injuryCap',

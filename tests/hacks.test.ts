@@ -1180,6 +1180,31 @@ describe.skipIf(!hasRom)('hacks going in and out together (found by trying every
   })
 })
 
+// Line names (Match Viewer, 2026-11-30): linelist's seven entries rewritten in place, each three cells padded with
+// spaces, and the NLC copy's eight with The NLC line when no line is chosen.
+it.skipIf(!hasRom)('writes the line names, in the NLC copy too, and keeps the NLC name when the hacks are applied again', () => {
+  const opened = openRom(stock())
+  const names = (rom: Uint8Array, at: number, n: number) => Array.from({ length: n }, (_, k) => readAscii(rom, at + k * 6 + 2, 3))
+  expect(detectHacks(opened.bytes).choices.lineNames).toBe('Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC')
+  const value = 'L 1|L2|Chk|PP1|PP2|PK1|PK2|Def'
+  const plain = applyHacks(opened, { ...NO_HACKS, lineNames: value }).bytes
+  expect(names(plain, 0x191a6, 7)).toEqual(['L 1', 'L2 ', 'Chk', 'PP1', 'PP2', 'PK1', 'PK2'])
+  // Without the NLC option there is no 8th name to keep: NLC.
+  expect(detectHacks(plain).choices.lineNames).toBe('L 1|L2|Chk|PP1|PP2|PK1|PK2|NLC')
+  const withNlc = applyHacks(opened, { ...NO_HACKS, nlcDefault: true, lineNames: value })
+  const copy = readU32(withNlc.bytes, 0xb996)
+  expect(names(withNlc.bytes, copy, 8)).toEqual(['L 1', 'L2 ', 'Chk', 'PP1', 'PP2', 'PK1', 'PK2', 'Def'])
+  expect(detectHacks(withNlc.bytes).choices).toMatchObject({ nlcDefault: true, lineNames: value })
+  // Applied again (another hack changed): the names stay.
+  const again = applyHacks(withNlc, { ...detectHacks(withNlc.bytes).choices, plusMinus: true })
+  expect(detectHacks(again.bytes).choices.lineNames).toBe(value)
+  // All off: the original game, byte for byte.
+  expect(Buffer.compare(applyHacks(withNlc, NO_HACKS).bytes, opened.bytes)).toBe(0)
+  // A name the font cannot print, or blank, is refused.
+  expect(() => applyHacks(opened, { ...NO_HACKS, lineNames: 'L#1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC' })).toThrow(HackError)
+  expect(() => applyHacks(opened, { ...NO_HACKS, lineNames: '  |Sc2|Chk|PP1|PP2|PK1|PK2|NLC' })).toThrow(HackError)
+})
+
 // Line changes Off plays Sc1 (Match Viewer, 2026-11-30): CopyTeamLines' test of OptLine becomes btst #1 of its low
 // byte, so Off copies lines 2-8 as On does.
 it.skipIf(!hasRom)('makes line changes Off copy the lines as On does', () => {

@@ -7,6 +7,7 @@ import { FIGHT_TEXTS, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
 import {
   applyHacks,
+  lineNamesOf,
   blockedShotsOutdated,
   giveawaysOutdated,
   intermissionReportOutdated,
@@ -1302,6 +1303,32 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             NLC is free for <b>The NLC line when no line is chosen</b>. The game's own Edit Lines then edits and saves
             Sc1 with line changes Off, as it does with them On. Line changes On and Auto are as before. Worked out with
             the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'lineNames',
+          <span className="line-names">
+            {lineNamesOf(wanted.lineNames).map((name, k) => (
+              <input
+                key={k}
+                aria-label={`Line name ${k + 1} (${lineNamesOf(NO_HACKS.lineNames)[k]})`}
+                size={3}
+                maxLength={3}
+                disabled={unknown('lineNames') || (k === 7 && !wanted.nlcDefault)}
+                value={name}
+                onChange={(e) => {
+                  const next = lineNamesOf(wanted.lineNames)
+                  next[k] = e.target.value
+                  set({ lineNames: next.join('|') })
+                }}
+              />
+            ))}
+          </span>,
+          <>
+            The names the game prints for the lines, in the line change box, the faceoff window and its own Edit Lines: Sc1,
+            Sc2, Chk, PP1, PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b>. Up to 3 letters, digits,
+            spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces. The Team Roster's page titles keep
+            theirs. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
           </>,
         )}
       </section>

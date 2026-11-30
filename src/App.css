@@ -465,6 +465,18 @@ input.wide-input {
   width: 18rem;
 }
 
+/* The eight line names, side by side, wrapping on a narrow screen. */
+.line-names {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.line-names input {
+  width: 3.2rem;
+  font-family: monospace;
+}
+
 label.choice {
   margin-right: 1.2rem;
   white-space: nowrap;

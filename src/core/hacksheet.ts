@@ -137,7 +137,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   injuryCap: (c) => `Knockdowns add at most ${c.injuryCap} chances in 160 to the injury risk of a hit that can injure.`,
   holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of their energy; the original game takes none.`,
   anyPosition: () => "The game's Edit Lines offers every skater for every position, and keeps such lines when they are saved; a player plays the position the line gives them.",
-  offPlaysSc1: () => 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  lineNames: (c) => `The game names the lines ${c.lineNames.split('|').slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${c.lineNames.split('|')[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
+  offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
   nlcDefault: () =>'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',
   fourthPeriodOvertime: (c) =>
     `The main menu offers an extra period length, and a regular-season game played at it has ${clockText(c.fourthPeriodOvertime)} of overtime; the other lengths keep theirs, and playoff overtime is as long as a period.`,
