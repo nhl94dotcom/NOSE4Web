@@ -324,7 +324,7 @@ export default function App() {
       heldMusic &&
       !window.confirm(
         `The music "${heldMusic.title}" is loaded on the Music page but not put in yet, so it would not be in the ${asPatch ? 'patch' : 'ROM'}.\n\n` +
-          'OK: download without it.\nCancel: do not download yet (go to Game settings and press Put it in, or Cancel there).',
+          'OK: download without it.\nCancel: do not download yet (go to the Music page and press Put it in, or Cancel there).',
       )
     )
       return

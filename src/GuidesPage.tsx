@@ -137,7 +137,8 @@ export function GuidesPage() {
       <h2>Walkthroughs</h2>
       <p className="note">
         Common jobs, step by step, in the order that works, and what happens if you leave a step out. Help says what
-        each page does; here is which pages to use, and when. Names in bold are the editor's own buttons and pages.
+        each page does; here is which pages to use, and when. Bold marks the editor's buttons and pages, and the start of
+        each point.
         Questions and answers are on the FAQ page.
       </p>
       <ul className="contents">
@@ -155,7 +156,7 @@ export function GuidesPage() {
           tab, and you download the result. If you save the download over the original, the original is gone.
         </li>
         <li>
-          Choose <b>Open ROM…</b> and pick the ROM (Genesis .bin or .smd, SNES .smc or .sfc). Nothing is uploaded.
+          Choose <b>Open ROM…</b> and pick the ROM (Genesis .bin, .smd, .md or .gen, SNES .smc or .sfc). Nothing is uploaded.
         </li>
         <li>
           In the <b>Name</b> box at the top, type a name for the new ROM, such as <i>Season_12</i>. The download takes
@@ -211,7 +212,7 @@ export function GuidesPage() {
         </li>
         <li>
           <b>Free agents:</b> <b>Release selected</b> on a team's page lets players go. They wait as free agents (the
-          Trade page shows how many) until you sign them with <b>Sign</b>. Free agents are kept in this browser and in
+          Trade page shows how many) until you sign them with <b>Sign</b> on a team's page. Free agents are kept in this browser and in
           a project file, not in the ROM: see Saving work, below.
         </li>
         <li>After any of these, fix the lines (below). If you don't, a line can keep a place for a player who has gone.</li>
@@ -257,12 +258,18 @@ export function GuidesPage() {
           Skip it after trades and moves, and Check ROM lists each line with a place no valid player holds, as a
           problem to fix before playing.
         </li>
+        <li>
+          On NHL 94, the Hacks page's <b>Edit Lines and controls</b> section has <b>Line names</b> (Genesis),{' '}
+          <b>The NLC line when no line is chosen</b>, <b>Line changes Off plays Sc1</b> and{' '}
+          <b>Line change box time</b>. On NHL 94 for the Genesis, <b>Shootout shooters from Sc1</b> is under Rules.
+        </li>
       </ul>
 
       <h3 id="guide-hacks">Bug fixes and game options (Hacks)</h3>
       <ol>
         <li>
-          Open <b>Hacks</b>. <b>Turn on the recommended fixes</b> picks the bug fixes most leagues use.
+          Open <b>Hacks</b>. On NHL 94 (Genesis and SNES), <b>Turn on the recommended fixes</b> picks the bug fixes
+          most leagues use.
         </li>
         <li>Change any options you like. Nothing in the ROM changes yet: a bar says how many changes are waiting.</li>
         <li>
@@ -286,16 +293,18 @@ export function GuidesPage() {
         <li>
           The rink: <b>Rink colours</b> changes the rink's colours and shows the whole rink as the game has it, the
           boards, benches, penalty boxes and crowd too (on the Genesis under <b>The whole rink</b>), and{' '}
-          <b>Export as PNG</b> saves it. On NHL 94, NHL '95 and the SNES, draw on the saved picture in a paint program, keeping
+          <b>Export as PNG</b> saves it. On every game, draw on the saved picture in a paint program, keeping
           to its size and its colours, and <b>Import a PNG</b> puts it back; do the same for the reverse angle replays'
           rink (<b>Rink</b>, above the picture). Repeat squares where you can: the rink has room for only so many
           different ones, and the page says if a picture needs more.
         </li>
         <li>
           The arena's look: on Rink colours, each home team's rink colours (NHL 94) or crowd colours (NHL '95, SNES), a
-          <b> Rink theme</b> (NHL 94: Outdoor or Empty arena; the fans over the new stands are hidden with it, and{' '}
-          <b>Show the fans</b> hides or shows each one), <b>The bench players' shadows</b> (NHL 94: the colour of the
-          dark shadows at the bench players' legs, one every team shares, so both benches match), and
+          <b> Rink theme</b> (NHL 94: Outdoor or Empty arena; the fans over the new stands are hidden with it),{' '}
+          <b>Show the fans</b> (Genesis: hides or shows each fan that jumps), <b>The bench players' shadows</b> (NHL
+          94: the colour of the dark shadows at the bench players' legs, one every team shares, so both benches match),{' '}
+          <b>The benches' floor</b> (NHL 94: see-through, or one of the rink's colours), <b>Copy the benches from
+          another ROM…</b> (NHL 94: puts the benches back as another ROM has them, in each team's colours), and
           the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis) and the
           main menu background (Genesis NHL 94 and the SNES).
         </li>
@@ -422,7 +431,7 @@ export function GuidesPage() {
       <h3 id="guide-size">A league with fewer teams than the ROM</h3>
       <p>
         For a league of, say, 20 teams in a ROM with 26 places, so the menu and the playoffs have only the league's
-        teams. The other teams stay in the ROM, after the league's.
+        teams. The other teams stay in the ROM, after the league's. Not on NHL '95.
       </p>
       <ol>
         <li>
@@ -439,7 +448,8 @@ export function GuidesPage() {
           Still on Game settings, under <b>Playoff draws</b>, choose <b>Fill the draws with the league's teams</b>. It
           makes new draws from the teams in the menu (not the All-Star teams), each team in at least one. It is offered when the league has at
           least as many teams as a draw holds (16 in the original game). Skip it, and a playoff can draw teams from
-          outside the league.
+          outside the league. For playoffs that start in round 2 (NHL 94 Genesis), turn on{' '}
+          <b>Playoffs start in round 2</b> on the Hacks page and choose <b>Fill the draws for round 2</b> instead.
         </li>
         <li>Open Check ROM.</li>
       </ol>
@@ -687,7 +697,7 @@ export function GuidesPage() {
           <b>The season's leader.</b> The player with the season's best number in a rating's main stat always gets the
           top rating for it: the assists leader for Pass Accuracy, the penalty minutes leader for Aggression. This is
           needed because a rank shows only the order, not by how much: Wayne Gretzky's 163 assists in 1985-86 would rank
-          just above the next player's, though he was far ahead. (A main stat here is one with a weight of{' '}
+          just above the next player's, though Gretzky was far ahead. (A main stat here is one with a weight of{' '}
           {LEAD_WEIGHT} or more in that recipe. Games played never counts, as many players tie for the most.)
         </li>
         <li>

@@ -70,7 +70,7 @@ export function FaqPage() {
         <dt>A team is missing from the Game Setup menu.</dt>
         <dd>
           The menu offers only the first teams in the team list, as many as <b>Teams in the menu</b> on Game settings
-          says. Raise that number, or move the team up with <b>Move teams</b> on Bulk changes.
+          says. Raise that number, or move the team up with <b>Move teams</b> on Bulk changes. Not on NHL '95.
         </dd>
 
         <dt>A hack says "This ROM has an earlier version of it".</dt>
@@ -80,7 +80,7 @@ export function FaqPage() {
           takes it back.
         </dd>
 
-        <dt>A hack is greyed out: "This ROM has other changes in this part of the game".</dt>
+        <dt>A hack is greyed out and says this ROM already has changes there.</dt>
         <dd>
           Something other than the original game's code is where that hack goes, so NOSE4Web leaves it alone rather than
           risk breaking it: another tool's patch, or a build of the game it does not know yet. If you think the option
@@ -90,7 +90,8 @@ export function FaqPage() {
 
         <dt>Which bug fixes should a league use?</dt>
         <dd>
-          On Hacks, <b>Turn on the recommended fixes</b> picks the ones most leagues use. Each option says whether the
+          On NHL 94's Hacks page (Genesis and SNES), <b>Turn on the recommended fixes</b> picks the ones most leagues
+          use. Each option says whether the
           NHL94 Match Viewer project has tested it in the game, so you can try the others on their own first.
         </dd>
 
@@ -109,7 +110,7 @@ export function FaqPage() {
 
         <dt>Can I make a real NHL season from my league's ROM?</dt>
         <dd>
-          Start from the original game, or on the SNES the SA-1 build. A league ROM with code changes of its own may not
+          Start from the original game, or on the SNES the original or McMarkis's SA-1 build. A league ROM with code changes of its own may not
           take one as cleanly. To keep your league's teams and only give the players a season's ratings, use{' '}
           <b>Re-rate the players this ROM has</b> on Real NHL season.
         </dd>
@@ -143,8 +144,11 @@ export function FaqPage() {
         <dd>
           On the Genesis, NHL 94 and NHL '95, yes: <b>Title screen picture</b> on the Game settings page, under
           Pictures. Export the picture as a PNG, edit it or make your own, and import it. The NHL shield, NHLPA logo and
-          lettering still slide in over it, and the credits still roll. On NHL 94, <b>No “NHL Hockey 94” on the title
-          screen</b> (Hacks page) leaves the lettering out, so the picture can carry your league's own name. Not on the SNES, though its main menu background can be changed (Game settings, Pictures).
+          lettering slide in over it, and the credits roll. On NHL 94 the Hacks page can leave each of those out:{' '}
+          <b>No NHL shield on the title screen</b>, <b>No NHLPA logo on the title screen</b> and{' '}
+          <b>No “NHL Hockey 94” on the title screen</b>, so the picture can carry your league's own name. On both Genesis games,{' '}
+          <b>A logo of your own</b> below the picture paints your own logo into it. Not on the SNES, though its main menu
+          background can be changed (Game settings, Pictures).
         </dd>
 
         <dt>Can each team have its own rink?</dt>
@@ -169,8 +173,8 @@ export function FaqPage() {
         <dt>Why do some fans or crowd move over my drawing?</dt>
         <dd>
           On the Genesis, the fans who jump are sprites the game draws over the stands. Those over stands you change are
-          hidden; <b>Show the fans</b> hides or shows each one, and <b>No fans in the stands</b> (Hacks page) hides them
-          all. On the SNES the crowd moves by the game redrawing its own squares: a square you draw over stops moving.
+          hidden; <b>Show the fans</b> hides or shows each one, and on NHL 94 <b>No fans in the stands</b> (Hacks page)
+          hides them all. On the SNES the crowd moves by the game redrawing its own squares: a square you draw over stops moving.
         </dd>
 
         <dt>Why did squares elsewhere on the rink change (yellow outlines)?</dt>

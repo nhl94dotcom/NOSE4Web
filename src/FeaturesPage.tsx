@@ -85,11 +85,19 @@ export function FeaturesPage() {
         <li>Ron Barr's matchup screen text, the title screen credits and the rule messages.</li>
         <li>The announcer picture, the splash screen and the menu picture.</li>
         <li>Organ songs from your own MIDI files, and the game's other music: play, export and replace.</li>
+        <li>A music editor: change any piece's notes on a piano roll.</li>
+        <li>Pre-game songs: each home team's matchup screen music (Genesis).</li>
+        <li>Goal sounds: what each home team's goals sound like (Genesis).</li>
         <li>Rink colours.</li>
         <li>
-          Hacks that change how the game plays, each explained and marked as tested in the game or not. A button
-          turns on the recommended fixes, another copies the hacks of another ROM, and a hack sheet lists a ROM's
-          hacks to post for the league.
+          Rink pictures: ads on the boards, by PNG or drawn with Edit the rink; rink themes; the fans in the stands;
+          and the benches.
+        </li>
+        <li>The title screen picture (Genesis), with a logo of your own.</li>
+        <li>
+          Hacks that change how the game plays, each explained and marked as tested in the game or not. A hack sheet
+          lists a ROM's hacks to post for the league. On NHL 94 (Genesis and SNES), a button turns on the recommended
+          fixes and another copies the hacks of another ROM.
         </li>
       </ul>
       <HackList name="NHL 94 (Genesis)" groups={titled(GENESIS_HACK_GROUPS, HACK_TITLES)} />
@@ -99,6 +107,7 @@ export function FeaturesPage() {
       <h3>League administration</h3>
       <ul>
         <li>League: how the teams compare, two teams side by side, league balance, and finding any player.</li>
+        <li>A schedule maker: a regular season for the league's teams, saved as a spreadsheet.</li>
         <li>Trade: two sides, a preview of what the trade does, and free agents.</li>
         <li>
           Bulk changes: one attribute for many players at once, weights from another era, and for every team its
@@ -115,7 +124,10 @@ export function FeaturesPage() {
       <ul>
         <li>Spreadsheet files: the teams, players, lines and settings as an Excel workbook or CSV files, to edit and import again.</li>
         <li>The league website's players file.</li>
-        <li>Picture files: every logo, banner and photo as PNG pictures in one zip file, to edit and import again.</li>
+        <li>
+          Picture files: every logo, banner and photo as PNG pictures in one zip file, with the screens (title, menu
+          background, rinks and side-on scoreboard), to edit and import again.
+        </li>
         <li>Project file: all your work, free agents and league rules included, to carry on elsewhere.</li>
       </ul>
 

@@ -83,7 +83,7 @@ That licence does not cover:
 - Score box logos for the Genesis, in each team's home and away colours (the
   idea from McMarkis's 32-team SNES build)
 - Head bleeding for the Genesis, after NHLPA '93: a player hurt for the game
-  bleeds as he lies on the ice (on the Hacks page)
+  bleeds as they lie on the ice (on the Hacks page)
 - The score box's team logos of the 32-team SNES builds: import, draw, or
   show the team's letters instead; and the same logos added to the original
   SNES game, adapted with McMarkis's permission from his 32-team build
@@ -96,9 +96,18 @@ That licence does not cover:
 - What Ron Barr says on the matchup screen, on both systems, and options for
   him to name a team before every game: the hotter one, or one picked by a coin
   flip
-- The credits rolled on the title screen, and each team's songs (on the
-  Genesis the organ's, with MIDI files)
-- Rink colours
+- The credits rolled on the title screen, and each team's organ songs, with
+  MIDI files, on both systems
+- The Music page: the organ songs and the game's other music, played,
+  exported and replaced, a piano-roll editor for any piece's notes, and on
+  the Genesis each home team's pre-game song and goal sound
+- Rink colours, and the rink's picture: ads on the boards by PNG or drawn
+  with Edit the rink, rink themes, the benches' floor and the fans in the
+  stands
+- The title screen picture (Genesis), with a logo of your own, and the
+  side-on scoreboard (NHL 94 Genesis)
+- Real NHL season: every team's players from any season since 1967-68,
+  rated from that season's stats; and on the League page a schedule maker
 - Hacks to the game itself, from smozoma's smozROM: the second-assist fix,
   bodycheck and plus-minus statistics, the improved three stars, 0 to 15
   ratings, the hot and cold bonuses and the base weight for another era (and
@@ -170,12 +179,22 @@ That licence does not cover:
 - Clutch time (everyone on the ice a little better in the last two minutes of
   a close third period), choppy ice (the puck slowing more as a period wears
   on) and the NHL's three-round shootout, on both systems
-- On both Hacks pages: turn on every recommended fix at once, copy a ROM's
-  hacks as a Discord post for a league's owners, download a hack sheet that
-  explains each of them in plain words, and copy the hacks of another ROM
+- On every Hacks page: copy a ROM's hacks as a Discord post for a league's
+  owners, and download a hack sheet that explains each of them in plain
+  words; on NHL 94's (Genesis and SNES), also turn on every recommended fix at
+  once, and copy the hacks of another ROM
+- An intermission report of stats between periods (NHL 94 Genesis and SNES)
+- Lines in the game (NHL 94 Genesis and SNES): the NLC line when no line is
+  chosen, Sc1 when line changes are Off, and the line change box time; on the
+  Genesis, line names too
+- On NHL 94 for the Genesis: shootout shooters from Sc1, and playoffs that
+  start in round 2
+- On the SNES SA-1 builds, fixes for timing that differs from the original
+  game
 - Playoff draws, on-screen rule messages, period, overtime and shootout
-  lengths, the main menu's starting choices, and how many teams the menu
-  offers, for a league smaller than the ROM (Genesis and SNES)
+  lengths, and the main menu's starting choices; and how many teams the menu
+  offers, for a league smaller than the ROM (NHL 94, Genesis and SNES, not
+  NHL '95)
 
 It can also:
 
@@ -237,12 +256,14 @@ It can also:
   ROM's addresses.
 - NHL '95 for the Genesis (product code `GM T-50856 -00`), the original game and
   league ROMs built on it, such as the WN95HL's 34-team ROMs (`GM T-50856 -34`):
-  rosters, lines, team names, team and rink colours, the menu logos, playoff
-  draws, period lengths, rules, the main menu's starting choices, its own
-  Hacks page, and the editor's other tools. The rest of NHL 94's hacks,
-  pictures, songs and screens are not offered for it yet.
+  rosters, lines, team names, team and rink colours, the menu logos, banners
+  and centre ice logos, playoff draws, period lengths, rules, the main menu's
+  starting choices, its own Hacks page (fighting among them), organ songs,
+  game music, pre-game songs and goal sounds, the rink's picture and the fans
+  in the stands, the title screen picture, and the editor's other tools. Some
+  of NHL 94's options do not fit NHL '95 and are not offered for it.
 
-Genesis `.bin` and `.smd` files can be opened, and are downloaded as `.bin`.
+Genesis `.bin`, `.smd`, `.md` and `.gen` files can be opened, and are downloaded as `.bin`.
 SNES `.smc` and `.sfc` files can be opened, with or without a copier header,
 and are downloaded as `.smc` of the same kind.
 

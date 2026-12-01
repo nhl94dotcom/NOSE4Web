@@ -1301,7 +1301,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             ratings. Saved lines keep a defenceman at forward as themselves, and lines saved before it was on still load.
             The same save loaded on a ROM without this keeps its lines too, except that anyone saved out of position is
             replaced by a forward or defenceman as the position needs, never by a skater already on the line.
-            NOSE4Web's own line editor offers any skater at any position whatever the ROM has. As McMarkis's SNES hack
+            Once the ROM has this option, NOSE4Web's line editor also lets any skater go in any position. As McMarkis's SNES hack
             in NHL94SNESVault, brought to the Genesis by the NHL94 Match Viewer project. Tested in the game by the NHL94
             Match Viewer project.
           </>,
