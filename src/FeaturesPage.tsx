@@ -2,7 +2,7 @@ import { SUPPORTED_GAMES } from './core/games'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './core/hackgroups'
 import { HACK_TITLES } from './core/hacks'
 import { NHL95_HACK_SECTIONS, NHL95_HACK_TITLES } from './core/nhl95hacks'
-import { SNES_HACK_TITLES } from './core/sneshacks'
+import { SNES_HACK_TITLES, SNES_PART_OF } from './core/sneshacks'
 
 // What NOSE4Web can do, as a plain list: not how to do it (that is the Help page). The hacks are listed from the
 // Hacks pages' own groups and titles, so they stay as the pages have them.
@@ -93,7 +93,7 @@ export function FeaturesPage() {
         </li>
       </ul>
       <HackList name="NHL 94 (Genesis)" groups={titled(GENESIS_HACK_GROUPS, HACK_TITLES)} />
-      <HackList name="NHL '94 (SNES)" groups={titled(SNES_HACK_GROUPS, SNES_HACK_TITLES)} />
+      <HackList name="NHL '94 (SNES)" groups={titled(SNES_HACK_GROUPS.map((group) => ({ ...group, hacks: group.hacks.filter((hack) => !SNES_PART_OF[hack]) })), SNES_HACK_TITLES)} />
       <HackList name="NHL '95 (Genesis)" groups={titled(NHL95_HACK_SECTIONS, NHL95_HACK_TITLES)} />
 
       <h3>League administration</h3>

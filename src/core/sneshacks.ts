@@ -499,7 +499,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
   puckFrictionFix: 'Puck friction fix (SA-1)',
-  sixtyFpsFixes: '60 fps timing fixes (SA-1)',
+  sixtyFpsFixes: 'SA-1 timing fixes',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -509,14 +509,24 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
 // on, and two that cannot both be.
 // Energy taking all of a skater's speed needs skating to cost nothing: goalies never go to the bench, so the
 // drain would slow them more than the original game does (Match Viewer).
-// The 60 fps timing fixes take the puck friction fix with them, so the SA-1 game runs at the original's rate throughout.
+// The SA-1 timing fixes take the puck friction fix with them, so the SA-1 game runs at the original's rate throughout.
 const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix' }
 // Game Stats has one row added by each, at the same places.
 const EXCLUDES: [SnesHack, SnesHack][] = [['showMaxBoost', 'hotColdFix'], ['seasonOvertime', 'seasonShootout'], ['barrPick', 'barrCoin'], ['giveawaysShown', 'blockedShotsShown']]
 
+// Hacks that are part of another option: one choice on the pages, two parts in the ROM. A part shows on its own
+// only in a ROM that has it and not the whole (such as Match Viewer's test ROMs of the puck friction fix alone).
+export const SNES_PART_OF: Partial<Record<SnesHack, SnesHack>> = { puckFrictionFix: 'sixtyFpsFixes' }
+export const snesHackShown = (hack: SnesHack, choices: SnesHackChoices) => {
+  const whole = SNES_PART_OF[hack]
+  return !whole || (choices[hack] && !choices[whole])
+}
+
 // `choices` with `hack` just set to `on`, and the hacks that go with it set to match.
 export function withSnesHackChoice(choices: SnesHackChoices, hack: SnesHack, on: boolean): SnesHackChoices {
   const next = { ...choices, [hack]: on }
+  // Turning off an option turns off its parts.
+  if (!on) for (const [part, whole] of Object.entries(SNES_PART_OF) as [SnesHack, SnesHack][]) if (whole === hack) next[part] = false
   for (const [needer, needed] of Object.entries(NEEDS) as [SnesHack, SnesHack][]) {
     if (on && hack === needer) next[needed] = true
     if (!on && hack === needed) next[needer] = false
@@ -6634,7 +6644,7 @@ export function snesHacksForDiscord(rom: Uint8Array, name: string, extra: string
   const { choices, unknown } = detectSnesHacks(rom)
   const inPlace = snesCodeInPlace(rom)
   const { amounts } = detectSnesHacks(rom)
-  const lines = SNES_PAGE_ORDER.filter((hack) => choices[hack] && !unknown.includes(hack)).map(
+  const lines = SNES_PAGE_ORDER.filter((hack) => choices[hack] && !unknown.includes(hack) && snesHackShown(hack, choices)).map(
     (hack) => `- **${SNES_HACK_TITLES[hack]}**${isAmount(hack) && amounts ? `: ${snesAmountText(hack, amounts[hack])}` : ''}`,
   )
   const unread = SNES_PAGE_ORDER.filter((hack) => unknown.includes(hack) && (inPlace || !snesHackInPlaceOnly(hack))).map((hack) => SNES_HACK_TITLES[hack])
@@ -6650,7 +6660,12 @@ export function snesHackDifferences(before: Uint8Array, after: Uint8Array): stri
 export function snesHackStateChanges(was: Pick<SnesHackState, 'choices' | 'unknown' | 'amounts'>, now: Pick<SnesHackState, 'choices' | 'unknown' | 'amounts'>): string[] {
   const onOff = (value: boolean) => (value ? 'on' : 'off')
   const differs = (hack: SnesHack) => was.choices[hack] !== now.choices[hack] || (isAmount(hack) && was.amounts?.[hack] !== now.amounts?.[hack])
-  return SNES_HACKS.filter((hack) => differs(hack) && !was.unknown.includes(hack) && !now.unknown.includes(hack)).map((hack) =>
+  // A part that changes with its whole is not listed apart.
+  const withWhole = (hack: SnesHack) => {
+    const whole = SNES_PART_OF[hack]
+    return whole !== undefined && was.choices[whole] !== now.choices[whole] && now.choices[hack] === now.choices[whole]
+  }
+  return SNES_HACKS.filter((hack) => differs(hack) && !was.unknown.includes(hack) && !now.unknown.includes(hack) && !withWhole(hack)).map((hack) =>
     isAmount(hack)
       ? `${SNES_HACK_TITLES[hack]}: ${snesAmountText(hack, was.amounts?.[hack] ?? SNES_AMOUNT_OFF[hack])} to ${snesAmountText(hack, now.amounts?.[hack] ?? SNES_AMOUNT_OFF[hack])}.`
       : `${SNES_HACK_TITLES[hack]}: ${onOff(was.choices[hack])} to ${onOff(now.choices[hack])}.`,

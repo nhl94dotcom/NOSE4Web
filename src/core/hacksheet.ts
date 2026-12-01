@@ -2,7 +2,7 @@ import { clockTime, penaltyLengths } from './penaltytime'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './hackgroups'
 import { HACK_PARTS, HACK_TITLES, holdSeconds, NO_HACKS, type HackChoices, type HackState, fewerSkaterLinesText } from './hacks'
 import { snesCodeInPlace } from './snes'
-import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
+import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesHackShown, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
 import type { RomProject } from './rom'
 import { snesScoreLogo, snesScoreLogosSupported } from './snesscorelogos'
 import { genesisScoreLogo, hasGenesisScoreLogos } from './genesisscorelogos'
@@ -322,9 +322,9 @@ const SNES: Record<SnesHack, string> = {
   speedBurst: 'How much push a speed burst (A without the puck) gives.',
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
-  puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast.',
+  puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast. Only this part of the SA-1 timing fixes.',
   sixtyFpsFixes:
-    "On the SA-1 builds, the game's timing is as in the original: animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast. Turns on the puck friction fix with it.",
+    "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
@@ -403,7 +403,7 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
         if (inPlace || !snesHackInPlaceOnly(hack)) unread.push(SNES_HACK_TITLES[hack])
         return []
       }
-      return choices[hack] ? [{ title: SNES_HACK_TITLES[hack], text: textOf(hack) }] : []
+      return choices[hack] && snesHackShown(hack, choices) ? [{ title: SNES_HACK_TITLES[hack], text: textOf(hack) }] : []
     }),
   }))
   // The line names, with the lines' hacks, where they are not the original game's.

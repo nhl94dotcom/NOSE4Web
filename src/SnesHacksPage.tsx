@@ -38,6 +38,8 @@ import {
   SNES_AMOUNTS,
   SNES_HITS_ONLY,
   SNES_LINE_NAMES,
+  SNES_PART_OF,
+  snesHackShown,
   readSnesLineNames,
   snesLineNamesOf,
   withSnesLineNames,
@@ -246,9 +248,9 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   puckFriction:
     "How fast the puck slows down on the ice, on the same scale as the Genesis setting. A smaller number slows it faster: 8 slows it twice as fast as the original 9, and 10 half as fast. At 8 a loose puck keeps about 78% of its speed each second, where at 9 it keeps about 88%. A player gliding to take a pass slows the same way, as the game uses this setting for them too. Choppy ice, below, adds to it as before. It does not apply to a puck in the air. From chaos's forum post. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   sixtyFpsFixes:
-    "Fixes for the SA-1 builds (McMarkis's SA-1 build and those made from it, such as the World Cup ones), which run the game twice as often as the original game, 60 times a second, so a few things the game does once each time happen twice as often. With this on they happen as in the original: animations last as long; the computer tries checks, steals the puck with its stick and shoots on a breakaway as often as in the original; a loose puck that has stopped is whistled after 4 seconds, not 2; the carried puck sits on the stick as in the original; a goalie you control stops as quickly; and, on SA-1 ROMs that do not have McMarkis's own fix, skaters tire at the original rate. Hits are left as they are, and shots already come off the stick as hard as in the original. Turning this on turns on the puck friction fix too, so the puck slows as in the original. Only for the SA-1 builds. Found by an audit of the SA-1 code with the NHL94 Match Viewer project. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
+    "Fixes for the SA-1 builds (McMarkis's SA-1 build and those made from it, such as the World Cup ones), which run the game twice as often as the original game, 60 times a second, so a few things the game does once each time happen twice as often. With this on they happen as in the original: a sliding puck slows as in the original, where it lost speed twice as fast (it kept about 79% of its speed each second instead of 88%, so loose pucks, passes, dump-ins and rebounds went about half as far; the Puck friction setting keeps its meaning, and choppy ice adds to it as before); animations last as long; the computer tries checks, steals the puck with its stick and shoots on a breakaway as often as in the original; a loose puck that has stopped is whistled after 4 seconds, not 2; the carried puck sits on the stick as in the original; a goalie you control stops as quickly; and, on SA-1 ROMs that do not have McMarkis's own fix, skaters tire at the original rate. Hits are left as they are, and shots already come off the stick as hard as in the original. Only for the SA-1 builds. Found by an audit of the SA-1 code with the NHL94 Match Viewer project. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   puckFrictionFix:
-    "A fix for the SA-1 builds (McMarkis's SA-1 build and those made from it, such as the World Cup ones), where a sliding puck slows twice as fast as in the original game: it keeps about 79% of its speed each second instead of 88%, so loose pucks, passes, dump-ins and rebounds go about half as far. The SA-1 runs the game every frame, where the original game mostly runs it every other frame, and the puck's slowing was not halved to match. With the fix the puck slows exactly as in the original game. Skating, and a puck in the air, are as before. Puck friction, above, keeps its meaning with the fix on, and choppy ice adds to it as before. Only offered on the SA-1 builds. Found by the NHL94 Match Viewer project in recorded league games. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
+    "This ROM has only the puck part of the SA-1 timing fixes, above. Turn those on for the rest, or this off. A fix for the SA-1 builds (McMarkis's SA-1 build and those made from it, such as the World Cup ones), where a sliding puck slows twice as fast as in the original game: it keeps about 79% of its speed each second instead of 88%, so loose pucks, passes, dump-ins and rebounds go about half as far. The SA-1 runs the game every frame, where the original game mostly runs it every other frame, and the puck's slowing was not halved to match. With the fix the puck slows exactly as in the original game. Skating, and a puck in the air, are as before. Puck friction, above, keeps its meaning with the fix on, and choppy ice adds to it as before. Only offered on the SA-1 builds. Found by the NHL94 Match Viewer project in recorded league games. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   nlcDefault:
     "With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line, and the closed box and the faceoff window show “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on a power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it offers from Sc1, and picking a line leaves NLC. Made for the 1 MB game, McMarkis's 2 MB build and the SA-1 builds (and ROMs built on them, such as the 32-team and World Cup ones). As on the Genesis, Match Viewer's SNES patch. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   offPlaysSc1:
@@ -374,7 +376,9 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
   const [nameNotice, setNameNotice] = useState('')
   // What could not be copied from another ROM's hacks, if they were.
   const [notCopied, setNotCopied] = useState<string[]>([])
-  const changed = SNES_HACKS.filter((hack) => wanted[hack] !== state.choices[hack] || (isAmount(hack) && wantedAmounts[hack] !== hadAmounts[hack]))
+  const differs = (hack: SnesHack) => wanted[hack] !== state.choices[hack] || (isAmount(hack) && wantedAmounts[hack] !== hadAmounts[hack])
+  // A part that changes with its whole is one change.
+  const changed = SNES_HACKS.filter((hack) => differs(hack) && !(SNES_PART_OF[hack] && differs(SNES_PART_OF[hack]) && wanted[hack] === wanted[SNES_PART_OF[hack]]))
 
   useEffect(
     () => onKeep?.(changed.length > 0 ? { base: state.choices, wanted, baseAmounts: hadAmounts, amounts: wantedAmounts, count: changed.length } : null),
@@ -434,12 +438,13 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
       {GROUPS.map((group) => (
         <section key={group.id} id={`hacks-${group.id}`}>
           <h3>{group.title}</h3>
-          {[...new Set(group.hacks.map((hack) => state.notOffered?.[hack]).filter(Boolean))].map((why) => (
+          {[...new Set(group.hacks.filter((hack) => !SNES_PART_OF[hack]).map((hack) => state.notOffered?.[hack]).filter(Boolean))].map((why) => (
             <p className="note" key={why}>
               {why}
             </p>
           ))}
-          {group.hacks.filter((hack) => !state.notOffered?.[hack]).map((hack) => {
+          {/* A part of another option shows on its own only where the ROM has it alone. */}
+          {group.hacks.filter((hack) => !state.notOffered?.[hack] && (snesHackShown(hack, wanted) || snesHackShown(hack, state.choices))).map((hack) => {
             const unknown = state.unknown.includes(hack)
             return (
               <div className="hack" key={hack}>

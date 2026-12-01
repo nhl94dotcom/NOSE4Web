@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { loRomOffset, splitSnesFile } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, SnesHackError, withSnesHackChoice } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, SnesHackError, snesHackDifferences, snesHackShown, withSnesHackChoice } from '../src/core/sneshacks'
 import { otherSnesHacks, snesHackBase } from './sneshelp'
 
 // The 60 fps timing fixes for the SA-1 builds: at timestep 1 the game's once-a-step counts and rolls go back to the
@@ -19,6 +19,7 @@ const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
 const plain = (p: RomProject) => splitSnesFile(buildRom(p))!.rom
+const plainRom = (p: RomProject) => reopen(p).bytes
 // The fixes need the puck friction fix on, as the Hacks page turns it on with them.
 const ON = { sixtyFpsFixes: true, puckFrictionFix: true }
 const OFF = { sixtyFpsFixes: false, puckFrictionFix: false }
@@ -185,6 +186,11 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
     // Turning the friction fix off on the page turns the timing fixes off with it.
     expect(withSnesHackChoice(detectSnesHacks(reopen(on).bytes).choices, 'puckFrictionFix', false).sixtyFpsFixes).toBe(false)
+    // One option on the pages: off takes the friction part with it, and a change lists it once.
+    expect(withSnesHackChoice(detectSnesHacks(reopen(on).bytes).choices, 'sixtyFpsFixes', false).puckFrictionFix).toBe(false)
+    expect(snesHackDifferences(plainRom(rom), plainRom(on))).toEqual(['SA-1 timing fixes: off to on.'])
+    expect(snesHackShown('puckFrictionFix', detectSnesHacks(reopen(on).bytes).choices)).toBe(false)
+    expect(snesHackShown('puckFrictionFix', { ...detectSnesHacks(reopen(on).bytes).choices, sixtyFpsFixes: false })).toBe(true)
   })
 
   it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('go with every other SNES hack, in and out, either way round, in %s', (name) => {
