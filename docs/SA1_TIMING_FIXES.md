@@ -1,0 +1,225 @@
+# SA-1 timing fixes: a guide for the SA-1 build's source
+
+This is for McMarkis (and his Claude), to put NOSE4Web's SA-1 timing fixes into the SA-1 build's own source. It uses
+the labels of the original game's disassembly (github.com/abdulahmad/NHL94SNES), which the SA-1 source shares. Each fix
+was measured in the game by the NHL94 Match Viewer project against the original cartridge.
+
+In NOSE4Web these are one SNES Hacks option, **SA-1 timing fixes** (`sixtyFpsFixes` with its part `puckFrictionFix`,
+in `src/core/sneshacks.ts`: `sixtyFpsPlaces` and `puckFrictionFixPlaces`). They patch built ROMs and find each place by
+the bytes around it. A ROM that already has a fix in its source keeps it: NOSE4Web changes only the original bytes.
+
+## The cause
+
+The original game runs one game step every 2 frames most of the time (`timestep` = 2), and code that moves things
+scales by `timestep` or by `d7`. The SA-1 build runs a step every frame (`timestep` = 1). So code that does something
+**once a step**, rather than by the frames gone by, now does it twice as often each second.
+
+Every fix below changes behaviour only at `timestep` 1, and most of them do the step's work on every other frame only,
+using `gameframes` (gameloop increments it each step; at timestep 1, each frame). A build that sometimes runs at
+timestep 2 still behaves as the original game there.
+
+`gate` below means:
+
+```asm
+    lda.w timestep
+    cmp.w #$0001
+    bne .keep          ; not timestep 1: as the original
+    lda.w gameframes
+    lsr a
+    bcc .keep          ; even frame: as the original
+    ; odd frame at timestep 1: skip the step's work
+```
+
+## The fixes
+
+### 1. Puck friction (updateplayers, table `.22`)
+
+**Problem:** a sliding puck (and a skater gliding to take a pass) keeps about 79% of its speed each second instead of
+the original's 88%. Loose pucks, passes, dump-ins and rebounds go about half as far. `.22` starts `$FF, $FF`: the puck
+loses 1/256 of its speed each step, and here every frame is a step.
+
+**Fix:** right after `lda.l .22-1,x` / `and #$00FF` / `sta d2`: if `d2` is `$FF` and `timestep` is 1, skip the slowing
+(the multiplies of Xvel and Yvel in `.1xx`) on odd `gameframes`, going straight to `.10`. X holds `timestep` there and
+Y the object.
+
+```asm
+    lda.l .22-1,x
+    and.w #$00FF
+    sta.b d2
+    cmp.w #$00FF
+    bne .slow
+    cpx.w #$0001        ; X = timestep
+    bne .slow
+    lda.w gameframes
+    and.w #$0001
+    beq .slow
+    tyx
+    jmp .10             ; no slowing this frame
+.slow:
+    ; ... .1xx as before
+```
+
+(NOSE4Web's Puck friction setting can change the table; with it at 10-12 the bit tested moves up. At the original's
+setting it is bit 0, as above.)
+
+**Measured:** the puck slows exactly as in the original game.
+
+### 2. Animations (updateanim `.3x`)
+
+**Problem:** animations run 11-21% short (passes, stops, falls, checks). `updateanim` takes `timestep` off `SPAcnt` each
+step and moves to the next frame below 0, then loads the frame's delay D at `.3x: sta SPAcnt,x`. In the original a
+frame lasts 2 x (D/2 + 1) frames; here D + 1.
+
+**Fix:** at timestep 1, store D with bit 0 set. Then each frame lasts (D | 1) + 1 = 2 x (D/2 + 1) frames, as in the
+original, timed from its own start. **Except the faceoff swing** (`SPAfaceoff`), which keeps the SA-1's timing: the
+original game runs faceoffs mostly at timestep 1 (the rink is lightly loaded), so players there see the swing in about
+22 frames, as the SA-1 gives it; with the fix it would be 25, and players time their presses to it.
+
+```asm
+.3x:
+    pha
+    lda.w timestep
+    cmp.w #$0001
+    bne .plain
+    lda.w SPA,x
+    cmp.w #SPAfaceoff
+    beq .plain
+    pla
+    ora.w #$0001
+    bra .store
+.plain:
+    pla
+.store:
+    sta.w SPAcnt,x
+```
+
+**Measured:** pass 35 frames, falls 139, one-timer 25, sweep check 23, stumble 43, upended 155, against the original's
+35, 137, 24, 21, 43, 152.5 (its median is pulled down by its own timestep-1 steps; at 2 frames a step it gives
+exactly the fixed figures). `SPAfaceoffr`, the computer's 1-in-8 reverse pull, has an odd delay and is unchanged
+anyway (7 frames, original 6-8).
+
+### 3. Skating energy (playeracc)
+
+**Problem:** on builds without your fix, players tire twice as fast: `lda frames` / `and #$3F` / `bne` drains energy on
+1 frame in 64, and here every frame is a step.
+
+**Fix:** `and #$3F` → `and #$7F`. Your later form (`and #$7F` / `cmp d7` / `bcs`, commit e92264f0) does the same; it is on
+the t3 branches but not on main, and nhl94snes_SA1 and nhl94_2026 still have `#$3F`. SA1_60fps_league already has it.
+
+**Measured:** energy on the ice -14.7 a second, original -14.2.
+
+### 4. The computer's check attempts (check4check)
+
+**Problem:** two `randoma(d0) < 4` rolls a step, so four rolls every 2 frames instead of two.
+
+**Fix:** the second roll's `cmp #$0004` → `cmp #$0000` (it never passes): one roll a frame, the original's two every 2
+frames.
+
+**Measured:** check starts 15.1 a minute, original 16.2; knockdowns 6.8, original 6.6.
+
+### 5. Stick-check steals (puckstick)
+
+**Problem:** `jsl randoma` / `cmp #$0003` / `bcs` rolls once a step while a stick touches the carried puck.
+
+**Fix:** in place of the `jsl randoma`: `gate`, and on a skipped frame return `$FFFF` (no steal).
+
+```asm
+    pha
+    ; gate
+    pla
+    lda.w #$FFFF        ; skipped frame: no steal
+    bra .done
+.keep:
+    pla
+    jsl randoma
+.done:
+    cmp.w #$0003
+    ...
+```
+
+**Measured:** too few steals in the test games to judge (1.3 a minute against the original's 0.2: 18 against 3).
+
+### 6. The loose-puck whistle (pucknorm)
+
+**Problem:** a stopped loose puck is whistled after 2 seconds, not 4. `temp2b` counts down once a step from `$78`.
+
+**Fix:** both places that reload it (`lda #$0078` / `sta temp2b`, one beside `.11`/`.12`) → `lda #$00F0`.
+
+### 7. The computer's breakaway shot (assbreakaway `.4`)
+
+**Problem:** the computer shoots sooner on a breakaway: two `RandomWord` rolls a step decide when.
+
+**Fix:** `and #$0F80` → `and #$0FC0`, and `and #$0600` → `and #$0700`: half the chance each roll.
+
+**Measured:** too few breakaways to judge (4.0 a minute against 2.4).
+
+### 8. The carried puck (pucknorm)
+
+**Problem:** the puck sits tighter on the stick: each step it closes a quarter of the gap to the stick's spot
+(`lsr` / `lsr` / `bit #$2000` / `beq` / `ora #$C000`, for X and Y).
+
+**Fix:** at timestep 1, close 1/8 + 1/128 of the gap each frame (0.752 of it left after 2 frames, against 0.75):
+
+```asm
+    ; A = the gap (signed)
+    pha
+    lda.w timestep
+    cmp.w #$0001
+    bne .orig
+    pla
+    cmp.w #$8000 : ror a    ; three times: A/8 (signed)
+    cmp.w #$8000 : ror a
+    cmp.w #$8000 : ror a
+    pha
+    cmp.w #$8000 : ror a    ; four more: A/128
+    cmp.w #$8000 : ror a
+    cmp.w #$8000 : ror a
+    cmp.w #$8000 : ror a
+    clc
+    adc 1,s
+    sta 1,s
+    pla
+    bra .done
+.orig:
+    pla
+    lsr a
+    lsr a
+    bit.w #$2000
+    beq .done
+    ora.w #$C000
+.done:
+```
+
+**Measured:** median distance from the carrier 14.9, original 14.0.
+
+### 9. A goalie you control, stopping (StopNA)
+
+**Problem:** with no pad direction the goalie halves his speed each step (`lda Xvel,x` / `cmp #$8000` / `ror` / `sta`,
+and Yvel), so he stops twice as fast.
+
+**Fix:** `gate` before the halving; on a skipped frame, return without halving.
+
+## Checked and left as they are
+
+- **Shot power.** Match Viewer logged `doshot` on every build: the same arithmetic (a forehand, Shot Power 12, full
+  energy, 19 in gives 88 out), and `passspeed` grows one a frame in ShotMode everywhere.
+- **Penalty shot drift-back** (`pspuckback`): the original runs penalty shots at timestep 1 throughout.
+- **The computer's chase and new spots** (`assnearest .8`, `asswingo`, `asscentero`): their rolls sit behind the
+  assignment timer `temp1`, counted down by `d7`, so already in real time. Halving them halved the chases.
+- **Hits** (`checkplcoll .8`'s force in long contact, and `checkint`, `checkcheck`, `checkfight` on contact): a hit's first
+  touch can last a single frame here and must count.
+- **A turn's first step** (`noturn0`): at most a frame.
+- **The one-timer request** (`asspassrec`, 50% a step): no real difference.
+- **The replay's length, the camera, the crowd and the third-period song**: they do not change play.
+
+## Still open
+
+- Steals and breakaways need more games to judge.
+
+## Where to look in NOSE4Web
+
+- `src/core/sneshacks.ts`: `puckFrictionFixPlaces` and `sixtyFpsPlaces`, each with a comment block, and the code as
+  65816 bytes (`bytesOf`, `asm65`).
+- `tests/snessixtyfps.test.ts` and `tests/snesfrictionfix.test.ts`: each piece of code run on a small 65816 simulator,
+  with the results expected (for example the stored delay for each D and timestep).
+- `docs/REFERENCE_FOR_LLM.md`: the rows for `sixtyFpsFixes` and `puckFrictionFix`, with Match Viewer's measurements.
