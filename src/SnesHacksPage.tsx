@@ -37,6 +37,10 @@ import {
   RECOMMENDED_SNES_INJURY_BONUS,
   SNES_AMOUNTS,
   SNES_HITS_ONLY,
+  SNES_LINE_NAMES,
+  readSnesLineNames,
+  snesLineNamesOf,
+  withSnesLineNames,
   type SnesAmount,
   type SnesHack,
   type SnesHackChoices,
@@ -241,6 +245,10 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "How quickly a skater stops and turns when they reverse. A larger number stops them sooner; a small one gives a long, sliding stop. Each player's leg strength rating adds a little more (0 to 15). The original game has 112, at most 225. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   puckFriction:
     "How fast the puck slows down on the ice, on the same scale as the Genesis setting. A smaller number slows it faster: 8 slows it twice as fast as the original 9, and 10 half as fast. At 8 a loose puck keeps about 78% of its speed each second, where at 9 it keeps about 88%. A player gliding to take a pass slows the same way, as the game uses this setting for them too. Choppy ice, below, adds to it as before. It does not apply to a puck in the air. From chaos's forum post. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
+  nlcDefault:
+    "With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line, and the closed box and the faceoff window show “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on a power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it offers from Sc1, and picking a line leaves NLC. Made for the 1 MB game, McMarkis's 2 MB build and the SA-1 builds (and ROMs built on them, such as the 32-team and World Cup ones). As on the Genesis, Match Viewer's SNES patch. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.",
+  offPlaysSc1:
+    "With line changes Off, the game plays each team's NLC line all game. With this on it plays Sc1 instead, so NLC is free for The NLC line when no line is chosen. Line changes On and Auto are as before. Edit Lines still calls the first line Best Line with Off. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Not yet tested in the game.",
   lineBoxSeconds:
     "How long the line change box before a faceoff stays open, in real seconds, the same for both teams. In the original SNES game the home team gets 5 seconds and the visitors 6, and the faceoff waits for both boxes. When the box runs out the team gets the box's first line, and picking a line still closes it at once. 0 is off, as the original game. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   choppyIce:
@@ -355,6 +363,11 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
   }
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  // The line names as the ROM has them, and those typed here (which start again from the ROM whenever it changes).
+  const romLineNames = useMemo(() => readSnesLineNames(project.bytes), [project.bytes])
+  const [nameDraft, setNameDraft] = useState<{ rom: Uint8Array; names: string[] } | null>(null)
+  const lineNames = nameDraft?.rom === project.bytes ? nameDraft.names : snesLineNamesOf(romLineNames ?? SNES_LINE_NAMES)
+  const [nameNotice, setNameNotice] = useState('')
   // What could not be copied from another ROM's hacks, if they were.
   const [notCopied, setNotCopied] = useState<string[]>([])
   const changed = SNES_HACKS.filter((hack) => wanted[hack] !== state.choices[hack] || (isAmount(hack) && wantedAmounts[hack] !== hadAmounts[hack]))
@@ -608,6 +621,56 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
               </div>
             )
           })}
+          {group.id === 'lines' && romLineNames !== null && (
+            <div className="hack">
+              <b>Line names</b>{' '}
+              <span className="line-names">
+                {lineNames.map((value, k) => (
+                  <input
+                    key={k}
+                    aria-label={`Line name ${k + 1} (${snesLineNamesOf(SNES_LINE_NAMES)[k]})`}
+                    size={3}
+                    maxLength={3}
+                    disabled={k === 7 && !state.choices.nlcDefault}
+                    value={value}
+                    onChange={(e) => {
+                      const next = [...lineNames]
+                      next[k] = e.target.value
+                      setNameDraft({ rom: project.bytes, names: next })
+                      setNameNotice('')
+                    }}
+                  />
+                ))}
+              </span>{' '}
+              <button
+                disabled={lineNames.join('|') === snesLineNamesOf(romLineNames).join('|')}
+                onClick={() => {
+                  try {
+                    onChange({ ...project, bytes: withSnesLineNames(project.bytes, lineNames.join('|')) })
+                    setNameDraft(null)
+                    setNameNotice('Done: the line names are in. Undo puts them back.')
+                  } catch (e) {
+                    setNameNotice(e instanceof Error ? e.message : String(e))
+                  }
+                }}
+              >
+                Put in these names
+              </button>{' '}
+              <span className="note">{nameNotice}</span>
+              <p className="summary">The names the game prints for the lines in the line change box and the faceoff window.</p>
+              <details className="more">
+                <summary>More about it</summary>
+                <p className="note">
+                  The names the game prints for the lines, in the line change box and the faceoff window: Sc1, Sc2, Chk, PP1,
+                  PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b> (apply it first, then name its line).
+                  Up to 3 letters, digits, spaces or ! " ' ( ) , - . / : ? each: the game's small font draws other
+                  characters as symbols or not at all, and draws 0 and O alike. The game's own Edit Lines and Team Roster
+                  keep their own line titles. This button changes the ROM at once, apart from Apply. Worked out with the
+                  NHL94 Match Viewer project. Not yet tested in the game.
+                </p>
+              </details>
+            </div>
+          )}
           {group.hacks.includes('hitEnergy') && (
             <p>
               <button

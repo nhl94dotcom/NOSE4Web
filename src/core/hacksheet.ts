@@ -2,7 +2,7 @@ import { clockTime, penaltyLengths } from './penaltytime'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './hackgroups'
 import { HACK_PARTS, HACK_TITLES, holdSeconds, NO_HACKS, type HackChoices, type HackState, fewerSkaterLinesText } from './hacks'
 import { snesCodeInPlace } from './snes'
-import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, snesHackInPlaceOnly, type SnesAmount, type SnesHack } from './sneshacks'
+import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
 import type { RomProject } from './rom'
 import { snesScoreLogo, snesScoreLogosSupported } from './snesscorelogos'
 import { genesisScoreLogo, hasGenesisScoreLogos } from './genesisscorelogos'
@@ -323,6 +323,8 @@ const SNES: Record<SnesHack, string> = {
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
+  nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
+  offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
 }
 
 // The goalie settings on the sheet, with their amounts.
@@ -400,8 +402,18 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
       }
       return choices[hack] ? [{ title: SNES_HACK_TITLES[hack], text: textOf(hack) }] : []
     }),
-  })).filter((section) => section.items.length > 0)
-  return { name, game: "NHL '94 for the SNES", sections, unread }
+  }))
+  // The line names, with the lines' hacks, where they are not the original game's.
+  const lineNames = readSnesLineNames(rom)
+  const names = lineNames && snesLineNamesOf(lineNames)
+  if (names && names.join('|') !== SNES_LINE_NAMES) {
+    const lines = sections.find((section) => section.heading === SNES_HACK_GROUPS.find((group) => group.id === 'lines')?.title)
+    lines?.items.push({
+      title: 'Line names',
+      text: `The game names the lines ${names.slice(0, 7).join(', ')}${choices.nlcDefault ? ` and ${names[7]} (the NLC line)` : ''} in the line change box and the faceoff window.`,
+    })
+  }
+  return { name, game: "NHL '94 for the SNES", sections: sections.filter((section) => section.items.length > 0), unread }
 }
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

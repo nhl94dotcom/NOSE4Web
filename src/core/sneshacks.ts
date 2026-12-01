@@ -117,6 +117,8 @@ export type SnesHack =
   | 'turnRate'
   | 'puckFriction'
   | 'lineBoxSeconds'
+  | 'nlcDefault'
+  | 'offPlaysSc1'
 
 interface Site {
   // The game's address.
@@ -409,6 +411,8 @@ export const SNES_HACKS: SnesHack[] = [
   'turnRate',
   'puckFriction',
   'lineBoxSeconds',
+  'nlcDefault',
+  'offPlaysSc1',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -490,6 +494,8 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
   lineBoxSeconds: 'Line change box time',
+  nlcDefault: 'The NLC line when no line is chosen',
+  offPlaysSc1: 'Line changes Off plays Sc1',
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -3933,6 +3939,276 @@ function lineBoxPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   ]
 }
 
+// Line changes Off plays Sc1, as on the Genesis (hacks.ts, offPlaysSc1): LoadTeamLines copies the team's lines 2-8 and,
+// only when OptLine is 0 (On), leaves line 1 (NLC) out; with Off or Auto it plays NLC. Its lda.l OptLine / bne becomes
+// lda.l OptLine / bra, so it copies as with On, and Off plays Sc1 (Match Viewer, 2026-11-30: retail and SA-1 played,
+// and a 2 MB copy whose NLC differs from Sc1). With the NLC line when no line is chosen in, the lda.l is its jsl
+// (to code that starts phx / ldx a2 / lda #0 / sta.l), and the bne after it stays.
+const OFF_SC1_SITES = ['afc634....33', '22......' + '..33']
+function offPlaysSc1Places(rom: Uint8Array): Placed[] | null {
+  const found = OFF_SC1_SITES.flatMap((pattern) => findCodeAll(rom, pattern)).filter(({ at }) => {
+    if (rom[at + 4] !== 0xd0 && rom[at + 4] !== 0x80) return false
+    if (rom[at] === 0xaf) return true
+    const code = farTarget(rom, at)
+    return code >= 0 && same(rom, code, hexBytes('daa691a900009f'))
+  })
+  if (found.length !== 1) return null
+  return [{ at: found[0].at + 4, original: hexBytes('d0'), hacked: hexBytes('80') }]
+}
+
+// The NLC line when no line is chosen, as on the Genesis (hacks.ts, nlcDefault), Match Viewer's SNES patch
+// (2026-11-30, played on the three builds): with line changes On, a pad team's faceoff line change box that times out
+// at even strength (tmap equal) puts the team's NLC line on (the team record's line 1, at its offset word +$0C, which
+// LoadTeamLines leaves out with On), shown as "NLC" in the closed box and the faceoff window. tmline stays 0 and a word
+// for each team marks NLC: free RAM Match Viewer found unused through whole games, $7E:EFF0 (LoROM) or $40:A000 (SA-1;
+// puckfaceoff2 writes over all of tmflags at each faceoff, so it cannot be a tmflags bit). The hooks:
+// - puckfaceoff's time-out, stz d2 / jsl lcfound: jsl TimeOut, which at even strength does row A, then line 0 and
+//   the flag, and setpersonel.
+// - lcfound's sta tmline,y / lda #$FFFF: any line set clears the flag.
+// - SetPlList's lda tmline,y / asl x3 / sta d0 / adc a1 / sta a1: with the flag, the record's NLC line.
+// - getlinee's lda d0 / asl x3 / adc a1 / sta a1 (the energy bar): line 7 is NLC.
+// - SetLCmode2's closed row, lda tmline,y / sta d0, and puckfaceoff2's names (inc printx / dec printy): line 7 shown
+//   for a team on NLC.
+// - LoadTeamLines' lda.l OptLine: clears the team's flag at the start of each game.
+// - linelist's three readers (lda #bank / sta a1+2 / lda #list / sta a1): a copy with "NLC" as the 8th name.
+// Each build's code is at its own addresses, so the hack is offered only on the three Match Viewer made it for (and
+// ROMs with the same code there), each known by the original bytes at every hook. The code goes in unused room, as
+// the other hacks' does; MV put it at $9B:FC00 (the original game) and $BF:F000 (2 MB, SA-1).
+interface NlcBuild {
+  timeOut: number
+  lcStore: number
+  plList: number
+  getLinee: number
+  closed: number
+  foNames: number
+  loadLines: number
+  reads: number[]
+  // linelist, where the original game has it.
+  list: number
+  lcfound: number
+  setPersonel: number
+  // The low variables' shift ($6000 in BW-RAM on SA-1), OptLine and the flag words.
+  low: number
+  optLine: number
+  flag: number
+}
+const NLC_BUILDS: NlcBuild[] = [
+  // The original game (and the ROMs built on it: Classic, the 2-on-2 and pond hockey builds).
+  { timeOut: 0x9fb5c1, lcStore: 0x9fe02e, plList: 0x9fd5bd, getLinee: 0x9fdf3a, closed: 0x9fd392, foNames: 0x9fadf9, loadLines: 0x9b9377, reads: [0x9fae02, 0x9fae20, 0x9fd3c0], list: 0x80d6be, lcfound: 0x9fe001, setPersonel: 0x9fd407, low: 0, optLine: 0x7e34c6, flag: 0x7eeff0 },
+  // McMarkis's 2 MB LoROM build.
+  { timeOut: 0x9fb5e7, lcStore: 0x9fe070, plList: 0x9fd5ff, getLinee: 0x9fdf7c, closed: 0x9fd3d4, foNames: 0x9fae1f, loadLines: 0x9b938a, reads: [0x9fae28, 0x9fae46, 0x9fd402], list: 0x80d6c6, lcfound: 0x9fe043, setPersonel: 0x9fd449, low: 0, optLine: 0x7e34c6, flag: 0x7eeff0 },
+  // The SA-1 builds (and the 32-team and World Cup ROMs built on them).
+  { timeOut: 0x9fb661, lcStore: 0x9fe142, plList: 0x9fd6d1, getLinee: 0x9fe04e, closed: 0x9fd4a6, foNames: 0x9fae99, loadLines: 0x9b92c5, reads: [0x9faea2, 0x9faec0, 0x9fd4d4], list: 0x80d86c, lcfound: 0x9fe115, setPersonel: 0x9fd51b, low: 0x6000, optLine: 0x4034c6, flag: 0x40a000 },
+]
+// The direct page the patched routines use: a1, a2, d0, d1.
+const NLC_A1 = 0x8d
+const NLC_A2 = 0x91
+const NLC_D0 = 0xa5
+const NLC_D1 = 0xa9
+const NLC_LIST_ENTRY = 5
+const snesOffset = (address: number) => loRomOffset((address >> 16) & 0xff, address & 0xffff)
+const snesAddress = (offset: number) => (loRomBank(offset, 0x80) << 16) | loRomAddress(offset)
+
+// The code, for its place `at` (a ROM offset) and the eight names (3 characters each): the routines in Match Viewer's
+// order (TimeOut, LcStore, PlList, GetLinee, Closed, FoNames, LoadLines), then the list. Returns the code and where
+// each routine starts in it.
+function nlcCode(b: NlcBuild, at: number, names: string[], teamBank: number) {
+  const low = (address: number) => word(address + b.low)
+  const [tmap, tmline, tmdata, gmode, printx, printy] = [0x17a6, 0x1796, 0x1cdc, 0x15d4, 0x0d0f, 0x0d11]
+  const flag = long24(b.flag)
+  const isFlag = bytesOf('DA BB BF', flag, 'FA C9 0000')
+  const timeOut = asm65([
+    bytesOf('C2 30 AD', low(tmap), 'CD', low(tmap + 2)), { branch: BEQ, to: 'even' }, bytesOf('5C', long24(b.lcfound)),
+    { label: 'even' },
+    bytesOf('A5', NLC_A2, '48 22', long24(b.lcfound), '68 85', NLC_A2, 'AA A8 A9 0000 99', low(tmline), 'A9 0100 9F', flag, '22', long24(b.setPersonel), '6B'),
+  ])
+  const lcStore = bytesOf('99', low(tmline), 'DA BB A9 0000 9F', flag, 'FA A9 FFFF 6B')
+  const plList = asm65([
+    bytesOf('B9', low(tmline)), { branch: BNE, to: 'norm' }, isFlag, { branch: BEQ, to: 'zero' },
+    bytesOf('B9', low(tmdata), '85', NLC_A1, 'A9', word(teamBank), '85', NLC_A1 + 2, '5A A0 0C00 B7', NLC_A1, '7A 18 65', NLC_A1, '85', NLC_A1, '64', NLC_D0, '6B'),
+    { label: 'zero' }, 'A90000',
+    { label: 'norm' }, bytesOf('0A 0A 0A 85', NLC_D0, '65', NLC_A1, '85', NLC_A1, '6B'),
+  ])
+  const getLinee = asm65([
+    bytesOf('A5', NLC_D0, 'C9 0700'), { branch: BNE, to: 'norm' },
+    bytesOf('A4', NLC_A2, 'B9', low(tmdata), '85', NLC_A1, 'A0 0C00 B7', NLC_A1, '18 65', NLC_A1, '85', NLC_A1, '6B'),
+    { label: 'norm' }, bytesOf('0A 0A 0A 65', NLC_A1, '85', NLC_A1, '6B'),
+  ])
+  const closed = asm65([
+    bytesOf('B9', low(tmline)), { branch: BNE, to: 's' }, isFlag, { branch: BEQ, to: 'z' }, 'A90700', { branch: BRA, to: 's' },
+    { label: 'z' }, 'A90000',
+    { label: 's' }, bytesOf('85', NLC_D0, '6B'),
+  ])
+  // FoNames calls its own little routine, m, which follows it: jsr takes m's address in the bank.
+  const foStart = timeOut.length + lcStore.length + plList.length + getLinee.length + closed.length
+  const foBody = (m: number) =>
+    asm65([
+      bytesOf('DA AD', low(gmode), '29 0200'), { branch: BEQ, to: 'swap' },
+      bytesOf('A2 0000 A5', NLC_D0, '20', word(m), '85', NLC_D0, 'A2 0200 A5', NLC_D1, '20', word(m), '85', NLC_D1), { branch: BRA, to: 'done' },
+      { label: 'swap' },
+      bytesOf('A2 0200 A5', NLC_D0, '20', word(m), '85', NLC_D0, 'A2 0000 A5', NLC_D1, '20', word(m), '85', NLC_D1),
+      { label: 'done' }, bytesOf('FA EE', low(printx), 'CE', low(printy), '6B'),
+    ])
+  const m = loRomAddress(at + foStart + foBody(0).length)
+  const foM = asm65(['C90000', { branch: BNE, to: 'r' }, bytesOf('BF', flag), { branch: BEQ, to: 'r' }, 'A90700', { label: 'r' }, '60'])
+  const foNames = bytesOf(foBody(m), foM)
+  const loadLines = bytesOf('DA A6', NLC_A2, 'A9 0000 9F', flag, 'FA AF', long24(b.optLine), '6B')
+  const list = bytesOf(...names.map((name) => bytesOf('0500', [...name.padEnd(3, ' ').slice(0, 3)].map((c) => c.charCodeAt(0)))))
+  const parts = { timeOut, lcStore, plList, getLinee, closed, foNames, loadLines, list }
+  const starts: Record<keyof typeof parts, number> = {} as Record<keyof typeof parts, number>
+  let pc = 0
+  for (const [name, part] of Object.entries(parts) as [keyof typeof parts, Uint8Array][]) {
+    starts[name] = pc
+    pc += part.length
+  }
+  return { code: bytesOf(...Object.values(parts)), starts }
+}
+const NLC_CODE_LENGTH = 0x133
+const NLC_LIST_AT = NLC_CODE_LENGTH - 8 * NLC_LIST_ENTRY
+const NLC_DEFAULT_NAMES = ['Sc1', 'Sc2', 'Chk', 'PP1', 'PP2', 'PK1', 'PK2', 'NLC']
+
+// The names in a linelist of `count` entries at a ROM offset (each a length word, 5, then 3 characters).
+function listNames(rom: Uint8Array, at: number, count: number): string[] | null {
+  const names: string[] = []
+  for (let i = 0; i < count; i++) {
+    const entry = at + i * NLC_LIST_ENTRY
+    if (entry + NLC_LIST_ENTRY > rom.length || readU16(rom, entry) !== NLC_LIST_ENTRY) return null
+    const text = String.fromCharCode(...rom.subarray(entry + 2, entry + NLC_LIST_ENTRY))
+    if (!/^[ -~]{3}$/.test(text)) return null
+    names.push(text)
+  }
+  return names
+}
+
+const nlcReader = (bank: number, list: number) => bytesOf('A9', bank, '00 85', NLC_A1 + 2, 'A9', word(list), '85', NLC_A1)
+
+// The places for one build, the code at `room` (a ROM offset), with the names given.
+function nlcBuildPlaces(b: NlcBuild, room: number, names: string[], teamBank: number): Placed[] {
+  const { code, starts } = nlcCode(b, room, names, teamBank)
+  const target = (part: keyof typeof starts) => bytesOf('22', long24(snesAddress(room + starts[part])))
+  const nops = (count: number) => new Array(count).fill(0xea)
+  const tmline = word(0x1796 + b.low)
+  const copy = snesAddress(room + starts.list)
+  return [
+    { at: snesOffset(b.timeOut), original: bytesOf('22', long24(b.lcfound)), hacked: target('timeOut') },
+    { at: snesOffset(b.lcStore), original: bytesOf('99', tmline, 'A9 FFFF'), hacked: bytesOf(target('lcStore'), nops(2)) },
+    { at: snesOffset(b.plList), original: bytesOf('B9', tmline, '0A 0A 0A 85', NLC_D0, '65', NLC_A1, '85', NLC_A1), hacked: bytesOf(target('plList'), nops(8)) },
+    { at: snesOffset(b.getLinee), original: bytesOf('A5', NLC_D0, '0A 0A 0A 65', NLC_A1, '85', NLC_A1), hacked: bytesOf(target('getLinee'), nops(5)) },
+    { at: snesOffset(b.closed), original: bytesOf('B9', tmline, '85', NLC_D0), hacked: bytesOf(target('closed'), nops(1)) },
+    { at: snesOffset(b.foNames), original: bytesOf('EE', word(0x0d0f + b.low), 'CE', word(0x0d11 + b.low)), hacked: bytesOf(target('foNames'), nops(2)) },
+    { at: snesOffset(b.loadLines), original: bytesOf('AF', long24(b.optLine)), hacked: target('loadLines') },
+    ...b.reads.map((read) => ({ at: snesOffset(read), original: nlcReader(b.list >> 16, b.list & 0xffff), hacked: nlcReader(copy >> 16, copy & 0xffff) })),
+    { at: room, original: unused(code.length), hacked: code },
+  ]
+}
+
+// The team records' bank, which TimeOut's SetPlList reads the NLC line from.
+const teamRecordBank = (rom: Uint8Array) => {
+  const table = findSnesTeamTable(rom)
+  return table ? rom[table.offset + 2] : -1
+}
+
+// The build a ROM is, with where its code is (or would go): by the original bytes at every hook, or every hook
+// holding the hack's. `room`: a place to put it, for tests (Match Viewer's).
+function nlcPlaces(rom: Uint8Array, room?: number): Placed[] | null {
+  const teamBank = teamRecordBank(rom)
+  if (teamBank < 0) return null
+  for (const b of NLC_BUILDS) {
+    const site = snesOffset(b.timeOut)
+    if (site + 4 > rom.length || rom[site] !== 0x22) continue
+    const isIn = !same(rom, site, bytesOf('22', long24(b.lcfound)))
+    let at = room ?? -1
+    let names = NLC_DEFAULT_NAMES
+    if (isIn) {
+      at = farTarget(rom, site)
+      if (at < 0 || at + NLC_CODE_LENGTH > rom.length) continue
+      names = listNames(rom, at + NLC_LIST_AT, 8) ?? names
+    } else {
+      names = [...(listNames(rom, snesOffset(b.list), 7) ?? NLC_DEFAULT_NAMES.slice(0, 7)), 'NLC']
+      for (const bank of [0x9b, 0x80, 0xbf]) {
+        if (at >= 0) break
+        const start = (bank & 0x7f) << 15
+        if (start < rom.length) at = roomInBank(rom, start, NLC_CODE_LENGTH)
+      }
+      if (at < 0) continue
+    }
+    const places = nlcBuildPlaces(b, at, names, teamBank)
+    if (places.every((place) => holds(rom, place, 'original')) || places.every((place) => holds(rom, place, 'hacked'))) return places
+  }
+  return null
+}
+
+// For tests: the NLC hack's places with its code at `room`, Match Viewer's place.
+export function snesNlcPlacesAt(rom: Uint8Array, room: number): { at: number; original: Uint8Array | null; hacked: Uint8Array }[] | null {
+  return nlcPlaces(rom, room)
+}
+
+// ------------------------------------------------------------------ line names
+// The names the game prints for the lines, in the line change box and the faceoff window: linelist, read by three
+// readers (SetLCmode2's and puckfaceoff2's two: lda #bank / sta a1+2 / lda #list / sta a1, then Fprint, which walks
+// the length words), each name a length word (5) and 3 characters (the box prints the button letter, a space, the
+// name and the energy bar where the name ended; the window the first team's name, 4 columns on, the second's). Not at
+// a fixed place ($80:D6BE in the original game, $80:D6C6 in the 2 MB build, $80:D86C in the SA-1 ones) and followed by
+// the period labels, so the names are changed in place. With the NLC line when no line is chosen in, the readers read
+// its copy, with an 8th name: the names go there too, and the first seven into the original as well, so they stay
+// when it comes out. Edit Lines and Team Roster print other lists (Match Viewer, 2026-11-30). The small font draws
+// these characters as they are (0 and O alike); others draw symbols or nothing.
+export const SNES_LINE_NAME_CHARACTERS = /^[A-Za-z0-9 !"'(),\-./:?]*$/
+export const SNES_LINE_NAMES = NLC_DEFAULT_NAMES.join('|')
+const LINE_READER = 'a9(..)00858fa9(....)858d'
+
+// The list the readers read (a ROM offset) and how many names it has, or null where the ROM has not got the three.
+function lineList(rom: Uint8Array): { at: number; count: number } | null {
+  const lists = new Map<number, number>()
+  for (const { groups } of findCodeAll(rom, LINE_READER)) {
+    const at = loRomOffset(groups[0], groups[1])
+    if (groups[1] < 0x8000 || at < 0 || !listNames(rom, at, 7)) continue
+    lists.set(at, (lists.get(at) ?? 0) + 1)
+  }
+  const three = [...lists].filter(([, readers]) => readers === 3)
+  if (three.length !== 1) return null
+  const at = three[0][0]
+  return { at, count: listNames(rom, at, 8) && nlcPlaces(rom)?.at(-1)?.at === at - NLC_LIST_AT ? 8 : 7 }
+}
+
+// The ROM's line names, '|' between (an 8th, NLC's, only with the NLC line when no line is chosen in; else "NLC"), or
+// null where the ROM's lists are not found.
+export function readSnesLineNames(rom: Uint8Array): string | null {
+  const list = lineList(rom)
+  const names = list && listNames(rom, list.at, list.count)
+  if (!names) return null
+  return [...names, ...(names.length === 7 ? ['NLC'] : [])].join('|')
+}
+
+// Eight names, '|' between, as the page has them: each padded to 3 characters.
+export const snesLineNamesOf = (text: string) => {
+  const names = text.split('|').slice(0, 8)
+  while (names.length < 8) names.push(NLC_DEFAULT_NAMES[names.length])
+  return names
+}
+
+// The ROM with these line names. Throws where a name is longer than 3 characters or has a character the font lacks,
+// or the ROM's lists are not found.
+export function withSnesLineNames(rom: Uint8Array, text: string): Uint8Array {
+  const names = snesLineNamesOf(text).map((name) => name.padEnd(3, ' '))
+  const bad = names.find((name) => name.length > 3 || !SNES_LINE_NAME_CHARACTERS.test(name))
+  if (bad !== undefined) throw new SnesHackError(`"${bad.trim()}" cannot be a line name: up to 3 letters, digits, spaces or ! " ' ( ) , - . / : ?`)
+  if (names.slice(0, 7).every((name) => !name.trim())) throw new SnesHackError('The line names cannot all be blank.')
+  const list = lineList(rom)
+  if (!list) throw new SnesHackError("This ROM's line names are not where NOSE4Web can find them.")
+  const out = rom.slice()
+  const put = (at: number, count: number) => {
+    for (let i = 0; i < count; i++) out.set(Uint8Array.from([...names[i]].map((c) => c.charCodeAt(0))), at + i * NLC_LIST_ENTRY + 2)
+  }
+  put(list.at, list.count)
+  // The NLC copy: the original list too.
+  if (list.count === 8) {
+    const build = NLC_BUILDS.find((b) => b.reads.every((read) => same(rom, snesOffset(read), nlcReader(loRomBank(list.at, 0x80), loRomAddress(list.at)))))
+    if (build && listNames(rom, snesOffset(build.list), 7)) put(snesOffset(build.list), 7)
+  }
+  return out
+}
+
 // Speed burst, as on the Genesis (hacks.ts, speedBurst): burst (A without the puck) works its push out from the
 // player's energy after the burst's cost (or $1000 with Auto line changes): lda d0 / ldx #$0233 / jsl Mul16U / ldx a3 /
 // lda r2+2 / sta burstspeed, 35 at full energy, then adds push x the facing's dirtab (200) to their speed. The jsl
@@ -4369,6 +4645,8 @@ const IR_NT3_BANK = 0x9c
 const IR_TICK_ENTRY = 0x40
 const NOT_IR_BUILD =
   "The intermission report is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
+const NOT_NLC_BUILD =
+  "The NLC line when no line is chosen is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
 
 const fitsAt = (rom: Uint8Array, address: number, pattern: string) => {
   const at = loRomOffset(address >> 16, address & 0xffff)
@@ -4804,6 +5082,8 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   turnRate: (rom, _source, amount) => turnRatePlaces(rom, amount),
   puckFriction: (rom, _source, amount) => puckFrictionPlaces(rom, amount),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
+  nlcDefault: (rom) => nlcPlaces(rom),
+  offPlaysSc1: (rom) => offPlaysSc1Places(rom),
   clutchTime: (rom) => clutchTimePlaces(rom),
   fightTime: (rom, _source, amount) => fightTimePlaces(rom, amount),
   fightMomentum: (rom) => fightMomentumPlaces(rom),
@@ -5871,6 +6151,11 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.postsFix = NO_POSTS
     unknown.splice(unknown.indexOf('postsFix'), 1)
   }
+  // The NLC line is made for three builds' code: elsewhere not offered, and not other code in the way.
+  if (unknown.includes('nlcDefault')) {
+    notOffered.nlcDefault = NOT_NLC_BUILD
+    unknown.splice(unknown.indexOf('nlcDefault'), 1)
+  }
   // A build the intermission report is not made for: not offered, and not other code in the way.
   if (unknown.includes('intermissionReport') && !irBuild(rom)) {
     notOffered.intermissionReport = NOT_IR_BUILD
@@ -6061,7 +6346,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds',
+  'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.
