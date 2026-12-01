@@ -94,8 +94,9 @@ function run(rom: Uint8Array, site: number, a: number, timestep: number, frames:
   throw new Error('ran too long')
 }
 
-// The delay the animation code a jsr at `site` stores (sta SPAcnt,x), for a frame of delay `delay` at `timestep`.
-function storedDelay(rom: Uint8Array, site: number, delay: number, timestep: number): number {
+// The delay the animation code a jsr at `site` stores (sta SPAcnt,x), for a frame of delay `delay` at `timestep`, in
+// the object's animation `spa` (lda SPA,x).
+function storedDelay(rom: Uint8Array, site: number, delay: number, timestep: number, spa = 0): number {
   expect(rom[site]).toBe(0x20)
   let pc = loRomOffset((site >> 15) | 0x80, rom[site + 1] | (rom[site + 2] << 8))
   let [a, z] = [delay, false]
@@ -107,8 +108,10 @@ function storedDelay(rom: Uint8Array, site: number, delay: number, timestep: num
       case 0x48: stack.push(a); pc += 1; break
       case 0x68: a = stack.pop()!; pc += 1; break
       case 0xad: a = timestep; pc += 3; break
+      case 0xbd: a = spa; pc += 3; break
       case 0xc9: z = a === w; pc += 3; break
       case 0xd0: pc += 2; if (!z) pc += (rom[pc - 1] ^ 0x80) - 0x80; break
+      case 0xf0: pc += 2; if (z) pc += (rom[pc - 1] ^ 0x80) - 0x80; break
       case 0x80: pc += 2 + ((rom[pc + 1] ^ 0x80) - 0x80); break
       case 0x09: a |= w; pc += 3; break
       case 0x9d: return a
@@ -149,6 +152,14 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
       expect(storedDelay(after, anim, delay, 2)).toBe(delay)
       expect(storedDelay(after, anim, delay, 3)).toBe(delay)
     }
+    // The faceoff swing (faceoffinput's lda #SPAfaceoff) keeps the SA-1's timing; the reverse pull is timed as the rest.
+    const swing = find(before, 'a901009d....a9....5c......a9....5c......6b')
+    const swingSpa = before[swing + 7] | (before[swing + 8] << 8)
+    const reverseSpa = before[swing + 14] | (before[swing + 15] << 8)
+    for (const delay of [2, 6, 10]) {
+      expect(storedDelay(after, anim, delay, 1, swingSpa), `swing ${delay}`).toBe(delay)
+      expect(storedDelay(after, anim, delay, 1, reverseSpa), `reverse ${delay}`).toBe(delay | 1)
+    }
 
     // Stick-check steals: no roll on odd steps at timestep 1 (A comes back $FFFF; the cmp #3 / bcs then fails).
     const steal = find(before, '38e5..1869240022......c90300b0..') + 7
@@ -184,6 +195,22 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     else expect(Buffer.from(before).toString('hex')).toMatch(/297f00c5/)
 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
+
+    // The first version (1 December morning), which timed the swing too: pha / lda timestep / cmp #1 / bne plain /
+    // pla / ora #1 / bra store / plain: pla / store: sta SPAcnt,x / rts. On, as an earlier version, and updated to this one.
+    const bytes = reopen(on).bytes.slice()
+    const animAt = loRomOffset((anim >> 15) | 0x80, bytes[anim + 1] | (bytes[anim + 2] << 8))
+    const timestep = Buffer.from(bytes.subarray(animAt + 2, animAt + 4)).toString('hex')
+    const spaCnt = Buffer.from(bytes.subarray(animAt + 25, animAt + 27)).toString('hex')
+    expect(bytes[animAt + 24]).toBe(0x9d)
+    bytes.set(Buffer.from(`48ad${timestep}c90100d006680901008001689d${spaCnt}60` + 'ff'.repeat(8), 'hex'), animAt)
+    const first = reopen({ ...on, bytes })
+    const firstState = detectSnesHacks(first.bytes)
+    expect(firstState.choices.sixtyFpsFixes).toBe(true)
+    expect(firstState.vaultVersions).toContain('sixtyFpsFixes')
+    expect(firstState.unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
+    expect(same(applySnesHacks(first, ON, true), on)).toBe(0)
+    expect(same(applySnesHacks(first, OFF), rom)).toBe(0)
     // Turning the friction fix off on the page turns the timing fixes off with it.
     expect(withSnesHackChoice(detectSnesHacks(reopen(on).bytes).choices, 'puckFrictionFix', false).sixtyFpsFixes).toBe(false)
     // One option on the pages: off takes the friction part with it, and a change lists it once.

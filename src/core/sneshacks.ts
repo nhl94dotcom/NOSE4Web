@@ -4368,13 +4368,14 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // The 60 fps timing fixes for the SA-1 builds (an audit of the SA-1 source and the original disassembly, 2026-11-30).
 // The SA-1 runs a game step every frame (timestep 1) where the original game mostly runs one every 2 frames, so code that
 // counts or rolls once a step, not by the frames gone by (d7 / timestep), runs twice as often a second. Each part puts
-// the original game's rate back, at timestep 1, as the puck friction fix does (that fix stays a hack of its own):
+// the original game's rate back, at timestep 1, as the puck friction fix does (a part of this option on the pages):
 // - Animations (updateanim takes timestep off SPAcnt a step and goes to the next frame below 0, then loads its delay D
 //   at .3x: sta SPAcnt,x): a frame lasted 2 x (D / 2 + 1) frames in the original game (2 a step), D + 1 here. The .3x
 //   store becomes jsr to code in the same bank that, at timestep 1, stores D or 1 (D with bit 0 set), so every frame
 //   lasts (D or 1) + 1 = 2 x (D / 2 + 1) frames, as in the original, timed from its own start (each object's frames
 //   keep their own phase; Match Viewer found the first version's game-wide alternation ended frames that began on an
-//   even step a frame early, the faceoff swing 6 frames a step against 6-7).
+//   even step a frame early). All but the faceoff swing (SPAfaceoff), whose length players time their presses to:
+//   the original game runs faceoffs mostly at timestep 1, so its players see the swing in about 22 frames, the SA-1's.
 // - Skating energy (playeracc: lda frames / and #$3F / bne: a 64th of the frames, every frame here, every other frame
 //   in the original): and #$7F, as McMarkis's later builds' and #$7F / cmp d7 / bcs. Only where the ROM has the
 //   original's form (skating drain on or off); his builds with the fix are left as they are.
@@ -4450,7 +4451,26 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   if (animFound.length !== 1) return null
   const animSite = animFound[0].at + 15
   if (rom[animSite] !== 0x9d && rom[animSite] !== 0x20) return null
+  // The faceoff swing (SPAfaceoff) keeps the SA-1's own timing (Match Viewer, 2026-12-01): faceoffs in the original game
+  // run mostly at timestep 1, the rink lightly loaded, so players there see the swing in about 22 frames, as the SA-1
+  // gives it, where the fix's would be 25. faceoffinput: lda #1 / sta pf2aip,x / lda #SPAfaceoff / jml SetSPAFromA /
+  // lda #SPAfaceoffr / jml SetSPAFromA / rtl; SetSPAFromA starts cmp SPA,x.
+  const faceoffFound = findCodeAll(rom, 'a901009d....a9(....)5c(......)a9....5c......6b')
+  if (faceoffFound.length !== 1) return null
+  const setSpa = loRomOffset(rom[faceoffFound[0].at + 12], readU16(rom, faceoffFound[0].at + 10))
+  if (setSpa < 0 || rom[setSpa] !== 0xdd) return null
+  const spa = rom.slice(setSpa + 1, setSpa + 3)
+  const swing = word(faceoffFound[0].groups[0])
   const animCode = (spaCnt: Uint8Array) =>
+    asm65([
+      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'plain' },
+      bytesOf('BD', spa, 'C9', swing), { branch: BEQ, to: 'plain' },
+      '68 09 0100', { branch: BRA, to: 'store' },
+      { label: 'plain' }, '68',
+      { label: 'store' }, bytesOf('9D', spaCnt, '60'),
+    ])
+  // NOSE4Web's first version (2026-12-01 morning), which timed the swing too: recognised, and replaced on an update.
+  const animFirst = (spaCnt: Uint8Array) =>
     asm65([
       '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'plain' },
       '68 09 0100', { branch: BRA, to: 'store' },
@@ -4459,11 +4479,13 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
     ])
   const animHooked = rom[animSite] === 0x20
   const animAt = animHooked ? loRomOffset(loRomBank(animSite, 0x80), readU16(rom, animSite + 1)) : -1
-  const spaCnt = animHooked ? rom.slice(animAt + 17, animAt + 19) : rom.slice(animSite + 1, animSite + 3)
-  if (animHooked && !(animAt >= 0 && same(rom, animAt, animCode(spaCnt)))) return null
-  const anim = withNewCode(rom, animSite, (address) => bytesOf('20', word(address)), bytesOf('9D', spaCnt), animCode(spaCnt))
+  const animNow = animHooked && animAt >= 0 && same(rom, animAt, animCode(rom.slice(animAt + 25, animAt + 27)))
+  const animOld = animHooked && !animNow && animAt >= 0 && same(rom, animAt, animFirst(rom.slice(animAt + 17, animAt + 19)))
+  if (animHooked && !animNow && !animOld) return null
+  const spaCnt = animNow ? rom.slice(animAt + 25, animAt + 27) : animOld ? rom.slice(animAt + 17, animAt + 19) : rom.slice(animSite + 1, animSite + 3)
+  const anim = withNewCode(rom, animSite, (address) => bytesOf('20', word(address)), bytesOf('9D', spaCnt), animOld ? animFirst(spaCnt) : animCode(spaCnt))
   if (!anim) return null
-  places.push(...anim)
+  places.push(anim[0], animOld ? { ...anim[1], earlier: true } : anim[1])
 
   // Stick-check steals: randoma from the game's jsl, or from the code's jml at its end.
   const steal = sixtySite(rom, '38e5..18692400', '22......', 'c90300b0..', 0)
