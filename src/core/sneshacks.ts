@@ -668,7 +668,7 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
     case 'puckFriction':
       return String(value)
     case 'lineBoxSeconds':
-      return value === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${value} seconds`
+      return value === 0 ? "the original game's (5 seconds home, 6 visitors)" : `${value} seconds`
     default:
       return value === SNES_AMOUNT_OFF[hack] ? 'off' : String(value)
   }
@@ -3908,8 +3908,11 @@ function turnRatePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
 // frames when its faceoff line change box opens, lda #$0168 / sta temp2,y (visitors, 6 s) then bra, and lda #$0258 /
 // sta temp1,y (home, 10 s), each followed by txa / lsr / sta temp4 or temp3; it counts down by d7 (frames gone by) and
 // at zero, the box still open, takes the first row (stz d2 / jsl lcfound). The faceoff waits for both. The same code,
-// 13 bytes apart, in every build (the original, the 2 MB, SA-1 and 60 fps builds, NHLPA '93). 1 to 10 seconds sets
-// both to N x 60; off is the original pair.
+// 13 bytes apart, in every build (the original, the 2 MB, SA-1 and 60 fps builds, NHLPA '93). The home timer runs
+// twice as fast: pucknorm_move, which puckfaceoff calls every frame, counts down the same word, temp1 of the puck, for
+// its own every-5-frames wait, so the original home box lasts 300 frames (5 s) and the visitors' 360 (6 s) (Match
+// Viewer, in the game, 2026-11-30). 1 to 10 seconds sets home to N x 120 and the visitors to N x 60; off is the
+// original pair.
 const LINE_BOX_SITE = 'a9....99....8a4a99....80..a9....99....8a4a99'
 const LINE_BOX_HOME = 13
 const SNES_LINE_BOX = { away: 0x168, home: 0x258 }
@@ -3919,14 +3922,14 @@ function lineBoxPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   const [away, home] = [readU16(rom, found + 1), readU16(rom, found + LINE_BOX_HOME + 1)]
   const isOriginal = away === SNES_LINE_BOX.away && home === SNES_LINE_BOX.home
   const [least, most] = SNES_AMOUNT_RANGES.lineBoxSeconds
-  const now = home / 60
-  if (!isOriginal && (away !== home || !Number.isInteger(now) || now < Math.max(least, 1) || now > most)) return null
+  const now = away / 60
+  if (!isOriginal && (home !== away * 2 || !Number.isInteger(now) || now < Math.max(least, 1) || now > most)) return null
   // Turned on without a number (as when every hack is chosen): the ROM's, else 5 (a league's choice, 2026-11-30).
   const value = amount || (isOriginal ? 5 : now)
   if (value < 1 || value > most) return null
   return [
     { at: found + 1, original: bytesOf(word(SNES_LINE_BOX.away)), hacked: bytesOf(word(value * 60)), amount: value },
-    { at: found + LINE_BOX_HOME + 1, original: bytesOf(word(SNES_LINE_BOX.home)), hacked: bytesOf(word(value * 60)) },
+    { at: found + LINE_BOX_HOME + 1, original: bytesOf(word(SNES_LINE_BOX.home)), hacked: bytesOf(word(value * 120)) },
   ]
 }
 

@@ -384,7 +384,7 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
         : hack === 'puckFriction' && amounts
         ? `The puck slows ${amounts.puckFriction < SNES_AMOUNT_OFF.puckFriction ? 'faster' : 'more slowly'} on the ice than in the original game (and so does a skater gliding to take a pass).`
         : hack === 'lineBoxSeconds' && amounts
-        ? `The line change box before a faceoff stays open ${amounts.lineBoxSeconds} second${amounts.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`
+        ? `The line change box before a faceoff stays open ${amounts.lineBoxSeconds} second${amounts.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 5 and the visitors 6.`
         : hack === 'penaltyTime' && amounts
         ? `Penalties last ${amounts.penaltyTime < 60 ? 'less' : 'longer'} than they say: each penalty minute is ${amounts.penaltyTime} seconds in the box, so ${penaltyLengths(amounts.penaltyTime)}. The statistics still show the usual penalty minutes.`
         : SNES_GOALIE_SHEET[hack] && amounts
