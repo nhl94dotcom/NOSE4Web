@@ -1016,6 +1016,41 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
+        {hack(
+          'lateCheckFights',
+          <select
+            aria-label={HACK_TITLES.lateCheckFights}
+            disabled={unknown('lateCheckFights') || (wanted.fighting === 'none' && !wanted.lateCheckFights)}
+            value={wanted.lateCheckFights ? 'on' : 'off'}
+            onChange={(e) => set({ lateCheckFights: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: a player who checks the same opponent a second time after the whistle, before the next
+            faceoff, starts a fight with them. Both get fighting majors, and an instigator minor may be given as in any
+            fight. Not in overtime, shootouts or penalty shots, and never with a goalie or a player already given a
+            penalty. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
+          'noInstigator',
+          <select
+            aria-label={HACK_TITLES.noInstigator}
+            disabled={unknown('noInstigator') || (wanted.fighting === 'none' && !wanted.noInstigator)}
+            value={wanted.noInstigator ? 'on' : 'off'}
+            onChange={(e) => set({ noInstigator: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: no fight gives an instigator minor. Without this, about 1 fight in 4 gives one to a
+            teammate of the player who started it. The fighting majors are as before. Worked out with the NHL94 Match
+            Viewer project. Not yet tested in the game.
+          </>,
+        )}
       </section>
 
       <section id="hacks-energy">

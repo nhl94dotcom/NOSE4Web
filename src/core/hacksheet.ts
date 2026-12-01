@@ -117,6 +117,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
         : `Every injury keeps the player out for the ${c.injuries === 'game' ? 'rest of the game' : 'rest of the period'}, whoever made the hit.`,
   fightMomentum: () => "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters (not the goalie) for 90 seconds of play.",
   fightOnce: () => 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
+  lateCheckFights: () => 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',
+  noInstigator: () => 'No fight gives an instigator minor; the fighting majors are as before.',
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'
       ? `The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryLenient' ? 'about half' : 'about three quarters'} as often.`

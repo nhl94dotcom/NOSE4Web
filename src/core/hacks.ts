@@ -24,7 +24,21 @@
 import { fightTimeText, penaltyTimeText } from './penaltytime'
 import { convertWeight } from './attributes'
 import { readAscii, readU16, readU32, writeAscii, writeU16, writeU32 } from './bytes'
-import { FIGHT_ONCE_MARK_AT, FIGHT_ONCE_TEST_AT, FIGHT_TEXTS, FIGHT_WINNER_AT, fightState, withFight, withFightChoice, withoutFight, type FightChoice } from './fight'
+import {
+  FIGHT_BITS_AT,
+  FIGHT_INSTIGATOR_AT,
+  FIGHT_ONCE_MARK_AT,
+  FIGHT_ONCE_TEST_AT,
+  FIGHT_START_AT,
+  FIGHT_TEXTS,
+  FIGHT_WINNER_AT,
+  fightRam,
+  fightState,
+  withFight,
+  withFightChoice,
+  withoutFight,
+  type FightChoice,
+} from './fight'
 import { bloodAdded, bloodChoice, bloodInNow, bloodTakenOut } from './genesisblood'
 import { clockwiseKept, clockwiseState, hasNoseTape, putClockwise, putFightTape, takeOutClockwise, takeOutFightTape } from './clockwise'
 import { GENESIS_HACK_GROUPS } from './hackgroups'
@@ -153,6 +167,10 @@ export interface HackChoices {
   fightMomentum: boolean
   // With fighting, a player who has fought cannot fight again that game.
   fightOnce: boolean
+  // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
+  lateCheckFights: boolean
+  // With fighting, no fight gives an instigator minor.
+  noInstigator: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -305,6 +323,8 @@ export type HackPart =
   | 'referees'
   | 'fightMomentum'
   | 'fightOnce'
+  | 'lateCheckFights'
+  | 'noInstigator'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -408,6 +428,8 @@ export const NO_HACKS: HackChoices = {
   referees: 'original',
   fightMomentum: false,
   fightOnce: false,
+  lateCheckFights: false,
+  noInstigator: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -2715,6 +2737,159 @@ const fightOnce: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------ late checks start fights
+// With chaos's fighting, the second late check (after the whistle) by the same
+// checker on the same opponent in one stoppage starts a fight between them.
+// Match Viewer's reading of collide94: CCStart (a3 the checker, a2 the one
+// hit; only checks that connect reach it, once a check, on its first contact
+// frame) has, for a check while the clock is stopped, btst #gmclock,(gmode).w /
+// beq .nofight / move.w #$100,impact(a3) / move.w #$100,impact(a2); the two
+// stores at $13D0A (12 bytes) become a jsr and three nops. The code does the
+// stores, then counts the check unless: fighting is Off in the menu (the
+// fighting setting's RAM, $FFF080), the game is over (gmeog, gmode bit 6), a
+// highlight plays (gmhl, bit 4), it is past period 3 (gsp > 2, chaos's own
+// rule; it covers NOSE4Web's season shootout, played at gsp 3, too), a
+// shootout or penalty shot is on (gmode2 $C2FA bit 0, BA_PS_flags $C2F2 bit 2),
+// the screen is side-on (sfhor, sflags bit 7: the box scene), a fight is on
+// (the puck's pflags2 bit 0, $FFB7AD), the puck is on neither pucknorm ($18)
+// nor punflip ($1A) (so not during a faceoff, puckfaceoff $1B, or its line-up,
+// $1C), either player is a goalie (position $34 of 0 or less), or either is
+// fighting or has caused a penalty (pflags2 $63 bits 0 and 4). The count is
+// kept by who the players are, not their SCnum slots (line changes swap
+// those): a byte of the roster index ($66) with the team bit (pflags $62 bit
+// 6), in 8 entries of 3 bytes (checker, the one hit, count 1) at $FFF064 to
+// $FFF07B, the next entry to replace when all 8 are used at $FFF07C (Match
+// Viewer found $FFF064-$FFF07F free on every league ROM measured; NOSE4Web's
+// injury counts and lines are at $FFF000-$FFF062, the fighting setting at
+// $FFF080, the season shootout from $FFF082). A pair already there starts the
+// fight, which chaos's own code does: the code pushes d0-d4/a0-a3 as checkfight
+// does, runs one fight a game's test if that option's jsr is at checkfight's
+// $20025E (read while the game runs, so the two go in either order: a player
+// who has fought then makes no fight, and the late check plays on as before),
+// calls ChkFightValue from its bset #0,$63(a2) ($2004CA: both fight bits, then
+// the instigator roll, about 1 in 4 by the frame counter, PenInst to a3's
+// teammate, as for any fight, and none with no instigator penalties below) and
+// jumps into checkfight at its fight-bit test ($2002E2): ChkCnt cleared, .cwd
+// (the crowd, the scroll lock, the two facing each other, SF on each: the
+// fighting majors, assfight, SPAfight), assfwatch for the others, the puck's
+// fight flag and punflip, then .exit's pop and rts back. a4, which the
+// instigator roll uses, is kept. With the fight on, the code drops its return
+// and leaves CCStart (back to checkcheck), so CCStart's check animation, lock
+// and FallDown do not override SPAfight; checkfight then runs in the same
+// checkcx call and stops at the puck's fight flag. The count is cleared at
+// each faceoff's drop, Endfaceoff's bclr #gmclock,(gmode).w at $FE40, and at
+// each period's start, StartPer's cmpi.w #3,(gsp).w at $7866 (its bne.w
+// follows and reads the flags the code leaves), which takes in the game's
+// start: the Begin routine's clear stops at $FFDF02.
+const LATE_HOOK: Hook = { at: 0x13d0a, original: bytes('377C 0100 0032 357C 0100 0032') }
+const LATE_DROP: Hook = { at: 0xfe40, original: bytes('08B8 0000 C2EA') }
+const LATE_PERIOD: Hook = { at: 0x7866, original: bytes('0C78 0003 C466') }
+const LATE_ENTRIES = { check: 0, drop: 0x14c, period: 0x156 }
+// Where the fighting setting's RAM word is in the code (tst.w (OptFight).w).
+const LATE_RAM_AT = 0x12
+const lateCode = (fightRamAt: number) =>
+  bytes(
+    [
+      // +0 the two stores, then d0-d2/a0 kept
+      '377C 0100 0032 357C 0100 0032 48E7 E080',
+      // +$10 the tests: each bne.s / beq.s / bgt.s / ble.s to .out (+$82)
+      `4A78 ${hex4(fightRamAt)} 676C`,
+      '0838 0006 C2EA 6664 0838 0004 C2EA 665C 0C78 0002 C466 6E54',
+      '0838 0000 C2FA 664C 0838 0002 C2F2 6644 0838 0007 C2EC 663C 0838 0000 B7AD 6634',
+      '4A6B 0034 6F2E 4A6A 0034 6F28 7011 C02B 0063 6620 7011 C02A 0063 6618',
+      // +$6A the puck's assignment: pucknorm or punflip on to .count (+$88)
+      '41F8 B74A 3028 0036 1030 0038 0C00 0018 670C 0C00 001A 6706',
+      // +$82 .out
+      '4CDF 0107 4E75',
+      // +$88 .count: d1 = the checker, d2 = the one hit (roster index, $40 for the visitors)
+      '122B 0062 0201 0040 822B 0066 142A 0062 0202 0040 842A 0066',
+      // +$A0 the pair among the 8 entries: on to .again (+$F2)
+      '41F8 F064 7007 4A28 0002 670A B210 6606 B428 0001 673C 5648 51C8 FFEC',
+      // +$BC a new pair: the first free entry, or the next in turn
+      '41F8 F064 7007 4A28 0002 6720 5648 51C8 FFF6',
+      '7000 1038 F07C 41F8 F064 D0C0 5600 0C00 0018 6502 7000 11C0 F07C',
+      // +$E8 .put, then on to .out
+      '10C1 10C2 10BC 0001 6090',
+      // +$F2 .again: the entry freed, the fight started (.start, +$10C), and with it on, out of CCStart
+      '4228 0002 4CDF 0107 2F0C 610E 285F 082B 0000 0063 6702 588F 4E75',
+      // +$10C .start: checkfight's push, one fight a game's test if it is in, both fight bits and the instigator
+      // roll, then checkfight's own start of the fight
+      `48E7 F8F0 0C79 4EB9 ${hex8(FIGHT_ONCE_TEST_AT)} 6608 2079 ${hex8(FIGHT_ONCE_TEST_AT + 2)} 4E90`,
+      `4EB9 ${hex8(FIGHT_BITS_AT)} 4EF9 ${hex8(FIGHT_START_AT)}`,
+      // +$12E .clear: $FFF064-$FFF07F
+      '42B8 F064 42B8 F068 42B8 F06C 42B8 F070 42B8 F074 42B8 F078 42B8 F07C 4E75',
+      // +$14C at the drop: cleared, then the bclr
+      '61E0 08B8 0000 C2EA 4E75',
+      // +$156 at the period's start: cleared, then the cmpi
+      '61D6 0C78 0003 C466 4E75',
+    ].join(' '),
+  )
+// For the tests, which run it.
+export const lateCheckCode = lateCode
+const LATE_LENGTH = 0x160
+// Where the late check code is, from the check's hook, if it is there.
+const lateBase = (rom: Uint8Array): number | null => {
+  if (readU16(rom, LATE_HOOK.at) !== OP_JSR) return null
+  const base = readU32(rom, LATE_HOOK.at + 2) - LATE_ENTRIES.check
+  if (base < 0 || base + LATE_LENGTH > rom.length) return null
+  return hooked(rom, LATE_HOOK, lateCode(readU16(rom, base + LATE_RAM_AT))) === base ? base : null
+}
+const lateHooked = (rom: Uint8Array, h: Hook, target: number) => readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === target
+const lateCheckFights: Part<boolean> = {
+  detect(rom) {
+    const base = lateBase(rom)
+    if (base === null) return is(rom, LATE_HOOK.at, LATE_HOOK.original) ? false : undefined
+    return lateHooked(rom, LATE_DROP, base + LATE_ENTRIES.drop) && lateHooked(rom, LATE_PERIOD, base + LATE_ENTRIES.period) ? true : undefined
+  },
+  remove(rom) {
+    const base = lateBase(rom)
+    if (base === null) return
+    rom.set(LATE_HOOK.original, LATE_HOOK.at)
+    if (lateHooked(rom, LATE_DROP, base + LATE_ENTRIES.drop)) rom.set(LATE_DROP.original, LATE_DROP.at)
+    if (lateHooked(rom, LATE_PERIOD, base + LATE_ENTRIES.period)) rom.set(LATE_PERIOD.original, LATE_PERIOD.at)
+    erase(rom, base, LATE_LENGTH)
+  },
+  // After fighting, whose code it calls. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value) return
+    const fights = fightState(work.rom)
+    if (fights === 'none' || fights === undefined) return
+    if (![LATE_HOOK, LATE_DROP, LATE_PERIOD].every((h) => is(work.rom, h.at, h.original))) {
+      throw new HackError("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them, and this ROM has them changed.")
+    }
+    const base = place(work, lateCode(fightRam(work.rom)))
+    writeHook(work.rom, LATE_HOOK, base + LATE_ENTRIES.check)
+    writeHook(work.rom, LATE_DROP, base + LATE_ENTRIES.drop)
+    writeHook(work.rom, LATE_PERIOD, base + LATE_ENTRIES.period)
+  },
+}
+
+// ------------------------------------------------- no instigator penalties
+// With chaos's fighting, ChkFightValue gives a fight's instigator a minor
+// (PenInst, $2A) about 1 time in 4: once both fight bits are set it tests
+// tst.w (OptPen).w / beq.w rtss (no penalties, no instigator) and then the
+// frame counter. That beq.w (FIGHT_INSTIGATOR_AT, $2004DE) becomes bra.w, so
+// no fight gives one, a late check's fight (above) included. The fighting
+// majors are as before.
+const INSTIGATOR = { original: bytes('6700 FC5E'), hacked: bytes('6000 FC5E') }
+const noInstigator: Part<boolean> = {
+  detect(rom) {
+    if (fightState(rom) === 'none') return false
+    return is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original) ? false : is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked) ? true : undefined
+  },
+  remove(rom) {
+    if (is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked)) rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
+  },
+  // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value) return
+    const fights = fightState(work.rom)
+    if (fights === 'none' || fights === undefined) return
+    if (!is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original)) throw new HackError('No instigator penalties needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
+    work.rom.set(INSTIGATOR.hacked, FIGHT_INSTIGATOR_AT)
+  },
+}
+
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
 // randomd0s of move.w #9,d0 at $F70AC: each from -n to n - 1, so -9 to 8 in
@@ -4243,6 +4418,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     referees: found('referees', referees.detect(rom), NO_HACKS.referees),
     fightMomentum: found('fightMomentum', fightMomentum.detect(rom), NO_HACKS.fightMomentum),
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
+    lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
+    noInstigator: found('noInstigator', noInstigator.detect(rom), NO_HACKS.noInstigator),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -4472,6 +4649,10 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightMomentum', () => fightMomentum.remove(work.rom), () => fightMomentum.apply(work, wanted.fightMomentum)],
     // After fighting, whose code its two hooks go into.
     ['fightOnce', () => fightOnce.remove(work.rom), () => fightOnce.apply(work, wanted.fightOnce)],
+    // After fighting, whose code it calls.
+    ['lateCheckFights', () => lateCheckFights.remove(work.rom), () => lateCheckFights.apply(work, wanted.lateCheckFights)],
+    // After fighting, whose code it changes.
+    ['noInstigator', () => noInstigator.remove(work.rom), () => noInstigator.apply(work, wanted.noInstigator)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -4709,6 +4890,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   referees: 'Referee strictness',
   fightMomentum: 'Fight momentum',
   fightOnce: 'One fight a game',
+  lateCheckFights: 'Late checks start fights',
+  noInstigator: 'No instigator penalties',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -4807,6 +4990,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   referees: 'referees',
   fightMomentum: 'fightMomentum',
   fightOnce: 'fightOnce',
+  lateCheckFights: 'lateCheckFights',
+  noInstigator: 'noInstigator',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',

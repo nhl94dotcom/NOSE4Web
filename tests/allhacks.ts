@@ -54,6 +54,8 @@ export const ALL_HACKS: HackChoices = {
   referees: 'strict',
   fightMomentum: true,
   fightOnce: true,
+  lateCheckFights: true,
+  noInstigator: true,
   hotColdRange: 4,
   noIcing: true,
   hybridIcing: true,

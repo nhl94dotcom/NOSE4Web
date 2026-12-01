@@ -871,6 +871,31 @@ option comes out and goes back in while the fights change (`FIGHT_HOOKERS`, with
 `SKIPPED` holds `$20025E` and `$20030C`; NHL '95: `fightMode` skips them when they are the option's jsrs. With or
 without fight momentum (separate hooks). Tests: `tests/fightonce.test.ts`.
 
+### Late checks start fights (`lateCheckFights`) and no instigator penalties (`noInstigator`) (NHL 94 Genesis; added 2026-12-01, not yet tested in the game)
+
+Both need fighting on (the page and `nhl94Rules` turn them off with fighting; `apply` does nothing without it) and go
+in after it. Design from Match Viewer's reading of collide94 and chaos's checkfight.
+
+- **Late check** (`hacks.ts`, `lateCode`, `$160` bytes, placed with `place`): CCStart (a3 checker, a2 the one hit;
+  only connecting checks, once each) stores `move.w #$100,impact(aN)` for both only while the clock is stopped; those
+  two stores at `$13D0A` (`377C 0100 0032 357C 0100 0032`) become `jsr` + 3 nop. The code does the stores, then counts
+  unless: fighting Off in the menu (`tst.w ($F080).w`, the address read from the ROM, `fightRam`), gmeog / gmhl
+  (`$C2EA` bits 6 / 4), gsp > 2, gmode2 `$C2FA` bit 0, BA_PS_flags `$C2F2` bit 2, sfhor (`$C2EC` bit 7), the puck's
+  fight flag (`$B7AD` bit 0), the puck's assignment neither pucknorm `$18` nor punflip `$1A`, either a goalie (position
+  `$34` <= 0), either with pflags2 `$63` bit 0 or 4. Count: 8 entries of 3 bytes (checker id, hit id, 1) at
+  `$FFF064`-`$FFF07B`, id = roster index `$66` | (pflags `$62` & `$40`); full: replaced in turn (`$FFF07C`). The
+  pair already there: the entry freed, then `movem.l d0-d4/a0-a3,-(sp)`; one fight a game's test called if its `jsr`
+  is at `$20025E` (read at run time; refused: back through `.exit`, the check goes on); `jsr $2004CA` (ChkFightValue's
+  `bset #0,$63(a2)` on: both fight bits, the instigator roll, a4 kept around it); `jmp $2002E2` (checkfight's fight-bit
+  test: ChkCnt, `.cwd`, SF both, assfwatch, the puck's flag and punflip, `.exit`). With the fight on, `addq.l #4,sp /
+  rts` leaves CCStart (no check animation, lock or FallDown over SPAfight).
+- **Clear:** Endfaceoff's `bclr #gmclock,(gmode).w` `$FE40` and StartPer's `cmpi.w #3,(gsp).w` `$7866` (its `bne.w`
+  reads the flags the code leaves) become `jsr`s to code that clears `$FFF064`-`$FFF07F`, then does the instruction.
+- **No instigator:** ChkFightValue's `beq.w rtss` after `tst.w (OptPen).w` at `$2004DE` (`6700 FC5E`) becomes `bra.w`
+  (`6000 FC5E`); `fight.ts` `SKIPPED` holds it. Late fights included.
+- RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
+  Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
+
 ### Referee strictness (`referees`; added 2026-11-19; Genesis NHL 94 tested in the game by Match Viewer 2026-11-19)
 
 Match Viewer, 40 computer games a level (5-minute periods, penalties on except offsides, line changes off): calls a
