@@ -1059,7 +1059,7 @@ test.describe('with the NHL 94 ROM', () => {
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Logos and banners' }) })
     const rink = section.locator('.picture').nth(0)
     await rink.getByRole('button', { name: 'Draw…' }).click()
-    const editor = section.getByRole('group', { name: 'Draw the centre-ice logo' })
+    const editor = section.getByRole('group', { name: 'Draw the centre ice logo' })
     const canvas = editor.getByLabel('Centre ice logo, drawn large')
     const drag = async (from: [number, number], to: [number, number]) => {
       await canvas.scrollIntoViewIfNeeded()
