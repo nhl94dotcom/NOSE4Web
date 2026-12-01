@@ -26,13 +26,15 @@ interface Props {
   original: Settings
   teamNames: string[]
   onChange: (settings: Settings) => void
+  // Whether "Playoffs start in round 2" can go into this ROM (NHL 94 Genesis, NewPO as the original has it).
+  round2Offered?: boolean
   // Sections that start the screen text, before the credits and rule messages (the matchup text).
   screenText?: ReactNode
   // More sections for the page, at its end: the pictures, the music and Move teams.
   children?: ReactNode
 }
 
-export function SettingsEditor({ game, settings, original, teamNames, onChange, screenText, children }: Props) {
+export function SettingsEditor({ game, settings, original, teamNames, onChange, round2Offered = false, screenText, children }: Props) {
   // Playoff draws ticked for copying and pasting.
   const [ticked, setTicked] = useState<number[]>([])
   const [notice, setNotice] = useState('')
@@ -99,7 +101,7 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
     setNotice(`Every draw now has only the first ${leagueTeams.length} teams.`)
   }
   // NHL 94 Genesis with "Playoffs start in round 2": 8 teams a draw, each twice side by side.
-  const canFillRound2 = isGenesis94(game) && slots === 16 && leagueTeams.length >= 8
+  const canFillRound2 = round2Offered && isGenesis94(game) && slots === 16 && leagueTeams.length >= 8
   function fillRound2Draws() {
     onChange({ ...settings, playoffDraws: round2Draws(leagueTeams, settings.playoffDraws.length) })
     setNotice(`Every draw now has 8 of the first ${leagueTeams.length} teams, for playoffs from round 2. Turn on "Playoffs start in round 2" on the Hacks page.`)

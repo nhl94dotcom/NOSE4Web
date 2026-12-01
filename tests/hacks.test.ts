@@ -30,7 +30,7 @@ import {
   type HackChoices,
 } from '../src/core/hacks'
 import { importTeam, ALL_PARTS } from '../src/core/importteam'
-import { isRound2Draw, playoffsFromRound2, round2Draws } from '../src/core/menuteams'
+import { isRound2Draw, playoffsFromRound2, playoffsRound2Offered, round2Draws } from '../src/core/menuteams'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { projectTeamRatings } from '../src/core/ppfix'
 import { buildRom, openRom } from '../src/core/rom'
@@ -1265,6 +1265,12 @@ it.skipIf(!hasRom)('makes new playoffs start in round 2, and lays the draws out 
   expect(at(on)).toBe('21fc00070001ceea4e71')
   expect(detectHacks(on).choices.playoffsRound2).toBe(true)
   expect(playoffsFromRound2(on, opened.game)).toBe(true)
+  // Offered with NewPO as the original has it or with the option in; not where other code sits there (as in EVO).
+  expect(playoffsRound2Offered(opened.bytes, opened.game)).toBe(true)
+  expect(playoffsRound2Offered(on, opened.game)).toBe(true)
+  const other = opened.bytes.slice()
+  other.set([0x4e, 0x71, 0x4e, 0x71, 0x4e, 0xb9, 0x00, 0x1a, 0xc0, 0x00], 0x17d52)
+  expect(playoffsRound2Offered(other, opened.game)).toBe(false)
   expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
   // The draws: 8 of the league's 10 teams each, every team twice side by side, all 10 in some draw.
   const draws = round2Draws([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 32)

@@ -9,6 +9,7 @@ import type { AttributeView } from './core/attributes'
 import { checkProject } from './core/check'
 import { expandTeamSpace, nextExpansion } from './core/expand'
 import { isGenesis94, SUPPORTED_GAMES } from './core/games'
+import { playoffsRound2Offered } from './core/menuteams'
 import { emptyLineSlots } from './core/lines'
 import { overallRating } from './core/rating'
 import { resetTeam, teamChanged } from './core/reset'
@@ -481,6 +482,7 @@ export default function App() {
             original={opened.settings}
             teamNames={teamNames}
             onChange={(settings) => change({ ...current, settings })}
+            round2Offered={playoffsRound2Offered(current.bytes, current.game)}
             screenText={<ScoutingSection settings={current.settings} original={opened.settings} onChange={(settings) => change({ ...current, settings })} />}
           >
             {(isGenesis94(current.game) || current.game.platform === 'snes') && <AnnouncerSection project={current} onChange={change} />}

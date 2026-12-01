@@ -923,8 +923,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it
             comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the
-            ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The shooter screen can
-            still change the list. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+            ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The Shootout's shooter
+            screen can still change the list. Worked out with the NHL94 Match Viewer project. Tested in the game by the
+            NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -932,10 +933,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           onOff('playoffsRound2'),
           <>
             New playoffs start in round 2, with 8 teams, for a league too small for 16. Each playoff draw then needs its 8
-            teams twice, side by side: on the Game page, under Playoff draws, <b>Fill the draws for round 2</b> does that
-            from the league's teams, at random, so every team is in at least one draw. The playoff tree's earlier pages
-            show each team twice in round 1, with no scores. Playoffs already under way are as before. Worked out with the
-            NHL94 Match Viewer project. Not yet tested in the game.
+            teams twice, side by side: on the Game settings page, under Playoff draws, <b>Fill the draws for round 2</b>{' '}
+            does that from the league's teams, at random, so every team is in at least one draw. The game calls the first
+            round the Quarterfinals. The playoff tree's earlier page shows each team twice in round 1, with no scores.
+            Playoffs already under way are as before. Worked out with the NHL94 Match Viewer project. Tested in the game by
+            the NHL94 Match Viewer project.
           </>,
         )}
       </section>

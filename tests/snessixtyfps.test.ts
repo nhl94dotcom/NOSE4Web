@@ -134,7 +134,7 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const rom = open(name)
     expect(detectSnesHacks(rom.bytes).choices.sixtyFpsFixes).toBe(false)
     // Alone they are refused: they need the puck friction fix.
-    expect(() => applySnesHacks(rom, { sixtyFpsFixes: true })).toThrow(/needs the puck friction fix/i)
+    expect(() => applySnesHacks(rom, { sixtyFpsFixes: true })).toThrow(/cannot go in without its puck friction part/)
     const on = applySnesHacks(rom, ON)
     expect(detectSnesHacks(reopen(on).bytes).choices.sixtyFpsFixes).toBe(true)
     expect(detectSnesHacks(reopen(on).bytes).unknown).toEqual(detectSnesHacks(rom.bytes).unknown)

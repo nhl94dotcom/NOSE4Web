@@ -195,9 +195,16 @@ export function writeMenuTeams(rom: Uint8Array, game: GameConfig, menuTeams: Men
 }
 
 // NHL 94 Genesis with "Playoffs start in round 2" (hacks.ts, playoffsRound2): NewPO's move.l #$00070001,($CEEA).w / nop.
+const ROUND2_AT = 0x17d52
+const ROUND2_ON = [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xce, 0xea, 0x4e, 0x71]
+const ROUND2_OFF = [0x42, 0x78, 0xce, 0xec, 0x31, 0xfc, 0x00, 0x07, 0xce, 0xea]
+const genesis94 = (game: GameConfig) => game.platform === 'genesis' && game.edition !== 95
 export function playoffsFromRound2(rom: Uint8Array, game: GameConfig): boolean {
-  const ON = [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xce, 0xea, 0x4e, 0x71]
-  return game.platform === 'genesis' && game.edition !== 95 && ON.every((byte, i) => rom[0x17d52 + i] === byte)
+  return genesis94(game) && ROUND2_ON.every((byte, i) => rom[ROUND2_AT + i] === byte)
+}
+// Whether the option can go into this ROM: NewPO as the original game has it, or with the option in.
+export function playoffsRound2Offered(rom: Uint8Array, game: GameConfig): boolean {
+  return playoffsFromRound2(rom, game) || (genesis94(game) && ROUND2_OFF.every((byte, i) => rom[ROUND2_AT + i] === byte))
 }
 
 // A draw laid out for playoffs from round 2: 16 places, 8 different teams, each twice side by side.

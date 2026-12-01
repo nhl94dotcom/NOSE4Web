@@ -550,7 +550,11 @@ const theTitle = (hack: SnesHack) => {
 // Why these choices cannot go into a ROM together, if they cannot.
 function clash(choices: SnesHackChoices): string | null {
   for (const [needer, needed] of Object.entries(NEEDS) as [SnesHack, SnesHack][]) {
-    if (choices[needer] && !choices[needed]) return `${SNES_HACK_TITLES[needer]} needs ${theTitle(needed)} on.`
+    if (choices[needer] && !choices[needed]) {
+      // A part of the option itself (hidden on the pages): named as the part it is.
+      if (SNES_PART_OF[needed] === needer) return `${SNES_HACK_TITLES[needer]} cannot go in without its puck friction part, which this ROM cannot take.`
+      return `${SNES_HACK_TITLES[needer]} needs ${theTitle(needed)} on.`
+    }
   }
   for (const [a, b] of EXCLUDES) if (choices[a] && choices[b]) return `${SNES_HACK_TITLES[a]} and ${theTitle(b)} cannot both be on.`
   return null
@@ -4495,7 +4499,7 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   const stealTarget = steal[1].target
   const stealCode = (randoma: Uint8Array) =>
     asm65(['48', ...sixtyGate(env, 'keep'), '68 A9 FFFF 6B', { label: 'keep' }, bytesOf('68 5C', randoma)])
-  const stealIn = stealTarget >= 0 && stealTarget + 26 <= rom.length && same(rom, stealTarget, stealCode(rom.slice(stealTarget + 22, stealTarget + 25)))
+  const stealIn = stealTarget >= 0 && stealTarget + 25 <= rom.length && same(rom, stealTarget, stealCode(rom.slice(stealTarget + 22, stealTarget + 25)))
   const randoma = stealIn ? rom.slice(stealTarget + 22, stealTarget + 25) : rom.slice(stealSite + 1, stealSite + 4)
   hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: stealCode(randoma) })
 
