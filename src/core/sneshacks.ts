@@ -117,6 +117,7 @@ export type SnesHack =
   | 'turnRate'
   | 'puckFriction'
   | 'puckFrictionFix'
+  | 'sixtyFpsFixes'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -413,6 +414,7 @@ export const SNES_HACKS: SnesHack[] = [
   'puckFriction',
   // After puck friction, whose amount its code follows.
   'puckFrictionFix',
+  'sixtyFpsFixes',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -497,6 +499,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
   puckFrictionFix: 'Puck friction fix (SA-1)',
+  sixtyFpsFixes: '60 fps timing fixes (SA-1)',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -726,6 +729,8 @@ const DRAIN_TAIL = '22......a5..38e9210085..c9000c30..bd....85..1865..85..5c....
 const DRAINS = [
   { pattern: 'af......f0..ad....293f00' + '....' + DRAIN_TAIL, skipAt: 12, branch: 0xd0 },
   { pattern: 'af......f0..ad....297f00c5..' + '....' + DRAIN_TAIL, skipAt: 14, branch: 0xb0 },
+  // The original's, with the 60 fps timing fixes' and #$7F (an SA-1 build: a 128th of the frames, each one a step).
+  { pattern: 'af......f0..ad....297f00' + '....' + DRAIN_TAIL, skipAt: 12, branch: 0xd0 },
 ]
 // The drain the ROM has: where it starts, its skip branch, and how far its later parts are moved from the original's.
 function findDrain(rom: Uint8Array): { at: number; skipAt: number; branch: number; moved: number } | null {
@@ -4349,6 +4354,180 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
   return withFarCode(rom, site, bytesOf('29 FF00 85', d2), 1, code)
 }
 
+// The 60 fps timing fixes for the SA-1 builds (an audit of the SA-1 source and the original disassembly, 2026-11-30).
+// The SA-1 runs a game step every frame (timestep 1) where the original game mostly runs one every 2 frames, so code that
+// counts or rolls once a step, not by the frames gone by (d7 / timestep), runs twice as often a second. Each part puts
+// the original game's rate back, at timestep 1, as the puck friction fix does (that fix stays a hack of its own):
+// - Animations (updateanim: lda SPAcnt,x / bmi / sec / sbc timestep / sta SPAcnt,x / bpl): the sec / sbc becomes jsl
+//   to code that, at timestep 1, takes 2 on even steps (gameframes, which gameloop counts up a step at a time) and
+//   nothing on odd ones, so every animation frame lasts as in the original game (a frame of delay D lasted
+//   2 x (D / 2 + 1) frames there, D + 1 here). This puts back the full-power shot too: ShotMode adds d7 to passspeed
+//   while the windup's first 4 frames last, so a windup as long as the original's gives its power (about 41, not 36).
+// - Skating energy (playeracc: lda frames / and #$3F / bne: a 64th of the frames, every frame here, every other frame
+//   in the original): and #$7F, as McMarkis's later builds' and #$7F / cmp d7 / bcs. Only where the ROM has the
+//   original's form (skating drain on or off); his builds with the fix are left as they are.
+// - The computer's check attempts (check4check: two randoma(d0) < 4 rolls a step): the second's cmp #$0004 becomes
+//   cmp #$0000, which never passes, so one roll a frame, the original's two every 2 frames.
+// - Stick-check steals (puckstick: jsl randoma / cmp #$0003 / bcs, a roll a step while the stick touches the carried
+//   puck): the jsl becomes jsl to code that at timestep 1 on odd steps returns $FFFF (no steal), else goes on to randoma.
+// - The loose puck whistle (pucknorm: dec temp2b a step, reloaded with $78, 120 steps): reloaded with $F0, 4 seconds.
+// - The computer's breakaway (assbreakaway .4: RandomWord and #$0F80, and #$0600, rolls a step to shoot): #$0FC0 and
+//   #$0700, half the chance a step.
+// - The carried puck (pucknorm: the puck closes a quarter of the gap to the stick's spot a step, lsr / lsr / bit #$2000
+//   / beq / ora #$C000): at timestep 1, 1/8 + 1/128 of it a frame (0.752 left after 2 frames, against 0.75).
+// - A goalie you control without the puck (StopNA: halves his speed a step): at timestep 1 on odd steps it leaves.
+// - A penalty shot's puck drifting back (pucknorm: pspuckback counts a step to $30): to $60.
+// - The computer's chase (assnearest .8: randomd0 under 2 starts a 4-second chase): under 1.
+// - Off-puck forwards' new spots (asswingo, asscentero: seed under $0200, 1 in 128 a step): under $0100.
+// Left as they are: the force of hits in long contact and the rolls made on contact (checkplcoll .8 and its checkint,
+// checkcheck, checkfight), as a hit's first touch can last a single frame here and must count; a full turn's first
+// step (noturn0), at most a frame; the one-timer request (asspassrec, 50% a step, no real difference); and the replay's
+// length, the camera, the crowd and the third-period song, which do not change play. Only on the SA-1 builds.
+const NOT_SA1_TIMING = 'Only for the SA-1 builds, whose game runs a step every frame: on the others the game already keeps the original timing.'
+interface SixtyEnv {
+  timestep: number
+  frames: number
+}
+function sixtyEnv(rom: Uint8Array): SixtyEnv | null {
+  if (shift(rom) !== 0x6000) return null
+  // StopNA's .t1 (turnRate's site): lda #$0070 / clc / adc legstr,x / ldx timestep / jsl Mul8U / sta r2 / plx.
+  const stop = findCodeAll(rom, 'a9....187d....ae(....)22......85..fa')
+  const frames = findCodeAll(rom, 'a5..38ed....f0..ee(....)a93c00ae(....)22')
+  if (stop.length !== 1 || frames.length !== 1 || frames[0].groups[0] !== frames[0].groups[1]) return null
+  return { timestep: stop[0].groups[0], frames: frames[0].groups[0] }
+}
+// lda timestep / cmp #1 / bne keep / lda gameframes / lsr / bcc keep: falls through on the odd steps at timestep 1.
+const sixtyGate = (env: SixtyEnv, keep: string): Asm65 => [
+  bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: keep },
+  bytesOf('AD', word(env.frames), '4A'), { branch: BCC, to: keep },
+]
+// Each part that calls new code: its site, the bytes there in the original game, the nops after the jsl, and its code.
+interface SixtyHook {
+  site: number
+  original: Uint8Array
+  pad: number
+  code: Uint8Array
+}
+// One site, found in either form: as the original game has it (`before`, `original`, `after`), or with the jsl.
+function sixtySite(rom: Uint8Array, before: string, original: string, after: string, pad: number): { at: number; hooked: boolean; target: number }[] {
+  const plain = findCodeAll(rom, before + original + after).map(({ at }) => ({ at: at + before.length / 2, hooked: false, target: -1 }))
+  const hooked = findCodeAll(rom, before + '22......' + 'ea'.repeat(pad) + after).map(({ at }) => {
+    const site = at + before.length / 2
+    return { at: site, hooked: true, target: loRomOffset(rom[site + 3], readU16(rom, site + 1)) }
+  })
+  return [...plain, ...hooked]
+}
+function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
+  const env = sixtyEnv(rom)
+  if (!env) return null
+  const hooks: SixtyHook[] = []
+  const places: Placed[] = []
+  // A byte the part changes, found by the code around it: the original game's value or the fix's.
+  const byteAt = (at: number, original: number, hacked: number) => {
+    if (rom[at] !== original && rom[at] !== hacked) return false
+    places.push({ at, original: Uint8Array.of(original), hacked: Uint8Array.of(hacked) })
+    return true
+  }
+
+  // Animations.
+  const animOriginal = bytesOf('38 ED', word(env.timestep))
+  const anim = sixtySite(rom, 'bd....30..', hexOf(animOriginal), '9d....10..', 0)
+  if (anim.length !== 1) return null
+  hooks.push({
+    site: anim[0].at,
+    original: animOriginal,
+    pad: 0,
+    code: asm65([
+      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'norm' },
+      bytesOf('AD', word(env.frames), '4A'), { branch: BCS, to: 'skip' },
+      '68 38 E9 0200 6B',
+      { label: 'skip' }, '68 38 E9 0000 6B',
+      { label: 'norm' }, bytesOf('68 38 ED', word(env.timestep), '6B'),
+    ]),
+  })
+
+  // Stick-check steals: randoma from the game's jsl, or from the code's jml at its end.
+  const steal = sixtySite(rom, '38e5..18692400', '22......', 'c90300b0..', 0)
+  // Both patterns find the site (the jsl is a jsl either way): the code's, if its target is this part's code.
+  if (steal.length !== 2 || steal[0].at !== steal[1].at) return null
+  const stealSite = steal[0].at
+  const stealTarget = steal[1].target
+  const stealCode = (randoma: Uint8Array) =>
+    asm65(['48', ...sixtyGate(env, 'keep'), '68 A9 FFFF 6B', { label: 'keep' }, bytesOf('68 5C', randoma)])
+  const stealIn = stealTarget >= 0 && stealTarget + 26 <= rom.length && same(rom, stealTarget, stealCode(rom.slice(stealTarget + 22, stealTarget + 25)))
+  const randoma = stealIn ? rom.slice(stealTarget + 22, stealTarget + 25) : rom.slice(stealSite + 1, stealSite + 4)
+  hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: stealCode(randoma) })
+
+  // The carried puck, x then y.
+  const CLOSE = '4a4a890020f0030900c0'
+  const close = sixtySite(rom, 'ed....', CLOSE, '186d....8d....', 6)
+  if (close.length !== 2) return null
+  for (const { at } of close) {
+    const code = asm65([
+      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'orig' },
+      '68', 'C90080 6A'.repeat(3), '48', 'C90080 6A'.repeat(4), '18 6301 8301 68 6B',
+      { label: 'orig' }, '68', CLOSE, '6B',
+    ])
+    hooks.push({ site: at, original: hexBytes(CLOSE), pad: 6, code })
+  }
+
+  // A goalie you control, stopping: Xvel from the game's lda, or from the code's end.
+  const stopna = sixtySite(rom, '', 'bd....c90080', '6a9d....bd....c900806a9d....6b', 2)
+  if (stopna.length !== 1) return null
+  const stopCode = (xvel: Uint8Array) => asm65([...sixtyGate(env, 'keep'), '68 E220 68 C220 6B', { label: 'keep' }, bytesOf('BD', xvel, 'C9 0080 6B')])
+  const stopTarget = stopna[0].target
+  const xvel = stopna[0].hooked ? rom.slice(stopTarget + 22, stopTarget + 24) : rom.slice(stopna[0].at + 1, stopna[0].at + 3)
+  if (stopna[0].hooked && !(stopTarget >= 0 && same(rom, stopTarget, stopCode(xvel)))) return null
+  hooks.push({ site: stopna[0].at, original: bytesOf('BD', xvel, 'C9 0080'), pad: 2, code: stopCode(xvel) })
+
+  // The bytes changed in place.
+  const drain = findDrain(rom)
+  if (!drain) return null
+  // The original game's and #$3F (or this fix's #$7F) before a bne / bra; McMarkis's fixed form has nothing to change.
+  if (drain.moved === 0 && !byteAt(drain.at + 10, 0x3f, 0x7f)) return null
+  const checks = findCodeAll(rom, 'a5..22......c9040090..a5..22......c9..00b0..')
+  if (checks.length !== 1 || !byteAt(checks[0].at + 18, 0x04, 0x00)) return null
+  const whistleA = findCodeAll(rom, '9c....9c....a9..008d(....)a900008f......')
+  if (whistleA.length !== 1) return null
+  // pucknorm's .11 / .12 (lda #0 / sta.l pspuckback, then the reload): the one that stores to the same temp2b.
+  const whistleB = findCodeAll(rom, 'a900008f......a9..008d(....)').filter(({ groups }) => groups[0] === whistleA[0].groups[0])
+  if (whistleB.length !== 1) return null
+  if (!byteAt(whistleA[0].at + 7, 0x78, 0xf0) || !byteAt(whistleB[0].at + 8, 0x78, 0xf0)) return null
+  const back = findCodeAll(rom, 'af......1a8f......c9..0090..')
+  if (back.length !== 1 || !byteAt(back[0].at + 10, 0x30, 0x60)) return null
+  const away = findCodeAll(rom, '22......29..0fd0..80..22......2900..d0..')
+  if (away.length !== 1 || !byteAt(away[0].at + 5, 0x80, 0xc0) || !byteAt(away[0].at + 17, 0x06, 0x07)) return null
+  const chase = findCodeAll(rom, '22......a5..c9..00b0..a9f0009d')
+  if (chase.length !== 1 || !byteAt(chase[0].at + 7, 0x02, 0x01)) return null
+  const spots = findCodeAll(rom, 'a5..dd....d0..ad....c900..b0..')
+  if (spots.length !== 2 || !spots.every(({ at }) => byteAt(at + 12, 0x02, 0x01))) return null
+
+  // The new code, one piece after another: where the jsl's say when the fix is in (all of them), else in free room.
+  const hookedNow = hooks.map((hook) => !same(rom, hook.site, hook.original))
+  if (hookedNow.some((h) => h !== hookedNow[0])) return null
+  const total = hooks.reduce((sum, hook) => sum + hook.code.length, 0)
+  let room = -1
+  if (!hookedNow[0]) {
+    for (const bank of [0x9b, 0x80]) {
+      const start = (bank & 0x7f) << 15
+      if (start < rom.length) room = roomInBank(rom, start, total)
+      if (room >= 0) break
+    }
+    if (room < 0) return null
+  }
+  let next = room
+  for (const hook of hooks) {
+    const at = hookedNow[0] ? loRomOffset(rom[hook.site + 3], readU16(rom, hook.site + 1)) : next
+    if (at < 0 || at + hook.code.length > rom.length) return null
+    places.push(
+      { at: hook.site, original: hook.original, hacked: bytesOf('22', long(at), new Array(hook.pad).fill(0xea)) },
+      { at, original: unused(hook.code.length), hacked: hook.code },
+    )
+    next += hook.code.length
+  }
+  return places
+}
+
 // --------------------------------------------------------------- clutch time
 // As on the Genesis (hacks.ts, clutchTime): in the last 2:00 of the third
 // period with the score within a goal, everyone on the ice plays half a rating
@@ -5144,6 +5323,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   turnRate: (rom, _source, amount) => turnRatePlaces(rom, amount),
   puckFriction: (rom, _source, amount) => puckFrictionPlaces(rom, amount),
   puckFrictionFix: (rom) => puckFrictionFixPlaces(rom),
+  sixtyFpsFixes: (rom) => sixtyFpsPlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -6224,6 +6404,11 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.puckFrictionFix = NOT_SA1
     unknown.splice(unknown.indexOf('puckFrictionFix'), 1)
   }
+  // So are the 60 fps timing fixes.
+  if (unknown.includes('sixtyFpsFixes') && shift(rom) !== 0x6000) {
+    notOffered.sixtyFpsFixes = NOT_SA1_TIMING
+    unknown.splice(unknown.indexOf('sixtyFpsFixes'), 1)
+  }
   // A build the intermission report is not made for: not offered, and not other code in the way.
   if (unknown.includes('intermissionReport') && !irBuild(rom)) {
     notOffered.intermissionReport = NOT_IR_BUILD
@@ -6423,7 +6608,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.

@@ -1,0 +1,202 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { buildRom, openRom, type RomProject } from '../src/core/rom'
+import { loRomOffset, splitSnesFile } from '../src/core/snes'
+import { applySnesHacks, detectSnesHacks, SnesHackError, withSnesHackChoice } from '../src/core/sneshacks'
+import { otherSnesHacks, snesHackBase } from './sneshelp'
+
+// The 60 fps timing fixes for the SA-1 builds: at timestep 1 the game's once-a-step counts and rolls go back to the
+// original game's rate a second.
+
+const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
+const ROMS = [
+  'NHL94.smc', 'NHL94_Classic.smc', 'nhl94snes_2026.sfc', 'SDL16.smc',
+  'nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc',
+].filter((name) => existsSync(path(name)))
+const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc']
+const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const reopen = (p: RomProject) => openRom(buildRom(p))
+const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
+const plain = (p: RomProject) => splitSnesFile(buildRom(p))!.rom
+const find = (rom: Uint8Array, pattern: string) => {
+  const match = new RegExp(pattern.replace(/\.\./g, '[0-9a-f]{2}')).exec(Buffer.from(rom).toString('hex'))
+  expect(match).not.toBeNull()
+  expect(match!.index % 2).toBe(0)
+  return match!.index / 2
+}
+
+// A small 65816 run of the code a jsl at `site` calls, 16-bit A, X and Y: the timestep and gameframes words read as
+// given (the code reads only those two), A going in; the A and N flag coming out, or 'left' where it drops the
+// return and leaves the routine.
+function run(rom: Uint8Array, site: number, a: number, timestep: number, frames: number): { a: number; n: boolean } | 'left' {
+  expect(rom[site]).toBe(0x22)
+  let pc = loRomOffset(rom[site + 3], rom[site + 1] | (rom[site + 2] << 8))
+  const stack: number[] = [1, 2, 3]
+  let [c, z, n, short] = [false, false, false, false]
+  const flags = (v: number) => {
+    z = (v & 0xffff) === 0
+    n = (v & 0x8000) !== 0
+  }
+  const pull = () => stack.pop()!
+  // timestep's address is the first word code reads; gameframes the second.
+  const reads: number[] = []
+  const read = (address: number) => {
+    if (!reads.includes(address)) reads.push(address)
+    return reads.indexOf(address) === 0 ? timestep : frames
+  }
+  for (let steps = 0; steps < 80; steps++) {
+    const op = rom[pc]
+    const w = rom[pc + 1] | (rom[pc + 2] << 8)
+    const branch = (taken: boolean) => {
+      pc += 2
+      if (taken) pc += (rom[pc - 1] ^ 0x80) - 0x80
+    }
+    switch (op) {
+      case 0x48: stack.push(a >> 8, a & 0xff); pc += 1; break
+      case 0x68:
+        if (short) a = (a & 0xff00) | pull()
+        else a = pull() | (pull() << 8)
+        flags(a)
+        pc += 1
+        break
+      case 0xe2: case 0xc2: short = op === 0xe2; pc += 2; break
+      case 0xad: a = read(w); flags(a); pc += 3; break
+      // lda abs,x: a speed, whatever it is.
+      case 0xbd: a = 0x1234; flags(a); pc += 3; break
+      case 0xc9: c = a >= w; flags(a - w); pc += 3; break
+      case 0xd0: branch(!z); break
+      case 0xf0: branch(z); break
+      case 0x90: branch(!c); break
+      case 0xb0: branch(c); break
+      case 0x4a: c = (a & 1) === 1; a >>= 1; flags(a); pc += 1; break
+      case 0x6a: { const out = a & 1; a = (a >> 1) | (c ? 0x8000 : 0); c = out === 1; flags(a); pc += 1; break }
+      case 0x38: c = true; pc += 1; break
+      case 0x18: c = false; pc += 1; break
+      case 0xe9: { const r = a - w - (c ? 0 : 1); c = r >= 0; a = r & 0xffff; flags(a); pc += 3; break }
+      case 0xed: { const r = a - read(w) - (c ? 0 : 1); c = r >= 0; a = r & 0xffff; flags(a); pc += 3; break }
+      case 0x89: z = (a & w) === 0; pc += 3; break
+      case 0x09: a |= w; flags(a); pc += 3; break
+      case 0x63: { const s = stack[stack.length - 1] | (stack[stack.length - 2] << 8); const r = a + s + (c ? 1 : 0); c = r > 0xffff; a = r & 0xffff; flags(a); pc += 2; break }
+      case 0x83: stack[stack.length - 1] = a & 0xff; stack[stack.length - 2] = a >> 8; pc += 2; break
+      case 0xa9: a = w; flags(a); pc += 3; break
+      case 0x6b:
+        if (stack.length === 3) return { a, n }
+        if (stack.length === 0) return 'left'
+        throw new Error(`rtl with ${stack.length} bytes on the stack`)
+      default: throw new Error(`opcode ${op.toString(16)}`)
+    }
+  }
+  throw new Error('ran too long')
+}
+
+describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => {
+  it.each(ROMS.filter((name) => !SA1.includes(name)))('are not offered on %s, which runs a step every other frame', (name) => {
+    const rom = open(name)
+    const state = detectSnesHacks(rom.bytes)
+    expect(state.notOffered?.sixtyFpsFixes).toMatch(/SA-1/)
+    expect(state.unknown).not.toContain('sixtyFpsFixes')
+    expect(() => applySnesHacks(rom, { sixtyFpsFixes: true })).toThrow(SnesHackError)
+  })
+
+  it.each(ROMS.filter((name) => SA1.includes(name)))('go in, keep the original game\'s rate a second, and come out, in %s', (name) => {
+    const rom = open(name)
+    expect(detectSnesHacks(rom.bytes).choices.sixtyFpsFixes).toBe(false)
+    const on = applySnesHacks(rom, { sixtyFpsFixes: true })
+    expect(detectSnesHacks(reopen(on).bytes).choices.sixtyFpsFixes).toBe(true)
+    expect(detectSnesHacks(reopen(on).bytes).unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
+    const before = plain(rom)
+    const after = plain(on)
+
+    // Animations: at timestep 1, 2 off on even steps and nothing on odd ones; at 2, the timestep as before.
+    const anim = find(before, 'bd....30..38ed....9d....10..') + 5
+    expect(run(after, anim, 5, 1, 0)).toEqual({ a: 3, n: false })
+    expect(run(after, anim, 5, 1, 1)).toEqual({ a: 5, n: false })
+    expect(run(after, anim, 1, 1, 2)).toEqual({ a: 0xffff, n: true })
+    expect(run(after, anim, 5, 2, 1)).toEqual({ a: 3, n: false })
+    expect(run(after, anim, 5, 3, 1)).toEqual({ a: 2, n: false })
+    // A frame of delay D lasts 2 x (D / 2 + 1) frames at timestep 1, as at timestep 2 in the original game: from the
+    // even step it began on (its delay set, nothing taken) to the step it ends on.
+    for (const delay of [3, 4, 5, 8]) {
+      let [count, frames] = [delay, 0]
+      for (let frame = 3; ; frame++) {
+        const out = run(after, anim, count, 1, frame)
+        if (out === 'left') throw new Error('left')
+        count = out.a
+        frames++
+        if (out.n) break
+      }
+      expect(frames, `delay ${delay}`).toBe(2 * (Math.floor(delay / 2) + 1))
+    }
+
+    // Stick-check steals: no roll on odd steps at timestep 1 (A comes back $FFFF; the cmp #3 / bcs then fails).
+    const steal = find(before, '38e5..1869240022......c90300b0..') + 7
+    expect(run(after, steal, 40, 1, 1)).toEqual({ a: 0xffff, n: true })
+
+    // The carried puck at timestep 1: 1/8 + 1/128 of the gap; at timestep 2, a quarter as before.
+    const close = find(before, 'ed....4a4a890020f0030900c0186d....8d....') + 3
+    expect(run(after, close, 1024, 1, 0)).toMatchObject({ a: 136 })
+    expect(run(after, close, 0x10000 - 1024, 1, 0)).toMatchObject({ a: 0x10000 - 136 })
+    expect(run(after, close, 1024, 2, 0)).toMatchObject({ a: 256 })
+    expect(run(after, close, 0x10000 - 1024, 2, 0)).toMatchObject({ a: 0x10000 - 256 })
+
+    // A goalie you control, stopping: leaves on odd steps at timestep 1, else halves as before.
+    const stop = find(before, 'bd....c900806a9d....bd....c900806a9d....6b')
+    expect(run(after, stop, 0, 1, 1)).toBe('left')
+    expect(run(after, stop, 0, 1, 2)).not.toBe('left')
+    expect(run(after, stop, 0, 2, 1)).not.toBe('left')
+
+    // The bytes changed in place.
+    const at = (pattern: string, offset: number) => find(before, pattern) + offset
+    expect(after[at('a5..22......c9040090..a5..22......c90400b0..', 18)]).toBe(0x00)
+    expect(after[at('9c....9c....a978008d....a900008f......', 7)]).toBe(0xf0)
+    expect(after[at('a900008f......a978008d....', 8)]).toBe(0xf0)
+    expect(after[at('af......1a8f......c93000 90..'.replace(' ', ''), 10)]).toBe(0x60)
+    expect(after[at('22......29800fd0..80..22......290006d0..', 5)]).toBe(0xc0)
+    expect(after[at('22......29800fd0..80..22......290006d0..', 17)]).toBe(0x07)
+    expect(after[at('22......a5..c90200b0..a9f0009d', 7)]).toBe(0x01)
+    // The skating energy: the original's and #$3F becomes #$7F, where the ROM has it (not McMarkis's fixed form).
+    const drain = /af[0-9a-f]{6}f0[0-9a-f]{2}ad[0-9a-f]{4}293f00/.exec(Buffer.from(before).toString('hex'))
+    if (drain) expect(after[drain.index / 2 + 10]).toBe(0x7f)
+    else expect(Buffer.from(before).toString('hex')).toMatch(/297f00c5/)
+
+    expect(same(applySnesHacks(reopen(on), { sixtyFpsFixes: false }), rom)).toBe(0)
+  })
+
+  it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('go with every other SNES hack, in and out, either way round, in %s', (name) => {
+    const rom = open(name)
+    const hacks = otherSnesHacks(rom, ['sixtyFpsFixes'])
+    for (const hack of hacks) {
+      // Fight momentum and one fight a game hook NOSE4Web's own fights, which the SA-1 builds cannot take (they have theirs).
+      if (hack === 'fightMomentum' || hack === 'fightOnce') continue
+      const base = snesHackBase(rom, hack)
+      const baseState = detectSnesHacks(base.bytes)
+      // The fixes after the other.
+      const both = applySnesHacks(base, { sixtyFpsFixes: true })
+      const read = detectSnesHacks(reopen(both).bytes)
+      expect(read.unknown, hack).toEqual(baseState.unknown)
+      expect(read.choices, hack).toEqual({ ...baseState.choices, sixtyFpsFixes: true })
+      expect(same(applySnesHacks(reopen(both), { sixtyFpsFixes: false }), base), hack).toBe(0)
+      // The other after the fixes, with what it needs, as the Hacks page turns it on.
+      const fixes = reopen(applySnesHacks(rom, { sixtyFpsFixes: true }))
+      const other = applySnesHacks(fixes, withSnesHackChoice(detectSnesHacks(fixes.bytes).choices, hack, true))
+      const otherState = detectSnesHacks(reopen(other).bytes)
+      expect(otherState.choices[hack], hack).toBe(true)
+      expect(otherState.choices.sixtyFpsFixes, hack).toBe(true)
+      expect(otherState.unknown, hack).toEqual(baseState.unknown)
+    }
+  }, 600_000)
+
+  it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('keep the skating energy options working, in %s', (name) => {
+    const rom = open(name)
+    // Skating costs no energy (the drain's bne becomes bra) and the energy options read the drain with the fixes' #$7F.
+    for (const choices of [{ noSkatingDrain: true }, { noSkatingDrain: true, energySpeed: true }]) {
+      const first = applySnesHacks(reopen(applySnesHacks(rom, { sixtyFpsFixes: true })), choices)
+      const second = applySnesHacks(reopen(applySnesHacks(rom, choices)), { sixtyFpsFixes: true })
+      for (const p of [first, second]) expect(detectSnesHacks(reopen(p).bytes).choices).toMatchObject({ ...choices, sixtyFpsFixes: true })
+      expect(Buffer.compare(buildRom(first), buildRom(second))).toBe(0)
+    }
+    const hit = applySnesHacks(reopen(applySnesHacks(rom, { sixtyFpsFixes: true })), {}, false, { hitEnergy: 204 })
+    expect(detectSnesHacks(reopen(hit).bytes).amounts!.hitEnergy).toBe(204)
+  }, 120_000)
+})
