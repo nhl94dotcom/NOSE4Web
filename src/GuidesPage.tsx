@@ -25,6 +25,7 @@ const CONTENTS: [string, string][] = [
   ['sheets', 'Rosters in a spreadsheet'],
   ['season', 'A bigger job: a ROM of a real NHL season (1987-88)'],
   ['ratings', 'How Real NHL season rates players'],
+  ['value', 'What the league value counts'],
 ]
 
 // What each stat in the ratings tables is.
@@ -793,6 +794,62 @@ export function GuidesPage() {
           </div>
         ))}
       </details>
+
+      <h3 id="guide-value">What the league value counts</h3>
+      <p>
+        The league value (<b>LV</b> on the team pages) is a 0–99 rating from the NHL94 Match Viewer project, based on
+        what each rating was actually worth in the leagues' own games. The Genesis and SNES games play differently, so
+        each has its own formula. Use it to judge players before a trade or a draft, and to balance teams.
+      </p>
+      <p>
+        <b>Genesis</b>, from the Classic leagues' games since 2013. It predicts how strong a team is far better than
+        the game's Overall, which ignores Weight.
+      </p>
+      <ul>
+        <li>
+          <b>Forwards</b>: Shot Power most, then Speed, Shot Accuracy, Stickhandling and Agility. Weight counts against,
+          more than any one rating counts for, so light shooters come out high and heavy stars lower than their Overall.
+        </li>
+        <li>
+          <b>Defencemen</b>: Pass Accuracy, Checking, Agility and Speed most, then a little Shot Power and Shot
+          Accuracy, with Weight, Off. Awareness and Stickhandling a little against. A middleweight (Weight 7 to 9 in the
+          0–15 view) loses about 10 more points, since they are not really suited to either kind of check.
+        </li>
+        <li>
+          <b>Goalies</b>: Agility only, worth about a quarter of a goal a game for each step. It only counts while the
+          computer plays them; a person in net always has the longest reach.
+        </li>
+        <li>Exactly how much Weight costs is not certain, but heavy stars come out lower either way.</li>
+        <li>Defencemen are valued mainly on offence; how much they stop goals against is not measured yet.</li>
+        <li>
+          Off. and Def. Awareness count for almost nothing. They make very little difference, and only to the skaters a
+          person is not controlling.
+        </li>
+      </ul>
+      <p>
+        <b>SNES</b>. Here Weight counts <i>for</i> a player: the SNES game has no weight bug, heavier players check a
+        little better, and weight slows them down less. The leagues' results agree: heavier forwards score a little
+        more and are found on stronger teams.
+      </p>
+      <ul>
+        <li>
+          <b>Forwards</b>: Speed, Shot Power, Shot Accuracy, Agility and Stickhandling, almost equally, and a little for
+          Weight.
+        </li>
+        <li>
+          <b>Defencemen</b>: Stickhandling and Speed most, then Off. Awareness, Weight and Checking, with Pass Accuracy
+          and a little Agility, Shot Power and Shot Accuracy against. A defenceman with Weight 7 or more in the 0–15
+          view is worth about 15 points more than a lighter one.
+        </li>
+        <li>
+          <b>Goalies</b>: Agility only, but it matters little on the SNES, so goalies' values show who is better, not by
+          how much.
+        </li>
+        <li>
+          SNES team strength varies a lot from season to season, so team results cannot confirm the league value (or the
+          game's Overall). The SNES value is based on the players' own results.
+        </li>
+      </ul>
     </main>
   )
 }

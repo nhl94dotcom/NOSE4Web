@@ -110,7 +110,7 @@ describe.skipIf(names.length === 0)("NHL '95 menu logos", () => {
     const { project, notes } = importTeam(nhl95, nhl94, BOSTON, BOSTON, { ...ALL_PARTS, names: false, roster: false, photos: false })
     expect(menuLogo(project, BOSTON)).toEqual(menuLogo(nhl94, BOSTON))
     expect(menuLogoPalette(project, BOSTON).slice(7)).toEqual(menuLogoPalette(nhl94, BOSTON).slice(7))
-    expect(notes).toContain('Centre-ice logo brought in.')
+    expect(notes).toContain('Centre ice logo brought in.')
     expect(notes).toContain('Menu logo brought in.')
     const rebuilt = openRom(buildRom(project))
     expect(menuLogo(rebuilt, BOSTON)).toEqual(menuLogo(nhl94, BOSTON))

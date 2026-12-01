@@ -284,7 +284,7 @@ describe.skipIf(!hasRom)('importing a team from another ROM', () => {
     // Montreal's menu banner over Boston's needs tiles the packed ROM may not have;
     // whatever happens, each picture is reported once and the ROM still builds.
     const result = importTeam(project, other, MONTREAL, BOSTON, { names: false, roster: false, colours: false, pictures: true })
-    for (const name of ['Centre-ice logo', 'Menu logo', 'Menu banner colours', 'Menu banner', 'In-game banner']) {
+    for (const name of ['Centre ice logo', 'Menu logo', 'Menu banner colours', 'Menu banner', 'In-game banner']) {
       expect(result.notes.filter((note) => /^(brought in.|left alone:)/.test(note.slice(name.length + 1)) && note.startsWith(name))).toHaveLength(1)
     }
     expect(() => buildRom(result.project)).not.toThrow()

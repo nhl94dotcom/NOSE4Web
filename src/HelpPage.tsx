@@ -339,61 +339,10 @@ export function HelpPage() {
           has its own formula and the same player can be worth quite different amounts on the two; the editor shows
           the one for your ROM. Like Ovr it updates as you edit, and <b>Show in order of</b> can sort a roster by it.
           The scale runs from the original game's weakest player to its strongest, so a value means the same in every
-          ROM of that system. ROMs with 0–15 ratings use a different scale and do not show it.
-          <p>
-            <b>Genesis</b>, from the Classic leagues' games since 2013. It predicts how strong a team is far better
-            than the game's Overall, which ignores Weight.
-          </p>
-          <ul>
-            <li>
-              <b>Forwards</b>: Shot Power most, then Speed, Shot Accuracy, Stickhandling and Agility. Weight counts
-              against, more than any one rating counts for, so light shooters come out high and heavy stars lower
-              than their Overall.
-            </li>
-            <li>
-              <b>Defencemen</b>: Pass Accuracy, Checking, Agility and Speed most, then a little Shot Power and Shot
-              Accuracy, with Weight, Off. Awareness and Stickhandling a little against. A middleweight (Weight 7 to 9 in
-              the 0–15 view) loses about 10 more points, since they are not really suited to either kind of check.
-            </li>
-            <li>
-              <b>Goalies</b>: Agility only, worth about a quarter of a goal a game for each step.
-            </li>
-            <li>
-              Exactly how much Weight costs is not certain, but heavy stars come out lower either way.
-            </li>
-            <li>
-              Defencemen are valued mainly on offence; how much they stop goals against is not measured yet.
-            </li>
-            <li>
-              Off. and Def. Awareness count for almost nothing. They make very little difference, and only to the
-              skaters a person is not controlling.
-            </li>
-            <li>A goalie's Agility only counts while the computer plays them. A person in net always has the longest reach.</li>
-          </ul>
-          <p>
-            <b>SNES</b>. Here Weight counts <i>for</i> a player: the SNES game has no weight bug, heavier players
-            check a little better, and weight slows them down less. The leagues' results agree: heavier forwards score
-            a little more and are found on stronger teams.
-          </p>
-          <ul>
-            <li>
-              <b>Forwards</b>: Speed, Shot Power, Shot Accuracy, Agility and Stickhandling, almost equally, and a little
-              for Weight.
-            </li>
-            <li>
-              <b>Defencemen</b>: Stickhandling and Speed most, then Off. Awareness, Weight and Checking, with Pass
-              Accuracy and a little Agility, Shot Power and Shot Accuracy against. A defenceman with Weight 7 or more
-              in the 0–15 view is worth about 15 points more than a lighter one.
-            </li>
-            <li>
-              <b>Goalies</b>: Agility only, but it matters little on the SNES, so goalies' values show who is better,
-              not by how much.
-            </li>
-            <li>
-              SNES team strength varies a lot from season to season, so team results cannot confirm the league value
-              (or the game's Overall). The SNES value is based on the players' own results.
-            </li>
-          </ul>
+          ROM of that system. ROMs with 0–15 ratings use a different scale and do not show it. In short, Genesis
+          forwards are worth most for Shot Power and lose value for Weight; on the SNES, Weight counts for a player.
+          The Walkthroughs page, under <i>What the league value counts</i>, has what each rating is worth for
+          forwards, defencemen and goalies on each system.
         </li>
         <li>
           <b>Wgt</b>: weight in pounds, in steps of 8 from 140 to 260.

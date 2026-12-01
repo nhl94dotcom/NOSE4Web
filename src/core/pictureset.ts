@@ -64,7 +64,7 @@ export function pictureKinds(project: RomProject): PictureKind[] {
 export function pictureTitle(project: RomProject, kind: PictureKind): string {
   const apart = visitorBannersApart(project)
   return {
-    rinkLogo: 'Centre-ice logo',
+    rinkLogo: 'Centre ice logo',
     menuLogo: 'Menu logo',
     menuBanner: apart ? 'Menu banner (home)' : 'Menu banner',
     visitorBanner: 'Menu banner (visitor)',

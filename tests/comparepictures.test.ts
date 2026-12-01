@@ -27,7 +27,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('comparing Genesis logos and ban
     after = { ...after, graphics: withMenuLogo(after, 2, menuLogo(after, 2), palette) }
     const found = lines(compareProjects(before, after)).filter((line) => line.includes('logo'))
     expect(found).toHaveLength(2)
-    expect(found[0]).toMatch(/^Boston.*: Centre-ice logo changed\.$/)
+    expect(found[0]).toMatch(/^Boston.*: Centre ice logo changed\.$/)
     expect(found[1]).toMatch(/^Buffalo.*: Menu logo changed\.$/)
     // Downloaded and opened again, it is still found against the original.
     const reopened = openRom(buildRom(after))

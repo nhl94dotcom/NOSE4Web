@@ -77,7 +77,7 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
           <p className="note">
             During play the game shows each team's three letters in the score box. NOSE4Web can show a small logo there instead (an idea from
             McMarkis's 32-team SNES build): the score box grows a little taller to fit a 24 by 16 pixel logo beside each score. A team plays in its
-            home colours at home and its away colours on the road, so it has two logos, one in each. Every team gets logos made from its centre-ice
+            home colours at home and its away colours on the road, so it has two logos, one in each. Every team gets logos made from its centre ice
             logo, to touch up or replace; taking them out again puts the game back as it was.
           </p>
           <p>
@@ -156,7 +156,7 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
                 onClick={() =>
                   act(
                     () => withGenesisScoreLogo(project, team, genesisScoreLogoFromCentreIce(project, team)),
-                    `${name} has a score logo again, made from its centre-ice logo. Import or draw another if you like.`,
+                    `${name} has a score logo again, made from its centre ice logo. Import or draw another if you like.`,
                   )
                 }
               >
