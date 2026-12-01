@@ -1028,10 +1028,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="on">On</option>
           </select>,
           <>
-            With fighting on: a player who checks the same opponent a second time after the whistle, before the next
-            faceoff, starts a fight with them. Both get fighting majors, and an instigator minor may be given as in any
-            fight. Not in overtime, shootouts or penalty shots, and never with a goalie or a player already given a
-            penalty. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+            With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The
+            game allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting
+            majors, and an instigator minor may be given as in any fight. Not after the final whistle, in overtime,
+            shootouts or penalty shots, and never with a goalie or a player already given a penalty. Tested in the game
+            by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1046,9 +1047,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="on">On</option>
           </select>,
           <>
-            With fighting on: no fight gives an instigator minor. Without this, about 1 fight in 4 gives one to a
-            teammate of the player who started it. The fighting majors are as before. Worked out with the NHL94 Match
-            Viewer project. Not yet tested in the game.
+            With fighting on: no fight gives an instigator minor. Without this, about 1 fight in 10 to 1 in 5 gives one
+            to a teammate of the player who started it. The fighting majors are as before. Tested in the game by the
+            NHL94 Match Viewer project.
           </>,
         )}
       </section>

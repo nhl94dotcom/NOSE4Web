@@ -871,7 +871,7 @@ option comes out and goes back in while the fights change (`FIGHT_HOOKERS`, with
 `SKIPPED` holds `$20025E` and `$20030C`; NHL '95: `fightMode` skips them when they are the option's jsrs. With or
 without fight momentum (separate hooks). Tests: `tests/fightonce.test.ts`.
 
-### Late checks start fights (`lateCheckFights`) and no instigator penalties (`noInstigator`) (NHL 94 Genesis; added 2026-12-01, not yet tested in the game)
+### Late checks start fights (`lateCheckFights`) and no instigator penalties (`noInstigator`) (NHL 94 Genesis; added 2026-12-01, tested in the game by Match Viewer 2026-12-01)
 
 Both need fighting on (the page and `nhl94Rules` turn them off with fighting; `apply` does nothing without it) and go
 in after it. Design from Match Viewer's reading of collide94 and chaos's checkfight.
@@ -895,6 +895,13 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   (`6000 FC5E`); `fight.ts` `SKIPPED` holds it. Late fights included.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
+- **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed
+  late check; one check alone, or two checkers on one player, never fought; the table was empty after every drop and
+  cleared at period start; every skip held (final whistle `gmode $41`, goalies, penalized players, a fight already
+  on, puckfaceoff/puckfaceoff2, sfhor); fighters never knocked down by CCStart's second call. The puck stays on
+  pucknorm only about 162 frames after an ordinary whistle (338 on the GLHL build), so the second check must come
+  quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
+  (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
 ### Referee strictness (`referees`; added 2026-11-19; Genesis NHL 94 tested in the game by Match Viewer 2026-11-19)
 
