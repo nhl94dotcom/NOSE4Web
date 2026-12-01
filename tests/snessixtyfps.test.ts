@@ -90,6 +90,30 @@ function run(rom: Uint8Array, site: number, a: number, timestep: number, frames:
   throw new Error('ran too long')
 }
 
+// The delay the animation code a jsr at `site` stores (sta SPAcnt,x), for a frame of delay `delay` at `timestep`.
+function storedDelay(rom: Uint8Array, site: number, delay: number, timestep: number): number {
+  expect(rom[site]).toBe(0x20)
+  let pc = loRomOffset((site >> 15) | 0x80, rom[site + 1] | (rom[site + 2] << 8))
+  let [a, z] = [delay, false]
+  const stack: number[] = []
+  for (let steps = 0; steps < 20; steps++) {
+    const op = rom[pc]
+    const w = rom[pc + 1] | (rom[pc + 2] << 8)
+    switch (op) {
+      case 0x48: stack.push(a); pc += 1; break
+      case 0x68: a = stack.pop()!; pc += 1; break
+      case 0xad: a = timestep; pc += 3; break
+      case 0xc9: z = a === w; pc += 3; break
+      case 0xd0: pc += 2; if (!z) pc += (rom[pc - 1] ^ 0x80) - 0x80; break
+      case 0x80: pc += 2 + ((rom[pc + 1] ^ 0x80) - 0x80); break
+      case 0x09: a |= w; pc += 3; break
+      case 0x9d: return a
+      default: throw new Error(`opcode ${op.toString(16)}`)
+    }
+  }
+  throw new Error('ran too long')
+}
+
 describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => {
   it.each(ROMS.filter((name) => !SA1.includes(name)))('are not offered on %s, which runs a step every other frame', (name) => {
     const rom = open(name)
@@ -108,25 +132,16 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const before = plain(rom)
     const after = plain(on)
 
-    // Animations: at timestep 1, 2 off on even steps and nothing on odd ones; at 2, the timestep as before.
-    const anim = find(before, 'bd....30..38ed....9d....10..') + 5
-    expect(run(after, anim, 5, 1, 0)).toEqual({ a: 3, n: false })
-    expect(run(after, anim, 5, 1, 1)).toEqual({ a: 5, n: false })
-    expect(run(after, anim, 1, 1, 2)).toEqual({ a: 0xffff, n: true })
-    expect(run(after, anim, 5, 2, 1)).toEqual({ a: 3, n: false })
-    expect(run(after, anim, 5, 3, 1)).toEqual({ a: 2, n: false })
-    // A frame of delay D lasts 2 x (D / 2 + 1) frames at timestep 1, as at timestep 2 in the original game: from the
-    // even step it began on (its delay set, nothing taken) to the step it ends on.
-    for (const delay of [3, 4, 5, 8]) {
-      let [count, frames] = [delay, 0]
-      for (let frame = 3; ; frame++) {
-        const out = run(after, anim, count, 1, frame)
-        if (out === 'left') throw new Error('left')
-        count = out.a
-        frames++
-        if (out.n) break
-      }
-      expect(frames, `delay ${delay}`).toBe(2 * (Math.floor(delay / 2) + 1))
+    // Animations: .3x's sta SPAcnt,x becomes jsr to code that stores the delay with bit 0 set at timestep 1, else as
+    // it is. updateanim then takes 1 a frame, so a frame of delay D lasts (D or 1) + 1 = 2 x (D / 2 + 1) frames from its
+    // own start, as at timestep 2 in the original game.
+    const anim = find(before, 'a4..c8c8b7..890080f00449ffff1a9d....a5..9d') + 15
+    expect(after[anim]).toBe(0x20)
+    for (const delay of [0, 1, 3, 4, 5, 8, 20]) {
+      const stored = storedDelay(after, anim, delay, 1)
+      expect(stored + 1, `delay ${delay}`).toBe(2 * (Math.floor(delay / 2) + 1))
+      expect(storedDelay(after, anim, delay, 2)).toBe(delay)
+      expect(storedDelay(after, anim, delay, 3)).toBe(delay)
     }
 
     // Stick-check steals: no roll on odd steps at timestep 1 (A comes back $FFFF; the cmp #3 / bcs then fails).
@@ -151,10 +166,12 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     expect(after[at('a5..22......c9040090..a5..22......c90400b0..', 18)]).toBe(0x00)
     expect(after[at('9c....9c....a978008d....a900008f......', 7)]).toBe(0xf0)
     expect(after[at('a900008f......a978008d....', 8)]).toBe(0xf0)
-    expect(after[at('af......1a8f......c93000 90..'.replace(' ', ''), 10)]).toBe(0x60)
     expect(after[at('22......29800fd0..80..22......290006d0..', 5)]).toBe(0xc0)
     expect(after[at('22......29800fd0..80..22......290006d0..', 17)]).toBe(0x07)
-    expect(after[at('22......a5..c90200b0..a9f0009d', 7)]).toBe(0x01)
+    // Left as they are (Match Viewer): the penalty shot's drift-back, the computer's chase and the new spots.
+    expect(after[at('af......1a8f......c93000 90..'.replace(' ', ''), 10)]).toBe(0x30)
+    expect(after[at('22......a5..c90200b0..a9f0009d', 7)]).toBe(0x02)
+    expect(after[at('a5..dd....d0..ad....c90002b0..', 12)]).toBe(0x02)
     // The skating energy: the original's and #$3F becomes #$7F, where the ROM has it (not McMarkis's fixed form).
     const drain = /af[0-9a-f]{6}f0[0-9a-f]{2}ad[0-9a-f]{4}293f00/.exec(Buffer.from(before).toString('hex'))
     if (drain) expect(after[drain.index / 2 + 10]).toBe(0x7f)

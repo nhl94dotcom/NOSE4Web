@@ -4358,11 +4358,12 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // The SA-1 runs a game step every frame (timestep 1) where the original game mostly runs one every 2 frames, so code that
 // counts or rolls once a step, not by the frames gone by (d7 / timestep), runs twice as often a second. Each part puts
 // the original game's rate back, at timestep 1, as the puck friction fix does (that fix stays a hack of its own):
-// - Animations (updateanim: lda SPAcnt,x / bmi / sec / sbc timestep / sta SPAcnt,x / bpl): the sec / sbc becomes jsl
-//   to code that, at timestep 1, takes 2 on even steps (gameframes, which gameloop counts up a step at a time) and
-//   nothing on odd ones, so every animation frame lasts as in the original game (a frame of delay D lasted
-//   2 x (D / 2 + 1) frames there, D + 1 here). This puts back the full-power shot too: ShotMode adds d7 to passspeed
-//   while the windup's first 4 frames last, so a windup as long as the original's gives its power (about 41, not 36).
+// - Animations (updateanim takes timestep off SPAcnt a step and goes to the next frame below 0, then loads its delay D
+//   at .3x: sta SPAcnt,x): a frame lasted 2 x (D / 2 + 1) frames in the original game (2 a step), D + 1 here. The .3x
+//   store becomes jsr to code in the same bank that, at timestep 1, stores D or 1 (D with bit 0 set), so every frame
+//   lasts (D or 1) + 1 = 2 x (D / 2 + 1) frames, as in the original, timed from its own start (each object's frames
+//   keep their own phase; Match Viewer found the first version's game-wide alternation ended frames that began on an
+//   even step a frame early, the faceoff swing 6 frames a step against 6-7).
 // - Skating energy (playeracc: lda frames / and #$3F / bne: a 64th of the frames, every frame here, every other frame
 //   in the original): and #$7F, as McMarkis's later builds' and #$7F / cmp d7 / bcs. Only where the ROM has the
 //   original's form (skating drain on or off); his builds with the fix are left as they are.
@@ -4376,10 +4377,13 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // - The carried puck (pucknorm: the puck closes a quarter of the gap to the stick's spot a step, lsr / lsr / bit #$2000
 //   / beq / ora #$C000): at timestep 1, 1/8 + 1/128 of it a frame (0.752 left after 2 frames, against 0.75).
 // - A goalie you control without the puck (StopNA: halves his speed a step): at timestep 1 on odd steps it leaves.
-// - A penalty shot's puck drifting back (pucknorm: pspuckback counts a step to $30): to $60.
-// - The computer's chase (assnearest .8: randomd0 under 2 starts a 4-second chase): under 1.
-// - Off-puck forwards' new spots (asswingo, asscentero: seed under $0200, 1 in 128 a step): under $0100.
-// Left as they are: the force of hits in long contact and the rolls made on contact (checkplcoll .8 and its checkint,
+// Left as they are, after Match Viewer's tests (2026-11-30): a penalty shot's drift-back count (pspuckback; the original
+// game runs a penalty shot at timestep 1 throughout, so it ends at 48 frames there too); the computer's chase and
+// off-puck forwards' new spots (assnearest .8, asswingo, asscentero: their rolls sit behind the assignment timer temp1,
+// counted down by d7 and reloaded from aioff / aidef, so already in real time; halving them halved the chases);
+// a full-power shot's speed (Match Viewer measured it slower with the first version: not from the windup's length,
+// as ShotMode's passspeed grows a frame at a time in every build, but a factor on doshot's speed, still to be found).
+// Also left: the force of hits in long contact and the rolls made on contact (checkplcoll .8 and its checkint,
 // checkcheck, checkfight), as a hit's first touch can last a single frame here and must count; a full turn's first
 // step (noturn0), at most a frame; the one-timer request (asspassrec, 50% a step, no real difference); and the replay's
 // length, the camera, the crowd and the third-period song, which do not change play. Only on the SA-1 builds.
@@ -4429,22 +4433,26 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
     return true
   }
 
-  // Animations.
-  const animOriginal = bytesOf('38 ED', word(env.timestep))
-  const anim = sixtySite(rom, 'bd....30..', hexOf(animOriginal), '9d....10..', 0)
-  if (anim.length !== 1) return null
-  hooks.push({
-    site: anim[0].at,
-    original: animOriginal,
-    pad: 0,
-    code: asm65([
-      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'norm' },
-      bytesOf('AD', word(env.frames), '4A'), { branch: BCS, to: 'skip' },
-      '68 38 E9 0200 6B',
-      { label: 'skip' }, '68 38 E9 0000 6B',
-      { label: 'norm' }, bytesOf('68 38 ED', word(env.timestep), '6B'),
-    ]),
-  })
+  // Animations: updateanim's .2x (ldy d0 / iny x2 / lda [a0],y / bit #$8000 / beq / eor #$FFFF / inc), then .3x's
+  // sta SPAcnt,x, or the jsr to this part's code (in updateanim's bank), whose store holds SPAcnt.
+  const animFound = findCodeAll(rom, 'a4..c8c8b7..890080f00449ffff1a......a5..9d')
+  if (animFound.length !== 1) return null
+  const animSite = animFound[0].at + 15
+  if (rom[animSite] !== 0x9d && rom[animSite] !== 0x20) return null
+  const animCode = (spaCnt: Uint8Array) =>
+    asm65([
+      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'plain' },
+      '68 09 0100', { branch: BRA, to: 'store' },
+      { label: 'plain' }, '68',
+      { label: 'store' }, bytesOf('9D', spaCnt, '60'),
+    ])
+  const animHooked = rom[animSite] === 0x20
+  const animAt = animHooked ? loRomOffset(loRomBank(animSite, 0x80), readU16(rom, animSite + 1)) : -1
+  const spaCnt = animHooked ? rom.slice(animAt + 17, animAt + 19) : rom.slice(animSite + 1, animSite + 3)
+  if (animHooked && !(animAt >= 0 && same(rom, animAt, animCode(spaCnt)))) return null
+  const anim = withNewCode(rom, animSite, (address) => bytesOf('20', word(address)), bytesOf('9D', spaCnt), animCode(spaCnt))
+  if (!anim) return null
+  places.push(...anim)
 
   // Stick-check steals: randoma from the game's jsl, or from the code's jml at its end.
   const steal = sixtySite(rom, '38e5..18692400', '22......', 'c90300b0..', 0)
@@ -4493,18 +4501,12 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   const whistleB = findCodeAll(rom, 'a900008f......a9..008d(....)').filter(({ groups }) => groups[0] === whistleA[0].groups[0])
   if (whistleB.length !== 1) return null
   if (!byteAt(whistleA[0].at + 7, 0x78, 0xf0) || !byteAt(whistleB[0].at + 8, 0x78, 0xf0)) return null
-  const back = findCodeAll(rom, 'af......1a8f......c9..0090..')
-  if (back.length !== 1 || !byteAt(back[0].at + 10, 0x30, 0x60)) return null
   const away = findCodeAll(rom, '22......29..0fd0..80..22......2900..d0..')
   if (away.length !== 1 || !byteAt(away[0].at + 5, 0x80, 0xc0) || !byteAt(away[0].at + 17, 0x06, 0x07)) return null
-  const chase = findCodeAll(rom, '22......a5..c9..00b0..a9f0009d')
-  if (chase.length !== 1 || !byteAt(chase[0].at + 7, 0x02, 0x01)) return null
-  const spots = findCodeAll(rom, 'a5..dd....d0..ad....c900..b0..')
-  if (spots.length !== 2 || !spots.every(({ at }) => byteAt(at + 12, 0x02, 0x01))) return null
 
   // The new code, one piece after another: where the jsl's say when the fix is in (all of them), else in free room.
   const hookedNow = hooks.map((hook) => !same(rom, hook.site, hook.original))
-  if (hookedNow.some((h) => h !== hookedNow[0])) return null
+  if (hookedNow.some((h) => h !== hookedNow[0]) || animHooked !== hookedNow[0]) return null
   const total = hooks.reduce((sum, hook) => sum + hook.code.length, 0)
   let room = -1
   if (!hookedNow[0]) {
