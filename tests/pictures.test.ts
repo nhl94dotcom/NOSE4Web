@@ -185,7 +185,7 @@ describe.skipIf(!hasRom)('picture files', () => {
     change('27_All_Stars_East_rink_logo.png', [255, 255, 255])
 
     const result = importPictureSet(project, files)
-    expect(result.replaced).toEqual(['Boston Bruins: Menu logo', 'Montreal Canadiens: In-game banner', 'All Stars East: Centre-ice logo'])
+    expect(result.replaced).toEqual(['Boston Bruins: Menu logo', 'Montreal Canadiens: In-game banner', 'All Stars East: Centre ice logo'])
     expect(result.unchanged).toBe(28 * 4 - 1 - 3)
     expect(result.problems).toEqual([])
     const reopened = openRom(buildRom(result.project))

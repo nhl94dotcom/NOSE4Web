@@ -813,7 +813,7 @@ test.describe('with the NHL 94 ROM', () => {
     expect(png.subarray(1, 4).toString()).toBe('PNG')
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([48, 32])
     await rink.locator('input[type=file]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png })
-    await expect(section.getByText('Centre-ice logo replaced')).toBeVisible()
+    await expect(section.getByText('Centre ice logo replaced')).toBeVisible()
 
     // A plain image of the right size replaces each picture.
     const plain = async (width: number, height: number) => {
@@ -1060,7 +1060,7 @@ test.describe('with the NHL 94 ROM', () => {
     const rink = section.locator('.picture').nth(0)
     await rink.getByRole('button', { name: 'Draw…' }).click()
     const editor = section.getByRole('group', { name: 'Draw the centre-ice logo' })
-    const canvas = editor.getByLabel('Centre-ice logo, drawn large')
+    const canvas = editor.getByLabel('Centre ice logo, drawn large')
     const drag = async (from: [number, number], to: [number, number]) => {
       await canvas.scrollIntoViewIfNeeded()
       const box = (await canvas.boundingBox())!
@@ -1112,7 +1112,7 @@ test.describe('with the NHL 94 ROM', () => {
     // The Changes page lists the drawn logo.
     await expect(entry(page, /^Changes/)).toHaveText('Changes (1)')
     await entry(page, /^Changes/).click()
-    await expect(page.locator('main').getByText('Centre-ice logo changed.')).toBeVisible()
+    await expect(page.locator('main').getByText('Centre ice logo changed.')).toBeVisible()
   })
 
   test('marks jersey numbers two players on a team share', async ({ page }) => {
@@ -2054,7 +2054,7 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByLabel('Team to take').selectOption({ label: 'Montreal Canadiens' })
     await main.getByLabel('Team to replace').selectOption({ label: 'Boston Bruins' })
     await main.getByRole('button', { name: 'Import Montreal Canadiens over Boston Bruins' }).click()
-    await expect(main.getByText('Centre-ice logo brought in.')).toBeVisible()
+    await expect(main.getByText('Centre ice logo brought in.')).toBeVisible()
     await expect(main.getByText(/^In-game banner (brought in\.|left alone:)/)).toBeVisible()
     await page.screenshot({ path: 'test-results/shots/import.png', fullPage: true })
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
@@ -4081,7 +4081,7 @@ test.describe("with the NHL '95 ROM", () => {
     await team(page, 'Boston Bruins').click()
     const logo = page.locator('.picture').filter({ has: page.locator('strong', { hasText: /^Menu logo$/ }) })
     await expect(logo).toContainText('48 by 48')
-    await expect(page.locator('.picture').filter({ has: page.locator('strong', { hasText: 'Centre-ice logo' }) })).toContainText('48 by 32')
+    await expect(page.locator('.picture').filter({ has: page.locator('strong', { hasText: 'Centre ice logo' }) })).toContainText('48 by 32')
     await expect(page.locator('.picture').filter({ has: page.locator('strong', { hasText: /^Menu banner$/ }) })).toContainText('88 by 16')
     await expect(page.locator('.picture').filter({ has: page.locator('strong', { hasText: /^In-game banner$/ }) })).toContainText('88 by 16')
     await expect(page.locator('.picture').filter({ has: page.locator('strong', { hasText: /^Pause screen banner$/ }) })).toContainText('96 by 16')
