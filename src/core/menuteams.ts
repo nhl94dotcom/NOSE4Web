@@ -194,6 +194,23 @@ export function writeMenuTeams(rom: Uint8Array, game: GameConfig, menuTeams: Men
   }
 }
 
+// NHL 94 Genesis with "Playoffs start in round 2" (hacks.ts, playoffsRound2): NewPO's move.l #$00070001,($CEEA).w / nop.
+export function playoffsFromRound2(rom: Uint8Array, game: GameConfig): boolean {
+  const ON = [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xce, 0xea, 0x4e, 0x71]
+  return game.platform === 'genesis' && game.edition !== 95 && ON.every((byte, i) => rom[0x17d52 + i] === byte)
+}
+
+// A draw laid out for playoffs from round 2: 16 places, 8 different teams, each twice side by side.
+export function isRound2Draw(draw: number[]): boolean {
+  return draw.length === 16 && draw.every((team, i) => i % 2 === 1 || draw[i + 1] === team) && new Set(draw).size === 8
+}
+
+// Draws for playoffs from round 2: 8 of the league's teams in each, each twice side by side (round 1's pairs, whose
+// winner is the team either way), every team in at least one draw.
+export function round2Draws(teams: number[], drawCount: number, random: () => number = Math.random): number[][] {
+  return leagueDraws(teams, drawCount, 8, random).map((draw) => draw.flatMap((team) => [team, team]))
+}
+
 // Playoff draws of the first `teams` teams only, each team in at least one
 // draw: for a league smaller than the ROM. `random` returns 0 <= x < 1.
 export function leagueDraws(teams: number[], drawCount: number, slots: number, random: () => number = Math.random): number[][] {

@@ -27,7 +27,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
   { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['wideRatings', 'baseWeight', 'bonuses', 'hotColdRange', 'clutchTime'] },
   // Ties and overtime first, then the clock and penalties, then icing.
-  { id: 'rules', title: 'Rules', hacks: ['seasonTies', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime', 'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing'] },
+  { id: 'rules', title: 'Rules', hacks: ['seasonTies', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime', 'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2'] },
   { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightSeconds', 'fightMomentum', 'fightOnce'] },
   {
     id: 'energy',

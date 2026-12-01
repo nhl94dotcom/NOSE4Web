@@ -30,6 +30,7 @@ import {
   type HackChoices,
 } from '../src/core/hacks'
 import { importTeam, ALL_PARTS } from '../src/core/importteam'
+import { isRound2Draw, playoffsFromRound2, round2Draws } from '../src/core/menuteams'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { projectTeamRatings } from '../src/core/ppfix'
 import { buildRom, openRom } from '../src/core/rom'
@@ -1236,6 +1237,42 @@ it.skipIf(!hasRom)('makes line changes Off copy the lines as On does', () => {
   expect(0x171d6 + on[0x171d5]).toBe(0x171f4)
   expect(detectHacks(on).choices.offPlaysSc1).toBe(true)
   expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+})
+
+// Shootout shooters from Sc1 (Match Viewer, 2026-12-01): InitShooters reads line 2 of the team data, 8 bytes on.
+it.skipIf(!hasRom)("makes the shootout's shooter lists come from Sc1", () => {
+  const opened = openRom(stock())
+  const at = (rom: Uint8Array) => Buffer.from(rom.subarray(0xfc598, 0xfc5a0)).toString('hex')
+  // adda.w LineSets(a1),a1 / move.w #5,d0.
+  expect(at(opened.bytes)).toBe('d2e90006303c0005')
+  expect(detectHacks(opened.bytes).choices.shootoutSc1).toBe(false)
+  const on = applyHacks(opened, { ...NO_HACKS, shootoutSc1: true }).bytes
+  // moveq #5,d0 / addq.w #8,a1.
+  expect(at(on)).toBe('d2e9000670055049')
+  expect(detectHacks(on).choices.shootoutSc1).toBe(true)
+  expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+})
+
+// Playoffs start in round 2 (Match Viewer, 2026-12-01): NewPO sets gamelevel 1 with bosgames 7, in one move.l.
+it.skipIf(!hasRom)('makes new playoffs start in round 2, and lays the draws out for it', () => {
+  const opened = openRom(stock())
+  const at = (rom: Uint8Array) => Buffer.from(rom.subarray(0x17d52, 0x17d5c)).toString('hex')
+  // clr.w (gamelevel).w / move.w #7,(bosgames).w.
+  expect(at(opened.bytes)).toBe('4278ceec31fc0007ceea')
+  expect(playoffsFromRound2(opened.bytes, opened.game)).toBe(false)
+  const on = applyHacks(opened, { ...NO_HACKS, playoffsRound2: true }).bytes
+  // move.l #$00070001,($CEEA).w / nop: bosgames 7, gamelevel 1.
+  expect(at(on)).toBe('21fc00070001ceea4e71')
+  expect(detectHacks(on).choices.playoffsRound2).toBe(true)
+  expect(playoffsFromRound2(on, opened.game)).toBe(true)
+  expect(Buffer.compare(applyHacks({ ...opened, bytes: on }, NO_HACKS).bytes, opened.bytes)).toBe(0)
+  // The draws: 8 of the league's 10 teams each, every team twice side by side, all 10 in some draw.
+  const draws = round2Draws([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 32)
+  expect(draws).toHaveLength(32)
+  for (const draw of draws) expect(isRound2Draw(draw)).toBe(true)
+  expect(new Set(draws.flat())).toEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))
+  expect(isRound2Draw([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])).toBe(false)
+  expect(isRound2Draw([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 6])).toBe(false)
 })
 
 // The NLC line when no line is chosen (Match Viewer's patch, 2026-11-30).

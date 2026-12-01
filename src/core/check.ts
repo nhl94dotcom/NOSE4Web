@@ -7,7 +7,7 @@ import { genesisSongs, teamSongsRoom } from './teamsongs'
 import { checkLeagueRules } from './leaguerules'
 import { emptyLineSlots, LINE_SLOTS, outOfRoleSlots, playerRole, repeatedLineSlots } from './lines'
 import type { RomProject } from './rom'
-import { playoffLastWritten, teamsMissingFromDraws } from './menuteams'
+import { isRound2Draw, playoffLastWritten, playoffsFromRound2, teamsMissingFromDraws } from './menuteams'
 import { photoLayout, setupCardCount } from './photos'
 import { snesPlaceNameRoom } from './snesplacenames'
 import { snesLogosThatSpill } from './snespictures'
@@ -311,11 +311,14 @@ export function checkProject(project: RomProject): Finding[] {
     }
   }
 
+  // With playoffs from round 2 each draw holds its 8 teams twice, side by side: round 1's pairs, never played.
+  const round2 = playoffsFromRound2(project.bytes, project.game)
+  const repeats = (draw: number[]) => new Set(draw).size < draw.length && !(round2 && isRound2Draw(draw))
   settings.playoffDraws.forEach((draw, d) => {
     const where = `Playoff draw ${d + 1}`
     if (draw.some((team) => team >= teams.length)) {
       findings.push({ level: 'problem', where, message: 'It names a team the ROM does not have.' })
-    } else if (new Set(draw).size < draw.length) {
+    } else if (repeats(draw)) {
       findings.push({ level: 'note', where, message: 'A team appears in it more than once.' })
     }
   })
@@ -383,12 +386,15 @@ export function checkProject(project: RomProject): Finding[] {
         message: `${plural(invalid.length, 'draw')} ${invalid.length === 1 ? 'has' : 'have'} a team this ROM does not have (shown as Invalid): draw ${invalid.join(', ')}. Playoffs with that draw would go wrong; choose a team in its place.`,
       })
     }
-    const twice = settings.playoffDraws.flatMap((draw, d) => (new Set(draw).size < draw.length ? [d + 1] : []))
+    const twice = settings.playoffDraws.flatMap((draw, d) => (repeats(draw) ? [d + 1] : []))
     if (twice.length > 0) {
+      const forRound2 = !round2 && twice.every((d) => isRound2Draw(settings.playoffDraws[d - 1]))
       findings.push({
         level: 'problem',
         where: 'Playoff draws',
-        message: `A team is in ${twice.length === 1 ? 'draw' : 'draws'} ${twice.join(', ')} twice, which the game was not made for: such playoffs can pit a team against itself. Choose another team for one of the places.`,
+        message: forRound2
+          ? `${twice.length === 1 ? `Draw ${twice[0]} is` : `Draws ${twice.join(', ')} are`} laid out for playoffs from round 2 (each team twice, side by side), but "Playoffs start in round 2" is off on the Hacks page, so round 1 would pit each team against itself. Turn it on, or fill the draws again.`
+          : `A team is in ${twice.length === 1 ? 'draw' : 'draws'} ${twice.join(', ')} twice, which the game was not made for: such playoffs can pit a team against itself. Choose another team for one of the places.`,
       })
     }
   }

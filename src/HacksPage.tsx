@@ -253,7 +253,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'clockwiseSprites' | 'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
+  const onOff = (key: 'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'stickShots' | 'stamina' | 'realTime' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -915,6 +915,27 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             before: a team short-handed never ices, and a puck that crosses within the width of the crease is not
             icing. Has no effect with No icing on. Tested in the game by the NHL94 Match Viewer project, with the SNES
             version of this hack.
+          </>,
+        )}
+        {hack(
+          'shootoutSc1',
+          onOff('shootoutSc1'),
+          <>
+            The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it
+            comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the
+            ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The shooter screen can
+            still change the list. Worked out with the NHL94 Match Viewer project. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
+          'playoffsRound2',
+          onOff('playoffsRound2'),
+          <>
+            New playoffs start in round 2, with 8 teams, for a league too small for 16. Each playoff draw then needs its 8
+            teams twice, side by side: on the Game page, under Playoff draws, <b>Fill the draws for round 2</b> does that
+            from the league's teams, at random, so every team is in at least one draw. The playoff tree's earlier pages
+            show each team twice in round 1, with no scores. Playoffs already under way are as before. Worked out with the
+            NHL94 Match Viewer project. Not yet tested in the game.
           </>,
         )}
       </section>

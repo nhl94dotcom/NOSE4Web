@@ -5,7 +5,7 @@ import { isGenesis94, type GameConfig } from './core/games'
 import { CREDITS_LINE_LENGTH, CREDITS_PAGE_LINES, creditsFit, creditsText, creditsUsed } from './core/credits'
 import { SNES_CREDITS_LINE_LENGTH, SNES_CREDITS_PAGE_LINES, snesCreditsText } from './core/snescredits'
 import { isAllStarTeam } from './core/league'
-import { FEWEST_MENU_TEAMS, leagueDraws } from './core/menuteams'
+import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, round2Draws } from './core/menuteams'
 import { MAX_SECONDS, menuOptions, type FixedText, type Settings } from './core/settings'
 import { resetSettingsPart, settingsPartChanged } from './core/reset'
 import { ResetButton } from './ResetButton'
@@ -98,9 +98,15 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
     onChange({ ...settings, playoffDraws: leagueDraws(leagueTeams, settings.playoffDraws.length, slots) })
     setNotice(`Every draw now has only the first ${leagueTeams.length} teams.`)
   }
+  // NHL 94 Genesis with "Playoffs start in round 2": 8 teams a draw, each twice side by side.
+  const canFillRound2 = isGenesis94(game) && slots === 16 && leagueTeams.length >= 8
+  function fillRound2Draws() {
+    onChange({ ...settings, playoffDraws: round2Draws(leagueTeams, settings.playoffDraws.length) })
+    setNotice(`Every draw now has 8 of the first ${leagueTeams.length} teams, for playoffs from round 2. Turn on "Playoffs start in round 2" on the Hacks page.`)
+  }
 
   const duplicateDraws = settings.playoffDraws
-    .map((draw, i) => (new Set(draw).size < draw.length ? i + 1 : 0))
+    .map((draw, i) => (new Set(draw).size < draw.length && !isRound2Draw(draw) ? i + 1 : 0))
     .filter((n) => n > 0)
 
   return (
@@ -279,6 +285,13 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
               <>
                 <button onClick={fillDraws} title={`Make ${settings.playoffDraws.length} new draws from the teams in the menu, each team in at least one`}>
                   Fill the draws with the league's teams
+                </button>{' '}
+              </>
+            )}
+            {canFillRound2 && (
+              <>
+                <button onClick={fillRound2Draws} title="For playoffs from round 2 (Hacks page): 8 of the teams in the menu in each draw, each twice side by side, every team in at least one draw">
+                  Fill the draws for round 2
                 </button>{' '}
               </>
             )}

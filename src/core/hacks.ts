@@ -186,6 +186,10 @@ export interface HackChoices {
   nlcDefault: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
+  // The shootout's default shooters come from Sc1, not NLC.
+  shootoutSc1: boolean
+  // New playoffs start at round 2, with 8 teams (each draw holding them in pairs).
+  playoffsRound2: boolean
   // How long the faceoff's line change box stays open, in seconds, both teams: 0 is the original game (10 home, 6 visitors).
   lineBoxSeconds: number
   // The line names the game prints (Sc1 to PK2, then NLC), '|' between: lineNamesOf.
@@ -315,6 +319,8 @@ export type HackPart =
   | 'anyPosition'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'shootoutSc1'
+  | 'playoffsRound2'
   | 'lineBoxSeconds'
   | 'lineNames'
   | 'hitEnergy'
@@ -416,6 +422,8 @@ export const NO_HACKS: HackChoices = {
   anyPosition: false,
   nlcDefault: false,
   offPlaysSc1: false,
+  shootoutSc1: false,
+  playoffsRound2: false,
   lineBoxSeconds: 0,
   lineNames: 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC',
   hitEnergy: 0,
@@ -3435,6 +3443,24 @@ const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 20
 // the game's Edit Lines and saves then hold Sc1 in the first line, as with On.
 const offPlaysSc1 = switchPart(0x171ce, bytes('4A78 D058 6700 0020'), bytes('0838 0001 D059 671E'))
 
+// ------------------------------------------------------ shootout shooters from Sc1
+// The shootout's shooter lists (homeshooters / awayshooters) are filled only by InitShooters (from ClearShootout: the
+// main menu's Shootout mode, and NOSE4Web's season shootout and three-round shootout too), from the team data's line 1
+// in ROM, NLC: adda.w LineSets(a1),a1 / move.w #5,d0, its first 6 slots (G, LD, RD, LW, C, RW) stored in reverse. The
+// move.w #5,d0 becomes moveq #5,d0 / addq.w #8,a1, so it reads line 2, Sc1, for every shootout (Match Viewer,
+// 2026-12-01, a league's request). The ROM's Sc1, as "Set Original lines" gives it, not lines edited in the game.
+const shootoutSc1 = switchPart(0xfc59c, bytes('303C 0005'), bytes('7005 5049'))
+
+// ------------------------------------------------------ playoffs from round 2
+// New playoffs start at round 2 with 8 teams (Match Viewer, 2026-12-01, a league of 10). NewPO's clr.w (gamelevel).w /
+// move.w #7,(bosgames).w ($17D52; bosgames $CEEA and gamelevel $CEEC side by side) becomes move.l #$00070001,($CEEA).w
+// / nop: gamelevel 1, round 2. MakeTree takes round 2's teams as the winners of round 1's pairs, picked by WinBits bits
+// 0-7, so each draw holds its 8 teams twice, side by side (A A B B ... H H): whichever bit, the team goes on. NewPO
+// takes Team 1's first slot, an even one, so the user's team is always one that goes on. Everything after (the games of
+// the round, series, password, tree screen, ticker) runs from gamelevel. The tree screen's earlier pages show round 1's
+// 16 blocks, each team twice, with no scores.
+const playoffsRound2 = switchPart(0x17d52, bytes('4278 CEEC 31FC 0007 CEEA'), bytes('21FC 0007 0001 CEEA 4E71'))
+
 // ------------------------------------------------------ line change box time
 // How long the faceoff's line change box stays open, in real seconds, for both teams. StartFaceoffLineChange stores
 // frames in the puck's temp1 / temp2: move.w #$258,$40(a2) for home (immediate at $F604, 10 s) and move.w
@@ -4231,6 +4257,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
+    shootoutSc1: found('shootoutSc1', shootoutSc1.detect(rom), NO_HACKS.shootoutSc1),
+    playoffsRound2: found('playoffsRound2', playoffsRound2.detect(rom), NO_HACKS.playoffsRound2),
     lineBoxSeconds: found('lineBoxSeconds', lineBoxSeconds.detect(rom), NO_HACKS.lineBoxSeconds),
     lineNames: found('lineNames', lineNames.detect(rom), NO_HACKS.lineNames),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
@@ -4380,6 +4408,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
+    ['shootoutSc1', () => shootoutSc1.remove(work.rom), () => shootoutSc1.apply(work, wanted.shootoutSc1)],
+    ['playoffsRound2', () => playoffsRound2.remove(work.rom), () => playoffsRound2.apply(work, wanted.playoffsRound2)],
     ['lineBoxSeconds', () => lineBoxSeconds.remove(work.rom), () => lineBoxSeconds.apply(work, wanted.lineBoxSeconds)],
     // After nlcDefault, whose copy of the names it writes too.
     ['lineNames', () => lineNames.remove(work.rom), () => lineNames.apply(work, wanted.lineNames)],
@@ -4692,6 +4722,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  shootoutSc1: 'Shootout shooters from Sc1',
+  playoffsRound2: 'Playoffs start in round 2',
   lineBoxSeconds: 'Line change box time',
   lineNames: 'Line names',
   hitEnergy: 'Energy lost when knocked down',
@@ -4788,6 +4820,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
   offPlaysSc1: 'offPlaysSc1',
+  shootoutSc1: 'shootoutSc1',
+  playoffsRound2: 'playoffsRound2',
   lineBoxSeconds: 'lineBoxSeconds',
   lineNames: 'lineNames',
   hitEnergy: 'hitEnergy',
