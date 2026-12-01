@@ -324,7 +324,7 @@ const SNES: Record<SnesHack, string> = {
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
   puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast.',
   sixtyFpsFixes:
-    "On the SA-1 builds, the game's timing is as in the original: animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast.",
+    "On the SA-1 builds, the game's timing is as in the original: animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast. Turns on the puck friction fix with it.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',

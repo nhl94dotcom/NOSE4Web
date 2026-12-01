@@ -509,7 +509,8 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
 // on, and two that cannot both be.
 // Energy taking all of a skater's speed needs skating to cost nothing: goalies never go to the bench, so the
 // drain would slow them more than the original game does (Match Viewer).
-const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots' }
+// The 60 fps timing fixes take the puck friction fix with them, so the SA-1 game runs at the original's rate throughout.
+const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix' }
 // Game Stats has one row added by each, at the same places.
 const EXCLUDES: [SnesHack, SnesHack][] = [['showMaxBoost', 'hotColdFix'], ['seasonOvertime', 'seasonShootout'], ['barrPick', 'barrCoin'], ['giveawaysShown', 'blockedShotsShown']]
 
@@ -6482,10 +6483,12 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   const frictionChanges =
     wanted.puckFriction !== undefined &&
     (wanted.puckFriction !== choices.puckFriction || (wanted.puckFriction && amounts.puckFriction !== undefined && amounts.puckFriction !== had?.puckFriction))
+  // The 60 fps timing fixes need the friction fix, so they come out and go back with it.
   if (choices.puckFrictionFix && wanted.puckFrictionFix !== false && frictionChanges && !unknown.includes('puckFrictionFix')) {
-    const out = applySnesHacks(project, { puckFrictionFix: false })
-    const rest = applySnesHacks(out, { ...wanted, puckFrictionFix: undefined }, updateVault, amounts)
-    return applySnesHacks(rest, { puckFrictionFix: true })
+    const sixty = wanted.sixtyFpsFixes ?? choices.sixtyFpsFixes
+    const out = applySnesHacks(project, { puckFrictionFix: false, ...(choices.sixtyFpsFixes ? { sixtyFpsFixes: false } : {}) })
+    const rest = applySnesHacks(out, { ...wanted, puckFrictionFix: undefined, sixtyFpsFixes: undefined }, updateVault, amounts)
+    return applySnesHacks(rest, { puckFrictionFix: true, ...(sixty ? { sixtyFpsFixes: true } : {}) })
   }
   // Fight momentum and one fight a game hook NOSE4Web's fights: they need them on, and come out while they change,
   // then go back in.

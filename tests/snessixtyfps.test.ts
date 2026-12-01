@@ -19,6 +19,9 @@ const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
 const plain = (p: RomProject) => splitSnesFile(buildRom(p))!.rom
+// The fixes need the puck friction fix on, as the Hacks page turns it on with them.
+const ON = { sixtyFpsFixes: true, puckFrictionFix: true }
+const OFF = { sixtyFpsFixes: false, puckFrictionFix: false }
 const find = (rom: Uint8Array, pattern: string) => {
   const match = new RegExp(pattern.replace(/\.\./g, '[0-9a-f]{2}')).exec(Buffer.from(rom).toString('hex'))
   expect(match).not.toBeNull()
@@ -120,13 +123,15 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const state = detectSnesHacks(rom.bytes)
     expect(state.notOffered?.sixtyFpsFixes).toMatch(/SA-1/)
     expect(state.unknown).not.toContain('sixtyFpsFixes')
-    expect(() => applySnesHacks(rom, { sixtyFpsFixes: true })).toThrow(SnesHackError)
+    expect(() => applySnesHacks(rom, ON)).toThrow(SnesHackError)
   })
 
   it.each(ROMS.filter((name) => SA1.includes(name)))('go in, keep the original game\'s rate a second, and come out, in %s', (name) => {
     const rom = open(name)
     expect(detectSnesHacks(rom.bytes).choices.sixtyFpsFixes).toBe(false)
-    const on = applySnesHacks(rom, { sixtyFpsFixes: true })
+    // Alone they are refused: they need the puck friction fix.
+    expect(() => applySnesHacks(rom, { sixtyFpsFixes: true })).toThrow(/needs the puck friction fix/i)
+    const on = applySnesHacks(rom, ON)
     expect(detectSnesHacks(reopen(on).bytes).choices.sixtyFpsFixes).toBe(true)
     expect(detectSnesHacks(reopen(on).bytes).unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
     const before = plain(rom)
@@ -177,7 +182,9 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     if (drain) expect(after[drain.index / 2 + 10]).toBe(0x7f)
     else expect(Buffer.from(before).toString('hex')).toMatch(/297f00c5/)
 
-    expect(same(applySnesHacks(reopen(on), { sixtyFpsFixes: false }), rom)).toBe(0)
+    expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
+    // Turning the friction fix off on the page turns the timing fixes off with it.
+    expect(withSnesHackChoice(detectSnesHacks(reopen(on).bytes).choices, 'puckFrictionFix', false).sixtyFpsFixes).toBe(false)
   })
 
   it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('go with every other SNES hack, in and out, either way round, in %s', (name) => {
@@ -189,13 +196,13 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
       const base = snesHackBase(rom, hack)
       const baseState = detectSnesHacks(base.bytes)
       // The fixes after the other.
-      const both = applySnesHacks(base, { sixtyFpsFixes: true })
+      const both = applySnesHacks(base, ON)
       const read = detectSnesHacks(reopen(both).bytes)
       expect(read.unknown, hack).toEqual(baseState.unknown)
-      expect(read.choices, hack).toEqual({ ...baseState.choices, sixtyFpsFixes: true })
-      expect(same(applySnesHacks(reopen(both), { sixtyFpsFixes: false }), base), hack).toBe(0)
+      expect(read.choices, hack).toEqual({ ...baseState.choices, ...ON })
+      expect(same(applySnesHacks(reopen(both), { sixtyFpsFixes: false, puckFrictionFix: baseState.choices.puckFrictionFix }), base), hack).toBe(0)
       // The other after the fixes, with what it needs, as the Hacks page turns it on.
-      const fixes = reopen(applySnesHacks(rom, { sixtyFpsFixes: true }))
+      const fixes = reopen(applySnesHacks(rom, ON))
       const other = applySnesHacks(fixes, withSnesHackChoice(detectSnesHacks(fixes.bytes).choices, hack, true))
       const otherState = detectSnesHacks(reopen(other).bytes)
       expect(otherState.choices[hack], hack).toBe(true)
@@ -208,12 +215,12 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const rom = open(name)
     // Skating costs no energy (the drain's bne becomes bra) and the energy options read the drain with the fixes' #$7F.
     for (const choices of [{ noSkatingDrain: true }, { noSkatingDrain: true, energySpeed: true }]) {
-      const first = applySnesHacks(reopen(applySnesHacks(rom, { sixtyFpsFixes: true })), choices)
-      const second = applySnesHacks(reopen(applySnesHacks(rom, choices)), { sixtyFpsFixes: true })
-      for (const p of [first, second]) expect(detectSnesHacks(reopen(p).bytes).choices).toMatchObject({ ...choices, sixtyFpsFixes: true })
+      const first = applySnesHacks(reopen(applySnesHacks(rom, ON)), choices)
+      const second = applySnesHacks(reopen(applySnesHacks(rom, choices)), ON)
+      for (const p of [first, second]) expect(detectSnesHacks(reopen(p).bytes).choices).toMatchObject({ ...choices, ...ON })
       expect(Buffer.compare(buildRom(first), buildRom(second))).toBe(0)
     }
-    const hit = applySnesHacks(reopen(applySnesHacks(rom, { sixtyFpsFixes: true })), {}, false, { hitEnergy: 204 })
+    const hit = applySnesHacks(reopen(applySnesHacks(rom, ON)), {}, false, { hitEnergy: 204 })
     expect(detectSnesHacks(reopen(hit).bytes).amounts!.hitEnergy).toBe(204)
   }, 120_000)
 })
