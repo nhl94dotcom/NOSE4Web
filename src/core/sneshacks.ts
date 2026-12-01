@@ -116,6 +116,7 @@ export type SnesHack =
   | 'speedBurst'
   | 'turnRate'
   | 'puckFriction'
+  | 'puckFrictionFix'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -410,6 +411,8 @@ export const SNES_HACKS: SnesHack[] = [
   'speedBurst',
   'turnRate',
   'puckFriction',
+  // After puck friction, whose amount its code follows.
+  'puckFrictionFix',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -493,6 +496,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   speedBurst: 'Speed burst',
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
+  puckFrictionFix: 'Puck friction fix (SA-1)',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -4252,12 +4256,30 @@ function puckFrictionTable(n: number, original: Uint8Array): number[] {
   if (n >= 9) return [...original]
   return Array.from({ length: 10 }, (_, i) => Math.min(255, Math.max(1, Math.round(256 * (1 - 2 ** -n) ** (i + 1)))))
 }
-function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
-  const found = ['bf', '22'].flatMap((head) => ['be....a5..', '22......ea'].flatMap((mid) => findCodeAll(rom, `${head}......${FRICTION_HEAD}${mid}${FRICTION_TAIL}`)))
+// The gliding objects' friction: the lda.l .22-1,x (or this hack's jsl), its and #$FF / sta d2 (or the SA-1 fix's
+// jsl / nop), then .1xx (or choppy ice's jsl / nop); and gameloop's gameframes.
+function frictionSite(rom: Uint8Array): { site: number; frames: number } | null {
+  const found = ['bf', '22'].flatMap((head) =>
+    [FRICTION_HEAD, '22......ea'].flatMap((and) => ['be....a5..', '22......ea'].flatMap((mid) => findCodeAll(rom, `${head}......${and}${mid}${FRICTION_TAIL}`))),
+  )
   // gameloop: lda Vcount / sec / sbc OldVcount / beq / inc gameframes / lda #60 / ldx gameframes.
   const frames = findCodeAll(rom, 'a5..38ed....f0..ee(....)a93c00ae(....)22')
   if (found.length !== 1 || frames.length !== 1 || frames[0].groups[0] !== frames[0].groups[1]) return null
-  const site = found[0].at
+  return { site: found[0].at, frames: frames[0].groups[0] }
+}
+// The puck friction the ROM has: 9 (the original game's) where the hack is out.
+function frictionNow(rom: Uint8Array): number | null {
+  const found = frictionSite(rom)
+  if (!found) return null
+  if (rom[found.site] === 0xbf) return SNES_AMOUNT_OFF.puckFriction
+  const target = loRomOffset(rom[found.site + 3], readU16(rom, found.site + 1))
+  return target >= 0 && target + FRICTION_CODE_LENGTH <= rom.length ? rom[target + FRICTION_TABLE_AT + 13] : null
+}
+function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
+  const found = frictionSite(rom)
+  if (!found) return null
+  const frames = [{ groups: [found.frames] }]
+  const site = found.site
   const dot10 = site + 9 + 25
   const target = loRomOffset(rom[site + 3], readU16(rom, site + 1))
   const isIn = rom[site] === 0x22
@@ -4285,6 +4307,46 @@ function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   if (placed[1].hacked.length !== FRICTION_CODE_LENGTH) return null
   placed[1].amount = value
   return placed
+}
+
+// The puck friction fix for the SA-1 builds (Match Viewer, 2026-11-30, from 8 recorded World Cup games: a sliding puck
+// kept 79% of its speed a second there, 88% in the original game). The SA-1 runs a game step every frame (timestep 1)
+// where the original game mostly runs one every 2 frames, and table .22 starts $FF, $FF: 1/256 a step either way, so
+// on the SA-1 the puck loses 1/256 a frame, twice the original's 1/512. The and #$FF / sta d2 after the lda.l .22-1,x
+// (gliding objects only; .21, the skaters' own, has its own and / sta) becomes jsl / nop to code that does them, then,
+// with d2 $FF at timestep 1 (X), skips .1xx's slowing on every other step (gameframes odd, which gameloop counts up a
+// step at a time and updatefaceoff clears): the jsl's return dropped, tyx, jml .10, as puck friction's own skip. So the
+// puck slows exactly as in the original game, on alternate steps. A puck in the air never gets here, nor does a skater
+// skating. Puck friction's settings keep their meaning on the SA-1: 8 and under give a factor a frame from their own
+// table (8's first is $FF too, so no skip then); 10 to 12 already skip all but 1 step in 2, 4 or 8 (by the low bits of
+// gameframes), and the fix skips half of the rest, by the next bit up. So the bit tested follows the puck friction the
+// ROM has, and the fix is put in again whenever that changes (applySnesHacks). Only on the SA-1 builds (the game's
+// variables moved by $6000).
+const FRICTION_FIX_LENGTH = 35
+const NOT_SA1 = 'Only for the SA-1 builds, whose game runs a step every frame: on the others the puck already slows as in the original game.'
+function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
+  if (shift(rom) !== 0x6000) return null
+  const found = frictionSite(rom)
+  const n = frictionNow(rom)
+  if (!found || n === null) return null
+  const site = found.site + 4
+  // d2 from the and / sta, or from the fix's code, which starts with them.
+  const isIn = rom[site] === 0x22
+  const codeAt = isIn ? loRomOffset(rom[site + 3], readU16(rom, site + 1)) : -1
+  if (isIn && (codeAt < 0 || codeAt + FRICTION_FIX_LENGTH > rom.length || !same(rom, codeAt, bytesOf('29 FF00 85')))) return null
+  const d2 = isIn ? rom[codeAt + 4] : rom[site + 4]
+  const bit = n < SNES_AMOUNT_OFF.puckFriction ? 0 : 1 << (n - SNES_AMOUNT_OFF.puckFriction)
+  const dot10 = found.site + 9 + 25
+  const code = asm65([
+    bytesOf('29 FF00 85', d2, 'C9 FF00'), { branch: BNE, to: 'done' },
+    'E0 0100', { branch: BNE, to: 'done' },
+    bytesOf('AD', word(found.frames), '29', word(bit)), { branch: BEQ, to: 'done' },
+    bytesOf('68 E220 68 C220 BB 5C', long(dot10)),
+    { label: 'done' },
+    '6B',
+  ])
+  if (code.length !== FRICTION_FIX_LENGTH) return null
+  return withFarCode(rom, site, bytesOf('29 FF00 85', d2), 1, code)
 }
 
 // --------------------------------------------------------------- clutch time
@@ -5081,6 +5143,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   speedBurst: (rom, _source, amount) => speedBurstPlaces(rom, amount),
   turnRate: (rom, _source, amount) => turnRatePlaces(rom, amount),
   puckFriction: (rom, _source, amount) => puckFrictionPlaces(rom, amount),
+  puckFrictionFix: (rom) => puckFrictionFixPlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -6156,6 +6219,11 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.nlcDefault = NOT_NLC_BUILD
     unknown.splice(unknown.indexOf('nlcDefault'), 1)
   }
+  // The puck friction fix is for the SA-1 builds only: elsewhere not offered, and not other code in the way.
+  if (unknown.includes('puckFrictionFix') && shift(rom) !== 0x6000) {
+    notOffered.puckFrictionFix = NOT_SA1
+    unknown.splice(unknown.indexOf('puckFrictionFix'), 1)
+  }
   // A build the intermission report is not made for: not offered, and not other code in the way.
   if (unknown.includes('intermissionReport') && !irBuild(rom)) {
     notOffered.intermissionReport = NOT_IR_BUILD
@@ -6222,6 +6290,15 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     const out = applySnesHacks(project, { blockedShotPages: false })
     const rest = applySnesHacks(out, { ...wanted, blockedShotPages: false }, updateVault, amounts)
     return wanted.blockedShotPages === false ? rest : applySnesHacks(rest, { blockedShotPages: true })
+  }
+  // The SA-1 puck friction fix's code follows the puck friction the ROM has: out while that changes, then back in.
+  const frictionChanges =
+    wanted.puckFriction !== undefined &&
+    (wanted.puckFriction !== choices.puckFriction || (wanted.puckFriction && amounts.puckFriction !== undefined && amounts.puckFriction !== had?.puckFriction))
+  if (choices.puckFrictionFix && wanted.puckFrictionFix !== false && frictionChanges && !unknown.includes('puckFrictionFix')) {
+    const out = applySnesHacks(project, { puckFrictionFix: false })
+    const rest = applySnesHacks(out, { ...wanted, puckFrictionFix: undefined }, updateVault, amounts)
+    return applySnesHacks(rest, { puckFrictionFix: true })
   }
   // Fight momentum and one fight a game hook NOSE4Web's fights: they need them on, and come out while they change,
   // then go back in.
@@ -6346,7 +6423,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.

@@ -322,6 +322,7 @@ const SNES: Record<SnesHack, string> = {
   speedBurst: 'How much push a speed burst (A without the puck) gives.',
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
+  puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
