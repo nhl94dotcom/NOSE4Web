@@ -171,8 +171,8 @@ export interface HackChoices {
   fightOnce: boolean
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
   lateCheckFights: boolean
-  // With fighting, which fights may give an instigator minor: every fight (the patch's), only those after the whistle,
-  // or none.
+  // With fighting, which fights may give an instigator minor: any fight, by the patch's roll; only those after the
+  // whistle, by the same roll or every time; or none.
   instigator: Instigator
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
@@ -275,7 +275,7 @@ export type BCheckPenaltiesOff = 'original' | 'asPenaltiesOn' | 'forum'
 export type Injuries = 'original' | 'never' | 'penaltyOnly' | 'period' | 'game' | 'longFall'
 // How often the referee calls the judgement penalties (see referees).
 export type Referees = 'veryLenient' | 'lenient' | 'original' | 'strict' | 'veryStrict'
-export type Instigator = 'every' | 'late' | 'never'
+export type Instigator = 'every' | 'late' | 'lateAlways' | 'never'
 
 // 'ratings' covers the rating scale and the bonuses, whose code is shared.
 // 'goalieBox' covers both ways a goalie without the puck may roam.
@@ -2877,45 +2877,62 @@ const lateCheckFights: Part<boolean> = {
 //   late check's fight (above), or in a build whose clock test is taken out (a
 //   tool build, fight.ts) any fight in a stoppage, may give one; fights in
 //   play never do.
+// - Always after the whistle: the same, but with the clock stopped it drops
+//   its return and goes on past the roll (PAST_ROLL_AT, $2004F0), so the minor
+//   is given whenever a teammate on the ice can take it (the patch's loop).
 // The fighting majors are as before. fight.ts SKIPPED holds the 8 bytes.
 const INSTIGATOR_AT = FIGHT_INSTIGATOR_AT - 4
 const INSTIGATOR = { original: bytes('6700 FC5E'), hacked: bytes('6000 FC5E') }
 const RTSS_AT = 0x20013e
-const instigatorCode = (optPen: number) => bytes(`4A78 ${hex4(optPen)} 670A 0838 0000 C2EA 6702 4E75 588F 4EF9 ${hex8(RTSS_AT)}`)
-// Where the after-the-whistle code is, from its jsr, if it is there.
-const instigatorBase = (rom: Uint8Array): number | null => {
+// The roll after the beq.w: move.w ($C00008).l,d0 / andi.w #3,d0 / bne.w rtss; then movea.l a3,a4.
+const ROLL_AT = FIGHT_INSTIGATOR_AT + 4
+const ROLL = bytes('3039 00C0 0008 0240 0003 6600 FC50 284B')
+const PAST_ROLL_AT = ROLL_AT + 14
+const INSTIGATOR_CODES = {
+  late: (optPen: number) => bytes(`4A78 ${hex4(optPen)} 670A 0838 0000 C2EA 6702 4E75 588F 4EF9 ${hex8(RTSS_AT)}`),
+  lateAlways: (optPen: number) =>
+    bytes(`4A78 ${hex4(optPen)} 6710 0838 0000 C2EA 6708 588F 4EF9 ${hex8(PAST_ROLL_AT)} 588F 4EF9 ${hex8(RTSS_AT)}`),
+}
+// Which after-the-whistle code is there and where, from its jsr.
+const instigatorAfter = (rom: Uint8Array): { choice: 'late' | 'lateAlways'; base: number; optPen: number; length: number } | null => {
   if (INSTIGATOR_AT + 8 > rom.length || readU16(rom, INSTIGATOR_AT) !== OP_JSR || readU16(rom, INSTIGATOR_AT + 6) !== 0x4e71) return null
   const base = readU32(rom, INSTIGATOR_AT + 2)
-  if (base + 24 > rom.length || readU16(rom, base) !== 0x4a78) return null
-  return is(rom, base, instigatorCode(readU16(rom, base + 2))) ? base : null
+  if (base + 4 > rom.length || readU16(rom, base) !== 0x4a78) return null
+  const optPen = readU16(rom, base + 2)
+  for (const choice of ['late', 'lateAlways'] as const) {
+    const code = INSTIGATOR_CODES[choice](optPen)
+    if (base + code.length <= rom.length && is(rom, base, code)) return { choice, base, optPen, length: code.length }
+  }
+  return null
 }
 const instigatorPlain = (rom: Uint8Array) => readU16(rom, INSTIGATOR_AT) === 0x4a78
 const instigator: Part<Instigator> = {
   detect(rom) {
     if (fightState(rom) === 'none') return 'every'
-    if (instigatorBase(rom) !== null) return 'late'
+    const after = instigatorAfter(rom)
+    if (after) return after.choice
     if (!instigatorPlain(rom)) return undefined
     return is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original) ? 'every' : is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked) ? 'never' : undefined
   },
   remove(rom) {
     if (instigatorPlain(rom) && is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked)) rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
-    const base = instigatorBase(rom)
-    if (base === null) return
-    rom.set(bytes(`4A78 ${hex4(readU16(rom, base + 2))}`), INSTIGATOR_AT)
+    const after = instigatorAfter(rom)
+    if (!after) return
+    rom.set(bytes(`4A78 ${hex4(after.optPen)}`), INSTIGATOR_AT)
     rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
-    erase(rom, base, instigatorCode(0).length)
+    erase(rom, after.base, after.length)
   },
   // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
   apply(work, value) {
     if (value === 'every' || !fightCodeIn(work.rom)) return
-    if (!instigatorPlain(work.rom) || !is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original)) {
+    if (!instigatorPlain(work.rom) || !is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original) || !is(work.rom, ROLL_AT, ROLL)) {
       throw new HackError('Instigator penalties needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
     }
     if (value === 'never') {
       work.rom.set(INSTIGATOR.hacked, FIGHT_INSTIGATOR_AT)
       return
     }
-    const base = place(work, instigatorCode(readU16(work.rom, INSTIGATOR_AT + 2)))
+    const base = place(work, INSTIGATOR_CODES[value](readU16(work.rom, INSTIGATOR_AT + 2)))
     writeU16(work.rom, INSTIGATOR_AT, OP_JSR)
     writeU32(work.rom, INSTIGATOR_AT + 2, base)
     writeU16(work.rom, INSTIGATOR_AT + 6, 0x4e71)
@@ -5093,8 +5110,9 @@ export const REFEREE_TEXTS: Record<Referees, string> = {
   veryStrict: 'Very strict: about twice the calls',
 }
 export const INSTIGATOR_TEXTS: Record<Instigator, string> = {
-  every: 'In every fight',
-  late: 'Only in fights after the whistle',
+  every: 'Sometimes, in any fight',
+  late: 'Sometimes, only after the whistle',
+  lateAlways: 'Always after the whistle, never during play',
   never: 'Never',
 }
 export const INJURY_TEXTS: Record<Injuries, string> = {

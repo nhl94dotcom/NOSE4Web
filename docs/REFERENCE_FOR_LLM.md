@@ -927,6 +927,11 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   Viewer 2026-12-01 (B4E96C4B GLHL, C08CE34D retail): late fights got one 28% of the time (the HV-counter roll, 21-22%
   before), always to the starter's team, never the starter; none in 203 fights in play, both majors as before; GLHL
   fights in a stoppage 2 of 5; Penalties Off none; both paths return cleanly, every stoppage resumed.
+- **Always after the whistle** (`lateAlways`, 2026-12-02, the GLHL's request; not yet tested in the game): the same
+  hook, 30 bytes (`4A78 <OptPen> 6710 0838 0000 C2EA 6708 588F 4EF9 002004F0 588F 4EF9 0020013E`): with the clock
+  stopped it drops the return and goes to `$2004F0` (`movea.l a3,a4`), past the roll. The patch's loop then looks for a
+  teammate on the ice who is not the goalie, has caused no penalty (`$63` bit 4) and is available (bit 2); with none,
+  no minor. Both after-the-whistle choices need the roll at `$2004E2` as the patch has it.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed
