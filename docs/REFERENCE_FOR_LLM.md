@@ -969,7 +969,7 @@ and PenSum, so minutes, the log and save states are as before: a tool that reads
 
 - **The choice:** the low two bits of the seconds played in the period (`PerTimeTotal $C46C - gameclock $C468`): 0 the
   record's name, 1 Elbowing, 2 Kneeing, 3 Boarding. The clock is stopped from the call (Stop4Pen) on, and PenSum's entry
-  has the same seconds, so a tool can work out the name from the log.
+  (`$C5DE`, 4 bytes each: time, penalty, player) has the same seconds, so a tool can work out the name from the log.
 - **Places:** prefmes at `$127B2` and `$1280A` (`227C 00018E0C D2F1 0000 5449`, a1 = the name of penalty d0) become `jsr` / 3
   nop; DisplayPenaltyEntry's end at `$93BA` (`43EB 0002 4EF9 00011BA4`) becomes `jmp` / 2 nop. `INJURY_NAME_CODE` in
   `hacks.ts`: `+$00` for prefmes, `+$1C` the choice, `+$3C` for the log, `+$5E` the names. Tests: `tests/injurynames.test.ts`.

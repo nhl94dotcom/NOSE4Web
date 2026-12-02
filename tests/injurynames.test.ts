@@ -50,6 +50,10 @@ describe('random names for injury penalties', () => {
       expect(hex(before, at, 12)).toBe('227c00018e0cd2f100005449')
       expect(hex(on, at, 12)).toBe(`4eb9${base.toString(16).padStart(8, '0')}4e714e714e71`)
     }
+    // The log (PenSum, $C5DE) and the clock where the game's own code has them: DisplayPenaltyEntry's movea.w #PenSum,a0
+    // and GetPeriodTimeRemaining's or.w PerTimeTotal,d0 / sub.w gameclock,d0.
+    expect(hex(INJURY_NAME_CODE, 0x40, 4)).toBe(hex(before, 0x932c, 4))
+    expect(hex(before, 0x14a9e, 8)).toBe('8078c46c9078c468')
     expect(hex(before, 0x93ba, 10)).toBe('43eb00024ef900011ba4')
     expect(hex(on, 0x93ba, 10)).toBe(`4ef9${(base + 0x3c).toString(16).padStart(8, '0')}4e714e71`)
     expectSameBytes(on.subarray(base, base + INJURY_NAME_CODE.length), INJURY_NAME_CODE)
