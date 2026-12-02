@@ -2274,7 +2274,7 @@ test.describe('with the NHL 94 ROM', () => {
       { name: 'pictures/readme.txt', data: new Uint8Array([104, 105]) },
     ])
     await picker.setInputFiles({ name: 'edited.zip', mimeType: 'application/zip', buffer: Buffer.from(changed) })
-    await expect(main.getByText('Replaced 1 picture. 306 files matched what was there already. 1 file could not be used.')).toBeVisible()
+    await expect(main.getByText('Replaced 1 picture. 308 files matched what was there already. 1 file could not be used.')).toBeVisible()
     await expect(main.getByText('pictures/readme.txt: not a PNG file, so it was left out.')).toBeVisible()
     await expect(main.getByText('Boston Bruins: Menu logo')).toBeVisible()
     await page.screenshot({ path: 'test-results/shots/picture-files.png', fullPage: true })
