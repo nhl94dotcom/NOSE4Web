@@ -148,8 +148,9 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
             </label>{' '}
             <span className="note">
               In regular games, the other scores of the day are only of the teams in the menu, with fewer games: 4 for a
-              league of 10. Without this they are 8 games, with teams from outside the league. Not yet tested in the
-              game.
+              league of 10. Without this they are 8 games, with teams from outside the league. With 4 or 5
+              teams there is one other game, which the Other Scores screen does not list. Tested in the game by the
+              NHL94 Match Viewer project.
             </span>
           </p>
         )}

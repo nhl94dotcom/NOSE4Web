@@ -679,7 +679,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             A skater's card in the pause menu's Player Cards also shows their penalty minutes (PIM) and checks this game,
             under their goals and assists. With <b>{HACK_TITLES.bodychecks}</b> it shows the checks only, as the game then
-            keeps no penalty minutes. Goalies' cards are as before. Not yet tested in the game.
+            keeps no penalty minutes. Goalies' cards are as before. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
@@ -1482,7 +1482,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             The title over the line on each team's card in the pause menu's Player Cards: Starting Line in the original
             game. The line shown is always NLC, so a league that uses NLC as its checking line can call it that. Up to 13
-            letters, digits, spaces or ! " ' ( ) , - . / : ? _. Not yet tested in the game.
+            letters, digits, spaces or ! " ' ( ) , - . / : ? _. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
