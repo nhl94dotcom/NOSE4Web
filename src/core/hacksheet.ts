@@ -71,6 +71,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   goalieBladeFix: () => "In their ready stance and glove saves the bottom goalie's stick sits where the top goalie's does, so low shots beat them no more often.",
   shotScatterFix: () => 'Shots at the bottom net miss as often as shots at the top net.',
   crowdFix: () => "The crowd's speed boost comes only while the crowd is loud, so skaters are a little slower in quiet spells.",
+  skatersFix: () => 'A team always has at least three skaters, however many of its players are in the box.',
   stickShots: () => "A hard low shot the goalie's stick knocks away now counts as a shot on goal, as one the goalie catches already does.",
   bodychecks: () => "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
   clutchTime: () => "In the last 2:00 of a close third period (the score within a goal), everyone on the ice plays half a rating point better.",

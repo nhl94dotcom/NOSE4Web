@@ -36,6 +36,7 @@ export const ALL_HACKS: HackChoices = {
   goalieBladeFix: true,
   shotScatterFix: true,
   crowdFix: true,
+  skatersFix: true,
   stickShots: true,
   goalieHold: 0,
   diveHold: 30,

@@ -1520,6 +1520,11 @@ export function HelpPage() {
           pulled-goalie sniping fix is on too.
         </li>
         <li>
+          <b>Short-handed lineup fix</b> (in with the fixes, NHL 94 Genesis): the game means every team to have at least
+          three skaters, but with several players in the box it can lose a substitute, leaving two skaters, or even one.
+          With the fix a team always has the skaters it should. It matters most with fighting on.
+        </li>
+        <li>
           <b>Pulled-goalie sniping fix</b> (in with the fixes, NHL 94 Genesis and NHL '95; an option, a matter of taste, since some
           leagues like the sniping): whenever a team's own goalie is off the ice, on a delayed penalty or pulled late
           in a game, the original game makes every one of its shots in range go exactly where it is aimed. With the

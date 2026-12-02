@@ -947,6 +947,26 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
+### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis; added 2026-12-02 at the user's request, not yet tested in the game)
+
+InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should
+always have three skaters. Match Viewer saw teams with two and one in games full of fights. The cause is in the original:
+
+- **The loop:** setpersonel's second pass gives each player coming on the first free sort object on the ice, else the last
+  free one (a boxed player's). The loop at `$15800` (26 bytes `D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB
+  FFE8`) counts in d3 with both a `dbmi` and a `dbpl`. If the team's sixth object is boxed and already taken, the `dbmi` runs
+  d3 to -1, the `dbpl` takes it to -2 and goes on into the other team's objects, and the player is lost. Fewest on the
+  ice, goalie included, over every arrangement: 2 boxed and 6 due, 5; 3 boxed, 4; 4 boxed, 3; 5 boxed, 2.
+- **The new loop**, same 26 bytes: `D6FC 0080 4A2B 0061 6A08 304B 4A6B 0034 6A08 51CB FFEC 4E71 4E71`; the same object
+  wherever the original's choice was the team's own. The EVO ROMs' maker rewrote it the same way.
+- **releasepl** (a served player back) looks for an object with position < 0 without end; with `tmap` 6 there is none (the
+  third of three counted penalties to end without a stoppage). `$129D6` `366A 0022 96FC 0080` becomes `jsr` / `nop` to 26
+  bytes that leave when `tmap` is 6; ResetBench puts the player on the bench at the next stoppage.
+- **With 3 on 3 overtime** (`threeOnThree`), whose code has a copy of the loop and limits a team to 6 less its boxed
+  players: its code is put in with the new loop and without the limit (`withFloor`). `ot3State` tells the two apart.
+- NHL '95 and the SNES have the same loop in their own code; not changed there.
+- Tests: `tests/skatersfix.test.ts` (runs both loops over every arrangement).
+
 ### Referee strictness (`referees`; added 2026-11-19; Genesis NHL 94 tested in the game by Match Viewer 2026-11-19)
 
 Match Viewer, 40 computer games a level (5-minute periods, penalties on except offsides, line changes off): calls a

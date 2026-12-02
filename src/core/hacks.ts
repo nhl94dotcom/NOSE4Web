@@ -137,6 +137,8 @@ export interface HackChoices {
   shotScatterFix: boolean
   // The crowd's +2 Agility and Speed come only when the crowd meter is past its record, not always.
   crowdFix: boolean
+  // A team always gets the skaters it is due, at least three, however many of its players are in the box.
+  skatersFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -310,6 +312,7 @@ export type HackPart =
   | 'goalieBladeFix'
   | 'shotScatterFix'
   | 'crowdFix'
+  | 'skatersFix'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -414,6 +417,7 @@ export const NO_HACKS: HackChoices = {
   goalieBladeFix: false,
   shotScatterFix: false,
   crowdFix: false,
+  skatersFix: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -3090,9 +3094,80 @@ const OT3_BOX_SEASON = bytes('0838 0001 C2FC 6728 0838 0000 C2FA 6620 4A78 D048 
 const OT3_BOX_ALL = bytes('0838 0001 C2FC 6722 0838 0000 C2FA 661A 41EB 009A 4242 1418 6B0C 0833 0006 2066 66F4 7401 4E75 4242 4E75 0C6B 0006 0024 4E75')
 const OT3_PERS_SEASON = bytes('0838 0001 C2FC 674E 0838 0000 C2FA 6646 4A78 D048 6640 48E7 C040 91C8 7005 224B D2FC 0080 4A29 0061 6A18 7200 1229 0066 6B08 D241 4A72 1066 6E08 2049 4A69 0034 6A0E 51C8 FFDC 2008 6606 4CDF 0203 6006 4CDF 0203 4E75 D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8 4E75')
 const OT3_PERS_ALL = bytes('0838 0001 C2FC 6748 0838 0000 C2FA 6640 48E7 C040 91C8 7005 224B D2FC 0080 4A29 0061 6A18 7200 1229 0066 6B08 D241 4A72 1066 6E08 2049 4A69 0034 6A0E 51C8 FFDC 2008 6606 4CDF 0203 6006 4CDF 0203 4E75 D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8 4E75')
-const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>): [Hook, Uint8Array][] => {
+
+// The short-handed lineup fix (skatersFix). InProgress_ap never counts a team
+// below a goalie and three skaters, but setpersonel can place fewer. Its
+// second pass gives each player coming on the first free sort object on the
+// ice, else the last free one, a boxed player's (the loop at $15800):
+//   .4 adda.w #$80,a3 / tst.b newpnum(a3) / dbmi d3,.4 / bpl.w .0 / movea.w a3,a0
+//   .0 tst.w position(a3) / dbpl d3,.4
+// Where the team's sixth object is a boxed player's and already taken, the
+// dbmi runs d3 out to -1 and the dbpl takes it to -2 and goes on, into the
+// other team's objects (or the nets'), and the player put there is lost. So a
+// team with two in the box and five skaters to play can get four, with four in
+// the box two, and with five one (Match Viewer saw both, in games full of
+// fights). The EVO ROM's maker rewrote the loop the same way. Two changes:
+// - The loop, in its 26 bytes, stops after the six: .4 adda / tst.b newpnum /
+//   bpl.s .0 / movea.w a3,a0 / tst.w position / bpl.s done / .0 dbf d3,.4 /
+//   two nops. The last free object is in a0 as before.
+// - releasepl, a served player's way back, looks for a sort object off the ice
+//   (position < 0) without end. With tmap 6 there is none: the third of three
+//   counted penalties to end without a stoppage (tmap starts at 4 for two or
+//   more and each adds one). It now leaves then; the player, with no time
+//   left, is put on the bench by ResetBench at the next stoppage.
+// 3 on 3 overtime has a copy of the loop in its own code, and holds a team to 6
+// less its boxed players because of those lost; with this on its code has the
+// new loop and no such limit (withFloor).
+const SKATERS_LOOP = { at: 0x15800, original: bytes('D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8'), hacked: bytes('D6FC 0080 4A2B 0061 6A08 304B 4A6B 0034 6A08 51CB FFEC 4E71 4E71') }
+// In releasepl, its registers pushed: movea.w tmsort(a2),a3 / suba.w #$80,a3.
+const SKATERS_RELEASE_HOOK: Hook = { at: 0x129d6, original: bytes('366A 0022 96FC 0080') }
+// cmpi.w #6,tmap(a2) / bge.s .full / the two instructions / rts / .full addq.l #4,sp / movem.l (sp)+,d0-d3/a0-a3 / rts
+const SKATERS_RELEASE_CODE = bytes('0C6A 0006 0024 6C0A 366A 0022 96FC 0080 4E75 588F 4CDF 0F0F 4E75')
+// A copy of 3 on 3 overtime's code with the new loop, and without its limit for boxed players (moveq #6,d0 / sub.w
+// d4 or d5,d0: the sub a nop).
+const withFloor = (code: Uint8Array): Uint8Array => {
+  const out = code.slice()
+  for (const [from, to] of [
+    [SKATERS_LOOP.original, SKATERS_LOOP.hacked],
+    [bytes('7006 9044'), bytes('7006 4E71')],
+    [bytes('7006 9045'), bytes('7006 4E71')],
+  ]) {
+    for (let at = 0; at + from.length <= out.length; at += 2) if (is(out, at, from)) out.set(to, at)
+  }
+  return out
+}
+const skatersFix: Part<boolean> = {
+  detect(rom) {
+    const loop = is(rom, SKATERS_LOOP.at, SKATERS_LOOP.original)
+      ? false
+      : is(rom, SKATERS_LOOP.at, SKATERS_LOOP.hacked)
+        ? true
+        : ot3State(rom)?.floor
+    const release = is(rom, SKATERS_RELEASE_HOOK.at, SKATERS_RELEASE_HOOK.original)
+      ? false
+      : hooked(rom, SKATERS_RELEASE_HOOK, SKATERS_RELEASE_CODE) !== null
+        ? true
+        : undefined
+    return loop === release ? loop : undefined
+  },
+  remove(rom) {
+    if (is(rom, SKATERS_LOOP.at, SKATERS_LOOP.hacked)) rom.set(SKATERS_LOOP.original, SKATERS_LOOP.at)
+    const target = hooked(rom, SKATERS_RELEASE_HOOK, SKATERS_RELEASE_CODE)
+    if (target === null) return
+    erase(rom, target, SKATERS_RELEASE_CODE.length)
+    rom.set(SKATERS_RELEASE_HOOK.original, SKATERS_RELEASE_HOOK.at)
+  },
+  // After 3 on 3 overtime, which takes the loop's place with its own code.
+  apply(work, value) {
+    if (!value) return
+    hook(work, SKATERS_RELEASE_HOOK, SKATERS_RELEASE_CODE)
+    if (is(work.rom, SKATERS_LOOP.at, SKATERS_LOOP.original)) work.rom.set(SKATERS_LOOP.hacked, SKATERS_LOOP.at)
+  },
+}
+
+const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>, floor: boolean): [Hook, Uint8Array][] => {
   const season = choice === 'season'
-  return [
+  const parts: [Hook, Uint8Array][] = [
     ...OT3_PRIO_HOOKS.map((hook): [Hook, Uint8Array] => [hook, season ? OT3_PRIO_SEASON : OT3_PRIO_ALL]),
     [OT3_RECOUNT_HOOK, season ? OT3_RECOUNT_SEASON : OT3_RECOUNT_ALL],
     [OT3_START_HOOK, season ? OT3_START_SEASON : OT3_START_ALL],
@@ -3100,28 +3175,32 @@ const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>): [Hook, Uint8Array][] =
     [OT3_BOX_HOOK, season ? OT3_BOX_SEASON : OT3_BOX_ALL],
     [OT3_PERS_HOOK, season ? OT3_PERS_SEASON : OT3_PERS_ALL],
   ]
+  return floor ? parts.map(([from, code]): [Hook, Uint8Array] => [from, withFloor(code)]) : parts
 }
-const threeOnThree: Part<ThreeOnThree> = {
-  detect(rom) {
-    if (OT3_PARTS('all').every(([hook]) => is(rom, hook.at, hook.original))) return 'off'
-    for (const choice of ['season', 'all'] as const) {
-      if (OT3_PARTS(choice).every(([hook, code]) => hooked(rom, hook, code) !== null)) return choice
-    }
-    return undefined
+const OT3_VARIANTS = (['season', 'all'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: OT3_PARTS(choice, floor) })))
+// Which 3 on 3 overtime is in, with or without the short-handed lineup fix's changes.
+function ot3State(rom: Uint8Array): { choice: 'season' | 'all'; floor: boolean } | undefined {
+  return OT3_VARIANTS.find(({ parts }) => parts.every(([from, code]) => hooked(rom, from, code) !== null))
+}
+const threeOnThree = {
+  detect(rom: Uint8Array): ThreeOnThree | undefined {
+    const plain = ([from]: [Hook, Uint8Array]) => is(rom, from.at, from.original) || (from === OT3_PERS_HOOK && is(rom, from.at, SKATERS_LOOP.hacked))
+    return OT3_VARIANTS[0].parts.every(plain) ? 'off' : ot3State(rom)?.choice
   },
-  remove(rom) {
-    for (const choice of ['season', 'all'] as const) {
-      for (const [hook, code] of OT3_PARTS(choice)) {
-        const target = hooked(rom, hook, code)
+  remove(rom: Uint8Array): void {
+    for (const { parts } of OT3_VARIANTS) {
+      for (const [from, code] of parts) {
+        const target = hooked(rom, from, code)
         if (target === null) continue
         erase(rom, target, code.length)
-        rom.set(hook.original, hook.at)
+        rom.set(from.original, from.at)
       }
     }
   },
-  apply(work, value) {
+  // `floor`: with the short-handed lineup fix on.
+  apply(work: Work, value: ThreeOnThree, floor: boolean): void {
     if (value === 'off') return
-    for (const [from, code] of OT3_PARTS(value)) hook(work, from, code)
+    for (const [from, code] of OT3_PARTS(value, floor)) hook(work, from, code)
   },
 }
 
@@ -4450,6 +4529,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     goalieBladeFix: found('goalieBladeFix', goalieBladeFix.detect(rom), NO_HACKS.goalieBladeFix),
     shotScatterFix: found('shotScatterFix', shotScatterFix.detect(rom), NO_HACKS.shotScatterFix),
     crowdFix: found('crowdFix', crowdFix.detect(rom), NO_HACKS.crowdFix),
+    skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -4627,7 +4707,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['noIcing', () => noIcing.remove(work.rom), () => noIcing.apply(work, wanted.noIcing)],
     ['hybridIcing', () => hybridIcing.remove(work.rom), () => hybridIcing.apply(work, wanted.hybridIcing)],
     ['delayedCalls', () => delayedCalls.remove(work.rom), () => delayedCalls.apply(work, wanted.delayedCalls)],
-    ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree)],
+    ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix)],
+    ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -4924,6 +5005,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   goalieBladeFix: "Bottom goalie's stick fix",
   shotScatterFix: 'Bottom net shot aim fix',
   crowdFix: 'Crowd bonus fix',
+  skatersFix: 'Short-handed lineup fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -5024,6 +5106,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   goalieBladeFix: 'goalieBladeFix',
   shotScatterFix: 'shotScatterFix',
   crowdFix: 'crowdFix',
+  skatersFix: 'skatersFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',
