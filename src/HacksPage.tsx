@@ -1096,7 +1096,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: how often the loser of a fight is hurt and out for the game. In the fighting patch it
             depends on the winner's Checking: about 27% of fights at a rating of 3, and 52% at 6 (more in Arcade Mode).
             Half as often is close to NHLPA Hockey 93, where the fights come from. Injuries from hits are set by
-            Injuries, below. Not yet tested in the game.
+            Injuries, below. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
@@ -1219,7 +1219,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             A hit that injures is always called Roughing. With this on it is called by one of four names, picked at random:
             Roughing, Elbowing, Kneeing or Boarding. The Penalty Summary shows the same name. The minutes are those of the
             first Roughing on the Settings page (Screen text, Rule messages), and if you rename that Roughing, your name is
-            used in its place. Not yet tested in the game.
+            used in its place. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

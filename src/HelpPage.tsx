@@ -1471,7 +1471,7 @@ export function HelpPage() {
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 Genesis, needs fighting on): how often the loser of a fight is hurt: as in the
-          fighting patch, half or a quarter as often, or never. Not yet tested in the game.
+          fighting patch, half or a quarter as often, or never.
         </li>
         <li>
           <b>Fighting</b> (Genesis): chaos's fighting patch, version 1.01, which brings NHLPA 93's fights into the
@@ -1647,7 +1647,7 @@ export function HelpPage() {
         </li>
         <li>
           <b>Random names for injury penalties</b> (NHL 94 Genesis): a hit that injures is called Roughing, Elbowing,
-          Kneeing or Boarding, picked at random, with the same minutes. Not yet tested in the game.
+          Kneeing or Boarding, picked at random, with the same minutes.
         </li>
         <li>
           <b>Referee strictness</b>: from very lenient (about half the calls) to very strict (about twice), for

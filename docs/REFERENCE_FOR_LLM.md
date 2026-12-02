@@ -948,7 +948,7 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
-### Fight injuries (`fightInjuries`) (NHL 94 Genesis with fighting; added 2026-12-02 at the GLHL's request, not yet tested in the game)
+### Fight injuries (`fightInjuries`) (NHL 94 Genesis with fighting; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02)
 
 chkhit's `.FightFall` hurts the loser for the game when `randomd0(injtab)` <= the winner's Checking in play (`$75(a0)`:
 rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (rating x 5 + 1) / 60: 27% at 3, 35% at 4,
@@ -960,8 +960,10 @@ rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (
 - **`never`:** the `bgt.w` becomes `bra.w` (`6000 0034`).
 - The Injuries option (`injuries`) is for hits only: a fight writes its own `$112C` over setInjuryType's result.
 - Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 14 bytes. Tests: `tests/fightinjuries.test.ts`.
+- **Match Viewer's test** (GLHL / retail, 1,500 falls a cell): rating 3 27 / 27%, half 14 / 13%, quarter 7 / 6%; rating 6 53 /
+  50%, 26 / 24%, 15 / 13%; never 0 of 18,000. The fights themselves (winner, fall, penalties) the same in 140 replayed.
 
-### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, not yet tested in the game)
+### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02: 120 calls, each name 25 to 34 times, always in the penalty box view; every row right on 4,664 Penalty Summary pages)
 
 FallDown gives the player whose hit injures penalty `$12` (Roughing, the first of the three Roughing records, `$18F9C`).
 With the option it is shown as that record's name, Elbowing, Kneeing or Boarding. The penalty stays `$12` in PenBuf, RefPen
