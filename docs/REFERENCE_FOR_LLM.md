@@ -917,6 +917,13 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   reads the flags the code leaves) become `jsr`s to code that clears `$FFF064`-`$FFF07F`, then does the instruction.
 - **No instigator:** ChkFightValue's `beq.w rtss` after `tst.w (OptPen).w` at `$2004DE` (`6700 FC5E`) becomes `bra.w`
   (`6000 FC5E`); `fight.ts` `SKIPPED` holds it. Late fights included.
+- **Instigator penalties** (2026-12-01, the GLHL's request: instigators after the whistle, none in play): `noInstigator`
+  became `instigator`, a choice: `every` (the patch's), `late`, `never` (the `bra.w` above). `late`: the `tst.w
+  (OptPen).w / beq.w` at `$2004DA` becomes `jsr` / `nop` to 24 bytes (`4A78 <OptPen> 670A 0838 0000 C2EA 6702 4E75
+  588F 4EF9 0020013E`): no penalties or the clock running (gmode `$C2EA` bit 0, gmclock, clear) drop the return and
+  go to rtss (`$20013E`, the `beq.w`'s target), else back to the roll. Late checks' fights get it; in a tool build
+  whose clock test is out, so do ordinary fights in a stoppage. `SKIPPED` holds `$2004DA`-`$2004E1`. The code is found
+  from the jsr in the fight block, so taking fighting out removes it first (`removeFight`). Not yet tested in the game.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed

@@ -171,8 +171,9 @@ export interface HackChoices {
   fightOnce: boolean
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
   lateCheckFights: boolean
-  // With fighting, no fight gives an instigator minor.
-  noInstigator: boolean
+  // With fighting, which fights may give an instigator minor: every fight (the patch's), only those after the whistle,
+  // or none.
+  instigator: Instigator
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -274,6 +275,7 @@ export type BCheckPenaltiesOff = 'original' | 'asPenaltiesOn' | 'forum'
 export type Injuries = 'original' | 'never' | 'penaltyOnly' | 'period' | 'game' | 'longFall'
 // How often the referee calls the judgement penalties (see referees).
 export type Referees = 'veryLenient' | 'lenient' | 'original' | 'strict' | 'veryStrict'
+export type Instigator = 'every' | 'late' | 'never'
 
 // 'ratings' covers the rating scale and the bonuses, whose code is shared.
 // 'goalieBox' covers both ways a goalie without the puck may roam.
@@ -326,7 +328,7 @@ export type HackPart =
   | 'fightMomentum'
   | 'fightOnce'
   | 'lateCheckFights'
-  | 'noInstigator'
+  | 'instigator'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -431,7 +433,7 @@ export const NO_HACKS: HackChoices = {
   fightMomentum: false,
   fightOnce: false,
   lateCheckFights: false,
-  noInstigator: false,
+  instigator: 'every',
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -2861,27 +2863,62 @@ const lateCheckFights: Part<boolean> = {
   },
 }
 
-// ------------------------------------------------- no instigator penalties
+// ------------------------------------------------------ instigator penalties
 // With chaos's fighting, ChkFightValue gives a fight's instigator a minor
-// (PenInst, $2A) about 1 time in 4: once both fight bits are set it tests
-// tst.w (OptPen).w / beq.w rtss (no penalties, no instigator) and then the
-// frame counter. That beq.w (FIGHT_INSTIGATOR_AT, $2004DE) becomes bra.w, so
-// no fight gives one, a late check's fight (above) included. The fighting
-// majors are as before.
+// (PenInst, $2A) to a teammate of a3, about 1 time in 4 by the HV counter's
+// low bits (Match Viewer measured 10% of ordinary fights, 21% of late ones):
+// once both fight bits are set it tests tst.w (OptPen).w / beq.w rtss (no
+// penalties, no instigator; FIGHT_INSTIGATOR_AT - 4, $2004DA), then rolls.
+// - Never: the beq.w (FIGHT_INSTIGATOR_AT, $2004DE) becomes bra.w.
+// - Only after the whistle: the tst.w and beq.w become jsr / nop to code that
+//   does the tst.w, then tests gmode's bit 0 (gmclock, set while the clock is
+//   stopped); for no penalties or a running clock it drops its return and goes
+//   to rtss ($20013E, the beq.w's target), else it returns to the roll. So a
+//   late check's fight (above), or in a build whose clock test is taken out (a
+//   tool build, fight.ts) any fight in a stoppage, may give one; fights in
+//   play never do.
+// The fighting majors are as before. fight.ts SKIPPED holds the 8 bytes.
+const INSTIGATOR_AT = FIGHT_INSTIGATOR_AT - 4
 const INSTIGATOR = { original: bytes('6700 FC5E'), hacked: bytes('6000 FC5E') }
-const noInstigator: Part<boolean> = {
+const RTSS_AT = 0x20013e
+const instigatorCode = (optPen: number) => bytes(`4A78 ${hex4(optPen)} 670A 0838 0000 C2EA 6702 4E75 588F 4EF9 ${hex8(RTSS_AT)}`)
+// Where the after-the-whistle code is, from its jsr, if it is there.
+const instigatorBase = (rom: Uint8Array): number | null => {
+  if (INSTIGATOR_AT + 8 > rom.length || readU16(rom, INSTIGATOR_AT) !== OP_JSR || readU16(rom, INSTIGATOR_AT + 6) !== 0x4e71) return null
+  const base = readU32(rom, INSTIGATOR_AT + 2)
+  if (base + 24 > rom.length || readU16(rom, base) !== 0x4a78) return null
+  return is(rom, base, instigatorCode(readU16(rom, base + 2))) ? base : null
+}
+const instigatorPlain = (rom: Uint8Array) => readU16(rom, INSTIGATOR_AT) === 0x4a78
+const instigator: Part<Instigator> = {
   detect(rom) {
-    if (fightState(rom) === 'none') return false
-    return is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original) ? false : is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked) ? true : undefined
+    if (fightState(rom) === 'none') return 'every'
+    if (instigatorBase(rom) !== null) return 'late'
+    if (!instigatorPlain(rom)) return undefined
+    return is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original) ? 'every' : is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked) ? 'never' : undefined
   },
   remove(rom) {
-    if (is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked)) rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
+    if (instigatorPlain(rom) && is(rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.hacked)) rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
+    const base = instigatorBase(rom)
+    if (base === null) return
+    rom.set(bytes(`4A78 ${hex4(readU16(rom, base + 2))}`), INSTIGATOR_AT)
+    rom.set(INSTIGATOR.original, FIGHT_INSTIGATOR_AT)
+    erase(rom, base, instigatorCode(0).length)
   },
   // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
   apply(work, value) {
-    if (!value || !fightCodeIn(work.rom)) return
-    if (!is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original)) throw new HackError('No instigator penalties needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
-    work.rom.set(INSTIGATOR.hacked, FIGHT_INSTIGATOR_AT)
+    if (value === 'every' || !fightCodeIn(work.rom)) return
+    if (!instigatorPlain(work.rom) || !is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original)) {
+      throw new HackError('Instigator penalties needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
+    }
+    if (value === 'never') {
+      work.rom.set(INSTIGATOR.hacked, FIGHT_INSTIGATOR_AT)
+      return
+    }
+    const base = place(work, instigatorCode(readU16(work.rom, INSTIGATOR_AT + 2)))
+    writeU16(work.rom, INSTIGATOR_AT, OP_JSR)
+    writeU32(work.rom, INSTIGATOR_AT + 2, base)
+    writeU16(work.rom, INSTIGATOR_AT + 6, 0x4e71)
   },
 }
 
@@ -4415,7 +4452,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fightMomentum: found('fightMomentum', fightMomentum.detect(rom), NO_HACKS.fightMomentum),
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
     lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
-    noInstigator: found('noInstigator', noInstigator.detect(rom), NO_HACKS.noInstigator),
+    instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -4512,6 +4549,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   if (bloodKnown && bloodInNow(rom)) work.rom = bloodTakenOut(work.rom)
   const removeFight = () => {
     if (fightKept) return
+    // Instigator penalties' after-the-whistle code is found from its jsr in the fight code, which goes with it.
+    instigator.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -4648,7 +4687,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     // After fighting, whose code it calls.
     ['lateCheckFights', () => lateCheckFights.remove(work.rom), () => lateCheckFights.apply(work, wanted.lateCheckFights)],
     // After fighting, whose code it changes.
-    ['noInstigator', () => noInstigator.remove(work.rom), () => noInstigator.apply(work, wanted.noInstigator)],
+    ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -4887,7 +4926,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightMomentum: 'Fight momentum',
   fightOnce: 'One fight a game',
   lateCheckFights: 'Late checks start fights',
-  noInstigator: 'No instigator penalties',
+  instigator: 'Instigator penalties',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -4987,7 +5026,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightMomentum: 'fightMomentum',
   fightOnce: 'fightOnce',
   lateCheckFights: 'lateCheckFights',
-  noInstigator: 'noInstigator',
+  instigator: 'instigator',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',
@@ -5053,6 +5092,11 @@ export const REFEREE_TEXTS: Record<Referees, string> = {
   strict: 'Strict: about half as many calls again',
   veryStrict: 'Very strict: about twice the calls',
 }
+export const INSTIGATOR_TEXTS: Record<Instigator, string> = {
+  every: 'In every fight',
+  late: 'Only in fights after the whistle',
+  never: 'Never',
+}
 export const INJURY_TEXTS: Record<Injuries, string> = {
   original: 'As in the original game',
   never: 'Never: a hit is only a fall',
@@ -5081,6 +5125,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'bCheckPenaltiesOff') return lower(BCHECK_TEXTS[choices.bCheckPenaltiesOff])
   if (key === 'injuries') return lower(INJURY_TEXTS[choices.injuries])
   if (key === 'referees') return lower(REFEREE_TEXTS[choices.referees])
+  if (key === 'instigator') return lower(INSTIGATOR_TEXTS[choices.instigator])
   if (key === 'threeOnThree') return lower(THREE_ON_THREE_TEXTS[choices.threeOnThree])
   if (key === 'fighting') return lower(FIGHT_TEXTS[choices.fighting])
   if (key === 'baseWeight') return `${choices.baseWeight} pounds`

@@ -30,6 +30,7 @@ import {
   menuLineChanges,
   BCHECK_TEXTS,
   INJURY_TEXTS,
+  INSTIGATOR_TEXTS,
   REFEREE_TEXTS,
   hacksSupported,
   holdSeconds,
@@ -43,6 +44,7 @@ import {
   type BCheckPenaltiesOff,
   type PuckColours,
   type Injuries,
+  type Instigator,
   type Referees,
   THREE_ON_THREE_TEXTS,
   type ThreeOnThree,
@@ -1041,20 +1043,26 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
-          'noInstigator',
+          'instigator',
           <select
-            aria-label={HACK_TITLES.noInstigator}
-            disabled={unknown('noInstigator') || (wanted.fighting === 'none' && !wanted.noInstigator)}
-            value={wanted.noInstigator ? 'on' : 'off'}
-            onChange={(e) => set({ noInstigator: e.target.value === 'on' })}
+            aria-label={HACK_TITLES.instigator}
+            className="wide"
+            disabled={unknown('instigator') || (wanted.fighting === 'none' && wanted.instigator === 'every')}
+            value={wanted.instigator}
+            onChange={(e) => set({ instigator: e.target.value as Instigator })}
           >
-            <option value="off">Off</option>
-            <option value="on">On</option>
+            {(Object.keys(INSTIGATOR_TEXTS) as Instigator[]).map((choice) => (
+              <option key={choice} value={choice}>
+                {INSTIGATOR_TEXTS[choice]}
+              </option>
+            ))}
           </select>,
           <>
-            With fighting on: no fight gives an instigator minor. Without this, about 1 fight in 10 to 1 in 5 gives one
-            to a teammate of the player who started it. The fighting majors are as before. Tested in the game by the
-            NHL94 Match Viewer project.
+            With fighting on: which fights may give an instigator minor, to a teammate of the player who started it.
+            In the fighting patch, about 1 fight in 10 to 1 in 5 gives one. Only in fights after the whistle: fights
+            from late checks may give one, fights during play never do. Never: no fight gives one. The fighting
+            majors are as before. In every fight and Never are tested in the game by the NHL94 Match Viewer project;
+            Only in fights after the whistle is not yet tested in the game.
           </>,
         )}
       </section>

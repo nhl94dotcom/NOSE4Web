@@ -50,8 +50,8 @@ export const FIGHT_WINNER_AT = 0x2007e4
 export const FIGHT_ONCE_TEST_AT = 0x20025e
 export const FIGHT_ONCE_MARK_AT = 0x20030c
 // In ChkFightValue, once both fight bits are set: tst.w (OptPen).w / beq.w rtss, then the instigator roll (the frame
-// counter's low two bits 0, about 1 in 4: PenInst to a teammate of a3). No instigator penalties (hacks.ts,
-// noInstigator) makes the beq.w a bra.w.
+// counter's low two bits 0, about 1 in 4: PenInst to a teammate of a3). Instigator penalties (hacks.ts, instigator)
+// makes the beq.w a bra.w for never, or the tst.w and beq.w a jsr / nop for only after the whistle.
 export const FIGHT_INSTIGATOR_AT = 0x2004de
 // Places in the fight code that late checks start fights (hacks.ts, lateCheckFights) calls or jumps to: ChkFightValue
 // from its bset #0,$63(a2) (both fight bits, then the instigator roll; returns), checkfight's .exit (the movem pop and
@@ -112,8 +112,8 @@ const SKIPPED: [number, number][] = [
   // checkfight's two places that one fight a game (hacks.ts) makes jsrs.
   [FIGHT_ONCE_TEST_AT, FIGHT_ONCE_TEST_AT + 6],
   [FIGHT_ONCE_MARK_AT, FIGHT_ONCE_MARK_AT + 6],
-  // ChkFightValue's beq.w after its penalties test, which no instigator penalties (hacks.ts) makes a bra.w.
-  [FIGHT_INSTIGATOR_AT, FIGHT_INSTIGATOR_AT + 2],
+  // ChkFightValue's penalties test and beq.w, which instigator penalties (hacks.ts) changes.
+  [FIGHT_INSTIGATOR_AT - 4, FIGHT_INSTIGATOR_AT + 4],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

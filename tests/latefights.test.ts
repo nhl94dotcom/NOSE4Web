@@ -310,10 +310,10 @@ describe('late checks start fights', () => {
   const other = player(9, 3)
 
   it('are fighting options after one fight a game', () => {
-    expect([NO_HACKS.lateCheckFights, NO_HACKS.noInstigator]).toEqual([false, false])
-    expect([HACK_TITLES.lateCheckFights, HACK_TITLES.noInstigator]).toEqual(['Late checks start fights', 'No instigator penalties'])
+    expect([NO_HACKS.lateCheckFights, NO_HACKS.instigator]).toEqual([false, 'every'])
+    expect([HACK_TITLES.lateCheckFights, HACK_TITLES.instigator]).toEqual(['Late checks start fights', 'Instigator penalties'])
     const hacks = GENESIS_HACK_GROUPS.find((g) => g.id === 'fighting')!.hacks
-    expect(hacks.slice(-3)).toEqual(['fightOnce', 'lateCheckFights', 'noInstigator'])
+    expect(hacks.slice(-3)).toEqual(['fightOnce', 'lateCheckFights', 'instigator'])
     expect(lateCheckCode(0xf080).length).toBe(0x160)
   })
 
@@ -428,7 +428,7 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
   it.each(roms)('go in with fighting and come out of %s', (name) => {
     const before = new Uint8Array(readFileSync(path(name)))
     const choices = detectHacks(before).choices
-    expect([choices.lateCheckFights, choices.noInstigator]).toEqual([false, false])
+    expect([choices.lateCheckFights, choices.instigator]).toEqual([false, 'every'])
     // CCStart's two stores, Endfaceoff's bclr #gmclock,(gmode).w, StartPer's cmpi.w #3,(gsp).w.
     expect(hex(before, 0x13d00, 22)).toBe('08380000c2ea6700000e377c01000032357c01000032')
     expect(hex(before, 0xfe40, 12)).toBe('08b80000c2ea08ab00000063')
@@ -441,7 +441,7 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect(hex(fights, FIGHT_START_AT, 10)).toBe('082b000000636700' + '00d0')
     expect(hex(fights, FIGHT_EXIT_AT, 6)).toBe('4cdf0f1f4e75')
     expect(hex(fights, 0x2001e0, 2)).toBe('f080')
-    expect(detectHacks(fights).choices).toMatchObject({ lateCheckFights: false, noInstigator: false })
+    expect(detectHacks(fights).choices).toMatchObject({ lateCheckFights: false, instigator: 'every' })
 
     const late = hackRom(before, { ...choices, fighting: 'on', lateCheckFights: true })
     const code = target(late, 0x13d0a)
@@ -452,33 +452,42 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect([hex(late, 0xfe46, 6), hex(late, 0x786c, 4)]).toEqual(['08ab00000063', '66000008'])
     expect(detectHacks(late)).toEqual({ choices: { ...detectHacks(fights).choices, lateCheckFights: true }, unknown: [] })
 
-    const none = hackRom(before, { ...choices, fighting: 'on', noInstigator: true })
+    const none = hackRom(before, { ...choices, fighting: 'on', instigator: 'never' })
     expect(hex(none, FIGHT_INSTIGATOR_AT, 4)).toBe('6000fc5e')
     expect(Buffer.compare(none.subarray(0, FIGHT_INSTIGATOR_AT), fights.subarray(0, FIGHT_INSTIGATOR_AT))).toBe(0)
     expect(Buffer.compare(none.subarray(FIGHT_INSTIGATOR_AT + 1), fights.subarray(FIGHT_INSTIGATOR_AT + 1))).toBe(0)
-    expect(detectHacks(none)).toEqual({ choices: { ...detectHacks(fights).choices, noInstigator: true }, unknown: [] })
+    expect(detectHacks(none)).toEqual({ choices: { ...detectHacks(fights).choices, instigator: 'never' }, unknown: [] })
+
+    // Only after the whistle: tst.w (OptPen).w / beq.w become jsr / nop to code that does the tst.w, then goes back
+    // to the roll only with gmode's bit 0 (the clock stopped) set, else on to rtss ($20013E, an rts).
+    const lateOnly = hackRom(before, { ...choices, fighting: 'on', instigator: 'late' })
+    const instigatorCode = target(lateOnly, FIGHT_INSTIGATOR_AT - 4)
+    expect(hex(lateOnly, FIGHT_INSTIGATOR_AT - 4, 8)).toBe(`4eb9${instigatorCode.toString(16).padStart(8, '0')}4e71`)
+    expect(hex(lateOnly, instigatorCode, 24)).toBe('4a78d056670a08380000c2ea67024e75588f4ef90020013e')
+    expect(hex(lateOnly, 0x20013e, 2)).toBe('4e75')
+    expect(detectHacks(lateOnly)).toEqual({ choices: { ...detectHacks(fights).choices, instigator: 'late' }, unknown: [] })
 
     // Both, with the other fighting options and the menu's choice changed: all recognised.
-    const all = { ...choices, fighting: 'arcade' as const, lateCheckFights: true, noInstigator: true, fightOnce: true, fightMomentum: true, fightSeconds: 120 }
+    const all = { ...choices, fighting: 'arcade' as const, lateCheckFights: true, instigator: 'late' as const, fightOnce: true, fightMomentum: true, fightSeconds: 120 }
     const both = hackRom(late, all)
     expect(detectHacks(both)).toEqual({ choices: { ...detectHacks(hackRom(before, { ...choices, fighting: 'arcade' })).choices, ...all }, unknown: [] })
     expect(hex(both, 0x20025e, 2)).toBe('4eb9')
 
     // Off again: the fighting ROM as it was, byte for byte.
-    for (const rom of [late, none, both]) expect(Buffer.from(hackRom(rom, { ...choices, fighting: 'on' })).equals(Buffer.from(fights))).toBe(true)
+    for (const rom of [late, none, lateOnly, both]) expect(Buffer.from(hackRom(rom, { ...choices, fighting: 'on' })).equals(Buffer.from(fights))).toBe(true)
     expect(Buffer.from(hackRom(both, { ...choices, fighting: 'on', fightOnce: true })).equals(Buffer.from(hackRom(before, { ...choices, fighting: 'on', fightOnce: true })))).toBe(true)
     // Fighting out takes them with it.
-    const out = hackRom(both, { ...choices, lateCheckFights: true, noInstigator: true })
-    expect(detectHacks(out).choices).toMatchObject({ fighting: 'none', lateCheckFights: false, noInstigator: false })
+    const out = hackRom(both, { ...choices, lateCheckFights: true, instigator: 'late' })
+    expect(detectHacks(out).choices).toMatchObject({ fighting: 'none', lateCheckFights: false, instigator: 'every' })
     expect(Buffer.from(out).equals(Buffer.from(hackRom(fights, choices)))).toBe(true)
   })
 
   it('needs fighting: without it nothing changes', () => {
     const before = new Uint8Array(readFileSync(path(roms[0])))
     const choices = detectHacks(before).choices
-    const after = hackRom(before, { ...choices, lateCheckFights: true, noInstigator: true })
+    const after = hackRom(before, { ...choices, lateCheckFights: true, instigator: 'late' })
     expect(Buffer.from(after).equals(Buffer.from(hackRom(before, choices)))).toBe(true)
-    expect(detectHacks(after).choices).toMatchObject({ lateCheckFights: false, noInstigator: false })
+    expect(detectHacks(after).choices).toMatchObject({ lateCheckFights: false, instigator: 'every' })
   })
 
   it('is unknown where the code at its places is not the original game’s', () => {
@@ -490,6 +499,6 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect(detectHacks(odd).unknown).toContain('lateCheckFights')
     const changed = fights.slice()
     changed.set([0x66, 0x00], FIGHT_INSTIGATOR_AT)
-    expect(detectHacks(changed).unknown).toContain('noInstigator')
+    expect(detectHacks(changed).unknown).toContain('instigator')
   })
 })
