@@ -997,7 +997,8 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   (the loop) and `$89640` (releasepl), and the same two changes to its 3 on 3 overtime code. Not recommended by a button:
   NHL '95 has none.
 - **SNES, releasepl** (`releaseFix` in `sneshacks.ts`, `releasePlaces`, "Return from the penalty box fix"; added 2026-12-02,
-  design tried in the game by Match Viewer, NOSE4Web's builds not yet): `.find` has no end there either; with six on the
+  tested in the game by Match Viewer 2026-12-02 on the 1 MB, 2 MB and SA-1 builds, with and without 3 on 3: `tmap` stayed 6
+  in all 65 forced releases and never reached 7 in 46 of the cases below or 18 whole games with the box kept full): `.find` has no end there either; with six on the
   ice the player usually takes a net object (`$0C` / `$0D`) and `tmap` becomes 7. In the original game: three in the box,
   the second one's time up before the first's (8 of 8 such cases; three equal minors never). The first five bytes (`86 87
   A2 0000`, file `$F4071` on the 1 MB game, `$F40D9` on the 2 MB and SA-1 builds) become `jsr` / 2 nop to 18 bytes in the
