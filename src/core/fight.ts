@@ -183,6 +183,42 @@ export function fightState(rom: Uint8Array): FightChoice | undefined {
   return changes.every((c) => same(rom, c.at, c.patched, skips, tapedBytes())) && blocks.every((b) => same(rom, b.at, b.bytes, skips)) ? choice : undefined
 }
 
+// A ROM built with chaos's own fight tool (his assembler, with settings of the
+// builder's own), as the GLHL league's is: the patch's code where NOSE4Web puts
+// it, but its menu as the tool makes it (period lengths, choices and their
+// texts) and the Fighting choice kept at $FFDF00. NOSE4Web cannot take it out
+// or change it, so its Fighting choice is left alone; the fight options that
+// hook into the code (fight momentum, one fight a game, late checks, no
+// instigator penalties: hacks.ts) can go in, as the code they hook is the
+// same. What may differ besides: the tool's tables of how often fights happen
+// ($200100: chkcnttab, chkftab, fgtatttab, minfgttab, injtab; the GLHL's halves
+// the checks needed and starts fights from a rating of 8, not 10), checkfight's
+// clock test (bne.w .exit after btst #0,(gmode).w at $200238), which a build
+// may take out so fights can start after the whistle too, the fight frames
+// ($9E726, art: tape, eyes), and the menu's code and data in the first
+// megabyte ($F79AD, $F7ABA, $F7BAA) and the patch's ($2091EA on).
+const TOOL_CHANGES_LEFT = [0x9e726, 0xf79ad, 0xf7aba, 0xf7baa]
+const TOOL_SKIPS: [number, number][] = [
+  [0x200100, 0x20011a],
+  [FIGHT_CAPTION, MENU_AT],
+]
+const CLOCK_TEST_AT = 0x200238
+const CLOCK_TESTS = [Uint8Array.of(0x66, 0x00, 0xff, 0x04), Uint8Array.of(0x4e, 0x71, 0x4e, 0x71)]
+export function fightToolBuild(rom: Uint8Array): boolean {
+  if (fightState(rom) !== undefined || rom.length < MENU_AT || !DEFAULTS[u16(rom, DEFAULT_AT)]) return false
+  if (!CLOCK_TESTS.some((test) => same(rom, CLOCK_TEST_AT, test))) return false
+  const { changes, blocks } = patch()
+  const skips: [number, number][] = [...SKIPPED, ...TOOL_SKIPS, [CLOCK_TEST_AT, CLOCK_TEST_AT + 4]]
+  return changes.every((c) => TOOL_CHANGES_LEFT.includes(c.at) || same(rom, c.at, c.patched, skips)) && blocks.every((b) => same(rom, b.at, b.bytes, skips))
+}
+// The menu's starting choice in such a build.
+export const fightToolChoice = (rom: Uint8Array): FightChoice | undefined => (fightToolBuild(rom) ? DEFAULTS[u16(rom, DEFAULT_AT)] : undefined)
+// Whether the ROM has the fighting code the fight options hook into: NOSE4Web's patch or chaos's tool's build.
+export function fightCodeIn(rom: Uint8Array): boolean {
+  const state = fightState(rom)
+  return (state !== undefined && state !== 'none') || fightToolBuild(rom)
+}
+
 // The ROM without the patch: the original game's code back, the added code
 // cleared, and the ROM as small as what is left in it allows.
 export function withoutFight(rom: Uint8Array): Uint8Array {

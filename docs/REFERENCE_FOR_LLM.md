@@ -871,6 +871,23 @@ option comes out and goes back in while the fights change (`FIGHT_HOOKERS`, with
 `SKIPPED` holds `$20025E` and `$20030C`; NHL '95: `fightMode` skips them when they are the option's jsrs. With or
 without fight momentum (separate hooks). Tests: `tests/fightonce.test.ts`.
 
+### chaos's own fight tool's builds (NHL 94 Genesis; added 2026-12-01 for the GLHL league's ROM, not yet tested in the game)
+
+A ROM whose fighting was built with chaos's own tool (his assembler run with the builder's settings, as the GLHL's)
+has the patch's code where NOSE4Web's build has it, so every place the fight options hook matches, but `fightState`
+did not know it (undefined), so the page locked the fight options. What such a build has of its own (from chaos's
+`94_fight/scripts/fight_patch.asm`): the settings tables at `$200100` (`chkcnttab` 20,30,40,40: total checks needed
+by game time; `chkftab`; `fgtatttab` 10,6: rating to start a fight, Regular / Arcade; `minfgttab`; `injtab`; the
+GLHL's `chkcnttab` is 10,15,20,20 and `fgtatttab` 8,6); checkfight's clock test (`btst #0,(gmode).w` / `bne.w .exit`,
+the `bne.w` at `$200238`, `6600 FF04`), which the GLHL's makes two `nop`s so fights can start with the clock stopped
+too; the Fighting choice at `$FFDF00` (chaos's place; NOSE4Web moves it to `$FFF080`); its own menu (the changes at
+`$F79AD`, `$F7ABA`, `$F7BAA` and the patch's menu data from `$2091EA`); the fight frames' art (`$9E726`).
+`fightToolBuild` knows it by the patch's bytes with those skipped (and `SKIPPED`), the clock test either way and a
+menu starting choice 0-2; `detectHacks` reports fighting unknown (left alone: the page cannot take it out or change
+its choice) with `choices.fighting` the tool's starting choice, so the fight options are offered;
+`fightCodeIn` (NOSE4Web's patch or the tool's) gates their `apply`. Late checks read the Fighting choice's RAM from
+the code (`fightRam`, `$DF00` there). Tests: `tests/fighttool.test.ts` (a tool build made from NOSE4Web's).
+
 ### Late checks start fights (`lateCheckFights`) and no instigator penalties (`noInstigator`) (NHL 94 Genesis; added 2026-12-01, tested in the game by Match Viewer 2026-12-01)
 
 Both need fighting on (the page and `nhl94Rules` turn them off with fighting; `apply` does nothing without it) and go

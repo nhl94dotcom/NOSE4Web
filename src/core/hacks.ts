@@ -32,8 +32,10 @@ import {
   FIGHT_START_AT,
   FIGHT_TEXTS,
   FIGHT_WINNER_AT,
+  fightCodeIn,
   fightRam,
   fightState,
+  fightToolChoice,
   withFight,
   withFightChoice,
   withoutFight,
@@ -2644,8 +2646,7 @@ const fightMomentum: Part<boolean> = {
   apply(work, value) {
     if (!value) return
     // Without fighting there are no fights to win: nothing to do (the page offers it only with fighting).
-    const fights = fightState(work.rom)
-    if (fights === 'none' || fights === undefined || !(FIGHT_WINNER_AT + 6 <= work.rom.length && is(work.rom, FIGHT_WINNER_AT, MOMENTUM_WINNER))) return
+    if (!fightCodeIn(work.rom) || !(FIGHT_WINNER_AT + 6 <= work.rom.length && is(work.rom, FIGHT_WINNER_AT, MOMENTUM_WINNER))) return
     if (!momentumOriginal(work.rom)) throw new HackError("Fight momentum needs the game's skating and penalty clock as the original game has them, and this ROM has them changed.")
     const tickTarget = readU32(work.rom, MOMENTUM_TICK_AT + 2)
     const base = place(work, momentumCode(tickTarget))
@@ -2722,9 +2723,7 @@ const fightOnce: Part<boolean> = {
   },
   // After fighting, whose code its two hooks go into. Without fighting there are no fights: nothing to do.
   apply(work, value) {
-    if (!value) return
-    const fights = fightState(work.rom)
-    if (fights === 'none' || fights === undefined) return
+    if (!value || !fightCodeIn(work.rom)) return
     if (!is(work.rom, FIGHT_ONCE_TEST_AT, ONCE_TEST) || !is(work.rom, FIGHT_ONCE_MARK_AT, ONCE_MARK) || readU16(work.rom, ONCE_CLEAR_AT) !== OP_JSR) {
       throw new HackError("One fight a game needs the fighting code and the game's start as NOSE4Web puts them in, and this ROM has them changed.")
     }
@@ -2851,9 +2850,7 @@ const lateCheckFights: Part<boolean> = {
   },
   // After fighting, whose code it calls. Without fighting there are no fights: nothing to do.
   apply(work, value) {
-    if (!value) return
-    const fights = fightState(work.rom)
-    if (fights === 'none' || fights === undefined) return
+    if (!value || !fightCodeIn(work.rom)) return
     if (![LATE_HOOK, LATE_DROP, LATE_PERIOD].every((h) => is(work.rom, h.at, h.original))) {
       throw new HackError("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them, and this ROM has them changed.")
     }
@@ -2882,9 +2879,7 @@ const noInstigator: Part<boolean> = {
   },
   // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
   apply(work, value) {
-    if (!value) return
-    const fights = fightState(work.rom)
-    if (fights === 'none' || fights === undefined) return
+    if (!value || !fightCodeIn(work.rom)) return
     if (!is(work.rom, FIGHT_INSTIGATOR_AT, INSTIGATOR.original)) throw new HackError('No instigator penalties needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
     work.rom.set(INSTIGATOR.hacked, FIGHT_INSTIGATOR_AT)
   },
@@ -4386,7 +4381,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     passFix: found('passFix', passFix.detect(rom), NO_HACKS.passFix),
     openNetFix: found('openNetFix', openNetFix.detect(rom), NO_HACKS.openNetFix),
     repeatCheckFix: found('repeatCheckFix', repeatCheckFix.detect(rom), NO_HACKS.repeatCheckFix),
-    fighting: found('fighting', fightState(rom), NO_HACKS.fighting),
+    // chaos's own fight tool's build (fight.ts): not known, so left as it is, but in, so the fight options are offered.
+    fighting: found('fighting', fightState(rom), fightToolChoice(rom) ?? NO_HACKS.fighting),
     faceoffFix: found('faceoffFix', faceoffFix.detect(rom), NO_HACKS.faceoffFix),
     runawayFix: found('runawayFix', runawayFix.detect(rom), NO_HACKS.runawayFix),
     penaltyShotTableFix: found('penaltyShotTableFix', penaltyShotTableFix.detect(rom), NO_HACKS.penaltyShotTableFix),

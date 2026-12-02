@@ -3,7 +3,7 @@ import { HitsTable } from './HitsTable'
 import { WEIGHT_BASES } from './core/attributes'
 import { clockTime, penaltyLengths } from './core/penaltytime'
 import { clockwiseOutdated } from './core/clockwise'
-import { FIGHT_TEXTS, type FightChoice } from './core/fight'
+import { FIGHT_TEXTS, fightToolBuild, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
 import {
   applyHacks,
@@ -170,6 +170,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   const state = useMemo(() => detectHacks(project.bytes), [project.bytes])
   // Worked out once a ROM: it reads Clockwise's records, the fight frames and the faceoff close-up.
   const clockwiseIsOutdated = useMemo(() => clockwiseOutdated(project.bytes), [project.bytes])
+  // Fighting from chaos's own fight tool: left as it is, the fight options offered with it.
+  const toolFights = useMemo(() => fightToolBuild(project.bytes), [project.bytes])
   // The choices being made, which start again from the ROM whenever it changes.
   // They start from those the app kept, and when the ROM changes they are laid on it as it is now.
   // (After this page's Apply, or once the app has applied them or found nothing left, they start again from the ROM.)
@@ -234,9 +236,12 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
       {beside}
       <p className="summary">
         {genesisHackSummary(key)}
-        {unknown(key) && (
-          <b> This ROM has its own changes here, which the editor does not recognise, so this is left exactly as it is.</b>
-        )}
+        {unknown(key) &&
+          (key === 'fighting' && toolFights ? (
+            <b> This ROM's fighting was put in with chaos's own fight tool, so the editor leaves it exactly as it is. The fight options below work with it.</b>
+          ) : (
+            <b> This ROM has its own changes here, which the editor does not recognise, so this is left exactly as it is.</b>
+          ))}
       </p>
       <details className="more">
         <summary>More about it</summary>
