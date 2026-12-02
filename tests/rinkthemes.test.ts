@@ -7,6 +7,7 @@ import { readHorBoard } from '../src/core/horboard'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { openRom } from '../src/core/rom'
 import { RINK_THEMES, rinkThemesSupported, withRinkTheme } from '../src/core/rinkthemes'
+import { expectSameBytes } from './samebytes'
 
 // Ready-made rink looks (rinkthemes.ts), NHL 94.
 
@@ -76,12 +77,11 @@ it.skipIf(!existsSync(path('nhl94.bin')))('keeps a theme in a project file, and 
     const [a, b] = [drawGenesisRink(themed.bytes, home, away, view)!.picture.pixels, drawGenesisRink(reopened.bytes, home, away, view)!.picture.pixels]
     expect(a.every((v, i) => v === b[i])).toBe(true)
   }
-  expect(readHorBoard(reopened)!.picture.pixels.every((v, i) => v === readHorBoard(themed)!.picture.pixels[i])).toBe(true)
+  expectSameBytes(readHorBoard(reopened)!.picture.pixels, readHorBoard(themed)!.picture.pixels)
   const headings = compareProjects(project, themed).map((d) => d.heading)
   expect(headings).toContain('The whole rink')
   expect(headings).toContain('Side-on scoreboard')
-  // About 15 seconds alone; a busy computer once took it past 30 (2026-11-29).
-}, 60000)
+})
 
 it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95, whose stands are thin strips", () => {
   expect(rinkThemesSupported(openRom(new Uint8Array(readFileSync(path('NHL95/NHL_95.bin')))))).toBe(false)

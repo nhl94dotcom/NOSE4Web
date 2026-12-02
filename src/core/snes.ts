@@ -100,6 +100,29 @@ export function findCode(rom: Uint8Array, pattern: string): { at: number; groups
   return all[0]
 }
 
+// Reading a ROM's hacks searches it about 330 times. searchingOften makes an index of it first, of where each two bytes
+// in a row are, for the searches `run` makes of this ROM: about five times quicker. `run` must not change the ROM's
+// bytes, nor wait for anything (the index is put away when it returns).
+let searchIndex: { rom: Uint8Array; starts: Uint32Array; places: Uint32Array } | null = null
+
+export function searchingOften<T>(rom: Uint8Array, run: () => T): T {
+  const before = searchIndex
+  if (before?.rom === rom) return run()
+  // The places of the pair n are places[starts[n]] up to places[starts[n + 1]], in ROM order.
+  const starts = new Uint32Array(0x10001)
+  for (let i = 0; i + 1 < rom.length; i++) starts[((rom[i] << 8) | rom[i + 1]) + 1]++
+  for (let n = 0; n < 0x10000; n++) starts[n + 1] += starts[n]
+  const next = starts.slice()
+  const places = new Uint32Array(rom.length)
+  for (let i = 0; i + 1 < rom.length; i++) places[next[(rom[i] << 8) | rom[i + 1]]++] = i
+  searchIndex = { rom, starts, places }
+  try {
+    return run()
+  } finally {
+    searchIndex = before
+  }
+}
+
 // Every place the code is, in ROM order.
 export function findCodeAll(rom: Uint8Array, pattern: string): { at: number; groups: number[] }[] {
   // Each byte of the pattern, null where it varies, and where each group starts and how long it is.
@@ -114,6 +137,27 @@ export function findCodeAll(rom: Uint8Array, pattern: string): { at: number; gro
   }
   const values = (at: number) => groups.map((group) => (group.size === 2 ? readU16LE(rom, at + group.at) : rom[at + group.at]))
   const matches: { at: number; groups: number[] }[] = []
+  // With an index (searchingOften), only where the two fixed bytes in a row that the ROM has fewest of are.
+  if (searchIndex?.rom === rom) {
+    const { starts, places } = searchIndex
+    let pairAt = -1
+    let pair = 0
+    let fewest = Infinity
+    for (let i = 0; i + 1 < bytes.length; i++) {
+      const [a, b] = [bytes[i], bytes[i + 1]]
+      if (a === null || b === null) continue
+      const count = starts[((a << 8) | b) + 1] - starts[(a << 8) | b]
+      if (count < fewest) [fewest, pair, pairAt] = [count, (a << 8) | b, i]
+    }
+    if (pairAt >= 0) {
+      for (let p = starts[pair]; p < starts[pair + 1]; p++) {
+        const at = places[p] - pairAt
+        if (at < 0 || at + bytes.length > rom.length) continue
+        if (bytes.every((byte, i) => byte === null || rom[at + i] === byte)) matches.push({ at, groups: values(at) })
+      }
+      return matches
+    }
+  }
   // Only where the pattern's first fixed byte is, which the browser finds quickly.
   const key = bytes.findIndex((byte) => byte !== null)
   const last = rom.length - bytes.length

@@ -2,7 +2,7 @@ import { fightTimeText, penaltyTimeText } from './penaltytime'
 import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { holdSeconds, REFEREE_TEXTS } from './hacks'
-import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
+import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, searchingOften, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
 import { SNES_FIGHT_BONUS_RANGE, SNES_FIGHT_SHARED_SITE, snesFightBlocked, snesFightCountJump, snesFightState, withoutSnesFight, withSnesFight } from './snesfight'
 import { snesPeriodCountPlace } from './snesmenu'
 import {
@@ -6396,7 +6396,7 @@ const detected = new WeakMap<Uint8Array, SnesHackState>()
 export function detectSnesHacks(rom: Uint8Array): SnesHackState {
   const known = detected.get(rom)
   if (known) return known
-  const state = detect(rom)
+  const state = searchingOften(rom, () => detect(rom))
   detected.set(rom, state)
   return state
 }

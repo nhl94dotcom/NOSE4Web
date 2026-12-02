@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { fightCodeIn, fightRam, fightToolBuild } from '../src/core/fight'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
+import { expectSameBytes } from './samebytes'
 
 // A ROM built with chaos's own fight tool, as the GLHL league's is: made here from NOSE4Web's build of the patch with
 // what the GLHL's has of its own (fight.ts, fightToolBuild).
@@ -53,7 +54,7 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     expect(Array.from(on.bytes.subarray(0x200238, 0x20023c))).toEqual([0x4e, 0x71, 0x4e, 0x71])
     expect(fightRam(on.bytes)).toBe(0xdf00)
     const off = applyHacks(on, { ...state.choices, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch' })
-    expect(buildRom(off)).toEqual(before)
+    expectSameBytes(buildRom(off), before)
   })
 
   it('is not taken for a ROM whose fight code differs elsewhere, or for one without it', () => {
