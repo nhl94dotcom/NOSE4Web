@@ -947,7 +947,7 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
-### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis; added 2026-12-02 at the user's request, not yet tested in the game)
+### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should
 always have three skaters. Match Viewer saw teams with two and one in games full of fights. The cause is in the original:
@@ -965,6 +965,15 @@ always have three skaters. Match Viewer saw teams with two and one in games full
 - **With 3 on 3 overtime** (`threeOnThree`), whose code has a copy of the loop and limits a team to 6 less its boxed
   players: its code is put in with the new loop and without the limit (`withFloor`). `ot3State` tells the two apart.
 - NHL '95 and the SNES have the same loop in their own code; not changed there.
+- **Match Viewer's test** (43F71D6E GLHL, AA7DF1D4 retail, 9BC8AE6E retail with 3 on 3; 6 fight-heavy games a build): the
+  old builds wrote 62 of 410 and 24 of 297 substitutes outside the team's objects, each time and only then a team was
+  short at the restart (fewest 1 skater); the fixed ones none, all 430 team restarts with `tmap` players, at least 3
+  skaters. The sixth object need not be a boxed player's: an empty one ($FF) does it too. Substitutes in boxed players'
+  objects play normally. Two served at once come back (`tmap` 4 to 6). With exactly three listed the original checks only
+  the second server for release, so two ending together let one out with no man change. `tmap` 7 was only reached by
+  forcing it (a boxed player with six on the ice): old 7, new 6, the player on the bench at the next restart. 3 on 3: 23
+  forced cases of two to four called, a goalie and three skaters against five.
+- An original quirk left alone: with the goalie pulled while two men short, two players both hold the LD position.
 - Tests: `tests/skatersfix.test.ts` (runs both loops over every arrangement).
 
 ### Referee strictness (`referees`; added 2026-11-19; Genesis NHL 94 tested in the game by Match Viewer 2026-11-19)

@@ -581,7 +581,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             The game means every team to have at least three skaters, but with several players in the box it can lose a
             substitute, leaving a team with two skaters, or even one. With this on a team always has the skaters it
-            should. It matters most with fighting on. Not yet tested in the game.
+            should. It matters most with fighting on. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
