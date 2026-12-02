@@ -168,6 +168,8 @@ export interface HackChoices {
   realTime: boolean
   // Whether a hit can injure, and for how long.
   injuries: Injuries
+  // The penalty for a hit that injures is called by one of four names.
+  injuryNames: boolean
   // With fighting, the fight winner's team gets +2 Agility and +2 Speed for 90 seconds of play.
   fightMomentum: boolean
   // With fighting, a player who has fought cannot fight again that game.
@@ -331,6 +333,7 @@ export type HackPart =
   | 'turnRate'
   | 'clock'
   | 'injuries'
+  | 'injuryNames'
   | 'referees'
   | 'fightMomentum'
   | 'fightOnce'
@@ -438,6 +441,7 @@ export const NO_HACKS: HackChoices = {
   turnRate: 150,
   realTime: false,
   injuries: 'original',
+  injuryNames: false,
   referees: 'original',
   fightMomentum: false,
   fightOnce: false,
@@ -2532,6 +2536,60 @@ const injuries: Part<Injuries> = {
   },
 }
 
+// -------------------------------------------------- injury penalty names
+// The penalty a hit that injures draws is always $12, Roughing (the first Roughing of the rule messages). This shows it
+// as one of four: the ROM's own name, Elbowing, Kneeing or Boarding. The penalty stays $12 in the game (its minutes,
+// its log, what save states say); only its name is chosen where it is shown, by the seconds played in the period (its
+// low two bits) when it was called. The clock stands still from the call until play goes on, and the log has the same
+// time, so the call and the Penalty Summary say the same. Two places of prefmes get a1 = the name of penalty d0
+// (movea.l #Penaltylist,a1 / adda.w 0(a1,d0.w),a1 / addq.w #2,a1, now jsr / 3 nop), and DisplayPenaltyEntry ends lea
+// 2(a3),a1 / jmp print (a3 the penalty's record, d3 its place in PenSum; now jmp / 2 nop).
+const INJURY_NAME_AT = [0x127b2, 0x1280a]
+const INJURY_NAME_PLACE = bytes('227C 0001 8E0C D2F1 0000 5449')
+const INJURY_NAME_LOG_AT = 0x93ba
+const INJURY_NAME_LOG = bytes('43EB 0002 4EF9 0001 1BA4')
+export const INJURY_NAMES = ['Elbowing', 'Kneeing', 'Boarding']
+const injuryNameStrings = INJURY_NAMES.map((name) => {
+  const padded = name.length % 2 ? `${name}\0` : name
+  return [0, padded.length + 2, ...[...padded].map((letter) => letter.charCodeAt(0))]
+})
+export const INJURY_NAME_CODE = Uint8Array.from([
+  // +$00, d0 a penalty: not $12, its own name; else the time (PerTimeTotal - gameclock) and on to the choice.
+  ...bytes('0C40 0012 670E 227C 0001 8E0C D2F1 0000 5449 4E75 3038 C46C 9078 C468'),
+  // +$1C, d0 the time: a1 = one of the three names, or $12's own.
+  ...bytes('0240 0003 670C D040 43FA 0038 D2F1 00FE 4E75 227C 0001 8E0C D2E9 0012 5449 4E75'),
+  // +$3C, the log's entry: a1 = its name, by its own time for $12; jmp print.
+  ...bytes('43EB 0002 307C CE08 1030 3002 0200 007F 0C00 0012 6606 3030 3000 61C4 4EF9 0001 1BA4'),
+  // +$5E: where each name is from here, and the names.
+  ...injuryNameStrings.flatMap((_, i) => [0, injuryNameStrings.slice(0, i).reduce((sum, name) => sum + name.length, injuryNameStrings.length * 2)]),
+  ...injuryNameStrings.flat(),
+])
+const INJURY_NAME_LOG_ENTRY = 0x3c
+const injuryNamesAt = (rom: Uint8Array): number | null => {
+  const base = readU32(rom, INJURY_NAME_AT[0] + 2)
+  const calls = INJURY_NAME_AT.every((at) => is(rom, at, bytes(`4EB9 ${hex8(base)} 4E71 4E71 4E71`)))
+  return calls && is(rom, INJURY_NAME_LOG_AT, bytes(`4EF9 ${hex8(base + INJURY_NAME_LOG_ENTRY)} 4E71 4E71`)) && is(rom, base, INJURY_NAME_CODE) ? base : null
+}
+const injuryNames: Part<boolean> = {
+  detect(rom) {
+    if (INJURY_NAME_AT.every((at) => is(rom, at, INJURY_NAME_PLACE)) && is(rom, INJURY_NAME_LOG_AT, INJURY_NAME_LOG)) return false
+    return injuryNamesAt(rom) !== null ? true : undefined
+  },
+  remove(rom) {
+    const base = injuryNamesAt(rom)
+    if (base === null) return
+    erase(rom, base, INJURY_NAME_CODE.length)
+    for (const at of INJURY_NAME_AT) rom.set(INJURY_NAME_PLACE, at)
+    rom.set(INJURY_NAME_LOG, INJURY_NAME_LOG_AT)
+  },
+  apply(work, value) {
+    if (!value) return
+    const base = place(work, INJURY_NAME_CODE)
+    for (const at of INJURY_NAME_AT) work.rom.set(bytes(`4EB9 ${hex8(base)} 4E71 4E71 4E71`), at)
+    work.rom.set(bytes(`4EF9 ${hex8(base + INJURY_NAME_LOG_ENTRY)} 4E71 4E71`), INJURY_NAME_LOG_AT)
+  },
+}
+
 // ------------------------------------------------------------- referees
 // The judgement penalties (holding and hooking after a hold, tripping after a
 // B-check, charging and roughing after a check) all roll checkagr: d0 =
@@ -4601,6 +4659,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     turnRate: found('turnRate', turnRate.detect(rom), NO_HACKS.turnRate),
     realTime: found('clock', clock.detect(rom), NO_HACKS.realTime),
     injuries: found('injuries', injuries.detect(rom), NO_HACKS.injuries),
+    injuryNames: found('injuryNames', injuryNames.detect(rom), NO_HACKS.injuryNames),
     referees: found('referees', referees.detect(rom), NO_HACKS.referees),
     fightMomentum: found('fightMomentum', fightMomentum.detect(rom), NO_HACKS.fightMomentum),
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
@@ -4760,6 +4819,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['crowdFix', () => crowdFix.remove(work.rom), () => crowdFix.apply(work, wanted.crowdFix)],
     ['stickShots', () => stickShots.remove(work.rom), () => stickShots.apply(work, wanted.stickShots)],
     ['injuries', () => injuries.remove(work.rom), () => injuries.apply(work, wanted.injuries)],
+    ['injuryNames', () => injuryNames.remove(work.rom), () => injuryNames.apply(work, wanted.injuryNames)],
     ['referees', () => referees.remove(work.rom), () => referees.apply(work, wanted.referees)],
     ['hotColdRange', () => hotColdRange.remove(work.rom), () => hotColdRange.apply(work, wanted.hotColdRange)],
     ['noIcing', () => noIcing.remove(work.rom), () => noIcing.apply(work, wanted.noIcing)],
@@ -5081,6 +5141,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   turnRate: 'Stopping and turning',
   realTime: 'Real-time clock',
   injuries: 'Injuries',
+  injuryNames: 'Random names for injury penalties',
   referees: 'Referee strictness',
   fightMomentum: 'Fight momentum',
   fightOnce: 'One fight a game',
@@ -5183,6 +5244,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   turnRate: 'turnRate',
   realTime: 'clock',
   injuries: 'injuries',
+  injuryNames: 'injuryNames',
   referees: 'referees',
   fightMomentum: 'fightMomentum',
   fightOnce: 'fightOnce',

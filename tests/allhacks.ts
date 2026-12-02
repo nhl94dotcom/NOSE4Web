@@ -52,6 +52,7 @@ export const ALL_HACKS: HackChoices = {
   turnRate: 300,
   realTime: true,
   injuries: 'period',
+  injuryNames: true,
   referees: 'strict',
   fightMomentum: true,
   fightOnce: true,

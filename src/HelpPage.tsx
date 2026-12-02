@@ -1646,6 +1646,10 @@ export function HelpPage() {
           bleeding).
         </li>
         <li>
+          <b>Random names for injury penalties</b> (NHL 94 Genesis): a hit that injures is called Roughing, Elbowing,
+          Kneeing or Boarding, picked at random, with the same minutes. Not yet tested in the game.
+        </li>
+        <li>
           <b>Referee strictness</b>: from very lenient (about half the calls) to very strict (about twice), for
           holding, hooking, tripping, charging, roughing and goalie interference. Everyone's Aggression still counts.
           Tested in the game by the NHL94 Match Viewer project.

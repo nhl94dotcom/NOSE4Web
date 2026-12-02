@@ -116,6 +116,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       : c.injuries === 'penaltyOnly'
         ? 'A hit that would injure still draws the penalty, but nobody is hurt: the player lies on the ice for about ten seconds and then skates on.'
         : `Every injury keeps the player out for the ${c.injuries === 'game' ? 'rest of the game' : 'rest of the period'}, whoever made the hit.`,
+  injuryNames: () => 'The penalty for a hit that injures is called by one of four names, picked at random: its usual name, Elbowing, Kneeing or Boarding.',
   fightMomentum: () => "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters (not the goalie) for 90 seconds of play.",
   fightOnce: () => 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   lateCheckFights: () => 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',

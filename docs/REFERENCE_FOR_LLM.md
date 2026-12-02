@@ -961,6 +961,20 @@ rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (
 - The Injuries option (`injuries`) is for hits only: a fight writes its own `$112C` over setInjuryType's result.
 - Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 14 bytes. Tests: `tests/fightinjuries.test.ts`.
 
+### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, not yet tested in the game)
+
+FallDown gives the player whose hit injures penalty `$12` (Roughing, the first of the three Roughing records, `$18F9C`).
+With the option it is shown as that record's name, Elbowing, Kneeing or Boarding. The penalty stays `$12` in PenBuf, RefPen
+and PenSum, so minutes, the log and save states are as before: a tool that reads `$12` from a save state still says Roughing.
+
+- **The choice:** the low two bits of the seconds played in the period (`PerTimeTotal $C46C - gameclock $C468`): 0 the
+  record's name, 1 Elbowing, 2 Kneeing, 3 Boarding. The clock is stopped from the call (Stop4Pen) on, and PenSum's entry
+  has the same seconds, so a tool can work out the name from the log.
+- **Places:** prefmes at `$127B2` and `$1280A` (`227C 00018E0C D2F1 0000 5449`, a1 = the name of penalty d0) become `jsr` / 3
+  nop; DisplayPenaltyEntry's end at `$93BA` (`43EB 0002 4EF9 00011BA4`) becomes `jmp` / 2 nop. `INJURY_NAME_CODE` in
+  `hacks.ts`: `+$00` for prefmes, `+$1C` the choice, `+$3C` for the log, `+$5E` the names. Tests: `tests/injurynames.test.ts`.
+- New penalty numbers were no way: Penaltylist has no room after `$3C`, and a log entry's bit 7 is the team.
+
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should
