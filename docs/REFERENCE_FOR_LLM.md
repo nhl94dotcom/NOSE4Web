@@ -871,7 +871,7 @@ option comes out and goes back in while the fights change (`FIGHT_HOOKERS`, with
 `SKIPPED` holds `$20025E` and `$20030C`; NHL '95: `fightMode` skips them when they are the option's jsrs. With or
 without fight momentum (separate hooks). Tests: `tests/fightonce.test.ts`.
 
-### chaos's own fight tool's builds (NHL 94 Genesis; added 2026-12-01 for the GLHL league's ROM, not yet tested in the game)
+### chaos's own fight tool's builds (NHL 94 Genesis; added 2026-12-01 for the GLHL league's ROM, tested in the game by Match Viewer 2026-12-01)
 
 A ROM whose fighting was built with chaos's own tool (his assembler run with the builder's settings, as the GLHL's)
 has the patch's code where NOSE4Web's build has it, so every place the fight options hook matches, but `fightState`
@@ -887,6 +887,13 @@ menu starting choice 0-2; `detectHacks` reports fighting unknown (left alone: th
 its choice) with `choices.fighting` the tool's starting choice, so the fight options are offered;
 `fightCodeIn` (NOSE4Web's patch or the tool's) gates their `apply`. Late checks read the Fighting choice's RAM from
 the code (`fightRam`, `$DF00` there). Tests: `tests/fighttool.test.ts` (a tool build made from NOSE4Web's).
+Match Viewer's play test (GLHL base 984A728C; `glhl_tool_latefights` 22534DDF and `glhl_tool_all4` A6C31363, 62
+runs): the menu as the base's ($FFDF00 1/0 with each press, starting On); 77 of 78 late fights from a pair's second
+check, none with Fighting Off (128 late hits, `$DF00` 0 throughout); with the clock test gone ordinary fights also
+start in stoppages, never two in one (the puck's fight flag turns later hits away), every stoppage resumed; one fight
+a game turned away late-check matches with either player marked; fight momentum's timer went to every winner's team;
+no instigator minors on `all4`; `$FFE000`-`$FFF9A0` unwritten on the base, so the options' RAM is free; the GLHL has
+no plus-minus log, so `$FFDF00` is not overwritten in play.
 
 ### Late checks start fights (`lateCheckFights`) and no instigator penalties (`noInstigator`) (NHL 94 Genesis; added 2026-12-01, tested in the game by Match Viewer 2026-12-01)
 
