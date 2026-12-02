@@ -262,7 +262,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' |'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
+  const onOff = (key: 'cardStats' | 'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' |'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -672,6 +672,15 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {intermissionReportOutdated(project.bytes) && putInCurrent}
           </>,
           "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to two pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the four that stand out most. The pages turn by themselves. START skips the report, the ticker and the highlights, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Match Viewer's earlier versions (28 November 2026) could get the period wrong, at the end of the game and between playoff overtimes; this one fixes it. Match Viewer's routine. Tested in the game by the NHL94 Match Viewer project.",
+        )}
+        {hack(
+          'cardStats',
+          onOff('cardStats'),
+          <>
+            A skater's card in the pause menu's Player Cards also shows their penalty minutes (PIM) and checks this game,
+            under their goals and assists. With <b>{HACK_TITLES.bodychecks}</b> it shows the checks only, as the game then
+            keeps no penalty minutes. Goalies' cards are as before. Not yet tested in the game.
+          </>,
         )}
       </section>
 
@@ -1458,6 +1467,22 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Sc2, Chk, PP1, PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b>. Up to 3 letters, digits,
             spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces. The Team Roster's page titles keep
             theirs. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'cardLineTitle',
+          <input
+            aria-label={HACK_TITLES.cardLineTitle}
+            size={13}
+            maxLength={13}
+            disabled={unknown('cardLineTitle')}
+            value={wanted.cardLineTitle}
+            onChange={(e) => set({ cardLineTitle: e.target.value })}
+          />,
+          <>
+            The title over the line on each team's card in the pause menu's Player Cards: Starting Line in the original
+            game. The line shown is always NLC, so a league that uses NLC as its checking line can call it that. Up to 13
+            letters, digits, spaces or ! " ' ( ) , - . / : ? _. Not yet tested in the game.
           </>,
         )}
       </section>

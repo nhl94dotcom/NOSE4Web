@@ -77,6 +77,8 @@ export const ALL_HACKS: HackChoices = {
   playoffsRound2: true,
   lineBoxSeconds: 4,
   lineNames: 'Ln1|Ln2|Chk|PP1|PP2|PK1|PK2|NLC',
+  cardLineTitle: 'Checking Line',
+  cardStats: true,
   hitEnergy: 204,
   holdEnergy: 102,
   injuryBonus: 2,

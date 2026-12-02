@@ -158,6 +158,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
   shootoutSc1: () => "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
   playoffsRound2: () => 'New playoffs start in round 2, with 8 teams.',
+  cardLineTitle: (c) => `The line on each team's player card is titled “${c.cardLineTitle}”.`,
+  cardStats: (c) => (c.bodychecks === 'off' ? "A skater's player card also shows their penalty minutes and checks this game." : "A skater's player card also shows their checks this game."),
   lineBoxSeconds: (c) =>
     `The line change box before a faceoff stays open ${c.lineBoxSeconds} second${c.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`,
   nlcDefault: () =>'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',

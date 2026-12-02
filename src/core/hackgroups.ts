@@ -24,7 +24,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
       'centreDefenceFix', 'goalieTurnFix', 'goalieBladeFix', 'shotScatterFix', 'crowdFix', 'skatersFix',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport', 'cardStats'] },
   { id: 'ratings', title: 'Ratings', hacks: ['wideRatings', 'baseWeight', 'bonuses', 'hotColdRange', 'clutchTime'] },
   // Ties and overtime first, then the clock and penalties, then icing.
   { id: 'rules', title: 'Rules', hacks: ['seasonTies', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime', 'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2'] },
@@ -36,7 +36,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
   },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },
-  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] },
+  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames', 'cardLineTitle'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['puckColours', 'netColours', 'greenFan', 'noFans', 'noTitleLettering', 'noTitleShield', 'noTitleNhlpa', 'clockwiseSprites', 'barrPick', 'barrCoin', 'introWait', 'headBleeding', 'organResume'] },
   { id: 'legacy', title: 'Legacy hacks', hacks: ['weightFix'] },
 ]
