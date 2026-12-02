@@ -17,7 +17,10 @@ const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'S
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
-const SITE = /(bf|22)(......)(29ff0085..|22......ea)(be....a5..|22......ea)22......99....be....a5..22......99....bb/
+// McMarkis's build of 2 December 2026 (his d766e19d), with his own timing fixes: a step before .1xx.
+const OWN = 'nhl94snes_SA1_2026-12.sfc'
+const OWN_GATE = /^(?:bf|22)......29ff0085..e00100d0..ad....4ab0..bb80../
+const SITE = /(bf|22)(......)(29ff0085..(?:e00100d0..ad....4ab0..bb80..)?|22......ea)(be....a5..|22......ea)22......99....be....a5..22......99....bb/
 
 // The friction site in the ROM (without a copier header).
 function site(rom: Uint8Array): number {
@@ -32,7 +35,9 @@ function site(rom: Uint8Array): number {
 function runGliding(file: Uint8Array, timestep: number, frames: number): number | 'skip' {
   const rom = splitSnesFile(file)!.rom
   const start = site(rom)
-  const [x1xx, dot10] = [start + 9, start + 9 + 25]
+  const x1xx = start + 9 + (OWN_GATE.test(Buffer.from(rom.subarray(start, start + 30)).toString('hex')) ? 14 : 0)
+  const dot10 = x1xx + 25
+  let c = false
   const at = (bank: number, address: number) => loRomOffset(bank, address)
   let [pc, a, x, d2, z] = [start, 0, timestep, -1, false]
   let short = false
@@ -108,6 +113,16 @@ function runGliding(file: Uint8Array, timestep: number, frames: number): number 
       case 0xd0:
         pc += 2
         if ((op === 0xf0) === z) pc += (rom[pc - 1] ^ 0x80) - 0x80
+        break
+      case 0x4a:
+        c = (a & 1) === 1
+        a >>= 1
+        pc += 1
+        break
+      case 0xb0:
+      case 0x80:
+        pc += 2
+        if (op === 0x80 || c) pc += (rom[pc - 1] ^ 0x80) - 0x80
         break
       case 0xbb:
         pc += 1
@@ -197,5 +212,42 @@ describe.skipIf(ROMS.length === 0)('the SNES puck friction fix (SA-1)', () => {
     const all = applySnesHacks(rom, { choppyIce: true, puckFrictionFix: true }, false, { puckFriction: 10 })
     expect(detectSnesHacks(reopen(all).bytes).choices).toMatchObject({ choppyIce: true, puckFrictionFix: true, puckFriction: true })
     expect(same(applySnesHacks(reopen(all), { choppyIce: false, puckFrictionFix: false }, false, { puckFriction: 9 }), rom)).toBe(0)
+  }, 120_000)
+})
+
+describe.skipIf(!existsSync(path(OWN)))("McMarkis's build with his own SA-1 timing fixes", () => {
+  it("is not offered NOSE4Web's, and takes the penalty shot fixes and puck friction", () => {
+    const rom = open(OWN)
+    const state = detectSnesHacks(rom.bytes)
+    for (const hack of ['puckFrictionFix', 'sixtyFpsFixes'] as const) {
+      expect(state.notOffered?.[hack]).toMatch(/own SA-1 timing fixes/)
+      expect(state.unknown).not.toContain(hack)
+      expect(() => applySnesHacks(rom, { [hack]: true })).toThrow(SnesHackError)
+    }
+    for (const hack of ['penaltyShotFixes', 'puckFriction'] as const) expect(state.unknown).not.toContain(hack)
+    const shots = applySnesHacks(rom, { penaltyShotFixes: true })
+    expect(detectSnesHacks(reopen(shots).bytes).choices.penaltyShotFixes).toBe(true)
+    expect(same(applySnesHacks(reopen(shots), { penaltyShotFixes: false }), rom)).toBe(0)
+
+    // His own: 1/256 off on one step in two at timestep 1, the original game's rate.
+    expect(keptOver64(buildRom(rom), 1)).toBeCloseTo((255 / 256) ** 32, 10)
+    for (const n of [7, 8, 10, 11, 12]) {
+      const on = applySnesHacks(rom, {}, false, { puckFriction: n })
+      expect(detectSnesHacks(reopen(on).bytes).amounts!.puckFriction).toBe(n)
+      const kept = keptOver64(buildRom(on), 1)
+      if (n < 9) expect(kept).toBeCloseTo((Math.round(256 * (1 - 2 ** -n)) / 256) ** 64, 10)
+      else expect(kept).toBeCloseTo((255 / 256) ** (64 / 2 ** (n - 8)), 10)
+      // Longer steps as on the other builds.
+      const classic = keptOver64(buildRom(on), 2)
+      if (n < 9) expect(classic).toBeCloseTo((Math.round(256 * (1 - 2 ** -n) ** 2) / 256) ** 32, 10)
+      else expect(classic).toBeCloseTo((255 / 256) ** (32 / 2 ** (n - 9)), 10)
+      // With choppy ice, either way round, and out again.
+      const choppy = applySnesHacks(reopen(on), { choppyIce: true })
+      const first = applySnesHacks(reopen(applySnesHacks(rom, { choppyIce: true })), {}, false, { puckFriction: n })
+      for (const p of [choppy, first]) {
+        expect(detectSnesHacks(reopen(p).bytes).choices).toMatchObject({ choppyIce: true, puckFriction: true })
+        expect(same(applySnesHacks(reopen(p), { choppyIce: false }, false, { puckFriction: 9 }), rom)).toBe(0)
+      }
+    }
   }, 120_000)
 })

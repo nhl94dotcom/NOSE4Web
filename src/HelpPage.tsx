@@ -1697,7 +1697,7 @@ export function HelpPage() {
           <b>SA-1 timing fixes</b> (SNES): the SA-1 builds run the game twice as often as the original, so some
           things happen twice as fast. With this on, the puck's slowing, animations, the computer's checks and
           steals, the whistle for a stopped loose puck and energy run at the original's pace. The faceoff swing
-          keeps the SA-1's timing.
+          keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only

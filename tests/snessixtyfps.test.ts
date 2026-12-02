@@ -83,7 +83,12 @@ function run(rom: Uint8Array, site: number, a: number, timestep: number, frames:
       case 0x09: a |= w; flags(a); pc += 3; break
       case 0x63: { const s = stack[stack.length - 1] | (stack[stack.length - 2] << 8); const r = a + s + (c ? 1 : 0); c = r > 0xffff; a = r & 0xffff; flags(a); pc += 2; break }
       case 0x83: stack[stack.length - 1] = a & 0xff; stack[stack.length - 2] = a >> 8; pc += 2; break
+      case 0xa3: a = stack[stack.length - 1] | (stack[stack.length - 2] << 8); flags(a); pc += 2; break
       case 0xa9: a = w; flags(a); pc += 3; break
+      // The jml to randoma: A is the range it is given.
+      case 0x5c:
+        if (stack.length === 3) return { a, n }
+        throw new Error(`jml with ${stack.length} bytes on the stack`)
       case 0x6b:
         if (stack.length === 3) return { a, n }
         if (stack.length === 0) return 'left'
@@ -161,16 +166,23 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
       expect(storedDelay(after, anim, delay, 1, reverseSpa), `reverse ${delay}`).toBe(delay | 1)
     }
 
-    // Stick-check steals: no roll on odd steps at timestep 1 (A comes back $FFFF; the cmp #3 / bcs then fails).
+    // Stick-check steals: a range 1.5 times as long at timestep 1 (two thirds of the odds), as it is at longer ones.
     const steal = find(before, '38e5..1869240022......c90300b0..') + 7
-    expect(run(after, steal, 40, 1, 1)).toEqual({ a: 0xffff, n: true })
+    for (const range of [20, 35, 40]) {
+      for (const frames of [0, 1]) expect(run(after, steal, range, 1, frames)).toMatchObject({ a: range + Math.floor(range / 2) })
+      expect(run(after, steal, range, 2, 1)).toMatchObject({ a: range })
+    }
 
-    // The carried puck at timestep 1: 1/8 + 1/128 of the gap; at timestep 2, a quarter as before.
-    const close = find(before, 'ed....4a4a890020f0030900c0186d....8d....') + 3
-    expect(run(after, close, 1024, 1, 0)).toMatchObject({ a: 136 })
-    expect(run(after, close, 0x10000 - 1024, 1, 0)).toMatchObject({ a: 0x10000 - 136 })
-    expect(run(after, close, 1024, 2, 0)).toMatchObject({ a: 256 })
-    expect(run(after, close, 0x10000 - 1024, 2, 0)).toMatchObject({ a: 0x10000 - 256 })
+    // The carried puck, x and y: a quarter of the gap, but none on odd steps at timestep 1.
+    const closeX = find(before, 'ed....4a4a890020f0030900c0186d....8d....') + 3
+    const closeY = closeX + find(before.subarray(closeX), 'ed....4a4a890020f0030900c0186d....8d....') + 3
+    for (const close of [closeX, closeY]) {
+      for (const gap of [1024, 3, 0, 0x10000 - 1024, 0x10000 - 1]) {
+        const quarter = (((gap ^ 0x8000) - 0x8000) >> 2) & 0xffff
+        expect(run(after, close, gap, 1, 1)).toMatchObject({ a: 0 })
+        for (const [timestep, frames] of [[1, 0], [2, 0], [2, 1]]) expect(run(after, close, gap, timestep, frames)).toMatchObject({ a: quarter })
+      }
+    }
 
     // A goalie you control, stopping: leaves on odd steps at timestep 1, else halves as before.
     const stop = find(before, 'bd....c900806a9d....bd....c900806a9d....6b')
@@ -195,6 +207,30 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     else expect(Buffer.from(before).toString('hex')).toMatch(/297f00c5/)
 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
+
+    // The versions before 2 December: no steal roll on odd steps, and 1/8 + 1/128 of the carried puck's gap a frame. On,
+    // as an earlier version, updated to this one or taken out.
+    const older = reopen(on).bytes.slice()
+    const hex = (at: number, n: number) => Buffer.from(older.subarray(at, at + n)).toString('hex')
+    const target = (at: number) => loRomOffset(older[at + 3], older[at + 1] | (older[at + 2] << 8))
+    const ts = hex(target(steal) + 2, 2)
+    const frames = hex(target(closeX) + 10, 2)
+    const oldClose = `48ad${ts}c90100d02568${'c900806a'.repeat(3)}48${'c900806a'.repeat(4)}1863018301686b` + '684a4a890020f0030900c06b'
+    const oldSteal = `48ad${ts}c90100d00bad${frames}4a900568a9ffff6b685c${hex(target(steal) + 19, 3)}`
+    let spare = Buffer.from(older).indexOf(Buffer.alloc(400, 0xff)) + 100
+    for (const [at, code, length] of [[steal, oldSteal, 22], [closeX, oldClose, 32], [closeY, oldClose, 32]] as const) {
+      older.fill(0xff, target(at), target(at) + length)
+      older.set(Buffer.from(code, 'hex'), spare)
+      older.set([spare & 0xff, ((spare >> 8) & 0x7f) | 0x80, (spare >> 15) | 0x80], at + 1)
+      spare += code.length / 2
+    }
+    const earlier = reopen({ ...on, bytes: older })
+    const earlierState = detectSnesHacks(earlier.bytes)
+    expect(earlierState.choices.sixtyFpsFixes).toBe(true)
+    expect(earlierState.vaultVersions).toContain('sixtyFpsFixes')
+    expect(earlierState.unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
+    expect(same(applySnesHacks(earlier, ON, true), on)).toBe(0)
+    expect(same(applySnesHacks(earlier, OFF), rom)).toBe(0)
 
     // The first version (1 December morning), which timed the swing too: pha / lda timestep / cmp #1 / bne plain /
     // pla / ora #1 / bra store / plain: pla / store: sta SPAcnt,x / rts. On, as an earlier version, and updated to this one.

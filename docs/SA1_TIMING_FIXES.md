@@ -8,6 +8,9 @@ In NOSE4Web these are one SNES Hacks option, **SA-1 timing fixes** (`sixtyFpsFix
 in `src/core/sneshacks.ts`: `sixtyFpsPlaces` and `puckFrictionFixPlaces`). They patch built ROMs and find each place by
 the bytes around it. A ROM that already has a fix in its source keeps it: NOSE4Web changes only the original bytes.
 
+**Update, 2 December 2026:** McMarkis has put his own versions in the SA-1 source. NOSE4Web now does the steals (5) and
+the carried puck (8) his way, and leaves a ROM with his fixes as it is.
+
 ## The cause
 
 The original game runs one game step every 2 frames most of the time (`timestep` = 2), and code that moves things
@@ -121,23 +124,28 @@ frames.
 
 **Problem:** `jsl randoma` / `cmp #$0003` / `bcs` rolls once a step while a stick touches the carried puck.
 
-**Fix:** in place of the `jsl randoma`: `gate`, and on a skipped frame return `$FFFF` (no steal).
+**Fix (McMarkis's):** at timestep 1, make the range 1.5 times as long before `jsl randoma`: two thirds of the odds.
+Half the odds (NOSE4Web's first versions, no roll on odd frames) was too few, as sticks reach the puck less often at 60
+frames a second than twice the original's rolls would mean.
 
 ```asm
-    pha
-    ; gate
-    pla
-    lda.w #$FFFF        ; skipped frame: no steal
-    bra .done
-.keep:
+    pha                 ; A = the range
+    lda.w timestep
+    cmp.w #$0001
+    bne .plain
+    lda 1,s
+    lsr a
+    clc
+    adc 1,s
+    sta 1,s
+.plain:
     pla
     jsl randoma
-.done:
     cmp.w #$0003
     ...
 ```
 
-**Measured:** too few steals in the test games to judge (1.3 a minute against the original's 0.2: 18 against 3).
+**Measured (by McMarkis, whole computer games):** 2.32 steals a minute, original 2.33; half the odds 1.42; unfixed 3.15.
 
 ### 6. The loose-puck whistle (pucknorm)
 
@@ -158,39 +166,9 @@ frames.
 **Problem:** the puck sits tighter on the stick: each step it closes a quarter of the gap to the stick's spot
 (`lsr` / `lsr` / `bit #$2000` / `beq` / `ora #$C000`, for X and Y).
 
-**Fix:** at timestep 1, close 1/8 + 1/128 of the gap each frame (0.752 of it left after 2 frames, against 0.75):
-
-```asm
-    ; A = the gap (signed)
-    pha
-    lda.w timestep
-    cmp.w #$0001
-    bne .orig
-    pla
-    cmp.w #$8000 : ror a    ; three times: A/8 (signed)
-    cmp.w #$8000 : ror a
-    cmp.w #$8000 : ror a
-    pha
-    cmp.w #$8000 : ror a    ; four more: A/128
-    cmp.w #$8000 : ror a
-    cmp.w #$8000 : ror a
-    cmp.w #$8000 : ror a
-    clc
-    adc 1,s
-    sta 1,s
-    pla
-    bra .done
-.orig:
-    pla
-    lsr a
-    lsr a
-    bit.w #$2000
-    beq .done
-    ora.w #$C000
-.done:
-```
-
-**Measured:** median distance from the carrier 14.9, original 14.0.
+**Fix (McMarkis's):** `gate` before the quarter; on a skipped frame the puck only takes the carrier's speed. NOSE4Web's
+first versions closed 1/8 + 1/128 of the gap each frame, which in whole pixels stops up to 7 short on one side, where a
+quarter stops 3 short (their median distance from the carrier was 14.9, the original's 14.0).
 
 ### 9. A goalie you control, stopping (StopNA)
 
@@ -214,7 +192,7 @@ and Yvel), so he stops twice as fast.
 
 ## Still open
 
-- Steals and breakaways need more games to judge.
+- Breakaways need more games to judge.
 
 ## Where to look in NOSE4Web
 

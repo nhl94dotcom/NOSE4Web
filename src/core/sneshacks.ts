@@ -4300,29 +4300,58 @@ function speedBurstPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
 const FRICTION_HEAD = '29ff0085..'
 const FRICTION_TAIL = '22......99....be....a5..22......99....bb'
 const FRICTION_TABLE_AT = 27
-const FRICTION_CODE_LENGTH = FRICTION_TABLE_AT + 14
 function puckFrictionTable(n: number, original: Uint8Array): number[] {
   if (n >= 9) return [...original]
   return Array.from({ length: 10 }, (_, i) => Math.min(255, Math.max(1, Math.round(256 * (1 - 2 ** -n) ** (i + 1)))))
 }
 // The gliding objects' friction: the lda.l .22-1,x (or this hack's jsl), its and #$FF / sta d2 (or the SA-1 fix's
 // jsl / nop), then .1xx (or choppy ice's jsl / nop); and gameloop's gameframes.
-function frictionSite(rom: Uint8Array): { site: number; frames: number } | null {
+// McMarkis's builds since 1 December 2026 have the SA-1 timing fixes in their source (his b856c2fa): `ownGate` is then the
+// length of his step between the sta d2 and .1xx (at timestep 1 the slowing is left out on even steps), else 0.
+const OWN_FRICTION_GATE = 'e00100d0..ad....4ab0..bb80..'
+function frictionSite(rom: Uint8Array): { site: number; frames: number; ownGate: number } | null {
   const found = ['bf', '22'].flatMap((head) =>
-    [FRICTION_HEAD, '22......ea'].flatMap((and) => ['be....a5..', '22......ea'].flatMap((mid) => findCodeAll(rom, `${head}......${and}${mid}${FRICTION_TAIL}`))),
+    [FRICTION_HEAD, '22......ea', FRICTION_HEAD + OWN_FRICTION_GATE].flatMap((and) =>
+      ['be....a5..', '22......ea'].flatMap((mid) =>
+        findCodeAll(rom, `${head}......${and}${mid}${FRICTION_TAIL}`).map(({ at }) => ({ at, ownGate: and.endsWith(OWN_FRICTION_GATE) ? OWN_FRICTION_GATE.length / 2 : 0 })),
+      ),
+    ),
   )
   // gameloop: lda Vcount / sec / sbc OldVcount / beq / inc gameframes / lda #60 / ldx gameframes.
   const frames = findCodeAll(rom, 'a5..38ed....f0..ee(....)a93c00ae(....)22')
   if (found.length !== 1 || frames.length !== 1 || frames[0].groups[0] !== frames[0].groups[1]) return null
-  return { site: found[0].at, frames: frames[0].groups[0] }
+  return { site: found[0].at, frames: frames[0].groups[0], ownGate: found[0].ownGate }
 }
+const ownSa1Timing = (rom: Uint8Array) => shift(rom) === 0x6000 && (frictionSite(rom)?.ownGate ?? 0) > 0
+const OWN_SA1_TIMING = "This build has McMarkis's own SA-1 timing fixes, so NOSE4Web's are not needed."
 // The puck friction the ROM has: 9 (the original game's) where the hack is out.
 function frictionNow(rom: Uint8Array): number | null {
   const found = frictionSite(rom)
   if (!found) return null
   if (rom[found.site] === 0xbf) return SNES_AMOUNT_OFF.puckFriction
   const target = loRomOffset(rom[found.site + 3], readU16(rom, found.site + 1))
-  return target >= 0 && target + FRICTION_CODE_LENGTH <= rom.length ? rom[target + FRICTION_TABLE_AT + 13] : null
+  const tableAt = found.ownGate ? OWN_FRICTION_TABLE_AT : FRICTION_TABLE_AT
+  return target >= 0 && target + tableAt + 14 <= rom.length ? rom[target + tableAt + 13] : null
+}
+// Puck friction on a build with McMarkis's own timing fixes: his step after the sta d2 slows on one step in two at
+// timestep 1, right for the original table only. So the code does that part too, then goes to .1xx or .10 itself: n
+// under 9 slows every step by its own table, and 10 to 12 (9 is the original) slow on one step in 4, 8 or 16 at
+// timestep 1, and in 2, 4 or 8 at longer ones.
+const OWN_FRICTION_TABLE_AT = 53
+function ownFrictionCode(room: number, n: number, found: { site: number; frames: number; ownGate: number }, d2: number, table: number[], lda: Uint8Array): Uint8Array {
+  const slowing = found.site + 9 + found.ownGate
+  const mask = (bits: number) => word(n > 9 ? (1 << (n - 9 + bits)) - 1 : 0)
+  return asm65([
+    bytesOf('BF', long(room + OWN_FRICTION_TABLE_AT - 1), '29 FF00 85', d2, 'E0 0100'), { branch: BNE, to: 'longer' },
+    bytesOf('AD', word(found.frames), '29', mask(1)), { branch: BNE, to: 'skip' }, { branch: BRA, to: 'slow' },
+    { label: 'longer' },
+    bytesOf('AD', word(found.frames), '29', mask(0)), { branch: BEQ, to: 'slow' },
+    { label: 'skip' },
+    bytesOf('68 E220 68 C220 BB 5C', long(slowing + 25)),
+    { label: 'slow' },
+    bytesOf('68 E220 68 C220 5C', long(slowing)),
+    bytesOf(table, lda, n),
+  ])
 }
 function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   const found = frictionSite(rom)
@@ -4332,13 +4361,15 @@ function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   const dot10 = site + 9 + 25
   const target = loRomOffset(rom[site + 3], readU16(rom, site + 1))
   const isIn = rom[site] === 0x22
-  if (isIn && (target < 0 || target + FRICTION_CODE_LENGTH > rom.length || rom[target] !== 0xbf || rom[target + 4] !== 0x48)) return null
-  const lda = isIn ? rom.slice(target + FRICTION_TABLE_AT + 10, target + FRICTION_TABLE_AT + 13) : rom.slice(site + 1, site + 4)
+  const codeTable = found.ownGate ? OWN_FRICTION_TABLE_AT : FRICTION_TABLE_AT
+  const length = codeTable + 14
+  if (isIn && (target < 0 || target + length > rom.length || rom[target] !== 0xbf || rom[target + 4] !== (found.ownGate ? 0x29 : 0x48))) return null
+  const lda = isIn ? rom.slice(target + codeTable + 10, target + codeTable + 13) : rom.slice(site + 1, site + 4)
   const tableAt = loRomOffset(lda[2], readU16(lda, 0)) + 1
   if (tableAt < 1 || tableAt + 10 > rom.length) return null
   const [least, most] = SNES_AMOUNT_RANGES.puckFriction
   // Taken out (9) or turned on without a number: the ROM's, else 8.
-  const value = amount !== undefined && amount !== SNES_AMOUNT_OFF.puckFriction ? amount : isIn ? rom[target + FRICTION_TABLE_AT + 13] : 8
+  const value = amount !== undefined && amount !== SNES_AMOUNT_OFF.puckFriction ? amount : isIn ? rom[target + codeTable + 13] : 8
   if (value < least || value > most || value === SNES_AMOUNT_OFF.puckFriction) return null
   const table = puckFrictionTable(value, rom.slice(tableAt, tableAt + 10))
   const code = (room: number) =>
@@ -4350,10 +4381,10 @@ function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
       bytesOf('68 6B', table, lda, value),
     ])
   // The code holds its own address, so it is made once its room is known.
-  const placed = withFarCode(rom, site, bytesOf('BF', lda), 0, unused(FRICTION_CODE_LENGTH))
+  const placed = withFarCode(rom, site, bytesOf('BF', lda), 0, unused(length))
   if (!placed) return null
-  placed[1].hacked = code(placed[1].at)
-  if (placed[1].hacked.length !== FRICTION_CODE_LENGTH) return null
+  placed[1].hacked = found.ownGate ? ownFrictionCode(placed[1].at, value, found, rom[site + 8], table, lda) : code(placed[1].at)
+  if (placed[1].hacked.length !== length) return null
   placed[1].amount = value
   return placed
 }
@@ -4377,7 +4408,7 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
   if (shift(rom) !== 0x6000) return null
   const found = frictionSite(rom)
   const n = frictionNow(rom)
-  if (!found || n === null) return null
+  if (!found || found.ownGate || n === null) return null
   const site = found.site + 4
   // d2 from the and / sta, or from the fix's code, which starts with them.
   const isIn = rom[site] === 0x22
@@ -4415,12 +4446,15 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // - The computer's check attempts (check4check: two randoma(d0) < 4 rolls a step): the second's cmp #$0004 becomes
 //   cmp #$0000, which never passes, so one roll a frame, the original's two every 2 frames.
 // - Stick-check steals (puckstick: jsl randoma / cmp #$0003 / bcs, a roll a step while the stick touches the carried
-//   puck): the jsl becomes jsl to code that at timestep 1 on odd steps returns $FFFF (no steal), else goes on to randoma.
+//   puck): the jsl becomes jsl to code that at timestep 1 makes the range 1.5 times as long, two thirds of the odds, then
+//   goes on to randoma. McMarkis's odds (b856c2fa, 2026-12-01): over whole computer games retail had 2.33 steals a
+//   minute, the SA-1 3.15, half the odds (NOSE4Web's first versions: no roll on odd steps) 1.42 and two thirds 2.32.
 // - The loose puck whistle (pucknorm: dec temp2b a step, reloaded with $78, 120 steps): reloaded with $F0, 4 seconds.
 // - The computer's breakaway (assbreakaway .4: RandomWord and #$0F80, and #$0600, rolls a step to shoot): #$0FC0 and
 //   #$0700, half the chance a step.
 // - The carried puck (pucknorm: the puck closes a quarter of the gap to the stick's spot a step, lsr / lsr / bit #$2000
-//   / beq / ora #$C000): at timestep 1, 1/8 + 1/128 of it a frame (0.752 left after 2 frames, against 0.75).
+//   / beq / ora #$C000): at timestep 1, none of it on odd steps, as McMarkis does (the first versions took 1/8 + 1/128 a
+//   frame, which in whole pixels left up to 7 on one side, where a quarter leaves 3).
 // - A goalie you control without the puck (StopNA: halves his speed a step): at timestep 1 on odd steps it leaves.
 // Left as they are, after Match Viewer's tests (2026-11-30): a penalty shot's drift-back count (pspuckback; the original
 // game runs a penalty shot at timestep 1 throughout, so it ends at 48 frames there too); the computer's chase and
@@ -4526,22 +4560,35 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   if (steal.length !== 2 || steal[0].at !== steal[1].at) return null
   const stealSite = steal[0].at
   const stealTarget = steal[1].target
+  // pha / at timestep 1, add half of it (lda 1,s / lsr / clc / adc 1,s / sta 1,s) / pla / jml randoma.
   const stealCode = (randoma: Uint8Array) =>
+    asm65([bytesOf('48 AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'plain' }, 'A301 4A 18 6301 8301', { label: 'plain' }, bytesOf('68 5C', randoma)])
+  // NOSE4Web's versions before 2 December 2026, with their carried puck below: recognised, and replaced on an update.
+  const stealFirst = (randoma: Uint8Array) =>
     asm65(['48', ...sixtyGate(env, 'keep'), '68 A9 FFFF 6B', { label: 'keep' }, bytesOf('68 5C', randoma)])
-  const stealIn = stealTarget >= 0 && stealTarget + 25 <= rom.length && same(rom, stealTarget, stealCode(rom.slice(stealTarget + 22, stealTarget + 25)))
-  const randoma = stealIn ? rom.slice(stealTarget + 22, stealTarget + 25) : rom.slice(stealSite + 1, stealSite + 4)
-  hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: stealCode(randoma) })
+  const stealWith = (code: (randoma: Uint8Array) => Uint8Array): Uint8Array | null => {
+    const end = stealTarget + code(unused(3)).length
+    if (stealTarget < 0 || end > rom.length) return null
+    const randoma = rom.slice(end - 3, end)
+    return same(rom, stealTarget, code(randoma)) ? randoma : null
+  }
+  const oldRandoma = stealWith(stealFirst)
+  const old = oldRandoma !== null
+  const randoma = oldRandoma ?? stealWith(stealCode) ?? rom.slice(stealSite + 1, stealSite + 4)
+  hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: (old ? stealFirst : stealCode)(randoma) })
 
   // The carried puck, x then y.
   const CLOSE = '4a4a890020f0030900c0'
   const close = sixtySite(rom, 'ed....', CLOSE, '186d....8d....', 6)
   if (close.length !== 2) return null
   for (const { at } of close) {
-    const code = asm65([
-      '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'orig' },
-      '68', 'C90080 6A'.repeat(3), '48', 'C90080 6A'.repeat(4), '18 6301 8301 68 6B',
-      { label: 'orig' }, '68', CLOSE, '6B',
-    ])
+    const code = old
+      ? asm65([
+          '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'orig' },
+          '68', 'C90080 6A'.repeat(3), '48', 'C90080 6A'.repeat(4), '18 6301 8301 68 6B',
+          { label: 'orig' }, '68', CLOSE, '6B',
+        ])
+      : asm65(['48', ...sixtyGate(env, 'keep'), '68 A90000 6B', { label: 'keep' }, '68', CLOSE, '6B'])
     hooks.push({ site: at, original: hexBytes(CLOSE), pad: 6, code })
   }
 
@@ -4589,7 +4636,7 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
     if (at < 0 || at + hook.code.length > rom.length) return null
     places.push(
       { at: hook.site, original: hook.original, hacked: bytesOf('22', long(at), new Array(hook.pad).fill(0xea)) },
-      { at, original: unused(hook.code.length), hacked: hook.code },
+      { at, original: unused(hook.code.length), hacked: hook.code, ...(old ? { earlier: true } : {}) },
     )
     next += hook.code.length
   }
@@ -6479,6 +6526,13 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.sixtyFpsFixes = NOT_SA1_TIMING
     unknown.splice(unknown.indexOf('sixtyFpsFixes'), 1)
   }
+  // A build with McMarkis's own timing fixes has no need of them.
+  if (ownSa1Timing(rom)) {
+    for (const hack of ['puckFrictionFix', 'sixtyFpsFixes'] as const) {
+      notOffered[hack] = OWN_SA1_TIMING
+      if (unknown.includes(hack)) unknown.splice(unknown.indexOf(hack), 1)
+    }
+  }
   // A build the intermission report is not made for: not offered, and not other code in the way.
   if (unknown.includes('intermissionReport') && !irBuild(rom)) {
     notOffered.intermissionReport = NOT_IR_BUILD
@@ -6757,6 +6811,8 @@ export function relocatedSnesHack(rom: Uint8Array, hack: SnesHack): { at: number
 const NET_BEFORE = '0c....ad....d0..68'
 const NET_WHISTLE = 'a9080085a54c'
 const STILL_BEFORE = 'a9060085a5ce....10..'
+// McMarkis's builds since 1 December 2026 count the stopped puck's whistle down by timestep: lda / sec / sbc / sta, not dec.
+const STILL_BEFORE_OWN = 'a9060085a5ad....38ed....8d....10..'
 const END_PENALTY_SHOT = 'ad....f0..ad....f0..da9c....a9ffff8d....a90a0085a522'
 const NET_CODE_SIZE = 12
 const STILL_CODE_SIZE = 13
@@ -6798,10 +6854,12 @@ function penaltyShotFixes(rom: Uint8Array): Placed[] | null {
   const netOriginal = only(rom, NET_BEFORE + NET_WHISTLE + '....')
   const netHooked = netOriginal < 0 ? only(rom, NET_BEFORE + '4c....eaeaeaeaea') : -1
   const netFound = netOriginal >= 0 ? netOriginal : netHooked
-  const stillFound = only(rom, STILL_BEFORE + '22......80..')
+  const stillPlain = only(rom, STILL_BEFORE + '22......80..')
+  const stillBefore = stillPlain >= 0 ? STILL_BEFORE : STILL_BEFORE_OWN
+  const stillFound = stillPlain >= 0 ? stillPlain : only(rom, STILL_BEFORE_OWN + '22......80..')
   if (netFound < 0 || stillFound < 0) return null
   const net = netFound + NET_BEFORE.length / 2
-  const still = stillFound + STILL_BEFORE.length / 2
+  const still = stillFound + stillBefore.length / 2
   const isIn = netOriginal < 0
   const bank = loRomBank(net, 0x80)
   const room = isIn ? loRomOffset(bank, readU16(rom, net + 1)) : roomInBank(rom, net, NET_CODE_SIZE + STILL_CODE_SIZE)
