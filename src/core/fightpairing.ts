@@ -34,6 +34,9 @@ const HURT: Site[] = [
   { at: 0x12900, original: '083200060066', fixed: '7450c4320066' },
   // GetLowestPen: btst #14,d2 / bne.s; cmp.w #$1000,d2 / bcc.s
   { at: 0x12a42, original: '0802000e66ee', fixed: 'b47c100064ee' },
+  // GetLowestPen's second loop, the power-play team's own box (Match Viewer's): btst #6,tmpdst(a3,d2.w), then bne.s;
+  // moveq #$50,d1 / and.b tmpdst(a3,d2.w),d1. Its one caller, updatepwrplay, has no use for d1.
+  { at: 0x12a68, original: '083300062066', fixed: '7250c2332066' },
   // PenGoalStuff: btst #6,tmpdst(a1,d2.w), then bne.s; moveq #$50,d0 / and.b tmpdst(a1,d2.w),d0
   { at: 0x12874, original: '083100062066', fixed: '7050c0312066' },
 ]

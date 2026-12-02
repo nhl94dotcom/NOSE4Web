@@ -17,9 +17,9 @@ describe.skipIf(!hasRom)('game settings', () => {
   it('pairs fighting majors whatever their minutes, and ends a hurt player’s time (fightpairing.ts)', () => {
     const project = openRom(original)
     const at = (rom: Uint8Array, from: number, length: number) => Buffer.from(rom.subarray(from, from + length)).toString('hex')
-    const sites = (rom: Uint8Array) => [at(rom, 0x1228c, 14), at(rom, 0x12900, 10), at(rom, 0x12a42, 6), at(rom, 0x12874, 8)]
-    const ORIGINAL = ['b43c00056600000808f80005c2f6', '08320006006666000060', '0802000e66ee', '08310006206666f0']
-    const FIXED = ['72dad2005701640608f80005c2f6', '7450c432006666000060', 'b47c100064ee', '7050c031206666f0']
+    const sites = (rom: Uint8Array) => [at(rom, 0x1228c, 14), at(rom, 0x12900, 10), at(rom, 0x12a42, 6), at(rom, 0x12874, 8), at(rom, 0x12a68, 8)]
+    const ORIGINAL = ['b43c00056600000808f80005c2f6', '08320006006666000060', '0802000e66ee', '08310006206666f0', '08330006206666f2']
+    const FIXED = ['72dad2005701640608f80005c2f6', '7450c432006666000060', 'b47c100064ee', '7050c031206666f0', '7250c233206666f2']
     expect(sites(original)).toEqual(ORIGINAL)
     expect(sites(buildRom(project))).toEqual(ORIGINAL)
     const fights = (minutes: number, starred = minutes, roughing = 2) => ({
