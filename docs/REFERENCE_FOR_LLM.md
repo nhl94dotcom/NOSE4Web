@@ -948,6 +948,19 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
+### Fight injuries (`fightInjuries`) (NHL 94 Genesis with fighting; added 2026-12-02 at the GLHL's request, not yet tested in the game)
+
+chkhit's `.FightFall` hurts the loser for the game when `randomd0(injtab)` <= the winner's Checking in play (`$75(a0)`:
+rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (rating x 5 + 1) / 60: 27% at 3, 35% at 4,
+43% at 5, 52% at 6. The 60 is NHLPA 93's, where Checking in play stopped at 15.
+
+- `$200814`: `4EB9 00011086` (jsr randomd0) / `B028 0075` (cmp.b $75(a0),d0) / `6E00 0034` (bgt.w .fall).
+- **`half` / `quarter`:** the `jsr` goes to 18 bytes: `E348` or `E548` (lsl.w #1 or #2,d0) `4EB9 00011086 0C40 007F 6302 707F
+  4E75`. The result is held to 127 as the `cmp.b` is signed: a range over 128 in `injtab` itself would hurt more players.
+- **`never`:** the `bgt.w` becomes `bra.w` (`6000 0034`).
+- The Injuries option (`injuries`) is for hits only: a fight writes its own `$112C` over setInjuryType's result.
+- Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 14 bytes. Tests: `tests/fightinjuries.test.ts`.
+
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should
@@ -974,7 +987,7 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   ice the player usually takes a net object (`$0C` / `$0D`) and `tmap` becomes 7. In the original game: three in the box,
   the second one's time up before the first's (8 of 8 such cases; three equal minors never). The first five bytes (`86 87
   A2 0000`, file `$F4071` on the 1 MB game, `$F40D9` on the 2 MB and SA-1 builds) become `jsr` / 2 nop to 18 bytes in the
-  same bank: `A4 91 B9 <tmap> C9 0600 B006 86 87 A2 0000 60 68 6B` (at 6, pla / rtl). Not among the recommended fixes.
+  same bank: `A4 91 B9 <tmap> C9 0600 B006 86 87 A2 0000 60 68 6B` (at 6, pla / rtl). Among the recommended fixes.
   `threeOnThree` always takes it with it (`applySnesHacks`), as without its old limit a team can fill up in overtime (12 of
   13 such cases reached 7, 0 of 15 with the guard); its earlier version, left as it is, does not.
 - **SNES, setpersonel**: no fix needed (Match Viewer: never outside the team in all 4,032 states of six objects). It (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.

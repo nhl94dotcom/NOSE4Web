@@ -127,6 +127,12 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
         : c.instigator === 'never'
           ? 'No fight gives an instigator minor; the fighting majors are as before.'
           : 'Any fight may give an instigator minor, as in the fighting patch.',
+  fightInjuries: (c) =>
+    c.fightInjuries === 'never'
+      ? 'Nobody is hurt in a fight.'
+      : c.fightInjuries === 'patch'
+        ? 'The loser of a fight may be hurt, as in the fighting patch.'
+        : `The loser of a fight is hurt ${c.fightInjuries === 'half' ? 'half' : 'a quarter'} as often as in the fighting patch.`,
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'
       ? `The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryLenient' ? 'about half' : 'about three quarters'} as often.`

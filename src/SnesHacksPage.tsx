@@ -158,7 +158,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   openNetFix:
     "When the goalie is out of position, a computer player's shot at the open net is aimed just under the crossbar, where it often goes over. With this it is aimed at the middle of the net. People's shots follow the D-pad as before. The same bug as on the Genesis, found by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   releaseFix:
-    "With three or more of a team's players in the penalty box, a player can come out when the team already has six on the ice. In the original game that player often takes the place of a net, and the team has seven. With this they go to the bench instead. It matters most with fighting on. 3 on 3 overtime always turns it on. Found by the NHL94 Match Viewer project. Not yet tested in the game.",
+    "With three or more of a team's players in the penalty box, a player can come out when the team already has six on the ice. In the original game that player often takes the place of a net, and the team has seven. With this they go to the bench instead. It matters most with fighting on. 3 on 3 overtime always turns it on. Found by the NHL94 Match Viewer project. Among the recommended fixes. Not yet tested in the game.",
   lockedDefenceFix:
     "With defence control on, L and R take the left and right defenceman, but not while your skater is busy (checking, bursting, down on the ice, hooking or holding): the press is lost, though B and X still work. With the fix L and R work while they are busy too. A defenceman another player controls, or one in the penalty box or hurt, still cannot be taken. Found by a league member. Among the recommended fixes. Tested in the game by the NHL94 Match Viewer project.",
   shotFix:

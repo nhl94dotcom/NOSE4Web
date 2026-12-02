@@ -45,6 +45,8 @@ import {
   type PuckColours,
   type Injuries,
   type Instigator,
+  type FightInjuries,
+  FIGHT_INJURY_TEXTS,
   type Referees,
   THREE_ON_THREE_TEXTS,
   type ThreeOnThree,
@@ -1073,6 +1075,28 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             fights give only the two majors. Always after the whistle: every fight from a late check gives one, as
             long as a teammate on the ice can take it. With many such fights, a team runs short of skaters sooner. The
             fighting majors are as before. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'fightInjuries',
+          <select
+            aria-label={HACK_TITLES.fightInjuries}
+            className="wide"
+            disabled={unknown('fightInjuries') || (wanted.fighting === 'none' && wanted.fightInjuries === 'patch')}
+            value={wanted.fightInjuries}
+            onChange={(e) => set({ fightInjuries: e.target.value as FightInjuries })}
+          >
+            {(Object.keys(FIGHT_INJURY_TEXTS) as FightInjuries[]).map((choice) => (
+              <option key={choice} value={choice}>
+                {FIGHT_INJURY_TEXTS[choice]}
+              </option>
+            ))}
+          </select>,
+          <>
+            With fighting on: how often the loser of a fight is hurt and out for the game. In the fighting patch it
+            depends on the winner's Checking: about 27% of fights at a rating of 3, and 52% at 6 (more in Arcade Mode).
+            Half as often is close to NHLPA Hockey 93, where the fights come from. Injuries from hits are set by
+            Injuries, below. Not yet tested in the game.
           </>,
         )}
       </section>

@@ -59,6 +59,9 @@ export const FIGHT_INSTIGATOR_AT = 0x2004de
 export const FIGHT_BITS_AT = 0x2004ca
 export const FIGHT_EXIT_AT = 0x2003ba
 export const FIGHT_START_AT = 0x2002e2
+// In chkhit's .FightFall, the loser's injury: jsr randomd0 (d0 its range, from injtab) / cmp.b checking(a0),d0 / bgt.w .fall.
+// Fight injuries (hacks.ts, fightInjuries) changes the jsr's target or the bgt.w.
+export const FIGHT_INJURY_AT = 0x200814
 // The menu's pointers, as above, and where the patch has Fighting's caption and choices.
 const CAPTIONS_AT = 0xf807c
 const CHOICES_AT = 0x209638
@@ -114,6 +117,8 @@ const SKIPPED: [number, number][] = [
   [FIGHT_ONCE_MARK_AT, FIGHT_ONCE_MARK_AT + 6],
   // ChkFightValue's penalties test and beq.w, which instigator penalties (hacks.ts) changes.
   [FIGHT_INSTIGATOR_AT - 4, FIGHT_INSTIGATOR_AT + 4],
+  // The fight's injury roll and the branch after it, which fight injuries (hacks.ts) changes.
+  [FIGHT_INJURY_AT, FIGHT_INJURY_AT + 14],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

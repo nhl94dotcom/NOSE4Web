@@ -26,6 +26,7 @@ import { convertWeight } from './attributes'
 import { readAscii, readU16, readU32, writeAscii, writeU16, writeU32 } from './bytes'
 import {
   FIGHT_BITS_AT,
+  FIGHT_INJURY_AT,
   FIGHT_INSTIGATOR_AT,
   FIGHT_ONCE_MARK_AT,
   FIGHT_ONCE_TEST_AT,
@@ -176,6 +177,8 @@ export interface HackChoices {
   // With fighting, which fights may give an instigator minor: any fight, by the patch's roll; only those after the
   // whistle, by the same roll or every time; or none.
   instigator: Instigator
+  // With fighting, how often a fight's loser is hurt, against the patch.
+  fightInjuries: FightInjuries
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -278,6 +281,7 @@ export type Injuries = 'original' | 'never' | 'penaltyOnly' | 'period' | 'game' 
 // How often the referee calls the judgement penalties (see referees).
 export type Referees = 'veryLenient' | 'lenient' | 'original' | 'strict' | 'veryStrict'
 export type Instigator = 'every' | 'late' | 'lateAlways' | 'never'
+export type FightInjuries = 'patch' | 'half' | 'quarter' | 'never'
 
 // 'ratings' covers the rating scale and the bonuses, whose code is shared.
 // 'goalieBox' covers both ways a goalie without the puck may roam.
@@ -332,6 +336,7 @@ export type HackPart =
   | 'fightOnce'
   | 'lateCheckFights'
   | 'instigator'
+  | 'fightInjuries'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -438,6 +443,7 @@ export const NO_HACKS: HackChoices = {
   fightOnce: false,
   lateCheckFights: false,
   instigator: 'every',
+  fightInjuries: 'patch',
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -2943,6 +2949,55 @@ const instigator: Part<Instigator> = {
   },
 }
 
+// ------------------------------------------------------------ fight injuries
+// With chaos's fighting, chkhit's .FightFall hurts a fight's loser for the
+// game when randomd0(injtab: 60, Arcade 45) is no more than the winner's
+// Checking in play: rating x 5, 0 to 30, so (rating x 5 + 1) / 60, from 27% at
+// 3 to 52% at 6. The 60 is NHLPA 93's, where Checking stopped at 15.
+// - Half or a quarter as often: the jsr randomd0 goes to code that makes the
+//   range 2 or 4 times as large, and a result over 127 127, as the cmp.b after
+//   it is signed (a range past 128 in injtab would hurt more, not fewer).
+// - Never: the bgt.w .fall after it becomes bra.w.
+// fight.ts SKIPPED holds the 14 bytes.
+const FIGHT_INJURY_HOOK: Hook = { at: FIGHT_INJURY_AT, original: bytes('4EB9 0001 1086') }
+const FIGHT_INJURY_BRANCH_AT = FIGHT_INJURY_AT + 6
+const FIGHT_INJURY_BRANCH = { original: bytes('B028 0075 6E00 0034'), never: bytes('B028 0075 6000 0034') }
+const FIGHT_INJURY_CODES = {
+  half: bytes('E348 4EB9 0001 1086 0C40 007F 6302 707F 4E75'),
+  quarter: bytes('E548 4EB9 0001 1086 0C40 007F 6302 707F 4E75'),
+}
+const FIGHT_INJURY_SHARES = ['half', 'quarter'] as const
+const fightInjuries: Part<FightInjuries> = {
+  detect(rom) {
+    if (fightState(rom) === 'none') return 'patch'
+    if (FIGHT_INJURY_AT + 14 > rom.length) return undefined
+    const plain = is(rom, FIGHT_INJURY_AT, FIGHT_INJURY_HOOK.original)
+    if (plain && is(rom, FIGHT_INJURY_BRANCH_AT, FIGHT_INJURY_BRANCH.never)) return 'never'
+    if (!is(rom, FIGHT_INJURY_BRANCH_AT, FIGHT_INJURY_BRANCH.original)) return undefined
+    return plain ? 'patch' : FIGHT_INJURY_SHARES.find((share) => hooked(rom, FIGHT_INJURY_HOOK, FIGHT_INJURY_CODES[share]) !== null)
+  },
+  remove(rom) {
+    if (FIGHT_INJURY_AT + 14 > rom.length) return
+    if (is(rom, FIGHT_INJURY_BRANCH_AT, FIGHT_INJURY_BRANCH.never)) rom.set(FIGHT_INJURY_BRANCH.original, FIGHT_INJURY_BRANCH_AT)
+    for (const share of FIGHT_INJURY_SHARES) {
+      const target = hooked(rom, FIGHT_INJURY_HOOK, FIGHT_INJURY_CODES[share])
+      if (target === null) continue
+      erase(rom, target, FIGHT_INJURY_CODES[share].length)
+      rom.set(FIGHT_INJURY_HOOK.original, FIGHT_INJURY_AT)
+      return
+    }
+  },
+  // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (value === 'patch' || !fightCodeIn(work.rom)) return
+    if (!is(work.rom, FIGHT_INJURY_AT, FIGHT_INJURY_HOOK.original) || !is(work.rom, FIGHT_INJURY_BRANCH_AT, FIGHT_INJURY_BRANCH.original)) {
+      throw new HackError('Fight injuries needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
+    }
+    if (value === 'never') work.rom.set(FIGHT_INJURY_BRANCH.never, FIGHT_INJURY_BRANCH_AT)
+    else hook(work, FIGHT_INJURY_HOOK, FIGHT_INJURY_CODES[value])
+  },
+}
+
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
 // randomd0s of move.w #9,d0 at $F70AC: each from -n to n - 1, so -9 to 8 in
@@ -4551,6 +4606,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
     lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
+    fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -4647,8 +4703,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   if (bloodKnown && bloodInNow(rom)) work.rom = bloodTakenOut(work.rom)
   const removeFight = () => {
     if (fightKept) return
-    // Instigator penalties' after-the-whistle code is found from its jsr in the fight code, which goes with it.
+    // Instigator penalties' and fight injuries' code is found from its jsr in the fight code, which goes with it.
     instigator.remove(work.rom)
+    fightInjuries.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -4787,6 +4844,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['lateCheckFights', () => lateCheckFights.remove(work.rom), () => lateCheckFights.apply(work, wanted.lateCheckFights)],
     // After fighting, whose code it changes.
     ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
+    ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5028,6 +5086,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightOnce: 'One fight a game',
   lateCheckFights: 'Late checks start fights',
   instigator: 'Instigator penalties',
+  fightInjuries: 'Fight injuries',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5129,6 +5188,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightOnce: 'fightOnce',
   lateCheckFights: 'lateCheckFights',
   instigator: 'instigator',
+  fightInjuries: 'fightInjuries',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',
@@ -5200,7 +5260,13 @@ export const INSTIGATOR_TEXTS: Record<Instigator, string> = {
   lateAlways: 'Always after the whistle, never during play',
   never: 'Never',
 }
-export const INJURY_TEXTS: Record<Injuries, string> = {
+export const FIGHT_INJURY_TEXTS: Record<FightInjuries, string> = {
+  patch: 'As in the fighting patch',
+  half: 'Half as often',
+  quarter: 'A quarter as often',
+  never: 'Never',
+}
+export const INJURY_TEXTS:Record<Injuries, string> = {
   original: 'As in the original game',
   never: 'Never: a hit is only a fall',
   penaltyOnly: 'The penalty, but no injury',
@@ -5229,6 +5295,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'injuries') return lower(INJURY_TEXTS[choices.injuries])
   if (key === 'referees') return lower(REFEREE_TEXTS[choices.referees])
   if (key === 'instigator') return lower(INSTIGATOR_TEXTS[choices.instigator])
+  if (key === 'fightInjuries') return lower(FIGHT_INJURY_TEXTS[choices.fightInjuries])
   if (key === 'threeOnThree') return lower(THREE_ON_THREE_TEXTS[choices.threeOnThree])
   if (key === 'fighting') return lower(FIGHT_TEXTS[choices.fighting])
   if (key === 'baseWeight') return `${choices.baseWeight} pounds`

@@ -1470,6 +1470,10 @@ export function HelpPage() {
           again that game. A hard hit with that player stays a hit. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
+          <b>Fight injuries</b> (NHL 94 Genesis, needs fighting on): how often the loser of a fight is hurt: as in the
+          fighting patch, half or a quarter as often, or never. Not yet tested in the game.
+        </li>
+        <li>
           <b>Fighting</b> (Genesis): chaos's fighting patch, version 1.01, which brings NHLPA 93's fights into the
           game. Choose the main menu's starting setting for its new <b>Fighting</b> line: Off, On, or On - Arcade
           Mode (more fights); players can change it on the menu as usual. A fight needs enough hard checks first, and
@@ -1525,8 +1529,8 @@ export function HelpPage() {
           With the fix a team always has the skaters it should. It matters most with fighting on.
         </li>
         <li>
-          <b>Return from the penalty box fix</b> (in with the fixes, SNES; the Genesis games have it in the Short-handed
-          lineup fix): with three or more of a team's players in the box, a player can come out when the team already has
+          <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the
+          Short-handed lineup fix): with three or more of a team's players in the box, a player can come out when the team already has
           six on the ice, and often takes the place of a net. With the fix they go to the bench. 3 on 3 overtime always
           turns it on.
         </li>
