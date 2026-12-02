@@ -402,9 +402,9 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
           {isGenesis94(game) && (
             <p className="note">
               The original game sends two fighters off together, with no power play, only when their fights are 5
-              minutes. NOSE4Web makes that follow Fighting and Fighting * when both have the same minutes and no other
-              penalty has as many. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match
-              Viewer project.
+              minutes. NOSE4Web makes it work for fights of any length, as long as Fighting and Fighting * have the same
+              minutes, and a player hurt in a fight no longer leaves their team short long after. Not yet tested in the
+              game.
             </p>
           )}
         </section>

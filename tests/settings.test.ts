@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { expandTeamSpace } from '../src/core/expand'
 import { NHL94 } from '../src/core/games'
+import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { menuOptions } from '../src/core/settings'
 
@@ -12,27 +13,48 @@ const hasRom = existsSync(romPath)
 describe.skipIf(!hasRom)('game settings', () => {
   const original = hasRom ? new Uint8Array(readFileSync(romPath)) : new Uint8Array()
 
-  // InProgress pairs coincidental majors by minutes: cmp.b #5,d2 at $1228C (Match Viewer, 2026-11-30).
-  it("pairs fighters' majors at the fights' own minutes", () => {
+  // InProgress pairs coincidental majors by minutes (cmp.b #5,d2 at $1228C); fightpairing.ts makes it by the penalty.
+  it('pairs fighting majors whatever their minutes, and ends a hurt player’s time (fightpairing.ts)', () => {
     const project = openRom(original)
-    const pairs = (rom: Uint8Array) => Buffer.from(rom.subarray(0x1228c, 0x12290)).toString('hex')
-    expect(pairs(buildRom(project))).toBe('b43c0005')
-    const fights = (minutes: number, starred = minutes) => ({
+    const at = (rom: Uint8Array, from: number, length: number) => Buffer.from(rom.subarray(from, from + length)).toString('hex')
+    const sites = (rom: Uint8Array) => [at(rom, 0x1228c, 14), at(rom, 0x12900, 10), at(rom, 0x12a42, 6), at(rom, 0x12874, 8)]
+    const ORIGINAL = ['b43c00056600000808f80005c2f6', '08320006006666000060', '0802000e66ee', '08310006206666f0']
+    const FIXED = ['72dad2005701640608f80005c2f6', '7450c432006666000060', 'b47c100064ee', '7050c031206666f0']
+    expect(sites(original)).toEqual(ORIGINAL)
+    expect(sites(buildRom(project))).toEqual(ORIGINAL)
+    const fights = (minutes: number, starred = minutes, roughing = 2) => ({
       ...project,
       settings: {
         ...project.settings,
-        rules: project.settings.rules.map((rule) =>
-          rule.text === 'Fighting' ? { ...rule, penaltyMinutes: minutes } : rule.text === 'Fighting *' ? { ...rule, penaltyMinutes: starred } : rule,
-        ),
+        rules: project.settings.rules.map((rule) => {
+          const penaltyMinutes = { Fighting: minutes, 'Fighting *': starred, Roughing: rule.penaltyMinutes === 2 ? roughing : rule.penaltyMinutes }[rule.text]
+          return penaltyMinutes === undefined ? rule : { ...rule, penaltyMinutes }
+        }),
       },
     })
     const four = buildRom(fights(4))
-    expect(pairs(four)).toBe('b43c0004')
-    // Back to 5, as the original game, from a ROM that had 4.
-    expect(pairs(buildRom({ ...fights(5), bytes: four }))).toBe('b43c0005')
-    // Left as it is when the two differ, or when a minor has as many minutes (which would pair minors too).
-    expect(pairs(buildRom(fights(4, 3)))).toBe('b43c0005')
-    expect(pairs(buildRom(fights(2)))).toBe('b43c0005')
+    expect(sites(four)).toEqual(FIXED)
+    // Another penalty with as many minutes makes no difference (the GLHL's 4-minute Roughing, 2026-12-02).
+    expect(sites(buildRom(fights(4, 4, 4)))).toEqual(FIXED)
+    expect(sites(buildRom(fights(2)))).toEqual(FIXED)
+    // Back to 5 with no fighting code: the original game. From NOSE4Web's earlier version, which set the minutes, too.
+    expect(sites(buildRom({ ...fights(5), bytes: four }))).toEqual(ORIGINAL)
+    const earlier = original.slice()
+    earlier[0x1228f] = 4
+    expect(sites(buildRom({ ...fights(4, 4, 4), bytes: earlier }))).toEqual(FIXED)
+    // With fighting in, at 5 minutes too, and saved again the same.
+    const fighting = buildRom(applyHacks(project, { ...NO_HACKS, fighting: 'on' }))
+    expect(sites(fighting)).toEqual(FIXED)
+    expect(Buffer.compare(buildRom(openRom(fighting)), fighting)).toBe(0)
+    expect(detectHacks(fighting)).toEqual({ choices: { ...NO_HACKS, fighting: 'on' }, unknown: [] })
+    expect(sites(buildRom(applyHacks(openRom(fighting), NO_HACKS)))).toEqual(ORIGINAL)
+    // Other code in one of the places: all left alone.
+    const odd = original.slice()
+    odd[0x12900] = 0x4e
+    expect(sites(buildRom({ ...fights(4), bytes: odd }))).toEqual(sites(odd))
+    // moveq #-$26,d1 / add.b d0,d1 / subq.b #3,d1 / bcc: the bit is set for Fighting and Fighting * alone.
+    const paired = Array.from({ length: 30 }, (_, i) => (i + 1) * 2).filter((penalty) => ((penalty + 0xda) & 0xff) < 3)
+    expect(paired).toEqual([0x26, 0x28])
   })
 
   it('reads the clock, menu, rules and playoff draws', () => {

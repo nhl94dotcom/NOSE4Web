@@ -3608,7 +3608,7 @@ const clutchTime: Part<boolean> = {
 // penalty is (a0), the PenBuf entry), puts the set time in d2's time bits,
 // keeping its flags, then does the store and the andi. The penalty's minutes
 // are as before (the statistics, and the minutes InProgress pairs as
-// coincidental, settings.ts syncFightPairing), and both fighters get the same time, so they still match as
+// coincidental, fightpairing.ts), and both fighters get the same time, so they still match as
 // coincidental. 0 is off. Under 4096 seconds, as the time word's flags start
 // at bit 12.
 const FIGHT_TIME_HOOK: Hook = { at: 0x1232c, original: bytes('3582 0066 0242 EFFF') }

@@ -1,5 +1,6 @@
 import { readAscii, readU16, readU32, writeAscii, writeU16 } from './bytes'
 import { parseCredits, repairCreditsPointer, writeCredits, type Credits } from './credits'
+import { syncFightPairing } from './fightpairing'
 import { isGenesis94, type GameConfig } from './games'
 import { parseMenuTeams, writeMenuTeams, type MenuTeams } from './menuteams'
 import { parseScouting, type Scouting, writeScoutingIfChanged } from './scouting'
@@ -253,26 +254,6 @@ export function writeSettings(rom: Uint8Array, game: GameConfig, settings: Setti
   if (credits) repairCreditsPointer(rom)
   writeScoutingIfChanged(rom, settings.scouting)
   if (isGenesis94(game)) syncFightPairing(rom, game)
-}
-
-// Two fighters' majors go off together, with no power play, only when InProgress finds them coincidental, which
-// it does for two equal box times of a set number of minutes: cmp.b #5,d2 at $1228C. A ROM whose fights are not
-// 5 minutes (a league's 4, 2026-11-30) then pairs nothing: two healthy fighters leave both teams a man short, and
-// one hurt in a fight (chaos's patch) leaves the other team on a power play for the winner's whole major, after
-// which the hurt fighter's time runs on below $1000 and keeps his team short (Match Viewer, in the game). So the
-// minutes there follow the fights' (Fighting and Fighting *, penalties $26 and $28), when both are the same and no
-// other penalty has as many minutes (else those would pair too); 5 always, as the original game.
-const PAIR_MINUTES = 0x1228c
-const FIGHT_PENALTIES = [0x26, 0x28]
-export function syncFightPairing(rom: Uint8Array, game: GameConfig): void {
-  if (rom.length < PAIR_MINUTES + 4 || readU16(rom, PAIR_MINUTES) !== 0xb43c || rom[PAIR_MINUTES + 2] !== 0) return
-  const entry = (penalty: number) => game.rulesOffset + readU16(rom, game.rulesOffset + penalty)
-  const fights = FIGHT_PENALTIES.map(entry)
-  const minutes = rom[fights[0] + 1]
-  if (minutes < 1 || minutes > 99 || rom[fights[1] + 1] !== minutes) return
-  const others = Array.from({ length: game.ruleCount }, (_, i) => entry((i + 1) * 2)).filter((at) => !fights.includes(at))
-  if (minutes !== 5 && others.some((at) => rom[at + 1] === minutes)) return
-  rom[PAIR_MINUTES + 3] = minutes
 }
 
 // Whether the project has game settings to edit: all of them, or for the
