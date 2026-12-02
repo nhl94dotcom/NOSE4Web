@@ -883,7 +883,7 @@ export function HelpPage() {
       <h3 id="help-settings">Game settings</h3>
       <p>
         The page's tabs are <b>Menu and clock</b>, <b>Playoff draws</b>, <b>Screen text</b> (the matchup text, the
-        credits and the rule messages) and <b>Pictures</b> (the announcer, the splash screen, the main menu background and the title screen picture).
+        credits and the rule messages) and <b>Pictures</b> (the announcer, the splash screen, the main menu background, the Stanley Cup screen and the title screen picture).
         Each game shows only the ones it has. The music has a page of its own, <b>Music</b>. Moving the teams into
         another order is on the Bulk changes page.
       </p>
@@ -988,6 +988,26 @@ export function HelpPage() {
           show. A picture added with Drezz's forum guide shows here with a warning, because it is too big and draws
           over the team banners; importing it again here makes it fit. Based on Drezz's guide; tested in the game by
           the NHL94 Match Viewer project.
+        </li>
+        <li>
+          <b>Stanley Cup screen</b> (Genesis NHL 94): the playoff tree&apos;s background and its cup, which show in every
+          round of the playoffs. The matchup screen and the other screens keep their own background.
+          <ul>
+            <li>
+              The <b>background</b> is fitted inside the screen, 320 by 224 pixels, in up to 13 colours of its own. The
+              colours of the &quot;Press [ or ] to page&quot; text, the team banners, the lettering and the bracket stay as
+              they are, and so does the colour behind the picture. It can have 661 different 8 by 8 squares in the
+              original game, and fewer in a ROM with more teams; a busier picture has its most alike merged. A very busy
+              background leaves the in-game banners less room to change, as this screen loads both.
+            </li>
+            <li>
+              The <b>cup</b> is fitted inside 64 by 144 pixels, standing at the bottom, in up to 15 colours. Parts that are
+              see-through in your picture show the background.
+            </li>
+            <li>
+              <b>Export</b> saves each as a PNG, and <b>Put back the original</b> restores each. Not yet tested in the game.
+            </li>
+          </ul>
         </li>
         <li>
           <b>Main menu background</b> (SNES): the picture behind the Game Setup screen, over the pattern the game's other
@@ -2252,7 +2272,8 @@ export function HelpPage() {
         files do the rest.
         <b> Export all pictures</b> saves them as PNG files in one zip, named with the Name box at the top.
         <b> Import pictures</b> takes a zip, or any number of PNG files, and replaces the pictures they are for. The
-        zip also has a screens folder: the title screen, the main menu background, the rinks and the side-on scoreboard,
+        zip also has a screens folder: the title screen, the main menu background, the Stanley Cup screen&apos;s background
+        and cup, the rinks and the side-on scoreboard,
         the whole screens a league makes its own; each goes in as on its own page (Game settings or Rink colours), with
         the same rules, and one that matches the ROM is skipped.
       </p>
@@ -2300,7 +2321,7 @@ export function HelpPage() {
       <h3 id="help-project">Project file</h3>
       <p>
         A <b>project file</b> holds all your work without the ROM: every team, the colours, the game settings, the
-        pictures you replaced (the splash screen and main menu background included), the organ songs you made from
+        pictures you replaced (the splash, main menu and Stanley Cup screens included), the organ songs you made from
         MIDI files, your free agents, and where you moved teams. Work the editor keeps only in the ROM itself (player
         photos, score logos, and on the SNES banner and photo colours) goes in as a patch of the
         finished ROM, made only for the copy of the ROM you opened. <b>Save project file</b> on the Project file page downloads it,
@@ -2563,7 +2584,7 @@ export function HelpPage() {
         <li>
           Team logos and banners can be replaced, and player photos and the announcer's picture. On the Genesis the
           title screen picture and the rink can be replaced too, and in NHL 94 also the splash screen, the main menu
-          background and the side-on scoreboard. On the SNES the main menu background, the rink and the pause side
+          background, the Stanley Cup screen&apos;s background and cup, and the side-on scoreboard. On the SNES the main menu background, the rink and the pause side
           view can be. Other graphics, such as the players on the ice, cannot.
         </li>
         <li>

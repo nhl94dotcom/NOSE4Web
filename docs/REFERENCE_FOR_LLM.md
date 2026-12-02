@@ -10,14 +10,15 @@ editor). It points you at the right files and gives the facts you need to write 
 How to use it:
 
 1. Read sections 1 to 4 (purpose, licence, repo map, conventions). They apply to every game.
-2. Find your feature in the status table (section 19). If "Documented here" says yes, read that feature section.
+2. Find your feature in the status table (section 20). If "Documented here" says yes, read that feature section.
 3. Then read the files and tests the section cites. The code is the authority; this document is a guide to it.
 
-Detailed feature sections are added one feature and one game at a time. Today there are thirteen. NHL '95: fighting (5),
+Detailed feature sections are added one feature and one game at a time. Today there are fifteen. NHL '95: fighting (5),
 organ/team songs (6), logos and banners (7), overtime and shootouts (8), fixes ported from NHL 94 and organ after a
 pause (9), a room and RAM map (10), NHL 94's settings and Any skater at any position (11), and its game music (13).
-NHL 94 Genesis: game music (12), in-game banner colours (15). NHL '94 SNES: game music and the real-sample player (14). Both: giveaways and takeaways (16). NHL 94 Genesis and SNES: blocked shots (17). Everything else is listed
-in section 19 with its files only.
+NHL 94 Genesis: game music (12), in-game banner colours (15). NHL '94 SNES: game music and the real-sample player (14). Both: giveaways and takeaways (16). NHL 94 Genesis and SNES: blocked shots (17).
+All three games: the Real NHL season page (18). NHL 94 Genesis: the Stanley Cup screen (19). Everything else is listed
+in section 20 with its files only.
 
 Notation: `$XXXXXX` is a ROM offset (file offset in a headerless `.bin`, which is also the 68000 address for
 these 2 MB-or-smaller cartridges); `$FFxxxx` is 68000 RAM. "(inferred)" marks a statement that is my reading,
@@ -66,7 +67,7 @@ ROMs on disk (see 4.1); they are skipped without them.
 | `src/core/fight.ts`, `fightdata.ts` | chaos's fighting patch (MIT). |
 | `src/core/genesismusic.ts`, `teamsongs.ts` | Organ song streams, MIDI in/out (`readMidi`, `songToMidi`); team song table (shared with NHL '95). |
 | `src/core/graphics.ts`, `pictureset.ts`, `lettering.ts`, `paint.ts` | Team logos (centre ice, menu), banners, image import/export. |
-| `src/core/photos.ts`, `genesisscorelogos.ts`, `genesisblood.ts`, `splash.ts`, `menupicture.ts`, `titlepicture.ts`, `announcer.ts`, `credits.ts`, `scouting.ts` | Player photos, score box logos, head bleeding, splash screen, menu picture, title picture, announcer, credits, scouting text. |
+| `src/core/photos.ts`, `genesisscorelogos.ts`, `genesisblood.ts`, `splash.ts`, `menupicture.ts`, `cupscreen.ts`, `playofftree.ts`, `titlepicture.ts`, `announcer.ts`, `credits.ts`, `scouting.ts` | Player photos, score box logos, head bleeding, splash screen, menu picture, Stanley Cup screen, title picture, announcer, credits, scouting text. |
 | Pages | `HacksPage.tsx`, `PicturesPage.tsx`, `GraphicsEditor.tsx`, `OrganSongsSection.tsx`, `TeamSongsSection.tsx`, `SettingsEditor.tsx`. |
 
 ### NHL '94 SNES
@@ -2780,7 +2781,94 @@ Built 2026-11-21 (a8e97f3), ratings changed 2026-11-22 (85c6cef, 65dbf26), All-S
 SNES 30 paired games 2026-11-23: goals 2.40 against retail's 3.00 (standard error 0.35), shots alike; the earlier
 gap was noise. Season rules added 2026-11-23.
 
-## 19. Feature status
+## 19. NHL 94 Genesis: the Stanley Cup screen
+
+### What it does (for the player)
+
+Game settings, Pictures, **Stanley Cup screen**: a background and a cup of the league's own on the playoff tree, as PNGs,
+each with Export, Import and Put back. The screen shows in every round of the playoffs. The matchup screen and the others
+keep their background. (`CupScreenSection.tsx`, HelpPage `help-settings`.)
+
+### Origin and credit
+
+Measured by the NHL94 Match Viewer project on retail; the code is the NHL94Genesis disassembly's (`PlayoffScreen`,
+setup94.asm; `DrawPlayoffSprite`, ui94.asm; `dobitmap`, middle94.asm; `AddSmallFont` / `AddTeamBlock`, print94.asm).
+
+### Where it lives
+
+Background: `EASportsBGMap` `$54E24`, the Game Setup background's format (long palette offset `$416`, long size and map
+offset `$496`, tile count word, tiles, 64 colours, 40, 28, 1120 map words), its 64 tiles packed (count word `$8040`).
+Seven operands hold its address: `$870E`, `$9C52`, `$9C84`, `$173D8` (PlayoffScreen), `$FB0EA`, `$FC99C`, `$FCD4C`.
+Only `$173D8` is changed.
+
+| Tiles, in loading order | First, retail | Count from |
+|---|---|---|
+| In-game banners (`AddTeamBlock`) | 2 | `Teamblocksmap+8`, operand `$11F24`: 501 |
+| Small font (`AddSmallFont`) | 503 | `SmallFontMap+8`, operand `$11F0A`: 94 |
+| Arrows | 597 | `Arrowsmap+8`, operand `$173C0`: 6 |
+| Background | 603 | 64 in retail, at most 661 |
+| Cup | after it | 144 |
+| Window's map (`$B000`) | 1408 | |
+
+The limit is 1408 - 144 - 2 - banners - font - arrows, worked out from the ROM (`playofftree.ts`,
+`treeBackgroundRoom`). **The 30-team ROMs' banners have 660 tiles, so their limit is 502, not 661.**
+
+Palette: `dobitmap` with d5 = 3 copies the picture's rows 0 and 1, the map drawing in row 3 (its words' row 0 xor
+`$6000`). The loop at `$17400` then moves row 0 to CRAM row 3, copies row 1 to CRAM row 2, and puts the cup's 16 colours
+in CRAM row 0.
+
+| CRAM row | Holds | Drawn with it |
+|---|---|---|
+| 0 | the cup's palette | the cup; colour 0 is the backdrop |
+| 1 | the picture's row 1 | banners, small font (round title, series scores), arrows |
+| 2 | the picture's row 1 again | the banner of the team being played as (`potreeteam`), colour 1 blinking (`waitxc1`) |
+| 3 | the picture's row 0 | the background; "Press [ or ] to page" with colours 1 and 2 |
+
+So a picture keeps all of row 1 and row 0's colours 1 and 2, and has 3 to 15 of its own. See-through pixels of the
+background show the **cup's** colour 0 (retail `$600`), not the picture's (`$400`): the preview, the export and the
+import's colour matching use that, and an imported cup keeps the ROM's colour 0.
+
+Cup: `StanleyCupSprite` `$F3098`: long palette offset `$120A` (the screen copies 16 colours), long frame list offset
+`$128A`, tile count 144 (not packed), tiles from +10. `DrawPlayoffSprite` draws frame 1: ten sprites (eight 4 x 4 tiles,
+two 4 x 2), 64 x 144 pixels, tiles down the columns, CRAM row 0. Two operands hold its address: `$173F6` (PlayoffScreen:
+palette and tiles) and `$FED32` (`DrawPlayoffSprite`, called only from PlayoffScreen), so the cup shows nowhere else.
+
+### Applying and removing
+
+Each goes in free room (`claimSpace`), or where the league's one already is if it fits, and its pointers are changed.
+The background is written with plain tiles, its palette and map at the end of the room it has, so that a smaller one in
+a bigger one's place still names all of it. Putting back gives the room back (`releaseSpace`).
+
+### Detecting
+
+`treeCodeInPlace` compares the code round `$173B6` to `$1741B` and `$FED2A` to `$FED49`, addresses left out. The
+background is the league's own where `$173D8` differs from `$870E`; the cup, where it is not at `$F3098`. The EVO ROMs
+load the banners another way: there only the cup is offered.
+
+### Interactions
+
+- In-game banners: beside a background of the screen's own, `gameBannerMost` (`graphics.ts`) holds them to the tiles it
+  leaves. Banners changed but not yet built are counted at import (`cupBackgroundRoom`).
+- The arena colour a banner may change (section 15) is written to the original palette's row 1 at `$55270`; `buildRom`
+  writes it to the league's background's copy too.
+- A project file's background takes the ROM's row 1.
+
+### Gotchas
+
+- `HiScoreScreen` (the splash screen) reads its first picture at `StanleyCupSprite + $12E0` through its own operand
+  `$FEDD4`, and the cup is exactly `$12E0` bytes: never write over the original cup or past it.
+
+### Files and tests
+
+`src/core/cupscreen.ts`, `src/core/playofftree.ts`, `src/CupScreenSection.tsx`; `screenset.ts`
+(`stanley_cup_background.png`, `stanley_cup.png`), `projectfile.ts` (`cupBackground`, `cup`), `compare.ts`;
+`tests/cupscreen.test.ts`, `e2e/app.e2e.ts` ("replaces the Stanley Cup screen's background and cup").
+
+### Status
+
+Built 2026-12-02. Not yet tested in the game.
+
+## 20. Feature status
 
 "Game-tested" follows the page texts ("Tested in the game by the NHL94 Match Viewer project" vs. "Not yet tested
 in the game"). For NHL 94 Genesis and SNES, each option on `HacksPage.tsx` / `SnesHacksPage.tsx` carries its own
@@ -2820,6 +2908,7 @@ line; check there.
 | In-game banner colours: stripes as the in-game banners show them, arena colour B for a missing one | `gamebannercolours.ts`, `GameBannerColours.tsx` | **Yes (15)** |
 | Giveaways and takeaways, the pass at the net | `hacks.ts` (`GT_VERSIONS`, `GT_HOOKS`) | **Yes (16)** |
 | Blocked shots (tested in the game by MV 2026-11-20) | `hacks.ts` (`BLK_CODE`, `BLK_HOOKS`, `GP_CODES`) | **Yes (17)** |
+| Stanley Cup screen: background and cup of the league's own (not yet tested in the game) | `cupscreen.ts`, `playofftree.ts`, `CupScreenSection.tsx` | **Yes (19)** |
 | Hacks (fixes, statistics, rules, energy, goalies, skating, ...) | `hacks.ts`, `hackgroups.ts` | No |
 | Computer centres' defence fix (tested in the game) | `hacks.ts` (`centreDefenceFix`) | **Yes (9)** |
 | Goalie turning fix (tested in the game) | `hacks.ts` (`goalieTurnFix`) | **Yes (9)** |
@@ -2907,9 +2996,9 @@ line; check there.
 - (none: the rink import on all three games, per-team rink and crowd colours and pre-game songs are built; see the rows
   above.)
 
-## 20. How to extend this document
+## 21. How to extend this document
 
-Add one section per feature per game, numbered after the last feature section, and add a "Yes" in section 19.
+Add one section per feature per game, numbered after the last feature section, and add a "Yes" in section 20.
 Copy this template; cite file and function names for every fact and mark inferences.
 
 ```markdown

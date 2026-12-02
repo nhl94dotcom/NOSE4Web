@@ -84,6 +84,7 @@ export function FeaturesPage() {
         <li>The playoff draws.</li>
         <li>Ron Barr's matchup screen text, the title screen credits and the rule messages.</li>
         <li>The announcer picture, the splash screen and the menu picture.</li>
+        <li>The Stanley Cup screen: a background and a cup of your own (Genesis NHL 94).</li>
         <li>Organ songs from your own MIDI files, and the game's other music: play, export and replace.</li>
         <li>A music editor: change any piece's notes on a piano roll.</li>
         <li>Pre-game songs: each home team's matchup screen music (Genesis).</li>
@@ -126,7 +127,7 @@ export function FeaturesPage() {
         <li>The league website's players file.</li>
         <li>
           Picture files: every logo, banner and photo as PNG pictures in one zip file, with the screens (title, menu
-          background, rinks and side-on scoreboard), to edit and import again.
+          background, Stanley Cup screen, rinks and side-on scoreboard), to edit and import again.
         </li>
         <li>Project file: all your work, free agents and league rules included, to carry on elsewhere.</li>
       </ul>

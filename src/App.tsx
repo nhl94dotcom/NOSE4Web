@@ -52,6 +52,7 @@ import { GoalSoundsSection } from './GoalSoundsSection'
 import { SettingsEditor } from './SettingsEditor'
 import { SnesBannerColoursEditor } from './SnesBannerColoursEditor'
 import { SnesCopyTeamSection } from './SnesCopyTeamSection'
+import { CupScreenSection } from './CupScreenSection'
 import { MenuPictureSection } from './MenuPictureSection'
 import { TitlePictureSection } from './TitlePictureSection'
 import { SnesSetupPictureSection } from './SnesSetupPictureSection'
@@ -488,6 +489,7 @@ export default function App() {
             {(isGenesis94(current.game) || current.game.platform === 'snes') && <AnnouncerSection project={current} onChange={change} />}
             {isGenesis94(current.game) && <SplashScreenSection project={current} opened={opened} onChange={change} />}
             {isGenesis94(current.game) && <MenuPictureSection project={current} opened={opened} onChange={change} />}
+            {isGenesis94(current.game) && <CupScreenSection project={current} onChange={change} />}
             {current.game.platform === 'genesis' && <TitlePictureSection project={current} opened={opened} onChange={change} />}
             {current.game.platform === 'snes' && <SnesSetupPictureSection project={current} onChange={change} />}
           </SettingsEditor>

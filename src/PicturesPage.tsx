@@ -173,8 +173,8 @@ export function PicturesPage({ project, setName, onChange }: Props) {
           replaced. Each must be the same size as the picture it replaces. A player photo, in the photos folder,
           goes to the player of its name on the team of its folder, wherever they are on the roster; it may be any
           size, as when imported on the team page. A Genesis player with no photo in the featured players is
-          added to them. A screen, in the screens folder, goes in as on its own page (Game settings for the title screen
-          and main menu background, Rink colours for the rinks), with the same rules.
+          added to them. A screen, in the screens folder, goes in as on its own page (Game settings for the title screen,
+          main menu background and Stanley Cup screen, Rink colours for the rinks), with the same rules.
         </p>
         {busy && <p>Working…</p>}
         {error && <p className="error">{error}</p>}

@@ -1,4 +1,5 @@
 import { attributeText } from './attributes'
+import { readCup, readCupBackground, sameShown } from './cupscreen'
 import { readMenuPicture } from './menupicture'
 import { readTitlePicture } from './titlepicture'
 import { genesisRinkBytes } from './genesisrink'
@@ -202,6 +203,14 @@ function compareSettings(before: RomProject, after: RomProject): Difference[] {
     const [menuWas, menuNow] = [readMenuPicture(before.bytes), readMenuPicture(after.bytes)]
     const menuSame = menuWas && menuNow && menuWas.palette.every((c, i) => c === menuNow.palette[i]) && menuWas.picture.pixels.every((p, i) => p === menuNow.picture.pixels[i])
     if (menuWas && menuNow && !menuSame) add('Main menu background', [menuNow.original ? "The original game's background again." : 'A picture of its own.'])
+    const [cupScreenWas, cupScreenNow] = [readCupBackground(before), readCupBackground(after)]
+    const [cupWas, cupNow] = [readCup(before.bytes), readCup(after.bytes)]
+    add('Stanley Cup screen', [
+      ...(cupScreenWas && cupScreenNow && !sameShown(cupScreenWas, cupScreenNow)
+        ? [cupScreenNow.original ? 'The same background as the other screens.' : 'A background of its own.']
+        : []),
+      ...(cupWas && cupNow && !sameShown(cupWas, cupNow) ? [cupNow.original ? "The original game's cup again." : 'A cup of its own.'] : []),
+    ])
     const [titleWas, titleNow] = [readTitlePicture(before), readTitlePicture(after)]
     const titleSame = titleWas && titleNow && titleWas.palette.every((c, i) => c === titleNow.palette[i]) && titleWas.picture.pixels.every((p, i) => p === titleNow.picture.pixels[i])
     if (titleWas && titleNow && !titleSame) add('Title screen picture', [titleNow.original ? "The original game's picture again." : 'A picture of its own.'])

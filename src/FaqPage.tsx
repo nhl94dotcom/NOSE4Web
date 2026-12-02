@@ -136,7 +136,7 @@ export function FaqPage() {
         <dt>Can I carry my league's whole look to another ROM?</dt>
         <dd>
           Yes: <b>Picture files</b>, <b>Export all pictures</b>. The zip holds every team's logos and banners, the player
-          photos, and in a screens folder the title screen, the main menu background, the rinks and the side-on scoreboard. Open the other ROM,
+          photos, and in a screens folder the title screen, the main menu background, the Stanley Cup screen, the rinks and the side-on scoreboard. Open the other ROM,
           and import the zip on its Picture files page; pictures that already match are skipped.
         </dd>
 

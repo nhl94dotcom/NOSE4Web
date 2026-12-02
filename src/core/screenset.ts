@@ -1,10 +1,11 @@
 // The whole screens a league brands, as picture files beside the logos and banners (Picture files, a folder of
-// their own: screens/): the title screen and the main menu background, and the rink in play and the reverse angle
-// replay's, as each one's own page exports and imports them. A file that shows what the ROM has already is left
+// their own: screens/): the title screen and the main menu background, the Stanley Cup screen's background and cup,
+// and the rink in play and the reverse angle replay's, as each one's own page exports and imports them. A file that shows what the ROM has already is left
 // alone, so a pack exported, partly edited and imported again changes only what was edited.
 
 import { SNES_COLORS } from './color'
 import { withFansOverChangesHidden } from './crowdfans'
+import { cupBackgroundFromImage, cupFromImage, readCup, readCupBackground, withCup, withCupBackground } from './cupscreen'
 import { drawGenesisRink, importGenesisRink, readGenesisRink, RinkImportError, sharedTeamColours, type RinkView } from './genesisrink'
 import { pictureToImage, type Picture } from './graphics'
 import { readHorBoard, withHorBoardImage } from './horboard'
@@ -59,6 +60,22 @@ const SCREENS: Record<'genesis' | 'snes', Screen[]> = {
       title: 'Main menu background',
       read: (project) => (project.game.edition === 95 ? null : readMenuPicture(project.bytes)),
       put: (project, image) => withMenuPicture(project, menuPictureFromImage(image.rgba, image.width, image.height, menuPicturePalette(project.bytes)!)),
+    },
+    // The background before the cup: each keeps the cup's colour 0, which the background is fitted to.
+    {
+      file: 'stanley_cup_background.png',
+      title: 'Stanley Cup screen background',
+      read: (project) => readCupBackground(project),
+      put: (project, image) => {
+        const { palette, room } = readCupBackground(project)!
+        return withCupBackground(project, cupBackgroundFromImage(image.rgba, image.width, image.height, palette, room))
+      },
+    },
+    {
+      file: 'stanley_cup.png',
+      title: 'Stanley Cup',
+      read: (project) => (project.game.edition === 95 ? null : readCup(project.bytes)),
+      put: (project, image) => withCup(project, cupFromImage(image.rgba, image.width, image.height)),
     },
     {
       file: 'rink.png',

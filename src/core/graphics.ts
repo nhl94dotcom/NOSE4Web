@@ -1,6 +1,7 @@
 import { readU16, readU32, reorderEntries, writeU16, writeU32 } from './bytes'
 import { colorRgb, GENESIS_COLORS, nearestColorWord } from './color'
 import { isGenesis94, type GameConfig } from './games'
+import { treeBannerMost } from './playofftree'
 import { claimSpace, claimSpace95 } from './space'
 
 // Team pictures: the logo at centre ice, the logo on the main menu, and the
@@ -752,10 +753,11 @@ function writeBanners(rom: Uint8Array, blocks: Block[], edits: Record<number, Pi
 }
 
 // The most tiles the in-game banners may have, where a screen loads other graphics after them (games.ts
-// gameBannerRoom); 0, so that they cannot grow, where the code that finds those graphics is not as expected.
+// gameBannerRoom); 0, so that they cannot grow, where the code that finds those graphics is not as expected. In NHL 94
+// there is only a limit beside a Stanley Cup screen background of the league's own (playofftree.ts).
 export function gameBannerMost(rom: Uint8Array, game: GameConfig): number | undefined {
   const room = game.graphics.gameBannerRoom
-  if (!room) return undefined
+  if (!room) return isGenesis94(game) ? treeBannerMost(rom) : undefined
   let used = 0
   for (const other of room.others) {
     if (readU16(rom, other.at - 2) !== other.opcode) return 0

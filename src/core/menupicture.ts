@@ -128,7 +128,7 @@ export interface MenuImage {
   distinct: number
 }
 
-type Tile = Uint8Array // 64 colour indices, row by row
+export type Tile = Uint8Array // 64 colour indices, row by row
 
 const flipped = (tile: Tile, h: boolean, v: boolean): Tile => {
   const out = new Uint8Array(64)
@@ -136,14 +136,14 @@ const flipped = (tile: Tile, h: boolean, v: boolean): Tile => {
   return out
 }
 
-function packed(tile: Tile): Uint8Array {
+export function packed(tile: Tile): Uint8Array {
   const out = new Uint8Array(32)
   for (let i = 0; i < 64; i++) out[i >> 1] |= i & 1 ? tile[i] : tile[i] << 4
   return out
 }
 
 // The tiles kept once each, flips included: the map words (row and flips) and the tiles they name.
-function shared(cells: { row: number; tile: Tile }[]): { map: number[]; tiles: Tile[] } {
+export function shared(cells: { row: number; tile: Tile }[]): { map: number[]; tiles: Tile[] } {
   const known = new Map<string, number>()
   const tiles: Tile[] = []
   const map = cells.map(({ row, tile }) => {
@@ -263,7 +263,7 @@ export function menuPictureFromImage(rgba: Uint8Array | Uint8ClampedArray, width
 // Cells whose tiles are merged until at most `most` different ones are left:
 // the tiles as colours, grouped round `most` centres by the cells they
 // stand for, each group drawn as its average in the row that suits it.
-function merged(cells: { row: number; tile: Tile }[], rows: number[][], most: number): { row: number; tile: Tile }[] {
+export function merged(cells: { row: number; tile: Tile }[], rows: number[][], most: number): { row: number; tile: Tile }[] {
   const { map, tiles } = shared(cells)
   const rowOf = tiles.map(() => 0)
   const weight = tiles.map(() => 0)

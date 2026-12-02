@@ -306,8 +306,8 @@ export function GuidesPage() {
           94: the colour of the dark shadows at the bench players' legs, one every team shares, so both benches match),{' '}
           <b>The benches' floor</b> (NHL 94: see-through, or one of the rink's colours), <b>Copy the benches from
           another ROM…</b> (NHL 94: puts the benches back as another ROM has them, in each team's colours), and
-          the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis) and the
-          main menu background (Genesis NHL 94 and the SNES).
+          the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis), the
+          main menu background (Genesis NHL 94 and the SNES) and the Stanley Cup screen (Genesis NHL 94).
         </li>
       </ul>
 

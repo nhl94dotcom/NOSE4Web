@@ -7,6 +7,7 @@ import { graphicsSupported, NO_GRAPHICS_EDITS, writeGraphics, type GraphicsEdits
 import { refreshGreyFloor } from './greyfloor'
 import { createIps } from './ips'
 import { NO_LEAGUE_RULES, type LeagueRules } from './leaguerules'
+import { ownTreeBackground } from './playofftree'
 import type { Baseline } from './season'
 import { NO_SETTINGS, parseSettings, writeSettings, type Settings } from './settings'
 import { findSnesTeamTable, fixSnesChecksum, snesCodeInPlace, splitSnesFile } from './snes'
@@ -240,6 +241,12 @@ function writePlayoffTreeArenaColour(rom: Uint8Array, project: RomProject): void
   const changed = project.rinkPalette[16 + 11] !== readU16(project.bytes, arena + 11 * 2)
   const others = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15].every(same)
   if (same(11) || (changed && others)) writeU16(rom, TREE_ARENA_LINE + 11 * 2, project.rinkPalette[16 + 11])
+  // A background of the tree's own (cupscreen.ts) has a copy of that line: where its colour 11 was the same, it stays so.
+  const own = ownTreeBackground(rom)
+  if (own === null) return
+  const line = own + readU32(rom, own) + 16 * 2
+  if (line + 32 > rom.length || readU16(project.bytes, line + 11 * 2) !== readU16(project.bytes, TREE_ARENA_LINE + 11 * 2)) return
+  writeU16(rom, line + 11 * 2, readU16(rom, TREE_ARENA_LINE + 11 * 2))
 }
 
 export function buildRom(project: RomProject): Uint8Array {
