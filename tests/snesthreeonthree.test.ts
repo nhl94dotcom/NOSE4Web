@@ -70,10 +70,10 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       expect(hex(on, rel16(on, brl), 1)).toBe('da')
       // Every skip lands on the original's calls.
       for (const at of [7, 12, 17, ...(season ? [23] : [])]) expect(coin + at + 1 + (on[coin + at] << 24 >> 24)).toBe(brl + 3)
-      // The count stores both teams' tmap, at most 6 less the boxed, at least 3.
+      // The count stores both teams' tmap, the boxed no longer taken from the 6.
       const body = Buffer.from(on.subarray(rel16(on, brl), rel16(on, brl) + 240)).toString('hex')
-      expect(body).toContain('8da817a90600' + '38e301c90300')
-      expect(body).toContain('8da617a90600' + '38e5a9c90300')
+      expect(body).toContain('8da817a90600' + 'eaeaeac90300')
+      expect(body).toContain('8da617a90600' + 'eaeaeac90300')
       // Neither team more than two skaters ahead: home + 2 against the visitors, and the other way.
       expect(body).toContain('ada6171869020' + '0cda817b0038da817')
       expect(body).toContain('ada8171869020' + '0cda617b0038da617')
@@ -92,6 +92,35 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom({ ...rom, bytes: on })), {}, false, { threeOnThree: 0 })), buildRom(rom))).toBe(0)
     })
   }
+
+  it('finds the earlier version, which left a team two skaters, and brings it up to date', () => {
+    const rom = open('NHL94.smc')
+    for (const amount of [1, 2]) {
+      const on = applySnesHacks(rom, {}, false, { threeOnThree: amount })
+      expect(detectSnesHacks(on.bytes).vaultVersions).not.toContain('threeOnThree')
+      // The earlier version: sec / sbc the boxed in both copies of the count.
+      const old = on.bytes.slice()
+      const all = Buffer.from(old.buffer, old.byteOffset, old.length)
+      let copies = 0
+      for (const [now, then] of [['8da817a90600eaeaeac90300', '8da817a9060038e301c90300'], ['8da617a90600eaeaeac90300', '8da617a9060038e5a9c90300']]) {
+        for (let at = all.indexOf(now, 0, 'hex'); at >= 0; at = all.indexOf(now, at + 1, 'hex')) {
+          all.write(then, at, 'hex')
+          copies++
+        }
+      }
+      expect(copies).toBe(4)
+      const earlier = { ...rom, bytes: old }
+      const read = detectSnesHacks(old)
+      expect(read.choices.threeOnThree).toBe(true)
+      expect(read.amounts?.threeOnThree).toBe(amount)
+      expect(read.vaultVersions).toContain('threeOnThree')
+      expectSameBytes(applySnesHacks(earlier, { threeOnThree: true }, true).bytes, on.bytes)
+      // Left alone unless asked, replaced when the choice changes, and out again.
+      expectSameBytes(applySnesHacks(earlier, { threeOnThree: true }).bytes, old)
+      expectSameBytes(applySnesHacks(earlier, {}, false, { threeOnThree: 3 - amount }).bytes, applySnesHacks(rom, {}, false, { threeOnThree: 3 - amount }).bytes)
+      expectSameBytes(applySnesHacks(earlier, {}, false, { threeOnThree: 0 }).bytes, rom.bytes)
+    }
+  })
 
   it('goes with every other SNES hack, in and out', { timeout: 120_000 }, () => {
     const rom = open('NHL94.smc')

@@ -3118,14 +3118,15 @@ const OT3_PERS_ALL = bytes('0838 0001 C2FC 6748 0838 0000 C2FA 6640 48E7 C040 91
 // 3 on 3 overtime has a copy of the loop in its own code, and holds a team to 6
 // less its boxed players because of those lost; with this on its code has the
 // new loop and no such limit (withFloor).
-const SKATERS_LOOP = { at: 0x15800, original: bytes('D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8'), hacked: bytes('D6FC 0080 4A2B 0061 6A08 304B 4A6B 0034 6A08 51CB FFEC 4E71 4E71') }
+// NHL '95 has the same code at its own places (nhl95hacks.ts).
+export const SKATERS_LOOP = { at: 0x15800,original: bytes('D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8'), hacked: bytes('D6FC 0080 4A2B 0061 6A08 304B 4A6B 0034 6A08 51CB FFEC 4E71 4E71') }
 // In releasepl, its registers pushed: movea.w tmsort(a2),a3 / suba.w #$80,a3.
 const SKATERS_RELEASE_HOOK: Hook = { at: 0x129d6, original: bytes('366A 0022 96FC 0080') }
 // cmpi.w #6,tmap(a2) / bge.s .full / the two instructions / rts / .full addq.l #4,sp / movem.l (sp)+,d0-d3/a0-a3 / rts
-const SKATERS_RELEASE_CODE = bytes('0C6A 0006 0024 6C0A 366A 0022 96FC 0080 4E75 588F 4CDF 0F0F 4E75')
+export const SKATERS_RELEASE_CODE =bytes('0C6A 0006 0024 6C0A 366A 0022 96FC 0080 4E75 588F 4CDF 0F0F 4E75')
 // A copy of 3 on 3 overtime's code with the new loop, and without its limit for boxed players (moveq #6,d0 / sub.w
 // d4 or d5,d0: the sub a nop).
-const withFloor = (code: Uint8Array): Uint8Array => {
+export const withFloor = (code: Uint8Array): Uint8Array => {
   const out = code.slice()
   for (const [from, to] of [
     [SKATERS_LOOP.original, SKATERS_LOOP.hacked],
@@ -4840,6 +4841,7 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   openNetFix: true,
   repeatCheckFix: true,
   awarenessFix: true,
+  skatersFix: true,
   bCheckPenaltiesOff: 'asPenaltiesOn',
 }
 

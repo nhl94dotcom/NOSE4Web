@@ -428,6 +428,46 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expectSameBytes(applyNhl95Hacks(league, { ...base }).bytes, rom.bytes)
   })
 
+  it.each(names)("puts NHL 94's short-handed lineup fix into %s, with and without 3 on 3 overtime", (name) => {
+    const rom = open(name)
+    const base = detectNhl95Hacks(rom.bytes).choices
+    expect(base.skatersFix).toBe(false)
+    const hex = (b: Uint8Array, at: number, count: number) => Buffer.from(b.subarray(at, at + count)).toString('hex')
+    const target = (b: Uint8Array, at: number) => Buffer.from(b).readUInt32BE(at + 2)
+    const [LOOP, RELEASE] = [0x83754, 0x89640]
+    const ORIGINAL = 'd6fc00804a2b00615bcbfff66a000004304b4a6b00345acbffe8'
+    const FIXED = 'd6fc00804a2b00616a08304b4a6b00346a0851cbffec4e714e71'
+    expect(hex(rom.bytes, LOOP, 26)).toBe(ORIGINAL)
+    expect(hex(rom.bytes, RELEASE - 4, 22)).toBe('48e7f0f0366a002296fc0080d6fc00804a6b00346af6')
+    const on = applyNhl95Hacks(rom, { skatersFix: true })
+    expect(detectNhl95Hacks(buildRom(on))).toEqual({ ...detectNhl95Hacks(rom.bytes), choices: { ...base, skatersFix: true } })
+    expect(hex(on.bytes, LOOP, 26)).toBe(FIXED)
+    expect(hex(on.bytes, RELEASE, 2)).toBe('4eb9')
+    expect(hex(on.bytes, RELEASE + 6, 12)).toBe('4e71d6fc00804a6b00346af6')
+    expect(hex(on.bytes, target(on.bytes, RELEASE), 26)).toBe('0c6a000600246c0a366a002296fc00804e75588f4cdf0f0f4e75')
+    expectSameBytes(applyNhl95Hacks(on, { skatersFix: false }).bytes, rom.bytes)
+    for (const choice of ['threeOnThree', 'threeOnThreeAll'] as const) {
+      const both = applyNhl95Hacks(rom, { [choice]: true, skatersFix: true })
+      expect(detectNhl95Hacks(buildRom(both)).choices).toEqual({ ...base, [choice]: true, skatersFix: true })
+      const pers = hex(both.bytes, target(both.bytes, LOOP), 140)
+      expect(pers).toContain(FIXED + '4e75')
+      expect(pers).not.toContain(ORIGINAL)
+      for (const at of [0x894c6, 0x9dcc]) {
+        const code = hex(both.bytes, target(both.bytes, at), 230)
+        expect(code.match(/70064e710c400003/g)).toHaveLength(2)
+        expect(code).not.toContain('70069044')
+      }
+      // Either first, and each out alone.
+      expect(detectNhl95Hacks(applyNhl95Hacks(on, { [choice]: true }).bytes).choices).toEqual({ ...base, [choice]: true, skatersFix: true })
+      expectSameBytes(applyNhl95Hacks(applyNhl95Hacks(rom, { [choice]: true }), { skatersFix: true, [choice]: false }).bytes, on.bytes)
+      const justOt3 = applyNhl95Hacks(both, { skatersFix: false })
+      expect(detectNhl95Hacks(justOt3.bytes).choices).toEqual({ ...base, [choice]: true })
+      expectSameBytes(justOt3.bytes, applyNhl95Hacks(rom, { [choice]: true }).bytes)
+      expectSameBytes(applyNhl95Hacks(both, { [choice]: false }).bytes, on.bytes)
+      expectSameBytes(applyNhl95Hacks(both, { ...base }).bytes, rom.bytes)
+    }
+  })
+
   it.each(names)("puts NHL 94's runaway, goalie pull, sniping and penalty shot fixes into %s at NHL '95's places", (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices

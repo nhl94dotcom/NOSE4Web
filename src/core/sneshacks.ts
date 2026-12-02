@@ -814,8 +814,9 @@ const SHOOTOUT_STARS_FRAMES = 180
 // As on the Genesis (hacks.ts, threeOnThree): in overtime each team has its
 // goalie and its line's LW, C and RD; a penalty gives the other team a skater
 // more (4 on 3, 5 on 3), 4 on 4 when it ends until the next whistle, then 3 on
-// 3 again; a team with three in the box plays two skaters, as a team has six
-// sort objects and each boxed player keeps theirs (Match Viewer, on the Genesis).
+// 3 again; a team always has three skaters. The SNES's setpersonel stops at the
+// team's sixth sort object and takes the last free one, so it has no need of the
+// Genesis's short-handed lineup fix (hacks.ts, skatersFix).
 // The SNES has no overtime mark: overtime is gsp 3 or more, and not in a
 // shootout (shootoutmode) or a penalty shot (penshot); for the regular season
 // only, OptPlayMode 0 too. Its places, found by the code around them:
@@ -828,9 +829,9 @@ const SHOOTOUT_STARS_FRAMES = 180
 //   InProgress_ap (not reached in a penalty shot) becomes jsr / nops to code
 //   that, in overtime, counts each team's players kept off by penalties as
 //   InProgress_ap does (the "just called" bit cleared, coincidental and
-//   injured not counted, at most 2), and every boxed player, then sets each
-//   team 4 and the other's penalties beyond its own, at most 6 less its boxed
-//   players and at least 3; else the two calls as they were.
+//   injured not counted, at most 2), then sets each team 4 and the other's
+//   penalties beyond its own; else the two calls as they were. (The earlier
+//   version gave a team at most 6 less its boxed players, two skaters with three in the box.)
 //   Neither team more than two skaters ahead of the other, as the NHL allows.
 // - StartPer's stz reloadtime, before the period's clock is set, becomes jsr
 //   to code that does it, then the same count for the opening faceoff (a
@@ -928,17 +929,19 @@ const ot3Count = (env: Ot3Env, base: number, tag: string): Asm65 => [
   { branch: BPL, to: `lp${tag}` },
 ]
 // Both teams' players on the ice in overtime; X kept, a2 left at 2 as InProgress_coin leaves it.
-const ot3Body = (env: Ot3Env): Asm65 => [
+// NOSE4Web's earlier version (before 2 December 2026) took each team's boxed players from the 6 (sec / sbc), where this
+// one has nops: the same length, so either is found and replaced in place.
+const ot3Body = (env: Ot3Env, earlier: boolean): Asm65 => [
   'DA',
   ...ot3Count(env, 0x34, 'v'),
   bytesOf('D4', env.d0, 'D4', env.d1),
   ...ot3Count(env, 0, 'h'),
-  // Visitors: 4 + max(0, home's - theirs), at most max(3, 6 - their boxed).
+  // Visitors: 4 + max(0, home's - theirs), at most 6 (earlier: at most max(3, 6 - their boxed)).
   bytesOf('A5', env.d0, '38 E3 03'),
   { branch: BPL, to: 'p1' },
   'A9 0000',
   { label: 'p1' },
-  bytesOf('18 69 0400 8D', word(env.tmap + 2), 'A9 0600 38 E3 01 C9 0300'),
+  bytesOf('18 69 0400 8D', word(env.tmap + 2), 'A9 0600', earlier ? '38 E3 01' : 'EA EA EA', 'C9 0300'),
   { branch: BCS, to: 'f1' },
   'A9 0300',
   { label: 'f1' },
@@ -946,12 +949,12 @@ const ot3Body = (env: Ot3Env): Asm65 => [
   { branch: BCS, to: 'k1' },
   bytesOf('8D', word(env.tmap + 2)),
   { label: 'k1' },
-  // Home: 4 + max(0, visitors' - home's), at most max(3, 6 - home's boxed).
+  // Home: 4 + max(0, visitors' - home's), at most 6 (earlier: at most max(3, 6 - home's boxed)).
   bytesOf('A3 03 38 E5', env.d0),
   { branch: BPL, to: 'p2' },
   'A9 0000',
   { label: 'p2' },
-  bytesOf('18 69 0400 8D', word(env.tmap), 'A9 0600 38 E5', env.d1, 'C9 0300'),
+  bytesOf('18 69 0400 8D', word(env.tmap), 'A9 0600', earlier ? bytesOf('38 E5', env.d1) : 'EA EA EA', 'C9 0300'),
   { branch: BCS, to: 'f2' },
   'A9 0300',
   { label: 'f2' },
@@ -984,9 +987,9 @@ const ot3Prio = (env: Ot3Env, season: boolean) =>
     '00 04 03 02 01 05 06 FF',
   ])
 const ot3RecountOriginal = (env: Ot3Env) => bytesOf('64', env.a2, '22', env.inProgressAp, 'A9 0200 85', env.a2, '22', env.inProgressAp)
-const ot3Recount = (env: Ot3Env, season: boolean) =>
-  asm65([...ot3Active(env, season, 'orig'), { brl: 'ot' }, { label: 'orig' }, ot3RecountOriginal(env), '6B', { label: 'ot' }, ...ot3Body(env), '6B'])
-const ot3Start = (env: Ot3Env, season: boolean) =>
+const ot3Recount = (env: Ot3Env, season: boolean, earlier: boolean) =>
+  asm65([...ot3Active(env, season, 'orig'), { brl: 'ot' }, { label: 'orig' }, ot3RecountOriginal(env), '6B', { label: 'ot' }, ...ot3Body(env, earlier), '6B'])
+const ot3Start = (env: Ot3Env, season: boolean, earlier: boolean) =>
   asm65([
     bytesOf('9C', word(env.reloadtime), 'AD', word(env.shootout)),
     { branch: BEQ, to: 'ot' },
@@ -997,7 +1000,7 @@ const ot3Start = (env: Ot3Env, season: boolean) =>
     { label: 'r' },
     '6B',
     { label: 'body' },
-    ...ot3Body(env),
+    ...ot3Body(env, earlier),
     '6B',
   ])
 const ot3FaceoffOriginal = (env: Ot3Env) => bytesOf('A5', env.d4, '49 FFFF 1A 18 69 0600 0A 0A 0A 85', env.d4)
@@ -1086,11 +1089,11 @@ function threeOnThreePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   // The places as the code for `season` gives them. Each site calls a stub in its own bank (jsl / rts, 5 bytes),
   // and the stub the code, in a bank with room (the original game's $9B, then $80), as the sites' banks have
   // little: so the hacks that need room there still find it. Where the hack is in, each call says where.
-  const placesFor = (season: boolean): Placed[] | null => {
+  const placesFor = (season: boolean, earlier = false): Placed[] | null => {
     const parts = [
       ...sites.prio.map((at) => ({ at, length: 5, original: bytesOf('A9', word(prio.address), '85', a0), code: ot3Prio(env, season) })),
-      { at: sites.coin, length: 15, original: ot3RecountOriginal(env), code: ot3Recount(env, season) },
-      { at: sites.start, length: 3, original: bytesOf('9C', word(env.reloadtime)), code: ot3Start(env, season) },
+      { at: sites.coin, length: 15, original: ot3RecountOriginal(env), code: ot3Recount(env, season, earlier) },
+      { at: sites.start, length: 3, original: bytesOf('9C', word(env.reloadtime)), code: ot3Start(env, season, earlier) },
       { at: sites.faceoff, length: 15, original: ot3FaceoffOriginal(env), code: ot3Faceoff(env, season) },
       { at: sites.clock, length: 6, original: ot3ClockOriginal(env), code: ot3Clock(env, season) },
     ]
@@ -1129,17 +1132,19 @@ function threeOnThreePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
       placed.push(
         { at: part.at, original: part.original, hacked: jsrPadded(part.length)(loRomAddress(stub)) },
         { at: stub, original: unused(STUB), hacked: bytesOf('22', word(loRomAddress(code)), loRomBank(code, 0x80), '60') },
-        { at: code, original: unused(part.code.length), hacked: part.code, amount: season ? 1 : 2 },
+        { at: code, original: unused(part.code.length), hacked: part.code, amount: season ? 1 : 2, earlier },
       )
     }
     return placed
   }
   if (amount === 1) return placesFor(true)
   if (amount === 2) return placesFor(false)
-  // Which code the ROM holds, if any: the regular season's, or every overtime's.
-  for (const season of [true, false]) {
-    const places = placesFor(season)
-    if (places && places.every((place) => holds(rom, place, 'hacked'))) return places
+  // Which code the ROM holds, if any: the regular season's, or every overtime's, now or as it was.
+  for (const earlier of [false, true]) {
+    for (const season of [true, false]) {
+      const places = placesFor(season, earlier)
+      if (places && places.every((place) => holds(rom, place, 'hacked'))) return places
+    }
   }
   return placesFor(false)
 }

@@ -593,7 +593,7 @@ Viewer project."; banners "Tested in the game by the NHL94 Match Viewer project.
   for Shootout mode and the season shootouts.
 - `threeOnThree` (regular season only) / `threeOnThreeAll` (every overtime): each team plays goalie, C, LW and RD; a
   penalty gives the other team a skater more (4 on 3, 5 on 3 with two); when it ends 4 on 4 to the next stoppage,
-  then 3 on 3. "A team with three in the box at once still keeps two skaters: the game can't take any more off." A
+  then 3 on 3. A team with three in the box at once keeps two skaters, or three with the short-handed lineup fix. A
   third-period penalty carries into overtime; Line Changes makes no difference.
 
 (`Nhl95HacksPage.tsx` `MORE`, `OT3_MORE`; `NHL95_HACK_TEXTS`.) Only one of the three tie options may be on, and only
@@ -703,7 +703,8 @@ each hook is `4EB9` + NOPs and how each target begins.
 
 **The two-skater case**: with three of a team in the box it plays goalie, C and LW (two skaters); the page says "the
 game can't take any more off", and NHL 94's notes give the cause (6 sort objects per team; each boxed player keeps
-his). Left as it is.
+his). With the short-handed lineup fix (`skatersFix`, "Short-handed lineup fix") the code is put in without that limit,
+and the team has three.
 
 ### Applying and removing
 
@@ -947,7 +948,7 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
 
-### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
+### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should
 always have three skaters. Match Viewer saw teams with two and one in games full of fights. The cause is in the original:
@@ -964,7 +965,13 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   bytes that leave when `tmap` is 6; ResetBench puts the player on the bench at the next stoppage.
 - **With 3 on 3 overtime** (`threeOnThree`), whose code has a copy of the loop and limits a team to 6 less its boxed
   players: its code is put in with the new loop and without the limit (`withFloor`). `ot3State` tells the two apart.
-- NHL '95 and the SNES have the same loop in their own code; not changed there.
+- **NHL '95** (`nhl95hacks.ts`, the same key; added 2026-12-02, not yet tested in the game): the same bytes at `$83754`
+  (the loop) and `$89640` (releasepl), and the same two changes to its 3 on 3 overtime code. Not recommended by a button:
+  NHL '95 has none.
+- **SNES**: no fix needed. Its setpersonel (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.
+  Only NOSE4Web's own `threeOnThree` gave a team at most 6 less its boxed players (two skaters with three in the box):
+  since 2026-12-02 `38 E3 01` (sec / sbc 1,s) and `38 E5 d1` in both copies of its count are `EA EA EA` (not yet tested in
+  the game). ROMs with the old code read as an earlier version, with the page's button to bring them up to date.
 - **Match Viewer's test** (43F71D6E GLHL, AA7DF1D4 retail, 9BC8AE6E retail with 3 on 3; 6 fight-heavy games a build): the
   old builds wrote 62 of 410 and 24 of 297 substitutes outside the team's objects, each time and only then a team was
   short at the restart (fewest 1 skater); the fixed ones none, all 430 team restarts with `tmap` players, at least 3

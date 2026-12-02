@@ -1520,8 +1520,8 @@ export function HelpPage() {
           pulled-goalie sniping fix is on too.
         </li>
         <li>
-          <b>Short-handed lineup fix</b> (in with the fixes, NHL 94 Genesis): the game means every team to have at least
-          three skaters, but with several players in the box it can lose a substitute, leaving two skaters, or even one.
+          <b>Short-handed lineup fix</b> (in with the fixes, NHL 94 Genesis, where it is recommended, and
+          NHL '95; the SNES does not have this bug): the game means every team to have at least three skaters, but with several players in the box it can lose a substitute, leaving two skaters, or even one.
           With the fix a team always has the skaters it should. It matters most with fighting on.
         </li>
         <li>
@@ -2709,8 +2709,8 @@ export function HelpPage() {
             </li>
             <li>
               <b>3 on 3 overtime</b>: as on the Genesis, each team's goalie and its line's LW, C and RD play overtime,
-              in the regular season or every overtime; a penalty gives the other team an extra skater, and a team with
-              three in the box plays two skaters. For the original game, league ROMs built on it, and McMarkis's
+              in the regular season or every overtime; a penalty gives the other team an extra skater, and a team always
+              has at least three. For the original game, league ROMs built on it, and McMarkis's
               32-team and SA-1 builds. Tested in the game by the NHL94 Match Viewer project on the original game and the
               SA-1 build.
             </li>

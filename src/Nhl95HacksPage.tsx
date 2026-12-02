@@ -109,6 +109,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   stickReachFix: 'A stick reaches the puck in a circle, and less far right after a pass.',
   bodyBlockFix: "A puck that hits a skater's body bounces off them.",
   lockedChangeFix: 'B switches skaters while yours is down or busy.',
+  skatersFix: 'A team always has at least three skaters, however many are in the box.',
   stickShots: "A hard low shot knocked away by the goalie's stick counts as a shot on goal.",
   anyPosition: 'Edit Lines lists every skater for every position.',
   baseWeight: 'The weight in pounds a weight rating of 0 stands for (only what the screens show).',
@@ -132,7 +133,7 @@ const OT3_MORE = (
   <p className="note">
     Each team plays its goalie, centre, left wing and right defenceman. A penalty gives the other team an extra
     skater (4 on 3, or 5 on 3 with two); when it ends the teams play 4 on 4 until the next stoppage, then 3 on 3
-    again. A team with three in the box at once still keeps two skaters: the game can't take any more off. A penalty
+    again. A team with three in the box at once keeps two skaters, or three with the Short-handed lineup fix on. A penalty
     from the third period carries into overtime, and the Line Changes setting makes no difference. Only one of the two
     3 on 3 choices can be on. {TESTED}
   </p>
@@ -215,6 +216,13 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
       While your skater is down on the ice, checking or bursting, pressing B usually does nothing until they are free: they
       are often the one nearest the puck, so the game picks them again. With this on B switches to the next best skater,
       as in NHL 94. Found by a league member and the NHL94 Match Viewer project. {TESTED}
+    </p>
+  ),
+  skatersFix: (
+    <p className="note">
+      The game means every team to have at least three skaters, but with several players in the box it can lose a
+      substitute, leaving a team with two skaters, or even one. With this on a team always has the skaters it should. It
+      matters most with fighting on. The same fix as in NHL 94. Not yet tested in the game.
     </p>
   ),
   stickShots: (
