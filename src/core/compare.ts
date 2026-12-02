@@ -268,6 +268,9 @@ function compareSettings(before: RomProject, after: RomProject): Difference[] {
   const offered = old.menuTeams && now.menuTeams && old.menuTeams.offered !== now.menuTeams.offered
   add('Main menu', [
     ...(offered ? [`Teams in the menu: ${old.menuTeams!.offered} to ${now.menuTeams!.offered}.`] : []),
+    ...(now.menuTeams && (old.menuTeams?.otherScores ?? false) !== (now.menuTeams.otherScores ?? false)
+      ? [`Other scores from the menu's teams only: ${now.menuTeams.otherScores ? 'off to on' : 'on to off'}.`]
+      : []),
     ...now.menu.flatMap((item, i) => {
       if (!old.menu[i] || choice(before, i) === choice(after, i)) return []
       return [`${item.caption}: ${choice(before, i)} to ${choice(after, i)}.`]

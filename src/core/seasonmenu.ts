@@ -1,5 +1,5 @@
 import { isAllStarTeam } from './league'
-import { leagueDraws } from './menuteams'
+import { leagueDraws, menuTeamsOf } from './menuteams'
 import type { RomProject } from './rom'
 import { teamDisplayName } from './team'
 import { teamMoveRange, withTeamOrder } from './teamorder'
@@ -28,7 +28,7 @@ export function offerOnly(project: RomProject, slots: number[]): SeasonMenu {
   // As Teams in the menu does: a team line that starts on a team no longer offered starts on the last one.
   const menu = settings.menu.map((item, i) => (game.menuTeamItems.includes(i) && item.value >= offered ? { ...item, value: offered - 1 } : item))
   const draws = settings.playoffDraws.length > 0 ? leagueDraws(chosen.map((_, n) => n), settings.playoffDraws.length, slotsPerDraw) : settings.playoffDraws
-  return { project: { ...moved, settings: { ...settings, menu, menuTeams: { offered }, playoffDraws: draws } }, offered }
+  return { project: { ...moved, settings: { ...settings, menu, menuTeams: menuTeamsOf(offered, settings.menuTeams), playoffDraws: draws } }, offered }
 }
 
 // Whether the menu already offers just these teams, first, with new draws not needed: nothing for offerOnly to do.

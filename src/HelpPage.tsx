@@ -899,7 +899,8 @@ export function HelpPage() {
           <b>Teams in the menu</b>: for a league smaller than the ROM. The menu offers only the first so many teams
           in the team list, so put the league's teams first; the rest stay in the ROM. The game also sticks to them
           when it picks two teams for the demo and for new playoffs, and, with 18 teams or more, for the other scores
-          of the day. If a starting team is past them, it becomes the last team offered.
+          of the day. With 4 to 17 teams, <b>Other scores from these teams only</b> does that too, with fewer games. It
+          is on when you change the number; in a ROM that already has the number, tick it. If a starting team is past them, it becomes the last team offered.
         </li>
         <li>
           <b>Clock</b>: the period lengths in seconds, with the text the menu shows for each, and the overtime and

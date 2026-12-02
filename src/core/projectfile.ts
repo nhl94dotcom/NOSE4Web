@@ -27,7 +27,7 @@ import { snesSongChoices } from './snessongs'
 import { GAME_MUSIC, isGameMusic, songBytesWithoutLoop } from './genesismusic'
 import { isNhl95GameMusic, NHL95_GAME_MUSIC } from './nhl95music'
 import { genesisSongs } from './teamsongs'
-import { FEWEST_MENU_TEAMS } from './menuteams'
+import { FEWEST_MENU_TEAMS, menuTeamsOf, type MenuTeams } from './menuteams'
 import { creditsFit, type Credits } from './credits'
 import { type Scouting, scoutingWithMissingLines } from './scouting'
 import { expandTeamSpace, nextExpansion } from './expand'
@@ -317,7 +317,7 @@ function mergeSettings(base: Settings, from: Settings, teamCount: number, notes:
     overtimeSeconds: number(from.overtimeSeconds, base.overtimeSeconds),
     shootoutSeconds: number(from.shootoutSeconds, base.shootoutSeconds),
     menu: base.menu.map((item, i) => ({ ...item, value: number(from.menu[i]?.value, item.value) })),
-    menuTeams: base.menuTeams && { offered: teamsOffered(from.menuTeams?.offered, base.menuTeams.offered, teamCount) },
+    menuTeams: base.menuTeams && fileMenuTeams(from.menuTeams, base.menuTeams, teamCount),
     cpuPullGoalie: base.cpuPullGoalie && {
       goalsUnder: Math.min(0xff, number(from.cpuPullGoalie?.goalsUnder, base.cpuPullGoalie.goalsUnder)),
       secondsUnder: Math.min(0xffff, number(from.cpuPullGoalie?.secondsUnder, base.cpuPullGoalie.secondsUnder)),
@@ -328,8 +328,11 @@ function mergeSettings(base: Settings, from: Settings, teamCount: number, notes:
 }
 
 // A file's number of teams in the menu, where the ROM has as many teams.
-function teamsOffered(value: unknown, old: number, teamCount: number): number {
-  return Number.isInteger(value) && (value as number) >= FEWEST_MENU_TEAMS && (value as number) <= teamCount ? (value as number) : old
+function fileMenuTeams(from: MenuTeams | null | undefined, base: MenuTeams, teamCount: number): MenuTeams {
+  const value: unknown = from?.offered
+  const offered = Number.isInteger(value) && (value as number) >= FEWEST_MENU_TEAMS && (value as number) <= teamCount ? (value as number) : base.offered
+  const menuTeams = menuTeamsOf(offered, base)
+  return menuTeams.otherScores !== undefined && typeof from?.otherScores === 'boolean' ? { ...menuTeams, otherScores: from.otherScores } : menuTeams
 }
 
 export interface ProjectFileOptions {

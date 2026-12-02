@@ -165,7 +165,7 @@ const SETTINGS_PARTS: Record<SettingsPart, (keyof Settings)[]> = {
 // The menu's starting choices are its values: a hack can change what choices
 // a line has, which is no change to the settings. The number of teams it
 // offers goes with them.
-const menuValues = (settings: Settings) => [...settings.menu.map((item) => item.value), settings.menuTeams?.offered ?? null]
+const menuValues = (settings: Settings) => [...settings.menu.map((item) => item.value), settings.menuTeams?.offered ?? null, settings.menuTeams?.otherScores ?? null]
 
 export function settingsPartChanged(settings: Settings, original: Settings, part: SettingsPart): boolean {
   if (part === 'menu') return !same(menuValues(settings), menuValues(original))

@@ -1,5 +1,6 @@
 import { readU16, readU16LE, readU32, writeU16, writeU16LE } from './bytes'
 import type { GameConfig } from './games'
+import { otherGames, otherGamesMatch, otherScoresChoice, TEAMS_FOR_EIGHT_GAMES, writeOtherGames } from './otherscores'
 import { findCodeAll } from './snes'
 import { snesChoiceCountsPlace } from './snesmenu'
 
@@ -15,6 +16,15 @@ import { snesChoiceCountsPlace } from './snesmenu'
 export interface MenuTeams {
   // The menu offers teams 0 to offered - 1.
   offered: number
+  // With 4 to 17 teams: whether the other scores of regular games are of these teams only (otherscores.ts). Left out
+  // where it does not apply, and where the number was just changed, which turns it on.
+  otherScores?: boolean
+}
+
+// So many teams in the menu: as it was where the number is the same, and with the other scores of these teams only.
+export function menuTeamsOf(offered: number, old: MenuTeams | null): MenuTeams {
+  if (old && old.offered === offered) return old
+  return otherScoresChoice(offered) ? { offered, otherScores: true } : { offered }
 }
 
 // A place the game keeps a team count, and what is kept there.
@@ -26,9 +36,7 @@ interface Place {
 
 // The fewest teams the menu may offer: the demo picks two different teams.
 export const FEWEST_MENU_TEAMS = 2
-// The other games of the day take 16 teams besides the two playing, and the
-// game marks the teams it has taken in 32 bits.
-const OTHER_GAMES_TEAMS = 18
+// The game marks the teams the other games of the day have taken in 32 bits.
 const MOST_MARKED_TEAMS = 32
 
 // ---- Genesis (big-endian words; moveq keeps its byte in the second byte).
@@ -127,10 +135,14 @@ function write(rom: Uint8Array, game: GameConfig, place: Place, value: number): 
 // How many teams the menu offers, or null where the editor cannot find where
 // the game keeps it (or what it finds does not make sense).
 export function parseMenuTeams(rom: Uint8Array, game: GameConfig): MenuTeams | null {
-  const menu = placesFor(rom, game).find((place) => place.kind === 'menu')
+  const places = placesFor(rom, game)
+  const menu = places.find((place) => place.kind === 'menu')
   if (!menu) return null
   const offered = read(rom, game, menu)
-  return offered >= FEWEST_MENU_TEAMS && offered <= game.teamCount ? { offered } : null
+  if (offered < FEWEST_MENU_TEAMS || offered > game.teamCount) return null
+  const others = places.find((place) => place.kind === 'others')
+  if (!otherScoresChoice(offered) || !others || otherGames(rom, game) === null) return { offered }
+  return { offered, otherScores: read(rom, game, others) === offered && otherGamesMatch(rom, game, offered) }
 }
 
 // How many teams new playoffs can start with, as the editor sets it when the
@@ -181,16 +193,39 @@ export function writeMenuTeams(rom: Uint8Array, game: GameConfig, menuTeams: Men
   if (!menuTeams) return
   const places = placesFor(rom, game)
   const menu = places.find((place) => place.kind === 'menu')
-  if (!menu || read(rom, game, menu) === menuTeams.offered) return
+  if (!menu) return
+  const now = parseMenuTeams(rom, game)
+  const changed = read(rom, game, menu) !== menuTeams.offered
   const offered = Math.max(FEWEST_MENU_TEAMS, Math.min(game.teamCount, menuTeams.offered))
+  if (changed || (menuTeams.otherScores !== undefined && now?.otherScores !== undefined && menuTeams.otherScores !== now.otherScores)) {
+    writeOthers(rom, game, places, offered, menuTeams.otherScores ?? true, draws)
+  }
+  if (!changed) return
   const playoffs = draws.length > 0 ? playoffTeamCount(offered, draws) : 0
   for (const place of places) {
     if (place.kind === 'menu' || place.kind === 'demo') write(rom, game, place, offered)
     else if (playoffs < 1) continue
     else if (place.kind === 'playoffs') write(rom, game, place, playoffs)
     else if (place.kind === 'lastPlayoff') write(rom, game, place, playoffs - 1)
-    // Too few teams for the other games of the day: they keep the teams they had.
-    else if (place.kind === 'others' && playoffs >= OTHER_GAMES_TEAMS) write(rom, game, place, Math.min(MOST_MARKED_TEAMS, playoffs))
+  }
+}
+
+// The teams of the other games of the day. With 4 to 17 teams, as many games as the league has teams for, where `own`
+// and the editor can change it. Otherwise the original 8 games, of the league's teams where those are enough (18), and
+// of the ROM's where not.
+function writeOthers(rom: Uint8Array, game: GameConfig, places: Place[], offered: number, own: boolean, draws: number[][]): void {
+  const others = places.find((place) => place.kind === 'others')
+  if (!others) return
+  if (own && otherScoresChoice(offered) && writeOtherGames(rom, game, offered)) {
+    write(rom, game, others, offered)
+    return
+  }
+  // The 8 games look for an unused team for ever where there are too few: back to enough before anything else.
+  writeOtherGames(rom, game, TEAMS_FOR_EIGHT_GAMES)
+  const league = draws.length > 0 ? playoffTeamCount(offered, draws) : 0
+  if (league >= TEAMS_FOR_EIGHT_GAMES) write(rom, game, others, Math.min(MOST_MARKED_TEAMS, league))
+  else if (read(rom, game, others) < TEAMS_FOR_EIGHT_GAMES) {
+    write(rom, game, others, Math.max(TEAMS_FOR_EIGHT_GAMES, Math.min(MOST_MARKED_TEAMS, playoffTeamCount(game.teamCount, draws))))
   }
 }
 
