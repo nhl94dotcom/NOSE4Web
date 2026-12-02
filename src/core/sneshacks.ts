@@ -91,6 +91,7 @@ export type SnesHack =
   | 'lockedChangeFix'
   | 'lockedDefenceFix'
   | 'openNetFix'
+  | 'releaseFix'
   | 'timeOnIce'
   | 'timeOnIceShown'
   | 'postsFix'
@@ -387,6 +388,7 @@ export const SNES_HACKS: SnesHack[] = [
   'lockedChangeFix',
   'lockedDefenceFix',
   'openNetFix',
+  'releaseFix',
   'timeOnIce',
   'timeOnIceShown',
   'postsFix',
@@ -473,6 +475,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   lockedChangeFix: 'B button while checking or bursting fix',
   lockedDefenceFix: 'L and R defenceman pick while busy fix',
   openNetFix: 'Open net shot fix',
+  releaseFix: 'Return from the penalty box fix',
   timeOnIce: 'Time on ice for each player',
   timeOnIceShown: 'Time on ice in Player Stats',
   postsFix: 'Posts counted for the right team',
@@ -531,6 +534,9 @@ export function withSnesHackChoice(choices: SnesHackChoices, hack: SnesHack, on:
     if (on && hack === needer) next[needed] = true
     if (!on && hack === needed) next[needer] = false
   }
+  // 3 on 3 overtime takes the return fix with it (applySnesHacks puts it in), and does not stay without it.
+  if (on && hack === 'threeOnThree') next.releaseFix = true
+  if (!on && hack === 'releaseFix') next.threeOnThree = false
   for (const pair of EXCLUDES) if (on && pair.includes(hack)) next[pair[0] === hack ? pair[1] : pair[0]] = false
   // Fight momentum and one fight a game go with fighting: off with NOSE4Web's fights (McMarkis's builds have their own,
   // never changed here).
@@ -1843,6 +1849,24 @@ function shotPlaces(rom: Uint8Array): Placed[] | null {
     return places && [places[0], { ...places[1], earlier: true }]
   }
   return withFarCode(rom, site, original, 2, code)
+}
+
+// --------------------------------------------- a served player and a full team
+// Found by Match Viewer (2026-12-02), the SNES half of the Genesis's short-handed lineup fix (hacks.ts, skatersFix).
+// releasepl, letting a served player out, looks for a free object of the team's (.find, position < 0) without end. With
+// six on the ice there is none: it goes on into other objects, usually a net's, and the team has seven. In the original
+// game: three in the box and the second one's time up before the first's (4 to 5, then the last two together). Its first
+// five bytes (stx xsave / ldx #0) become jsr / nops to 18 bytes in the same bank that, with tmap at 6, drop the return
+// and leave (the player goes to the bench); else they do the two instructions. 3 on 3 overtime always takes this with it:
+// since it stopped holding a team to 6 less its boxed players, a team can fill up in overtime too.
+function releasePlaces(rom: Uint8Array): Placed[] | null {
+  // After the five bytes: the loop that saves d0 on, and so on to .find, then tmap read and one more stored.
+  const found = findCodeAll(rom, 'b5..48e8e8e01000d0f6a6(..)86..a20000b5..48e8e8e01000d0f6a6..a4(..)be....cacae8e8bd....10f9a5..4a85..a4..b9(....)85..1a99')
+  if (found.length !== 1) return null
+  const [xsave, a2, tmap] = found[0].groups
+  const original = bytesOf('86', xsave, 'A2 0000')
+  const code = bytesOf('A4', a2, 'B9', word(tmap), 'C9 0600 B006', original, '60 68 6B')
+  return withNewCode(rom, found[0].at - 5, jsrPadded(5), original, code)
 }
 
 // ------------------------------------------- B and L / R while the skater is busy
@@ -5348,6 +5372,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   lockedChangeFix: (rom) => lockedChangePlaces(rom),
   lockedDefenceFix: (rom) => lockedDefencePlaces(rom),
   openNetFix: (rom) => openNetPlaces(rom),
+  releaseFix: (rom) => releasePlaces(rom),
   timeOnIce: (rom) => timeOnIcePlaces(rom),
   timeOnIceShown: (rom) => timeOnIceShownPlaces(rom),
   giveaways: (rom) => giveawayPlaces(rom),
@@ -5788,7 +5813,8 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
     return found < 0 ? null : [{ at: found + 4, original: hexBytes('30BD'), hacked: hexBytes('80BD') }]
   },
   noPenaltyShots: (rom) => {
-    const found = only(rom, '....' + '4c....a9ffff8003a900006b8687a20000b5a548')
+    // (After it releasepl, whose first five bytes the return fix, releasePlaces, changes.)
+    const found = only(rom, '....' + '4c....a9ffff8003a900006b' + '..........' + 'b5a548')
     return found < 0 ? null : [{ at: found, original: hexBytes('D003'), hacked: hexBytes('D008') }]
   },
   noGoalPosts: (rom) => {
@@ -6497,6 +6523,10 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     }
     wanted[hack] = amount !== SNES_AMOUNT_OFF[hack]
   }
+  // 3 on 3 overtime takes the return fix with it (releasePlaces), but for its earlier version where that is left as it is.
+  const ot3Left =
+    choices.threeOnThree && vaultVersions.includes('threeOnThree') && !updateVault && (amounts.threeOnThree === undefined || amounts.threeOnThree === had?.threeOnThree)
+  if ((wanted.threeOnThree ?? choices.threeOnThree) && !ot3Left && !unknown.includes('releaseFix')) wanted.releaseFix = true
   // The fights going in or out with the injury risk on: they share FallDown's count ($9E:9BD2), the injury risk
   // chained after the fights' jml where both are in. So the injury risk comes out, the rest is done, and it goes
   // back in, chained or not as the fights now are.
@@ -6648,7 +6678,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
-  'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
+  'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
   'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightMomentum', 'fightOnce',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',

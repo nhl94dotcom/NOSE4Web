@@ -45,7 +45,7 @@ export const SNES_HACK_GROUPS: HackGroup<SnesHack>[] = [
   {
     id: 'fixes',
     title: 'Fixes',
-    hacks: ['hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'secondAssist', 'regainAssist', 'postsFix', 'sixtyFpsFixes', 'puckFrictionFix'],
+    hacks: ['hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'regainAssist', 'postsFix', 'sixtyFpsFixes', 'puckFrictionFix'],
   },
   { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'bodychecksShown', 'timeOnIce', 'timeOnIceShown', 'giveaways', 'giveawaysShown', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['clutchTime'] },

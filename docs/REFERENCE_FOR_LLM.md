@@ -965,13 +965,23 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   bytes that leave when `tmap` is 6; ResetBench puts the player on the bench at the next stoppage.
 - **With 3 on 3 overtime** (`threeOnThree`), whose code has a copy of the loop and limits a team to 6 less its boxed
   players: its code is put in with the new loop and without the limit (`withFloor`). `ot3State` tells the two apart.
-- **NHL '95** (`nhl95hacks.ts`, the same key; added 2026-12-02, not yet tested in the game): the same bytes at `$83754`
+- **NHL '95** (`nhl95hacks.ts`, the same key; added 2026-12-02, tested in the game by Match Viewer 2026-12-02: restarts short of `tmap`
+  17 of 296 before, 0 of 322 after; with 3 on 3, 36 of 366 and 0 of 328): the same bytes at `$83754`
   (the loop) and `$89640` (releasepl), and the same two changes to its 3 on 3 overtime code. Not recommended by a button:
   NHL '95 has none.
-- **SNES**: no fix needed. Its setpersonel (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.
+- **SNES, releasepl** (`releaseFix` in `sneshacks.ts`, `releasePlaces`, "Return from the penalty box fix"; added 2026-12-02,
+  design tried in the game by Match Viewer, NOSE4Web's builds not yet): `.find` has no end there either; with six on the
+  ice the player usually takes a net object (`$0C` / `$0D`) and `tmap` becomes 7. In the original game: three in the box,
+  the second one's time up before the first's (8 of 8 such cases; three equal minors never). The first five bytes (`86 87
+  A2 0000`, file `$F4071` on the 1 MB game, `$F40D9` on the 2 MB and SA-1 builds) become `jsr` / 2 nop to 18 bytes in the
+  same bank: `A4 91 B9 <tmap> C9 0600 B006 86 87 A2 0000 60 68 6B` (at 6, pla / rtl). Not among the recommended fixes.
+  `threeOnThree` always takes it with it (`applySnesHacks`), as without its old limit a team can fill up in overtime (12 of
+  13 such cases reached 7, 0 of 15 with the guard); its earlier version, left as it is, does not.
+- **SNES, setpersonel**: no fix needed (Match Viewer: never outside the team in all 4,032 states of six objects). It (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.
   Only NOSE4Web's own `threeOnThree` gave a team at most 6 less its boxed players (two skaters with three in the box):
-  since 2026-12-02 `38 E3 01` (sec / sbc 1,s) and `38 E5 d1` in both copies of its count are `EA EA EA` (not yet tested in
-  the game). ROMs with the old code read as an earlier version, with the page's button to bring them up to date.
+  since 2026-12-02 `38 E3 01` (sec / sbc 1,s) and `38 E5 d1` in both copies of its count are `EA EA EA` (tested in the
+  game by Match Viewer 2026-12-02 on the 1 MB, 2 MB and SA-1 builds: 203 of 308 team restarts had two skaters before, 0 of
+  252 after). ROMs with the old code read as an earlier version, with the page's button to bring them up to date.
 - **Match Viewer's test** (43F71D6E GLHL, AA7DF1D4 retail, 9BC8AE6E retail with 3 on 3; 6 fight-heavy games a build): the
   old builds wrote 62 of 410 and 24 of 297 substitutes outside the team's objects, each time and only then a team was
   short at the restart (fewest 1 skater); the fixed ones none, all 430 team restarts with `tmap` players, at least 3

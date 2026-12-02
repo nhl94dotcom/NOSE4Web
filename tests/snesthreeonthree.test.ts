@@ -89,7 +89,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       const clock = called(on, CLOCK, 6)
       expect(Buffer.from(on.subarray(clock, clock + 120)).toString('hex')).toContain('b9a617c906006b')
       // Out again: the original game.
-      expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom({ ...rom, bytes: on })), {}, false, { threeOnThree: 0 })), buildRom(rom))).toBe(0)
+      expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom({ ...rom, bytes: on })), { releaseFix: false }, false, { threeOnThree: 0 })), buildRom(rom))).toBe(0)
     })
   }
 
@@ -98,8 +98,12 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
     for (const amount of [1, 2]) {
       const on = applySnesHacks(rom, {}, false, { threeOnThree: amount })
       expect(detectSnesHacks(on.bytes).vaultVersions).not.toContain('threeOnThree')
-      // The earlier version: sec / sbc the boxed in both copies of the count.
+      // The earlier version: sec / sbc the boxed in both copies of the count, and no return fix (its place, and its code
+      // as the call there says).
       const old = on.bytes.slice()
+      const guard = (0xf4071 & ~0x7fff) | ((old[0xf4072] | (old[0xf4073] << 8)) & 0x7fff)
+      old.fill(0xff, guard, guard + 18)
+      old.set(rom.bytes.subarray(0xf4071, 0xf4076), 0xf4071)
       const all = Buffer.from(old.buffer, old.byteOffset, old.length)
       let copies = 0
       for (const [now, then] of [['8da817a90600eaeaeac90300', '8da817a9060038e301c90300'], ['8da617a90600eaeaeac90300', '8da617a9060038e5a9c90300']]) {
@@ -124,18 +128,19 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
 
   it('goes with every other SNES hack, in and out', { timeout: 120_000 }, () => {
     const rom = open('NHL94.smc')
-    const hacks = otherSnesHacks(rom, ['threeOnThree'])
+    // The return fix goes in with it (snesrelease.test.ts).
+    const hacks = otherSnesHacks(rom, ['threeOnThree', 'releaseFix'])
     // Every other hack but the posts fix and the SA-1 puck friction and timing fixes, not offered on the 1 MB game.
-    expect(hacks.length).toBe(SNES_HACKS.length - 4)
+    expect(hacks.length).toBe(SNES_HACKS.length - 5)
     for (const hack of hacks) {
       const base = snesHackBase(rom, hack)
       const both = applySnesHacks(base, {}, false, { threeOnThree: 2 })
       const read = detectSnesHacks(both.bytes)
       expect(read.unknown, hack).toEqual(detectSnesHacks(base.bytes).unknown)
-      expect(read.choices, hack).toEqual({ ...detectSnesHacks(base.bytes).choices, threeOnThree: true })
+      expect(read.choices, hack).toEqual({ ...detectSnesHacks(base.bytes).choices, threeOnThree: true, releaseFix: true })
       expect(read.choices[hack], hack).toBe(true)
       expect(read.amounts?.threeOnThree, hack).toBe(2)
-      expectSameBytes(buildRom(applySnesHacks(both, {}, false, { threeOnThree: 0 })), buildRom(base), hack)
+      expectSameBytes(buildRom(applySnesHacks(both, { releaseFix: false }, false, { threeOnThree: 0 })), buildRom(base), hack)
     }
   })
 
@@ -159,7 +164,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       for (const amount of [1, 2]) {
         const on = openRom(buildRom(applySnesHacks(rom, {}, false, { threeOnThree: amount })))
         expect(detectSnesHacks(on.bytes).amounts?.threeOnThree).toBe(amount)
-        expect(Buffer.compare(buildRom(applySnesHacks(on, {}, false, { threeOnThree: 0 })), buildRom(rom))).toBe(0)
+        expect(Buffer.compare(buildRom(applySnesHacks(on, { releaseFix: false }, false, { threeOnThree: 0 })), buildRom(rom))).toBe(0)
       }
     })
   })

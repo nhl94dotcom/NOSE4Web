@@ -1525,6 +1525,12 @@ export function HelpPage() {
           With the fix a team always has the skaters it should. It matters most with fighting on.
         </li>
         <li>
+          <b>Return from the penalty box fix</b> (in with the fixes, SNES; the Genesis games have it in the Short-handed
+          lineup fix): with three or more of a team's players in the box, a player can come out when the team already has
+          six on the ice, and often takes the place of a net. With the fix they go to the bench. 3 on 3 overtime always
+          turns it on.
+        </li>
+        <li>
           <b>Pulled-goalie sniping fix</b> (in with the fixes, NHL 94 Genesis and NHL '95; an option, a matter of taste, since some
           leagues like the sniping): whenever a team's own goalie is off the ice, on a delayed penalty or pulled late
           in a game, the original game makes every one of its shots in range go exactly where it is aimed. With the

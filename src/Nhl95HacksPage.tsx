@@ -222,7 +222,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       The game means every team to have at least three skaters, but with several players in the box it can lose a
       substitute, leaving a team with two skaters, or even one. With this on a team always has the skaters it should. It
-      matters most with fighting on. The same fix as in NHL 94. Not yet tested in the game.
+      matters most with fighting on. The same fix as in NHL 94. Tested in the game by the NHL94 Match Viewer project.
     </p>
   ),
   stickShots: (
