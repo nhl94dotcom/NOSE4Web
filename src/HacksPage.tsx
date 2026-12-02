@@ -1061,8 +1061,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: which fights may give an instigator minor, to a teammate of the player who started it.
             In the fighting patch, about 1 fight in 10 to 1 in 5 gives one. Only in fights after the whistle: fights
             from late checks may give one, fights during play never do. Never: no fight gives one. The fighting
-            majors are as before. In every fight and Never are tested in the game by the NHL94 Match Viewer project;
-            Only in fights after the whistle is not yet tested in the game.
+            majors are as before. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
