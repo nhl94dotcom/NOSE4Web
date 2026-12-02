@@ -1005,7 +1005,8 @@ export function HelpPage() {
               see-through in your picture show the background.
             </li>
             <li>
-              <b>Export</b> saves each as a PNG, and <b>Put back the original</b> restores each. Not yet tested in the game.
+              <b>Export</b> saves each as a PNG, and <b>Put back the original</b> restores each. Tested in the game by
+              the NHL94 Match Viewer project.
             </li>
           </ul>
         </li>

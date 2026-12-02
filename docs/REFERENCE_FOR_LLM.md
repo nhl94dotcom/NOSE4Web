@@ -928,11 +928,15 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   Viewer 2026-12-01 (B4E96C4B GLHL, C08CE34D retail): late fights got one 28% of the time (the HV-counter roll, 21-22%
   before), always to the starter's team, never the starter; none in 203 fights in play, both majors as before; GLHL
   fights in a stoppage 2 of 5; Penalties Off none; both paths return cleanly, every stoppage resumed.
-- **Always after the whistle** (`lateAlways`, 2026-12-02, the GLHL's request; not yet tested in the game): the same
+- **Always after the whistle** (`lateAlways`, 2026-12-02, the GLHL's request): the same
   hook, 30 bytes (`4A78 <OptPen> 6710 0838 0000 C2EA 6708 588F 4EF9 002004F0 588F 4EF9 0020013E`): with the clock
   stopped it drops the return and goes to `$2004F0` (`movea.l a3,a4`), past the roll. The patch's loop then looks for a
   teammate on the ice who is not the goalie, has caused no penalty (`$63` bit 4) and is available (bit 2); with none,
-  no minor. Both after-the-whistle choices need the roll at `$2004E2` as the patch has it.
+  no minor. Both after-the-whistle choices need the roll at `$2004E2` as the patch has it. Tested in the game by Match
+  Viewer 2026-12-02 (A27C05C7 GLHL, 96D72799 retail; 37 games): 93 of 99 late fights gave one, the other 6 had no
+  teammate who could take it; GLHL fights in a stoppage 6 of 6; none in 266 fights in play or 72 with Penalties Off; all
+  717 stoppages resumed. The first eligible teammate in record order takes it. Each late fight takes three players off,
+  so teams run short sooner: at restarts a team had 1 skater 17 times and 2 skaters 14 times in 222 (retail, 70 fights).
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed
@@ -2798,7 +2802,8 @@ setup94.asm; `DrawPlayoffSprite`, ui94.asm; `dobitmap`, middle94.asm; `AddSmallF
 
 Background: `EASportsBGMap` `$54E24`, the Game Setup background's format (long palette offset `$416`, long size and map
 offset `$496`, tile count word, tiles, 64 colours, 40, 28, 1120 map words), its 64 tiles packed (count word `$8040`).
-Seven operands hold its address: `$870E`, `$9C52`, `$9C84`, `$173D8` (PlayoffScreen), `$FB0EA`, `$FC99C`, `$FCD4C`.
+Seven operands hold its address: `$870E`, `$9C52`, `$9C84`, `$173D8` (PlayoffScreen), `$FB0EA`, `$FC99C`, `$FCD4C`
+(line editor, two stats screens, this screen, the Name Entry screen for User Records, shootout setup, matchups).
 Only `$173D8` is changed.
 
 | Tiles, in loading order | First, retail | Count from |
@@ -2866,7 +2871,10 @@ load the banners another way: there only the cup is offered.
 
 ### Status
 
-Built 2026-12-02. Not yet tested in the game.
+Built 2026-12-02. Tested in the game by Match Viewer 2026-12-02 (68C58FF3 and D224B832 retail, 9946F63E GLHL with 627 of
+its 630 tiles): background and cup match the PNGs pixel for pixel in rounds 1-4 (the round set in RAM), the banners,
+font, arrows and page text are as before, the GLHL's cup ends at tile 1404, and 144 pictures of the other screens a
+build are identical.
 
 ## 20. Feature status
 
@@ -2908,7 +2916,7 @@ line; check there.
 | In-game banner colours: stripes as the in-game banners show them, arena colour B for a missing one | `gamebannercolours.ts`, `GameBannerColours.tsx` | **Yes (15)** |
 | Giveaways and takeaways, the pass at the net | `hacks.ts` (`GT_VERSIONS`, `GT_HOOKS`) | **Yes (16)** |
 | Blocked shots (tested in the game by MV 2026-11-20) | `hacks.ts` (`BLK_CODE`, `BLK_HOOKS`, `GP_CODES`) | **Yes (17)** |
-| Stanley Cup screen: background and cup of the league's own (not yet tested in the game) | `cupscreen.ts`, `playofftree.ts`, `CupScreenSection.tsx` | **Yes (19)** |
+| Stanley Cup screen: background and cup of the league's own (tested in the game 2026-12-02) | `cupscreen.ts`, `playofftree.ts`, `CupScreenSection.tsx` | **Yes (19)** |
 | Hacks (fixes, statistics, rules, energy, goalies, skating, ...) | `hacks.ts`, `hackgroups.ts` | No |
 | Computer centres' defence fix (tested in the game) | `hacks.ts` (`centreDefenceFix`) | **Yes (9)** |
 | Goalie turning fix (tested in the game) | `hacks.ts` (`goalieTurnFix`) | **Yes (9)** |

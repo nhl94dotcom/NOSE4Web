@@ -113,7 +113,8 @@ export function CupScreenSection({ project, onChange }: Props) {
       <h2>Stanley Cup screen</h2>
       <p className="note">
         The playoff tree's background and its cup. They show in every round of the playoffs, not only the finals. The
-        matchup screen and the other screens keep their own background. Not yet tested in the game.
+        matchup screen and the other screens keep their own background. Tested in the game by the
+        NHL94 Match Viewer project.
       </p>
       {background ? (
         <>

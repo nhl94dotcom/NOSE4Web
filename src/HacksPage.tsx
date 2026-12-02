@@ -1061,8 +1061,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: which fights may give an instigator minor, to a teammate of the player who started it.
             Sometimes: about 1 fight in 10 during play and 1 in 4 after the whistle, as in the fighting patch, so most
             fights give only the two majors. Always after the whistle: every fight from a late check gives one, as
-            long as a teammate on the ice can take it. The fighting majors are as before. Tested in the game by the
-            NHL94 Match Viewer project, except Always after the whistle, which is not yet tested in the game.
+            long as a teammate on the ice can take it. With many such fights, a team runs short of skaters sooner. The
+            fighting majors are as before. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
