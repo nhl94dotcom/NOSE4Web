@@ -36,6 +36,8 @@ interface Box {
   list: [number, number][]
   states: Record<number, number>
   tmap: number
+  // Players a line change is bringing on, by the team's object (0 to 5).
+  coming?: Record<number, number>
 }
 // Runs releasepl's jsl on a small 65816 simulator, SetPlList answered by the test.
 function snesRelease(rom: Uint8Array, site: number, box: Box): Out {
@@ -60,6 +62,16 @@ function snesRelease(rom: Uint8Array, site: number, box: Box): Out {
   if (box.hurt) mem.set(fightinj + (box.team ? 26 : 0) + box.player, 1)
   write(0x91, box.team * 2)
   write(0xa5, box.player * 2)
+  // setpersonel's start: ldx tmsort,y, then newpos and newpnum -1 for six objects. The other team's all want player 9.
+  const six = find(rom, 'a9050085b5a9ffff9d') - 5
+  expect([rom[six], rom[six + 16], hex(rom, six + 19, 2)]).toEqual([0xbe, 0x9d, 'e8e8'])
+  const [tmsort, newpnum] = [u16(rom, six + 1), u16(rom, six + 17)]
+  write(tmsort, 0)
+  write(tmsort + 2, 12)
+  for (let i = 0; i < 6; i++) {
+    write(newpnum + box.team * 12 + i * 2, box.coming?.[i] ?? 0xffff)
+    write(newpnum + (1 - box.team) * 12 + i * 2, 9)
+  }
   for (const [dp, v] of [[0xb5, 0x1111], [0xb9, 0x2222], [0x99, 0x3333], [0x9b, 0x4444]]) write(dp, v)
   const stack: number[] = []
   let [a, x, y, z, n, c, called] = [0, 0x0a, 0x77, false, false, false, 0]
@@ -75,7 +87,12 @@ function snesRelease(rom: Uint8Array, site: number, box: Box): Out {
     else if (op === 0x85) { write(b, a); pc += 2 }
     else if (op === 0xa9) { a = w; flags(a); pc += 3 }
     else if (op === 0xa2) { x = w; flags(x); pc += 3 }
+    else if (op === 0xa0) { y = w; flags(y); pc += 3 }
     else if (op === 0xb9) { a = read(w + y); flags(a); pc += 3 }
+    else if (op === 0xbe) { x = read(w + y); flags(x); pc += 3 }
+    else if (op === 0xdd) { const v = read(w + x); flags(a - v); c = a >= v; pc += 3 }
+    else if (op === 0xe8) { x = (x + 1) & 0xffff; flags(x); pc += 1 }
+    else if (op === 0x88) { y = (y - 1) & 0xffff; flags(y); pc += 1 }
     else if (op === 0x99) { write(w + y, a); pc += 3 }
     else if (op === 0xbf) { a = read(long(pc + 1) + x); flags(a); pc += 4 }
     else if (op === 0x29) { a &= w; flags(a); pc += 3 }
@@ -189,6 +206,14 @@ describe.skipIf(!has('NHL94.smc'))('SNES: fights 4 on 4', () => {
       // Player 9, as from the box (0), which setplayer then puts on the ice.
       expect([hurt.player, hurt.states.get(9), hurt.states.get(7), hurt.tmap]).toEqual([9, 0, OUT, 4])
       expect(hurt.states.get(12)).toBe(BENCH)
+      // Players 9 and 11 wanted, one of them on the way in a line change (by each of the six): the other.
+      const list: [number, number][] = [[1, 0], [3, 1], [12, 2], [6, 4], [10, 3], [0, 0]]
+      for (let i = 0; i < 6; i++) {
+        for (const [on, out] of [[9, 11], [11, 9]]) {
+          const change = snesRelease(rom, site, { ...box, hurt: true, list, states: { ...STATES, 11: BENCH }, coming: { [i]: on } })
+          expect([change.player, change.states.get(out), change.states.get(on), change.states.get(7)]).toEqual([out, 0, BENCH, OUT])
+        }
+      }
       // A goalie on the bench is no substitute, nor is an empty place: the hurt player comes out, as without the option.
       const none = snesRelease(rom, site, { ...box, hurt: true, list: [[2, 0], [3, 1], [4, 2], [6, 4], [0, 3], [0, 0]], states: { ...STATES, 1: BENCH } })
       expect([none.player, none.states.get(7), none.states.get(1)]).toEqual([7, 0, BENCH])
@@ -347,7 +372,7 @@ interface Out94 {
   tmap: number
 }
 // Runs the code at the end of a hurt player's time on a small 68000 simulator, SetPlList and releasepl answered here.
-function run94(rom: Uint8Array, word: number, tmap: number, list: [number, number][], states: Record<number, number>): Out94 {
+function run94(rom: Uint8Array, word: number, tmap: number, list: [number, number][], states: Record<number, number>, coming: Record<number, number> = {}): Out94 {
   const r16 = (at: number) => (rom[at] << 8) | rom[at + 1]
   const r32 = (at: number) => r16(at) * 65536 + r16(at + 2)
   const s8 = (v: number) => (v << 24) >> 24
@@ -357,6 +382,7 @@ function run94(rom: Uint8Array, word: number, tmap: number, list: [number, numbe
   words.set(14, word)
   const d = [14, 0, 0, 0, 0]
   const kept: number[][] = []
+  let object = 0
   let [pc, z, n, released, size] = [r32(0x12980), false, false, null as number | null, tmap]
   const flags = (v: number) => void ([z, n] = [(v & 0xffff) === 0, (v & 0x8000) !== 0])
   const state = (i: number) => words.get(i) ?? 0
@@ -398,6 +424,12 @@ function run94(rom: Uint8Array, word: number, tmap: number, list: [number, numbe
     else if (op === 0x4a34) { expect(next).toBe(0x4006); z = list[d[4]][1] === 0; pc += 4 }
     else if (op === 0x1034) { expect(next).toBe(0x4000); d[0] = list[d[4]][0]; z = d[0] === 0; pc += 4 }
     else if (op === 0x5340) { d[0]--; pc += 2 }
+    // Who a line change is bringing on: a3 the team's objects (tmsort), $80 each, newpnum at $61.
+    else if (op === 0x366a) { expect(next).toBe(0x22); object = 0; pc += 4 }
+    else if (op === 0x7605) { d[3] = 5; pc += 2 }
+    else if (op === 0xb02b) { expect([next, object < 6]).toEqual([0x61, true]); z = d[0] === (coming[object] ?? 0xff); pc += 4 }
+    else if (op === 0x47eb) { expect(next).toBe(0x80); object++; pc += 4 }
+    else if (op === 0x57cb) { if (!z) d[3]--; pc += !z && d[3] >= 0 ? 2 + s16(next) : 4 }
     else if (op === 0xd040) { d[0] *= 2; pc += 2 }
     else if (op === 0x5441) { d[1] = (d[1] + 2) & 0xffff; flags(d[1]); pc += 2 }
     else if (op === 0x4272 && next === 0x66) { words.set(d[0], 0); pc += 4 }
@@ -441,6 +473,14 @@ describe.skipIf(!has('NHL94.bin'))('NHL 94 Genesis: fights 4 on 4', () => {
     for (const [word, tmap] of [[0x4fff, 4], [0x0fff, 6]]) {
       const alone = run94(rom, word, tmap, LIST, STATES)
       expect([alone.released, alone.words.get(14), alone.tmap]).toEqual([null, 0x1000, tmap])
+    }
+    // Players 9 and 11 wanted, one of them on the way in a line change (by each of the six): the other.
+    const list: [number, number][] = [[1, 0], [3, 1], [12, 2], [6, 4], [10, 3], [0, 0]]
+    for (let i = 0; i < 6; i++) {
+      for (const [on, other] of [[9, 11], [11, 9]]) {
+        const change = run94(rom, 0x0fff, 4, list, { ...STATES, 11: BENCH }, { [i]: on })
+        expect([change.released, change.words.get(on * 2), change.tmap]).toEqual([other, BENCH, 5])
+      }
     }
     // No one on the bench: one skater more from the next change.
     const none = run94(rom, 0x0fff, 4, [[1, 0], [3, 1], [4, 2], [6, 4], [0, 3], [0, 0]], STATES)

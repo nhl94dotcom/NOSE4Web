@@ -1432,7 +1432,8 @@ function syncFightPairing(rom: Uint8Array): void {
 // - releasepl, letting a player out, has a place for them and takes their roster number from d0 (lda d0 / lsr a /
 //   sta d3). That becomes jsl / nop to code that does it, then, for a player hurt in a fight (fightinj), has a
 //   substitute come out instead: the first player SetPlList wants on the ice for one skater more (the current line,
-//   with its own stand-ins for those it cannot have) who is not on it. FightInjuredKeep keeps the hurt player out for
+//   with its own stand-ins for those it cannot have) who is not on it, nor on the way in a line change (hacks.ts).
+//   FightInjuredKeep keeps the hurt player out for
 //   the game, but only from after their time: without this they came out and played until the next change.
 //   The substitute's tmpdst is made 0, so setplayer has them leave the box, as the player served it for the other.
 //   A hurt player let out by a goal (PenGoalStuff) is out at once, and the next faceoff has the substitute.
@@ -1460,9 +1461,12 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
   const releases = findCodeAll(rom, FIGHT_RELEASE)
   // FightInjuredKeep: fightinj, and after it tmpdst.
   const keeps = findCodeAll(rom, 'af......f0..da5aa23300bf(......)29ff00f0..8a0aa8b9(....)')
-  // setpersonel: jsl SetPlList, then PlList's address.
+  // setpersonel: jsl SetPlList, then PlList's address. Before it, newpos and newpnum cleared for the team's six, from
+  // ldx tmsort,y.
   const lists = findCodeAll(rom, '22(......)a9050085b5a9(..)00859ba9(....)8599')
-  if (!pairing || releases.length !== 1 || keeps.length !== 1 || lists.length !== 1) return null
+  const sixes = findCodeAll(rom, 'be(....)86..a9050085b5a9ffff9d....9d(....)e8e886..c6b510..22')
+  if (!pairing || releases.length !== 1 || keeps.length !== 1 || lists.length !== 1 || sixes.length !== 1) return null
+  const [tmsort, newpnum] = sixes[0].groups.map(word)
   const site = releases[0].at + FIGHT_RELEASE_AT
   // The code's own words, as the patterns caught them: numbers low byte first in the ROM.
   const tmap = bytesOf(rom.slice(releases[0].at + 13, releases[0].at + 15))
@@ -1537,9 +1541,21 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
     'A9 3400',
     { label: 'home3' },
     bytesOf('18 65A9 A8 B9', tmpdst),
-    { branch: BEQ, to: 'take' },
+    { branch: BEQ, to: 'free' },
     'C9 FEFF',
-    { branch: BEQ, to: 'take' },
+    { branch: BNE, to: 'next' },
+    { label: 'free' },
+    // Coming on in a line change already: newpnum of one of the team's six?
+    bytesOf('5A DA A5A9 4A A491 BE', tmsort, 'A0 0600'),
+    { label: 'six' },
+    bytesOf('DD', newpnum),
+    { branch: BEQ, to: 'coming' },
+    'E8 E8 88',
+    { branch: BNE, to: 'six' },
+    'FA 7A',
+    { branch: BRA, to: 'take' },
+    { label: 'coming' },
+    'FA 7A',
     { label: 'next' },
     'CA',
     { branch: BPL, to: 'loop' },

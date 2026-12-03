@@ -2763,8 +2763,10 @@ const fightMomentum: Part<boolean> = {
 //   to code that does it and then, for one not paired (bit 14 clear) and a team
 //   not at six, has a substitute leave the box: the first player SetPlList wants
 //   on the ice for one skater more (the current line, with its stand-ins) who is
-//   not on it, their tmpdst made 0 and releasepl called. With no one to come,
-//   the team is at one more from the next line change.
+//   not on it, their tmpdst made 0 and releasepl called. Nor one on the way: in
+//   a line change the player to come is on the bench until the other is at the
+//   door, and was on the ice twice (Match Viewer). With no one to come, the team
+//   is at one more from the next line change.
 // A goal and the power play clock pass over a hurt player too, as fightpairing.ts
 // has them; here they count one until their time has run out (below).
 const FOUR_COUNT = { at: 0x123fa, original: bytes('0832 0004 0066 6600 000C'), hacked: bytes('343C 07FF C472 0066 670A') }
@@ -2799,15 +2801,19 @@ export const FOUR_OWED95 = bytes(
 )
 const FOUR_OWED_HOOK = { at: 0x12952, original: bytes('4A72 0066 6600 000A') }
 export const FOUR_OWED_BRANCH = { original: bytes('000A'), hacked: bytes('6608') }
-const FOUR_OUT_LENGTH = 0x66
+const FOUR_OUT_LENGTH = 0x7a
 const FOUR_OUT_CODE = bytes(
   [
     // d2 = their word / out for the game / paired, or no skater owed (bsr.w into FOUR_OWED, after this): no one comes out
-    `3432 0066 35BC 1000 0066 0802 000E 6654 6100 ${(FOUR_OUT_LENGTH + 6 - 0x12).toString(16).padStart(4, '0')} 4E71 664C`,
+    `3432 0066 35BC 1000 0066 0802 000E 6668 6100 ${(FOUR_OUT_LENGTH + 6 - 0x12).toString(16).padStart(4, '0')} 4E71 6660`,
     // registers kept; SetPlList for one more
     '48E7 FFFE 526A 0024 4EB9 0001 5832 536A 0024 387C CF14 7805',
-    // each place but the goalie's and empty ones: d0 = the player x 2; on the bench, or just let out?
-    '4A34 4006 6716 7000 1034 4000 670E 5340 D040 3232 0066 670E 5441 670A 51CC FFE2',
+    // each place but the goalie's and empty ones: d0 = the player
+    '4A34 4006 672A 7000 1034 4000 6722 5340',
+    // coming on in a line change already (newpnum of one of the team's six, from tmsort)?
+    '366A 0022 7605 B02B 0061 47EB 0080 57CB FFF6 670C',
+    // d0 = the player x 2; on the bench, or just let out?
+    'D040 3232 0066 670E 5441 670A 51CC FFCE',
     // no one
     '526A 0024 600A',
     // let them out
