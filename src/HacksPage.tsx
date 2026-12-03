@@ -1415,8 +1415,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With line changes On, holding A with the puck dumps it as the line change box opens. With this on you keep
             the puck: hold A for a quarter of a second, then pick a line with A, B or C, as in NHLPA &apos;93. You
             can&apos;t pass or shoot until you pick. The player with the puck stays on until they give it up. A quick tap
-            of A still dumps the puck. With line changes Off or Auto, A works as before. The SNES game already keeps the
-            puck, with Select. From a league&apos;s request. Not yet tested in the game.
+            of A still dumps the puck. With line changes Off or Auto, holding A still dumps it. The SNES game already
+            keeps the puck, with Select. From a league&apos;s request. Tested in the game by the NHL94 Match Viewer
+            project.
           </>,
         )}
         {hack(
