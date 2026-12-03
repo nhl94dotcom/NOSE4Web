@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { loRomOffset } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, SnesHackError } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, SnesHackError, withRecommendedSnesFixes, type SnesHack } from '../src/core/sneshacks'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', 'nhl94snes_SA1_2026-12.sfc'].filter((name) => existsSync(path(name)))
@@ -52,6 +52,15 @@ describe.skipIf(!SA1.length)('the computer goalie save fix (SA-1)', () => {
       expect(detectSnesHacks(reopen(p).bytes).choices).toMatchObject({ ...timing, sa1GoalieFix: true })
       expect(same(applySnesHacks(reopen(p), { sixtyFpsFixes: false, puckFrictionFix: false, sa1GoalieFix: false }), rom)).toBe(0)
     }
+  })
+
+  it('is among the recommended fixes, where it is offered', () => {
+    const choices = (name: string) => {
+      const state = detectSnesHacks(open(name).bytes)
+      return withRecommendedSnesFixes(state.choices, state.unknown, Object.keys(state.notOffered ?? {}) as SnesHack[])
+    }
+    expect(choices(SA1[0]).sa1GoalieFix).toBe(true)
+    for (const name of OTHERS) expect(choices(name).sa1GoalieFix).toBe(false)
   })
 
   it("is not offered on a build with McMarkis's own fix", () => {

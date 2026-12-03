@@ -1706,7 +1706,7 @@ export function HelpPage() {
           keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
         </li>
         <li>
-          <b>Computer goalie save fix (SA-1)</b> (SNES): on the SA-1 builds, a goalie the computer plays often stands
+          <b>Computer goalie save fix (SA-1)</b> (SNES, recommended): on the SA-1 builds, a goalie the computer plays often stands
           still for a puck moving to the right. With this it goes after the puck, as in the original game. Found by
           McMarkis, whose builds from 2 December 2026 have it already.
         </li>
