@@ -8,8 +8,8 @@ In NOSE4Web these are one SNES Hacks option, **SA-1 timing fixes** (`sixtyFpsFix
 in `src/core/sneshacks.ts`: `sixtyFpsPlaces` and `puckFrictionFixPlaces`). They patch built ROMs and find each place by
 the bytes around it. A ROM that already has a fix in its source keeps it: NOSE4Web changes only the original bytes.
 
-**Update, 2 December 2026:** McMarkis has put his own versions in the SA-1 source. NOSE4Web now does the steals (5) and
-the carried puck (8) his way, and leaves a ROM with his fixes as it is.
+**Update, 2 December 2026:** McMarkis has put his own versions in the SA-1 source. NOSE4Web now does the carried puck (8)
+his way, and leaves a ROM with his fixes as it is. The steals (5) are the one place the two differ.
 
 ## The cause
 
@@ -124,28 +124,35 @@ frames.
 
 **Problem:** `jsl randoma` / `cmp #$0003` / `bcs` rolls once a step while a stick touches the carried puck.
 
-**Fix (McMarkis's):** at timestep 1, make the range 1.5 times as long before `jsl randoma`: two thirds of the odds.
-Half the odds (NOSE4Web's first versions, no roll on odd frames) was too few, as sticks reach the puck less often at 60
-frames a second than twice the original's rolls would mean.
+**Fix:** in place of the `jsl randoma`: `gate`, and on a skipped frame return `$FFFF` (no steal): half the odds.
 
 ```asm
-    pha                 ; A = the range
-    lda.w timestep
-    cmp.w #$0001
-    bne .plain
-    lda 1,s
-    lsr a
-    clc
-    adc 1,s
-    sta 1,s
-.plain:
+    pha
+    ; gate
+    pla
+    lda.w #$FFFF        ; skipped frame: no steal
+    bra .done
+.keep:
     pla
     jsl randoma
+.done:
     cmp.w #$0003
     ...
 ```
 
-**Measured (by McMarkis, whole computer games):** 2.32 steals a minute, original 2.33; half the odds 1.42; unfixed 3.15.
+McMarkis's source makes the range 1.5 times as long instead: two thirds of the odds.
+
+**Measured (steals a minute):**
+
+| | Original | Unfixed | Half the odds | Two thirds |
+|---|---|---|---|---|
+| Match Viewer, LA at Montreal | 1.35 ± 0.09 | | 1.28 ± 0.09 | 1.64 ± 0.10 |
+| Match Viewer, all skaters rated the same | 1.28 ± 0.11 | 2.06 ± 0.14 | | 1.84 ± 0.13 |
+| McMarkis, whole computer games | 2.33 | 3.15 | 1.42 | 2.32 |
+
+Match Viewer counted every roll and every steal in the game, over 100 to 168 minutes a figure: the SA-1 builds roll 31 to
+33 times a minute, the original 15 to 17, so half the odds comes closest. McMarkis's figure for the original has about
+twice those rolls. Why is not known.
 
 ### 6. The loose-puck whistle (pucknorm)
 
@@ -168,7 +175,10 @@ frames a second than twice the original's rolls would mean.
 
 **Fix (McMarkis's):** `gate` before the quarter; on a skipped frame the puck only takes the carrier's speed. NOSE4Web's
 first versions closed 1/8 + 1/128 of the gap each frame, which in whole pixels stops up to 7 short on one side, where a
-quarter stops 3 short (their median distance from the carrier was 14.9, the original's 14.0).
+quarter stops 3 short.
+
+**Measured:** median distance from the carrier 15.3, original 15.8; at rest within 0.4 of a unit of the original's spot on
+average, 2.3 at worst.
 
 ### 9. A goalie you control, stopping (StopNA)
 
@@ -193,6 +203,7 @@ and Yvel), so he stops twice as fast.
 ## Still open
 
 - Breakaways need more games to judge.
+- Why McMarkis and Match Viewer count the original's steals differently (5).
 
 ## Where to look in NOSE4Web
 

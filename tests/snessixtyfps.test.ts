@@ -166,11 +166,12 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
       expect(storedDelay(after, anim, delay, 1, reverseSpa), `reverse ${delay}`).toBe(delay | 1)
     }
 
-    // Stick-check steals: a range 1.5 times as long at timestep 1 (two thirds of the odds), as it is at longer ones.
+    // Stick-check steals: no roll on odd steps at timestep 1 (A comes back $FFFF; the cmp #3 / bcs then fails), else the
+    // game's own.
     const steal = find(before, '38e5..1869240022......c90300b0..') + 7
-    for (const range of [20, 35, 40]) {
-      for (const frames of [0, 1]) expect(run(after, steal, range, 1, frames)).toMatchObject({ a: range + Math.floor(range / 2) })
-      expect(run(after, steal, range, 2, 1)).toMatchObject({ a: range })
+    for (const range of [20, 40]) {
+      expect(run(after, steal, range, 1, 1)).toEqual({ a: 0xffff, n: true })
+      for (const [timestep, frames] of [[1, 0], [2, 0], [2, 1]]) expect(run(after, steal, range, timestep, frames)).toMatchObject({ a: range })
     }
 
     // The carried puck, x and y: a quarter of the gap, but none on odd steps at timestep 1.
@@ -208,21 +209,19 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
 
-    // The versions before 2 December: no steal roll on odd steps, and 1/8 + 1/128 of the carried puck's gap a frame. On,
-    // as an earlier version, updated to this one or taken out.
+    // The versions before 2 December: 1/8 + 1/128 of the carried puck's gap a frame. On, as an earlier version, updated
+    // to this one or taken out.
     const older = reopen(on).bytes.slice()
     const hex = (at: number, n: number) => Buffer.from(older.subarray(at, at + n)).toString('hex')
     const target = (at: number) => loRomOffset(older[at + 3], older[at + 1] | (older[at + 2] << 8))
     const ts = hex(target(steal) + 2, 2)
-    const frames = hex(target(closeX) + 10, 2)
     const oldClose = `48ad${ts}c90100d02568${'c900806a'.repeat(3)}48${'c900806a'.repeat(4)}1863018301686b` + '684a4a890020f0030900c06b'
-    const oldSteal = `48ad${ts}c90100d00bad${frames}4a900568a9ffff6b685c${hex(target(steal) + 19, 3)}`
     let spare = Buffer.from(older).indexOf(Buffer.alloc(400, 0xff)) + 100
-    for (const [at, code, length] of [[steal, oldSteal, 22], [closeX, oldClose, 32], [closeY, oldClose, 32]] as const) {
-      older.fill(0xff, target(at), target(at) + length)
-      older.set(Buffer.from(code, 'hex'), spare)
+    for (const at of [closeX, closeY]) {
+      older.fill(0xff, target(at), target(at) + 32)
+      older.set(Buffer.from(oldClose, 'hex'), spare)
       older.set([spare & 0xff, ((spare >> 8) & 0x7f) | 0x80, (spare >> 15) | 0x80], at + 1)
-      spare += code.length / 2
+      spare += oldClose.length / 2
     }
     const earlier = reopen({ ...on, bytes: older })
     const earlierState = detectSnesHacks(earlier.bytes)

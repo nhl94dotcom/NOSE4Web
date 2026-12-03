@@ -4446,9 +4446,10 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // - The computer's check attempts (check4check: two randoma(d0) < 4 rolls a step): the second's cmp #$0004 becomes
 //   cmp #$0000, which never passes, so one roll a frame, the original's two every 2 frames.
 // - Stick-check steals (puckstick: jsl randoma / cmp #$0003 / bcs, a roll a step while the stick touches the carried
-//   puck): the jsl becomes jsl to code that at timestep 1 makes the range 1.5 times as long, two thirds of the odds, then
-//   goes on to randoma. McMarkis's odds (b856c2fa, 2026-12-01): over whole computer games retail had 2.33 steals a
-//   minute, the SA-1 3.15, half the odds (NOSE4Web's first versions: no roll on odd steps) 1.42 and two thirds 2.32.
+//   puck): the jsl becomes jsl to code that at timestep 1 gives no steal on odd steps, half the odds, else goes on to
+//   randoma. Match Viewer (2026-12-02, 100 to 168 minutes a figure): retail 1.35 steals a minute, half the odds 1.28, and
+//   McMarkis's two thirds (a range 1.5 times as long) 1.64; the SA-1 rolls about twice as often as retail. McMarkis
+//   measured retail 2.33, half 1.42 and two thirds 2.32, with twice the rolls in retail; why is not known.
 // - The loose puck whistle (pucknorm: dec temp2b a step, reloaded with $78, 120 steps): reloaded with $F0, 4 seconds.
 // - The computer's breakaway (assbreakaway .4: RandomWord and #$0F80, and #$0600, rolls a step to shoot): #$0FC0 and
 //   #$0700, half the chance a step.
@@ -4560,37 +4561,26 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   if (steal.length !== 2 || steal[0].at !== steal[1].at) return null
   const stealSite = steal[0].at
   const stealTarget = steal[1].target
-  // pha / at timestep 1, add half of it (lda 1,s / lsr / clc / adc 1,s / sta 1,s) / pla / jml randoma.
   const stealCode = (randoma: Uint8Array) =>
-    asm65([bytesOf('48 AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'plain' }, 'A301 4A 18 6301 8301', { label: 'plain' }, bytesOf('68 5C', randoma)])
-  // NOSE4Web's versions before 2 December 2026, with their carried puck below: recognised, and replaced on an update.
-  const stealFirst = (randoma: Uint8Array) =>
     asm65(['48', ...sixtyGate(env, 'keep'), '68 A9 FFFF 6B', { label: 'keep' }, bytesOf('68 5C', randoma)])
-  const stealWith = (code: (randoma: Uint8Array) => Uint8Array): Uint8Array | null => {
-    const end = stealTarget + code(unused(3)).length
-    if (stealTarget < 0 || end > rom.length) return null
-    const randoma = rom.slice(end - 3, end)
-    return same(rom, stealTarget, code(randoma)) ? randoma : null
-  }
-  const oldRandoma = stealWith(stealFirst)
-  const old = oldRandoma !== null
-  const randoma = oldRandoma ?? stealWith(stealCode) ?? rom.slice(stealSite + 1, stealSite + 4)
-  hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: (old ? stealFirst : stealCode)(randoma) })
+  const stealEnd = stealTarget + stealCode(unused(3)).length
+  const stealIn = stealTarget >= 0 && stealEnd <= rom.length && same(rom, stealTarget, stealCode(rom.slice(stealEnd - 3, stealEnd)))
+  const randoma = stealIn ? rom.slice(stealEnd - 3, stealEnd) : rom.slice(stealSite + 1, stealSite + 4)
+  hooks.push({ site: stealSite, original: bytesOf('22', randoma), pad: 0, code: stealCode(randoma) })
 
   // The carried puck, x then y.
   const CLOSE = '4a4a890020f0030900c0'
   const close = sixtySite(rom, 'ed....', CLOSE, '186d....8d....', 6)
   if (close.length !== 2) return null
-  for (const { at } of close) {
-    const code = old
-      ? asm65([
-          '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'orig' },
-          '68', 'C90080 6A'.repeat(3), '48', 'C90080 6A'.repeat(4), '18 6301 8301 68 6B',
-          { label: 'orig' }, '68', CLOSE, '6B',
-        ])
-      : asm65(['48', ...sixtyGate(env, 'keep'), '68 A90000 6B', { label: 'keep' }, '68', CLOSE, '6B'])
-    hooks.push({ site: at, original: hexBytes(CLOSE), pad: 6, code })
-  }
+  const closeCode = asm65(['48', ...sixtyGate(env, 'keep'), '68 A90000 6B', { label: 'keep' }, '68', CLOSE, '6B'])
+  // NOSE4Web's versions before 2 December 2026: recognised, and replaced on an update.
+  const closeFirst = asm65([
+    '48', bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'orig' },
+    '68', 'C90080 6A'.repeat(3), '48', 'C90080 6A'.repeat(4), '18 6301 8301 68 6B',
+    { label: 'orig' }, '68', CLOSE, '6B',
+  ])
+  const old = close.every(({ hooked, target }) => hooked && target >= 0 && same(rom, target, closeFirst))
+  for (const { at } of close) hooks.push({ site: at, original: hexBytes(CLOSE), pad: 6, code: old ? closeFirst : closeCode })
 
   // A goalie you control, stopping: Xvel from the game's lda, or from the code's end.
   const stopna = sixtySite(rom, '', 'bd....c90080', '6a9d....bd....c900806a9d....6b', 2)
