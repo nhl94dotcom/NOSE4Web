@@ -118,8 +118,8 @@ describe.skipIf(!existsSync(GENESIS))('teams in the menu, Genesis', () => {
     expect(counts(project.bytes)).toEqual({ menu: [28, 28, 28, 28], demo: [28, 28], playoffs: 26, lastPlayoff: [25, 25], others: 26 })
 
     const ten = buildRom(withTeams(project, 10))
-    expect(counts(ten)).toEqual({ menu: [10, 10, 10, 10], demo: [10, 10], playoffs: 10, lastPlayoff: [9, 9], others: 26 })
-    expect(openRom(ten).settings.menuTeams).toEqual({ offered: 10 })
+    expect(counts(ten)).toEqual({ menu: [10, 10, 10, 10], demo: [10, 10], playoffs: 10, lastPlayoff: [9, 9], others: 10 })
+    expect(openRom(ten).settings.menuTeams).toEqual({ offered: 10, otherScores: true })
 
     // With 18 or more, the other games of the day keep to them too.
     expect(counts(buildRom(withTeams(project, 20)))).toMatchObject({ playoffs: 20, lastPlayoff: [19, 19], others: 20 })
@@ -164,12 +164,12 @@ describe.skipIf(!existsSync(GENESIS))('teams in the menu, Genesis', () => {
     expect(settingsPartChanged(ten.settings, project.settings, 'menu')).toBe(true)
     expect(resetSettingsPart(ten.settings, project.settings, 'menu').menuTeams).toEqual({ offered: 28 })
 
-    expect(openProjectFile(open(GENESIS), saveProjectFile(ten, project)).project.settings.menuTeams).toEqual({ offered: 10 })
+    expect(openProjectFile(open(GENESIS), saveProjectFile(ten, project)).project.settings.menuTeams).toEqual({ offered: 10, otherScores: true })
 
     const menu = CSV_TABLES.find((table) => table.id === 'menu')!
     const csv = formatCsv(menu.rows(ten))
     expect(csv).toContain('Teams in the menu,10')
-    expect(importCsv(menu, project, csv).project.settings.menuTeams).toEqual({ offered: 10 })
+    expect(importCsv(menu, project, csv).project.settings.menuTeams).toEqual({ offered: 10, otherScores: true })
   })
 })
 
@@ -187,8 +187,8 @@ describe.skipIf(!existsSync(SNES))('teams in the menu, SNES', () => {
     expect(project.settings.menuTeams).toEqual({ offered: 28 })
     expect(counts(project.bytes)).toEqual({ demo: [28, 28], playoffs: [26, 26], lastPlayoff: 25, others: 26 })
     const reopened = openRom(buildRom(withTeams(project, 12)))
-    expect(reopened.settings.menuTeams).toEqual({ offered: 12 })
-    expect(counts(reopened.bytes)).toEqual({ demo: [12, 12], playoffs: [12, 12], lastPlayoff: 11, others: 26 })
+    expect(reopened.settings.menuTeams).toEqual({ offered: 12, otherScores: true })
+    expect(counts(reopened.bytes)).toEqual({ demo: [12, 12], playoffs: [12, 12], lastPlayoff: 11, others: 12 })
     expect(counts(buildRom(withTeams(reopened, 28)))).toEqual(counts(project.bytes))
   })
 })
@@ -209,7 +209,7 @@ describe.skipIf(others.length === 0)('teams in the menu, every ROM on this compu
       expect(offered).toBeGreaterThanOrEqual(2)
       expect(offered).toBeLessThanOrEqual(project.teams.length)
       const changed = openRom(buildRom(withTeams(project, 16)))
-      expect(changed.settings.menuTeams).toEqual({ offered: 16 })
+      expect(changed.settings.menuTeams).toEqual({ offered: 16, otherScores: true })
       expect(changed.teams.map((t) => t.players)).toEqual(project.teams.map((t) => t.players))
       expect(changed.settings.playoffDraws).toEqual(project.settings.playoffDraws)
     })

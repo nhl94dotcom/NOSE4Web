@@ -222,6 +222,10 @@ export interface HackChoices {
   lineBoxSeconds: number
   // The line names the game prints (Sc1 to PK2, then NLC), '|' between: lineNamesOf.
   lineNames: string
+  // The title of the line on the team's player card, up to 13 characters.
+  cardLineTitle: string
+  // Penalty minutes and checks on a skater's player card.
+  cardStats: boolean
   // Energy a skater loses when knocked down, and when a hold or hook catches them (0 to $1000 is empty to full): 0 is the original game.
   hitEnergy: number
   holdEnergy: number
@@ -358,6 +362,8 @@ export type HackPart =
   | 'playoffsRound2'
   | 'lineBoxSeconds'
   | 'lineNames'
+  | 'cardLineTitle'
+  | 'cardStats'
   | 'hitEnergy'
   | 'holdEnergy'
   | 'injuryBonus'
@@ -466,6 +472,8 @@ export const NO_HACKS: HackChoices = {
   playoffsRound2: false,
   lineBoxSeconds: 0,
   lineNames: 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC',
+  cardLineTitle: 'Starting Line',
+  cardStats: false,
   hitEnergy: 0,
   holdEnergy: 0,
   injuryBonus: 0,
@@ -3982,6 +3990,69 @@ const lineNames: Part<string> = {
     put(nlc + LINELIST_SIZE, names[7])
   },
 }
+
+// ------------------------------------------------------ player cards
+// The title of the line on the team's player card, which is the first in the ROM, NLC: PrintStartingLine's 13 letters
+// (a league's request, 2026-12-02). Drawn in the small font, as the line names are.
+const CARD_LINE_TITLE_AT = 0xfa97a
+const CARD_LINE_TITLE_LENGTH = 13
+// printsmallz before it with the string's length, and the byte that pads it after.
+const CARD_LINE_TITLE_AROUND = { at: 0xfa972, before: bytes('4EB9 0001 1A36 0010'), after: 0 }
+export const CARD_LINE_TITLE_CHARACTERS = /^[A-Za-z0-9 !"'(),\-./:?_]{1,13}$/
+const cardLineTitle: Part<string> = {
+  detect(rom) {
+    const { at, before, after } = CARD_LINE_TITLE_AROUND
+    if (!is(rom, at, before) || rom[CARD_LINE_TITLE_AT + CARD_LINE_TITLE_LENGTH] !== after) return undefined
+    return String.fromCharCode(...rom.subarray(CARD_LINE_TITLE_AT, CARD_LINE_TITLE_AT + CARD_LINE_TITLE_LENGTH)).trimEnd()
+  },
+  remove: (rom) => rom.set(ascii(NO_HACKS.cardLineTitle), CARD_LINE_TITLE_AT),
+  apply: (work, value) => work.rom.set(ascii(value.padEnd(CARD_LINE_TITLE_LENGTH, ' ')), CARD_LINE_TITLE_AT),
+}
+
+// Penalty minutes and checks under This Game on a skater's player card (a league's request, 2026-12-02).
+// PrintGoalsAssists' last jsr printsmall, which prints the assists, becomes jsr to the code: it does that, then prints
+// the two on the rows below, as the game prints the assists. The player and the column are the caller's d0 and d1,
+// saved on the stack. The game counts both for each player in the team's structure: penalty minutes at $102, checks at
+// $11C. With Bodycheck statistics the checks a player gives are at $102, and penalty minutes are not kept.
+const CARD_STATS_HOOK: Hook = { at: 0xfad78, original: bytes('4EB9 0001 1A48') }
+// PrintGoalsAssists from the string "Assists  " to the hook, and GetCardTeam and AppendNumber, which the code calls.
+const CARD_STATS_AROUND: [number, string][] = [
+  [0xfacf0, '48E7 FFFE 6100 025A 2F08'],
+  [0xfad5c, '4173 7369 7374 7320 2000 3004 227C FFFF BFA4 6100 EC1E 227C FFFF BFA4'],
+  [0xfad7e, '4CDF 7FFF 4E75'],
+  [0xfaf50, '207C FFFF C6CE 4A78 D4F6'],
+  [0xf998e, '48A7 FE80 2F09 3C00'],
+]
+// move.w 10(sp),(printx) / addq.w #1,(printy) / jsr printsmallz, the label / move.w the count,d0 / AppendNumber to
+// mesarea / printsmall.
+const cardStatsRow = (label: string, count: string) =>
+  `31EF 000A B028 5278 B02A 4EB9 0001 1A36 000C ${Array.from(ascii(label.padEnd(9, ' ')), (c) => c.toString(16)).join('')}00 ${count} ` +
+  '227C FFFF BFA4 4EB9 000F 998E 227C FFFF BFA4 4EB9 0001 1A48'
+// printsmall / jsr GetCardTeam / move.w 6(sp),d0 / adda.w d0,a0 / d3, d4 = the two counts / the rows / rts.
+const cardStatsCode = (withChecks: boolean) =>
+  bytes(
+    '4EB9 0001 1A48 4EB9 000F AF50 302F 0006 D0C0 4243 4244 1628 0102 1828 011C ' +
+      (withChecks ? cardStatsRow('Checks', '3003') : `${cardStatsRow('PIM', '3003')} ${cardStatsRow('Checks', '3004')}`) +
+      ' 4E75',
+  )
+const CARD_STATS_CODES = [cardStatsCode(false), cardStatsCode(true)]
+const cardStats: Part<boolean> = {
+  detect(rom) {
+    if (!CARD_STATS_AROUND.every(([at, code]) => is(rom, at, bytes(code)))) return undefined
+    if (is(rom, CARD_STATS_HOOK.at, CARD_STATS_HOOK.original)) return false
+    return CARD_STATS_CODES.some((code) => hooked(rom, CARD_STATS_HOOK, code) !== null) ? true : undefined
+  },
+  remove(rom) {
+    const code = CARD_STATS_CODES.find((version) => hooked(rom, CARD_STATS_HOOK, version) !== null)
+    if (code) erase(rom, hooked(rom, CARD_STATS_HOOK, code)!, code.length)
+    rom.set(CARD_STATS_HOOK.original, CARD_STATS_HOOK.at)
+  },
+  // After bodychecks, so the ROM says whether +$102 holds checks.
+  apply(work, value) {
+    if (value) hook(work, CARD_STATS_HOOK, cardStatsCode(is(work.rom, PENALTY_AT, PENALTY.hacked)))
+  },
+}
+
 const nlcDefault: Part<boolean> = {
   detect(rom) {
     const original = NLC_HOOKS.every(({ hook }) => is(rom, hook.at, hook.original)) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.original) && LINELIST_USES.every((use) => readU32(rom, use) === LINELIST)
@@ -4684,6 +4755,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     playoffsRound2: found('playoffsRound2', playoffsRound2.detect(rom), NO_HACKS.playoffsRound2),
     lineBoxSeconds: found('lineBoxSeconds', lineBoxSeconds.detect(rom), NO_HACKS.lineBoxSeconds),
     lineNames: found('lineNames', lineNames.detect(rom), NO_HACKS.lineNames),
+    cardLineTitle: found('cardLineTitle', cardLineTitle.detect(rom), NO_HACKS.cardLineTitle),
+    cardStats: found('cardStats', cardStats.detect(rom), NO_HACKS.cardStats),
     hitEnergy: found('hitEnergy', hit?.energy, NO_HACKS.hitEnergy),
     holdEnergy: found('holdEnergy', holdEnergy.detect(rom), NO_HACKS.holdEnergy),
     injuryBonus: found('injuryBonus', injury?.bonus, NO_HACKS.injuryBonus),
@@ -4744,6 +4817,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   const names = lineNamesOf(wanted.lineNames)
   if (wanted.lineNames !== choices.lineNames && (names.length !== 8 || names.some((name) => !LINE_NAME_CHARACTERS.test(name) || !name.trim()))) {
     throw new HackError('Each line name is 1 to 3 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
+  }
+  if (wanted.cardLineTitle !== choices.cardLineTitle && (!CARD_LINE_TITLE_CHARACTERS.test(wanted.cardLineTitle) || !wanted.cardLineTitle.trim())) {
+    throw new HackError('The line title on the player cards is 1 to 13 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
   }
   const work: Work = { rom: rom.slice(), smozRom }
   // Fighting that stays in is left as it is, but for its menu's starting
@@ -4841,6 +4917,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['lineBoxSeconds', () => lineBoxSeconds.remove(work.rom), () => lineBoxSeconds.apply(work, wanted.lineBoxSeconds)],
     // After nlcDefault, whose copy of the names it writes too.
     ['lineNames', () => lineNames.remove(work.rom), () => lineNames.apply(work, wanted.lineNames)],
+    ['cardLineTitle', () => cardLineTitle.remove(work.rom), () => cardLineTitle.apply(work, wanted.cardLineTitle)],
+    ['cardStats', () => cardStats.remove(work.rom), () => cardStats.apply(work, wanted.cardStats)],
     ['hitEnergy', () => hitHook.remove(work.rom), () => hitHook.apply(work, { energy: wanted.hitEnergy, counting: wanted.injuryBonus > 0 })],
     ['injuryBonus', () => injuryRisk.remove(work.rom), () => injuryRisk.apply(work, { bonus: wanted.injuryBonus, cap: wanted.injuryCap })],
     ['holdEnergy', () => holdEnergy.remove(work.rom), () => holdEnergy.apply(work, wanted.holdEnergy)],
@@ -5165,6 +5243,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   playoffsRound2: 'Playoffs start in round 2',
   lineBoxSeconds: 'Line change box time',
   lineNames: 'Line names',
+  cardLineTitle: 'Line title on the player cards',
+  cardStats: 'Penalty minutes and checks on the player cards',
   hitEnergy: 'Energy lost when knocked down',
   injuryBonus: 'Injury risk added by each knockdown',
   injuryCap: 'Most injury risk knockdowns can add',
@@ -5268,6 +5348,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   playoffsRound2: 'playoffsRound2',
   lineBoxSeconds: 'lineBoxSeconds',
   lineNames: 'lineNames',
+  cardLineTitle: 'cardLineTitle',
+  cardStats: 'cardStats',
   hitEnergy: 'hitEnergy',
   injuryBonus: 'injuryBonus',
   injuryCap: 'injuryCap',

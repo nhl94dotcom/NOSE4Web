@@ -5,7 +5,7 @@ import { isGenesis94, type GameConfig } from './core/games'
 import { CREDITS_LINE_LENGTH, CREDITS_PAGE_LINES, creditsFit, creditsText, creditsUsed } from './core/credits'
 import { SNES_CREDITS_LINE_LENGTH, SNES_CREDITS_PAGE_LINES, snesCreditsText } from './core/snescredits'
 import { isAllStarTeam } from './core/league'
-import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, round2Draws } from './core/menuteams'
+import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, menuTeamsOf, round2Draws } from './core/menuteams'
 import { MAX_SECONDS, menuOptions, type FixedText, type Settings } from './core/settings'
 import { resetSettingsPart, settingsPartChanged } from './core/reset'
 import { ResetButton } from './ResetButton'
@@ -87,7 +87,7 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
   // Fewer teams in the menu: a team line that starts on a team no longer offered starts on the last one.
   function setTeamsInMenu(offered: number) {
     const menu = settings.menu.map((item, i) => (game.menuTeamItems.includes(i) && item.value >= offered ? { ...item, value: offered - 1 } : item))
-    onChange({ ...settings, menu, menuTeams: { offered } })
+    onChange({ ...settings, menu, menuTeams: menuTeamsOf(offered, settings.menuTeams) })
   }
 
   // The teams the league's playoff draws are made of: those the menu offers, less the All-Stars.
@@ -133,6 +133,24 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
               of {teamNames.length}. For a league smaller than the ROM: the menu offers only this many teams, from the
               top of the team list, so put the league's teams first. The teams after them stay in the ROM. The demo and
               new playoffs stick to these teams too, and with 18 or more so do the other scores of the day.
+            </span>
+          </p>
+        )}
+        {settings.menuTeams?.otherScores !== undefined && (
+          <p>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.menuTeams.otherScores}
+                onChange={(e) => onChange({ ...settings, menuTeams: { ...settings.menuTeams!, otherScores: e.target.checked } })}
+              />{' '}
+              Other scores from these teams only
+            </label>{' '}
+            <span className="note">
+              In regular games, the other scores of the day are only of the teams in the menu, with fewer games: 4 for a
+              league of 10. Without this they are 8 games, with teams from outside the league. With 4 or 5
+              teams there is one other game, which the Other Scores screen does not list. Tested in the game by the
+              NHL94 Match Viewer project.
             </span>
           </p>
         )}

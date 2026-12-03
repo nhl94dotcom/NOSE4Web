@@ -1,4 +1,4 @@
-import { FEWEST_MENU_TEAMS } from './menuteams'
+import { FEWEST_MENU_TEAMS, menuTeamsOf } from './menuteams'
 import type { GameConfig } from './games'
 import { cssHex, keepIfSameColor, nearestColorWord, colorFormat } from './color'
 import { emptyLineSlots, LINE_SLOTS, withoutRepeats } from './lines'
@@ -622,7 +622,7 @@ const menu: CsvTable = {
     const captions = [...items.map((item) => item.caption), ...(menuTeams ? [TEAMS_IN_MENU] : [])]
     for (let row = 0; row < sheet.rowCount; row++) {
       const index = sheet.choice(row, 'Item', captions)
-      if (index === items.length) menuTeams = { offered: sheet.int(row, 'Choice', FEWEST_MENU_TEAMS, names.length) }
+      if (index === items.length) menuTeams = menuTeamsOf(sheet.int(row, 'Choice', FEWEST_MENU_TEAMS, names.length), settings.menuTeams)
       else items[index] = { ...items[index], value: sheet.choice(row, 'Choice', menuOptions({ ...settings, menuTeams }, game, index, names)) }
     }
     sheet.finish()

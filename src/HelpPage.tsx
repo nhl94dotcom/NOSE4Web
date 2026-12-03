@@ -899,7 +899,8 @@ export function HelpPage() {
           <b>Teams in the menu</b>: for a league smaller than the ROM. The menu offers only the first so many teams
           in the team list, so put the league's teams first; the rest stay in the ROM. The game also sticks to them
           when it picks two teams for the demo and for new playoffs, and, with 18 teams or more, for the other scores
-          of the day. If a starting team is past them, it becomes the last team offered.
+          of the day. With 4 to 17 teams, <b>Other scores from these teams only</b> does that too, with fewer games. It
+          is on when you change the number; in a ROM that already has the number, tick it. If a starting team is past them, it becomes the last team offered.
         </li>
         <li>
           <b>Clock</b>: the period lengths in seconds, with the text the menu shows for each, and the overtime and
@@ -1324,6 +1325,10 @@ export function HelpPage() {
           Match Viewer project.
         </li>
         <li>
+          <b>Penalty minutes and checks on the player cards</b> (Genesis NHL 94): a skater's card also shows their
+          penalty minutes and checks this game. With bodycheck statistics on it shows the checks only.
+        </li>
+        <li>
           <b>Rating scale:</b> ratings from 0 to 15 in place of 0 to 6, with overall rating formulas made for
           them.
         </li>
@@ -1704,7 +1709,8 @@ export function HelpPage() {
           the positions used and no longer crashes. <b>Any skater at any position in Edit Lines</b>: the game's own
           line editor offers every skater for every position, and saved lines keep them. <b>Line change box
           time</b>: how long the line change box before a faceoff stays open. <b>Line names</b>: the names the game
-          prints for the lines (Sc1, PP1 and so on), up to 3 letters each.
+          prints for the lines (Sc1, PP1 and so on), up to 3 letters each. <b>Line title on the player cards</b>: what
+          the team's card calls the line it shows, which is always NLC.
         </li>
         <li>
           <b>Extra period length with its own overtime</b>: one ROM for two kinds of regular-season game. The main

@@ -1208,6 +1208,34 @@ it.skipIf(!hasRom)('writes the line names, in the NLC copy too, and keeps the NL
   expect(() => applyHacks(opened, { ...NO_HACKS, lineNames: '  |Sc2|Chk|PP1|PP2|PK1|PK2|NLC' })).toThrow(HackError)
 })
 
+// The player cards' line title, and penalty minutes and checks on a skater's card (a league's request, 2026-12-02).
+it.skipIf(!hasRom)("writes the player cards' line title, and their penalty minutes and checks", () => {
+  const opened = openRom(stock())
+  const titled = applyHacks(opened, { ...NO_HACKS, cardLineTitle: 'Our 4th' })
+  expect(readAscii(titled.bytes, 0xfa97a, 13)).toBe('Our 4th      ')
+  expect(detectHacks(titled.bytes).choices.cardLineTitle).toBe('Our 4th')
+  for (const title of ['', '   ', 'Checking lines', 'Line #4']) expect(() => applyHacks(opened, { ...NO_HACKS, cardLineTitle: title })).toThrow(HackError)
+
+  const codeOf = (rom: Uint8Array) => {
+    const at = readU32(rom, 0xfad78 + 2)
+    expect(at % 2).toBe(0)
+    let end = at
+    while (readU16(rom, end) !== 0x4e75) end += 2
+    return Buffer.from(rom.subarray(at, end)).toString('latin1')
+  }
+  const on = applyHacks(opened, { ...NO_HACKS, cardStats: true })
+  expect(codeOf(on.bytes)).toContain('PIM      \0')
+  expect(codeOf(on.bytes)).toContain('Checks   \0')
+  // With Bodycheck statistics on, whichever came first, the penalty minutes are not kept: the checks only.
+  const both = applyHacks(on, { ...detectHacks(on.bytes).choices, bodychecks: 'on' })
+  expect(detectHacks(both.bytes).choices).toMatchObject({ cardStats: true, bodychecks: 'on' })
+  expect(codeOf(both.bytes)).not.toContain('PIM')
+  expect(codeOf(both.bytes)).toContain('Checks   \0')
+  const back = applyHacks(both, { ...detectHacks(both.bytes).choices, bodychecks: 'off' })
+  expect(codeOf(back.bytes)).toContain('PIM      \0')
+  expect(Buffer.compare(applyHacks(both, NO_HACKS).bytes, opened.bytes)).toBe(0)
+})
+
 // The line change box time (Match Viewer, 2026-11-30): StartFaceoffLineChange's two move.w immediates, in frames.
 it.skipIf(!hasRom)('sets both line change box timers to the same number of seconds', () => {
   const opened = openRom(stock())
