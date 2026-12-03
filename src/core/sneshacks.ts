@@ -6482,6 +6482,7 @@ function detect(rom: Uint8Array): SnesHackState {
       // The fights are a block of their own (snesfight.ts), not places as the other hacks are.
       if (hack === 'fighting') {
         if (fight === undefined) unknown.push(hack)
+        if (fight?.kind === 'in' && fight.earlier) vaultVersions.push(hack)
         return [hack, fight?.kind === 'in']
       }
       const r = BLK_CHAINED.includes(hack) ? pageRom : rom
@@ -6608,9 +6609,8 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // The fights going in or out with the injury risk on: they share FallDown's count ($9E:9BD2), the injury risk
   // chained after the fights' jml where both are in. So the injury risk comes out, the rest is done, and it goes
   // back in, chained or not as the fights now are.
-  // NOSE4Web's earlier fights (without the pairing of the fighters' majors, or the fix for a player hurt in a fight)
-  // are replaced whenever the fights are applied.
-  const fightUpgrade = wanted.fighting === true && choices.fighting && snesFightState(project.bytes)?.kind === 'in' && (snesFightState(project.bytes) as { earlier?: boolean }).earlier === true
+  // NOSE4Web's earlier fights (snesfight.ts, OLDER) are replaced whenever the fights are applied.
+  const fightUpgrade = wanted.fighting === true && choices.fighting && vaultVersions.includes('fighting')
   const fightToggles = wanted.fighting !== undefined && (wanted.fighting !== choices.fighting || fightUpgrade) && !unknown.includes('fighting')
   const injuryAfter = wanted.injuryBonus ?? choices.injuryBonus
   if (fightToggles && (injuryAfter || choices.injuryBonus) && !unknown.includes('injuryBonus')) {

@@ -2706,9 +2706,10 @@ export function HelpPage() {
               It makes a 1 MB ROM 2 MB. Turning it off gives the ROM back as it was. It works alongside the injury risk option (tested in the
               game by the NHL94 Match Viewer project). It is for ROMs built on the original game, not McMarkis's SA-1
               and 32-team builds, which have fights of their own. It includes their later fixes, as in those builds: a
-              player hurt in a fight is out for the rest of the game, and the two fighters' majors offset, so the teams
-              stay at full strength while they sit (since 13 November 2026; apply the hacks again to update an earlier
-              fighting ROM).
+              player hurt in a fight is out for the rest of the game, the two fighters' majors offset, so the teams
+              stay at full strength while they sit, and a fighter stays with the controller that already has them
+              (since 3 December 2026). For a ROM with earlier fighting, press <b>Put in NOSE4Web's version</b> under
+              Fighting.
             </li>
             <li>
               <b>Overtime until a goal in the regular season</b>: a regular-season game still tied after its 5:00
