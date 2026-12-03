@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks, Nhl95HackError } from '../src/core/nhl95hacks'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
+import { findSnesPairing } from '../src/core/snesfightpairing'
 import { applySnesHacks, detectSnesHacks, SnesHackError } from '../src/core/sneshacks'
 import { nhl94Rules, nhl95Rules } from '../src/hackdraft'
 import { expectSameBytes } from './samebytes'
@@ -140,13 +141,16 @@ describe.skipIf(!has('NHL94.smc'))('SNES: fights 4 on 4', () => {
     const after = detectSnesHacks(on.bytes)
     expect(after.choices).toEqual({ ...before.choices, fightsFour: true })
     expect(after.unknown).toEqual(before.unknown)
-    // FightCoincidental's bne a bra, whatever the fights' time.
+    // FightCoincidental's branch a bra, whatever the fights' time.
+    expect(findSnesPairing(on.bytes)).toMatchObject({ byPenalty: false, off: true })
     const timed = reopen(applySnesHacks(on, {}, false, { fightTime: 120 }))
-    expect(hex(timed.bytes, find(timed.bytes, 'a5adc9782080'), 6)).toBe('a5adc9782080')
-    expect(detectSnesHacks(timed.bytes).choices.fightsFour).toBe(true)
+    expect(findSnesPairing(timed.bytes)).toMatchObject({ byPenalty: true, off: true })
+    expect(detectSnesHacks(timed.bytes).choices).toEqual({ ...after.choices, fightTime: true })
     // Off again: 5 on 5 at the fights' time.
-    const five = applySnesHacks(timed, { fightsFour: false })
-    find(five.bytes, 'a5adc97820d0')
+    const five = reopen(applySnesHacks(timed, { fightsFour: false }))
+    expect(findSnesPairing(five.bytes)).toMatchObject({ byPenalty: true, off: false })
+    expect(detectSnesHacks(five.bytes).choices).toEqual({ ...before.choices, fightTime: true })
+    expectSameBytes(buildRom(applySnesHacks(timed, { fightsFour: false }, false, { fightTime: 0 })), buildRom(rom))
     expectSameBytes(buildRom(applySnesHacks(on, { fightsFour: false })), buildRom(rom))
   })
 

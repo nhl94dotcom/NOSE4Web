@@ -19,6 +19,7 @@
 
 import { findCodeAll, grownSnesRom, SNES_GROWN_SIZE, snesCodeInPlace } from './snes'
 import { SNES_FIGHT, SNES_FIGHT_EARLIER, SNES_FIGHT_UNPAIRED } from './snesfightdata'
+import { findSnesPairing, SNES_PAIRING_LENGTH } from './snesfightpairing'
 
 export const SNES_FIGHT_BONUS_DEFAULT = 2
 export const SNES_FIGHT_BONUS_RANGE: [number, number] = [0, 8]
@@ -33,7 +34,8 @@ interface FightVersion {
   relocFirst: Set<number>
   relocBlock: Set<number>
   bonus: readonly number[]
-  // The pairing's box times, which syncFightPairing (sneshacks.ts) sets: not compared.
+  // The pairing's box times as the block has them, the first 3 bytes into it. syncFightPairing (sneshacks.ts) sets the
+  // pairing's form, so it is not compared byte for byte.
   pairing: readonly number[]
   // F_fightfall's lda #$FFFF / sta temp3,y, which the fight momentum hack (sneshacks.ts) hooks: not compared.
   momentum: number
@@ -147,10 +149,11 @@ export function snesFightState(rom: Uint8Array, ignore: number[] = []): SnesFigh
     if (version !== CURRENT && !CHANGES.every((c) => version.changes.some((e) => e.at === c.at) || same(rom, c.at, c.original))) continue
     const at = bankAt(bank)
     const bonus = rom[at + version.bonus[0]] | (rom[at + version.bonus[0] + 1] << 8)
+    // The pairing, in either of its forms, with fights 4 on 4 or not (snesfightpairing.ts).
+    const pairs = version.pairing.length > 0 ? version.pairing[0] - 3 : -1
+    if (pairs >= 0 && findSnesPairing(rom.subarray(at + pairs, at + pairs + SNES_PAIRING_LENGTH))?.at !== 0) continue
     const skip = (i: number) =>
-      version.pairing.some((p) => i === p || i === p + 1) ||
-      // The first's bne, after it, which fights 4 on 4 (sneshacks.ts) makes a bra.
-      (version.pairing.length > 0 && i === version.pairing[0] + 2) || (version.momentum >= 0 && i >= version.momentum && i < version.momentum + 6) || version.once.some(({ at, length }) => i >= at && i < at + length)
+      (pairs >= 0 && i >= pairs && i < pairs + SNES_PAIRING_LENGTH) || (version.momentum >= 0 && i >= version.momentum && i < version.momentum + 6) || version.once.some(({ at, length }) => i >= at && i < at + length)
     if (!same(rom, at, blockFor(bank, bonus, version), skip) || !markAt(rom, at + version.block.length)) continue
     return version === CURRENT ? { kind: 'in', bank, bonus } : { kind: 'in', bank, bonus, earlier: true, version: OLDER.indexOf(version) }
   }

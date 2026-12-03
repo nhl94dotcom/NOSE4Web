@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
+import { findSnesPairing } from '../src/core/snesfightpairing'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { goesInAndOutOfLeagueRoms } from './leaguehacks'
 
@@ -57,15 +58,13 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('fighting penalty time (SNES)', 
       expect(detectSnesHacks(rom.bytes).unknown).not.toContain('fightTime')
       const on = openRom(buildRom(applySnesHacks(rom, {}, false, { fightTime: 120 })))
       expect(detectSnesHacks(on.bytes).amounts?.fightTime).toBe(120)
-      // McMarkis's builds' FightCoincidental pairs the fighters at the set time, not 5:00.
-      const before = Buffer.from(rom.bytes).toString('hex')
-      if (/a5..c92c21d0..da84..a23400/.test(before)) {
-        const after = Buffer.from(on.bytes).toString('hex')
-        expect(after).toMatch(/a5..c97820d0..da84..a23400/)
-        expect(after).toMatch(/29ff07c97800f0/)
-        // Without the fight time, 5 minutes at the penalty time (30: 2:30), and back to 5:00 with neither.
+      // McMarkis's builds' FightCoincidental pairs the fighters by the penalty, not at 5:00.
+      if (findSnesPairing(rom.bytes)) {
+        expect(findSnesPairing(rom.bytes)).toMatchObject({ byPenalty: false, off: false })
+        expect(findSnesPairing(on.bytes)).toMatchObject({ byPenalty: true, off: false })
+        // So too without the fight time, 5 minutes at the penalty time (30: 2:30), and back to 5:00 with neither.
         const half = applySnesHacks(on, {}, false, { fightTime: 0, penaltyTime: 30 })
-        expect(Buffer.from(half.bytes).toString('hex')).toMatch(/a5..c99620d0..da84..a23400/)
+        expect(findSnesPairing(half.bytes)).toMatchObject({ byPenalty: true, off: false })
         const neither = applySnesHacks(half, {}, false, { penaltyTime: 60 })
         expect(Buffer.compare(buildRom(neither), buildRom(rom))).toBe(0)
       }

@@ -4,6 +4,7 @@ import { discordPost } from './discord'
 import { holdSeconds, REFEREE_TEXTS } from './hacks'
 import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, searchingOften, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
 import { SNES_FIGHT_BONUS_RANGE, SNES_FIGHT_SHARED_SITE, snesFightBlocked, snesFightCountJump, snesFightState, withoutSnesFight, withSnesFight } from './snesfight'
+import { findSnesPairing, setSnesPairing } from './snesfightpairing'
 import { snesPeriodCountPlace } from './snesmenu'
 import {
   SNES_INTREPORT_2MB,
@@ -1412,30 +1413,21 @@ function fightMinutes(rom: Uint8Array): number {
   return minutes >= 1 && minutes <= 30 ? minutes : 5
 }
 
-// FightCoincidental, in McMarkis's builds and NOSE4Web's 1 MB fights (lda d2 / cmp #$212C / bne / phx / sty /
-// ldx #$34, then and #$07FF / cmp #$012C / beq), pairs two fighters' majors only at 5:00. Set after the hacks go in,
-// from what they make a fight's box time: the fight time if it is on, else the fight's minutes (fightMinutes) at the
-// penalty time (Match Viewer: else, with either, the fighters no longer offset each other). Not a hack of its own: it
-// follows those two.
-// (Its bne is a bra with fights 4 on 4, below: the times are kept right all the same, for when that comes out.)
-const FIGHT_PAIR = 'a5adc9........da84..a23400'
+// FightCoincidental, in McMarkis's builds and NOSE4Web's 1 MB fights, pairs two fighters' majors only at 5:00. For
+// fights of any other time it is made to go by the penalty (snesfightpairing.ts). Set after the hacks go in, from what
+// they make a fight's box time: the fight time if it is on, else the fight's minutes (fightMinutes) at the penalty time
+// (Match Viewer: else, with either, the fighters no longer offset each other). Not a hack of its own: it follows those
+// two.
 function syncFightPairing(rom: Uint8Array): void {
-  const pairs = findCodeAll(rom, FIGHT_PAIR)
-  if (pairs.length !== 1) return
-  const times = findCodeAll(rom, '29ff07c9....f0').filter(({ at }) => at > pairs[0].at && at - pairs[0].at < 0x40)
-  if (times.length !== 1) return
   const fight = amountIn(rom, 'fightTime')
-  const perMinute = amountIn(rom, 'penaltyTime')
-  const seconds = Math.min(0x7ff, fight > 0 ? fight : fightMinutes(rom) * perMinute)
-  rom.set(bytesOf(word(seconds | 0x2000)), pairs[0].at + 3)
-  rom.set(bytesOf(word(seconds)), times[0].at + 4)
+  setSnesPairing(rom, fight > 0 ? fight : fightMinutes(rom) * amountIn(rom, 'penaltyTime'))
 }
 
 // ------------------------------------------------------------- fights 4 on 4
 // Each team a skater short for as long as its fighter is in the box, whatever the fight's time, where the two majors
 // offset each other (FightCoincidental) and both teams play on at full strength. For McMarkis's builds' fights and
 // NOSE4Web's. Two places:
-// - FightCoincidental's bne past the pairing becomes bra: the two count against their teams (coinsearch), as any
+// - FightCoincidental's bne (or bcs, snesfightpairing.ts) past the pairing becomes bra: the two count against their teams (coinsearch), as any
 //   penalty does, and come out when their time is up (updatepentime, releasepl).
 // - releasepl, letting a player out, has a place for them and takes their roster number from d0 (lda d0 / lsr a /
 //   sta d3). That becomes jsl / nop to code that does it, then, for a player hurt in a fight (fightinj), has a
@@ -1449,16 +1441,14 @@ const FIGHT_RELEASE = 'bd....10f9..........a491b9(....)85a91a99'
 const FIGHT_RELEASE_AT = 5
 const FIGHT_RELEASE_ORIGINAL = 'A5A5 4A 85B1'
 function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
-  const pairs = findCodeAll(rom, FIGHT_PAIR)
+  const pairing = findSnesPairing(rom)
   const releases = findCodeAll(rom, FIGHT_RELEASE)
   // FightInjuredKeep: fightinj, and after it tmpdst.
   const keeps = findCodeAll(rom, 'af......f0..da5aa23300bf(......)29ff00f0..8a0aa8b9(....)')
   // setpersonel: jsl SetPlList, then PlList's address.
   const lists = findCodeAll(rom, '22(......)a9050085b5a9(..)00859ba9(....)8599')
-  if (pairs.length !== 1 || releases.length !== 1 || keeps.length !== 1 || lists.length !== 1) return null
+  if (!pairing || releases.length !== 1 || keeps.length !== 1 || lists.length !== 1) return null
   const site = releases[0].at + FIGHT_RELEASE_AT
-  const branch = pairs[0].at + 5
-  if (rom[branch] !== BNE && rom[branch] !== BRA) return null
   // The code's own words, as the patterns caught them: numbers low byte first in the ROM.
   const tmap = bytesOf(rom.slice(releases[0].at + 13, releases[0].at + 15))
   const keep = keeps[0].at
@@ -1528,7 +1518,7 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
   }
   if (room < 0) return null
   return [
-    { at: branch, original: Uint8Array.of(BNE), hacked: Uint8Array.of(BRA) },
+    { at: pairing.branch, original: Uint8Array.of(pairing.without), hacked: Uint8Array.of(BRA) },
     { at: site, original, hacked: bytesOf('22', word(loRomAddress(room)), loRomBank(room, 0x80), 'EA') },
     { at: room, original: unused(code.length), hacked: code },
   ]

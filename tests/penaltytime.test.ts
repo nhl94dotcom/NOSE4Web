@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { penaltyLengths } from '../src/core/penaltytime'
 import { buildRom, openRom } from '../src/core/rom'
+import { findSnesPairing, SNES_PAIRING_LENGTH } from '../src/core/snesfightpairing'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -40,12 +41,12 @@ describe('penalty time', () => {
       const after = detectSnesHacks(half.bytes)
       expect(after.choices.penaltyTime, name).toBe(true)
       expect(after.amounts?.penaltyTime, name).toBe(30)
-      // Only that byte changes, and on McMarkis's builds FightCoincidental's two 5:00s, now 2:30 ($212C to $2096,
-      // $012C to $0096).
+      // Only that byte changes, and on McMarkis's builds FightCoincidental, which goes by the penalty when fights are not
+      // 5:00.
       const differ = [...half.bytes].flatMap((b, i) => (b !== project.bytes[i] ? [i] : []))
-      const pairing = /a5..c92c21d0..da84..a23400/.test(Buffer.from(project.bytes).toString('hex'))
-      expect(differ.length, name).toBe(pairing ? 5 : 1)
-      if (pairing) expect(Buffer.from(half.bytes).toString('hex'), name).toMatch(/a5..c99620d0..da84..a23400/)
+      const pairing = findSnesPairing(project.bytes)
+      expect(differ.filter((i) => !pairing || i < pairing.at || i >= pairing.at + SNES_PAIRING_LENGTH).length, name).toBe(1)
+      if (pairing) expect(findSnesPairing(half.bytes), name).toMatchObject({ at: pairing.at, byPenalty: true })
       const back = applySnesHacks(openRom(buildRom(half)), {}, false, { penaltyTime: 60 })
       expect(Buffer.compare(buildRom(back), buildRom(project)), name).toBe(0)
     }
