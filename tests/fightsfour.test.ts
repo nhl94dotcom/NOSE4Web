@@ -196,6 +196,150 @@ describe.skipIf(!has('NHL94.smc'))('SNES: fights 4 on 4', () => {
   })
 })
 
+// ------------------------------------------------ who a power-play goal lets out
+// The players in the box in the order they went in, with their box time words: who comes out, or null. The whole of
+// PenGoalStuff's loop on a small simulator, from the step the option changes to the store that lets the player out.
+type InBox = [player: number, word: number][]
+function snesGoal(rom: Uint8Array, team: 0 | 1, box: InBox): number | null {
+  const at = Buffer.from(rom).indexOf(Buffer.from('e68929ff0085ad898000d0', 'hex')) - 5
+  expect(at).toBeGreaterThan(0)
+  const offset = (address: number) => (((address >> 16) & 0x7f) << 15) | (address & 0x7fff)
+  const inIt = rom[at] === 0x22
+  const list = u16(rom, inIt ? offset(rom[at + 1] | (rom[at + 2] << 8) | (rom[at + 3] << 16)) + 8 : at + 3)
+  const tmpdst = u16(rom, at + 29)
+  const mem = new Map<number, number>()
+  const read = (a: number) => (mem.get(a) ?? 0) | ((mem.get(a + 1) ?? 0) << 8)
+  const write = (a: number, v: number) => void (mem.set(a, v & 0xff), mem.set(a + 1, (v >> 8) & 0xff))
+  box.forEach(([player, word], i) => {
+    mem.set(list + team * 26 + i, player * 2)
+    write(tmpdst + team * 0x34 + player * 2, word)
+  })
+  mem.set(list + team * 26 + box.length, 0xff)
+  write(0x89, team * 26)
+  write(0x8d, team * 2)
+  let [a, y, z, c, pc, back] = [0x4321, 0, false, false, at, -1]
+  const flags = (v: number) => void (z = (v & 0xffff) === 0)
+  const exit = at + 17 + rom[at + 16]
+  for (let steps = 0; steps < 2000; steps++) {
+    if (pc === exit) return null
+    const op = rom[pc]
+    const b = rom[pc + 1]
+    const w = u16(rom, pc + 1)
+    if (op === 0x22) { back = pc + 4; pc = offset(w | (rom[pc + 3] << 16)) }
+    else if (op === 0x6b) { pc = back; back = -1 }
+    else if (op === 0xea) pc += 1
+    else if (op === 0xa5) { a = read(b); flags(a); pc += 2 }
+    else if (op === 0xa4) { y = read(b); flags(y); pc += 2 }
+    else if (op === 0x85) { write(b, a); pc += 2 }
+    else if (op === 0xe6) { write(b, read(b) + 1); flags(read(b)); pc += 2 }
+    else if (op === 0xa9) { a = w; flags(a); pc += 3 }
+    else if (op === 0xb9) { a = read(w + y); flags(a); pc += 3 }
+    else if (op === 0x29) { a &= w; flags(a); pc += 3 }
+    else if (op === 0x89) { z = (a & w) === 0; pc += 3 }
+    else if (op === 0x18) { c = false; pc += 1 }
+    else if (op === 0x65) { const v = a + read(b) + (c ? 1 : 0); c = v > 0xffff; a = v & 0xffff; flags(a); pc += 2 }
+    else if (op === 0xc5) { c = a >= read(b); flags(a - read(b)); pc += 2 }
+    else if (op === 0xc9) { c = a >= w; flags(a - w); pc += 3 }
+    else if (op === 0xa8) { y = a; flags(y); pc += 1 }
+    else if ([0xf0, 0xd0, 0xb0, 0x80].includes(op)) pc += 2 + ({ 0xf0: z, 0xd0: !z, 0xb0: c, 0x80: true }[op] ? (b << 24) >> 24 : 0)
+    else if (op === 0x99) {
+      // sta tmpdst,y, A 0: let out. a0 is past their place, which RemovePlayerFromList takes out.
+      const player = (y - team * 0x34) / 2
+      expect([w, a, back]).toEqual([tmpdst, 0, -1])
+      expect(box[read(0x89) - team * 26 - 1][0]).toBe(player)
+      return player
+    } else throw new Error(`opcode ${op.toString(16)} at ${pc.toString(16)}`)
+  }
+  throw new Error('ran too long')
+}
+function genesisGoal(rom: Uint8Array, at: number, box: InBox): number | null {
+  const r16 = (a: number) => (rom[a] << 8) | rom[a + 1]
+  const list = [...box.map(([player]) => player * 2), 0xff]
+  const words = new Map(box.map(([player, word]) => [player * 2, word]))
+  const d = [0x1111, 0x2222, 0x3333]
+  let [a0, a3, pc, back, n, z, c] = [0, 0x7777, at, -1, false, false, false]
+  const kept: number[] = []
+  const exit = at + (r16(at) === 0x4eb9 ? 8 + rom[at + 7] : 6 + r16(at + 6))
+  const flags = (v: number, sign: number) => void ([z, n] = [(v & (sign * 2 - 1)) === 0, (v & sign) !== 0])
+  const branch = (taken: boolean) => {
+    const short = rom[pc + 1]
+    pc += taken ? 2 + (short ? (short << 24) >> 24 : (r16(pc + 2) << 16) >> 16) : short ? 2 : 4
+  }
+  for (let steps = 0; steps < 2000; steps++) {
+    if (pc === exit) return null
+    const op = r16(pc)
+    const word = () => words.get(d[2])!
+    if (op === 0x4eb9) { back = pc + 6; pc = r16(pc + 2) * 65536 + r16(pc + 4) }
+    else if (op === 0x4e75) { expect([a3, kept.length]).toEqual([0x7777, 0]); pc = back }
+    else if (op === 0x2f0b) { kept.push(a3); pc += 2 }
+    else if (op === 0x265f) { a3 = kept.pop()!; pc += 2 }
+    else if (op === 0x2648) { a3 = a0; pc += 2 }
+    else if (op === 0x323c) { d[1] = r16(pc + 2); pc += 4 }
+    else if (op === 0x4242) { d[2] = 0; pc += 2 }
+    else if (op === 0x1418) { d[2] = list[a0++]; flags(d[2], 0x80); pc += 2 }
+    else if (op === 0x141b) { d[2] = list[a3++]; flags(d[2], 0x80); pc += 2 }
+    else if (op >> 8 === 0x70) { d[0] = op & 0xff; pc += 2 }
+    else if (op === 0xc031) { d[0] &= word() >> 8; flags(d[0], 0x80); pc += 4 }
+    else if (op === 0x0831) { z = ((word() >> (8 + r16(pc + 2))) & 1) === 0; pc += 6 }
+    else if (op === 0x3031) { d[0] = word(); flags(d[0], 0x8000); pc += 4 }
+    else if (op === 0x0240) { d[0] &= r16(pc + 2); flags(d[0], 0x8000); pc += 4 }
+    else if (op === 0xb041) { c = d[0] < d[1]; flags(d[0] - d[1], 0x8000); pc += 2 }
+    else if (op === 0x3200) { d[1] = d[0]; pc += 2 }
+    else if (op === 0x41eb) { a0 = a3 + ((r16(pc + 2) << 16) >> 16); pc += 4 }
+    else if (op === 0x0c41) { z = d[1] === r16(pc + 2); pc += 4 }
+    else if (op === 0x74ff) { d[2] = 0xffff; flags(0xff, 0x80); pc += 2 }
+    else if (op === 0x4271 || op === 0x0271) {
+      // clr.w tmpdst(a1,d2.w), or andi.w #$1000 (a hurt player out for the game): let out.
+      if (op === 0x0271) expect(hex(rom, pc + 2, 10)).toBe('100020664e714e714e71')
+      expect(back === -1 || pc > at).toBe(true)
+      expect(box[a0 - 1][0]).toBe(d[2] / 2)
+      return d[2] / 2
+    } else if (op >> 12 === 6) branch({ 0: true, 4: !c, 6: !z, 7: z, 11: n }[(op >> 8) & 15]!)
+    else throw new Error(`opcode ${op.toString(16)} at ${pc.toString(16)}`)
+  }
+  throw new Error('ran too long')
+}
+const [FIGHTER, SERVER, OTHER] = [7, 11, 25]
+function checkGoals(without: (box: InBox) => number | null, withIt: (box: InBox) => number | null) {
+  // The instigator's team, a minute after a 5-minute fight.
+  expect([without([[FIGHTER, 240], [SERVER, 60]]), withIt([[FIGHTER, 240], [SERVER, 60]])]).toEqual([FIGHTER, SERVER])
+  // A minor from before the fight, one from after it, and the last to come in.
+  expect(withIt([[OTHER, 30], [FIGHTER, 290]])).toBe(OTHER)
+  expect(withIt([[FIGHTER, 200], [OTHER, 110], [SERVER, 115]])).toBe(OTHER)
+  expect(withIt([[FIGHTER, 200], [OTHER, 120], [SERVER, 30]])).toBe(SERVER)
+  // The same time (2-minute fights): the first, as before.
+  expect([without([[FIGHTER, 60], [SERVER, 60]]), withIt([[FIGHTER, 60], [SERVER, 60]])]).toEqual([FIGHTER, FIGHTER])
+  // Never the coincidental; no one but those, and no one at all.
+  expect(withIt([[FIGHTER, 0x4000 + 10], [SERVER, 100]])).toBe(SERVER)
+  expect(withIt([[SERVER, 100], [FIGHTER, 0x4000 + 10]])).toBe(SERVER)
+  expect(withIt([[FIGHTER, 0x4000 + 10], [OTHER, 0x4000 + 20]])).toBeNull()
+  expect([without([]), withIt([])]).toEqual([null, null])
+  // Just called ($2000), the first place on the roster and an 11-minute time.
+  expect(withIt([[0, 0x2000 + 660], [1, 0x2000 + 659]])).toBe(1)
+}
+
+describe('fights 4 on 4: a power-play goal lets out the one with the least time left', () => {
+  it.each(BUILDS)('%s', (name) => {
+    const fights = applySnesHacks(open(name), name === 'NHL94.smc' ? { fighting: true } : {})
+    const on = applySnesHacks(fights, { fightsFour: true })
+    for (const team of [0, 1] as const) checkGoals((box) => snesGoal(fights.bytes, team, box), (box) => snesGoal(on.bytes, team, box))
+  })
+  it.skipIf(!has('NHL94.bin'))('NHL 94 Genesis', () => {
+    const fights = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on' }))
+    const on = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }))
+    checkGoals((box) => genesisGoal(fights, 0x1286c, box), (box) => genesisGoal(on, 0x1286c, box))
+    // A hurt fighter as anyone else.
+    expect(genesisGoal(on, 0x1286c, [[FIGHTER, 0x1000 + 20], [SERVER, 60]])).toBe(FIGHTER)
+    expect(genesisGoal(on, 0x1286c, [[FIGHTER, 0x1000 + 200], [SERVER, 60]])).toBe(SERVER)
+    expect(genesisGoal(on, 0x1286c, [[FIGHTER, 0x1000 + 20]])).toBe(FIGHTER)
+  })
+  it.skipIf(!has('NHL95/NHL_95.bin'))('NHL 95', () => {
+    const fights = buildRom(applyNhl95Hacks(open('NHL95/NHL_95.bin'), { fighting: true }))
+    const on = buildRom(applyNhl95Hacks(open('NHL95/NHL_95.bin'), { fighting: true, fightsFour: true }))
+    checkGoals((box) => genesisGoal(fights, 0x8c65c, box), (box) => genesisGoal(on, 0x8c65c, box))
+  })
+})
+
 // ------------------------------------------------------------- the Genesis
 interface Out94 {
   released: number | null
@@ -242,6 +386,13 @@ function run94(rom: Uint8Array, word: number, tmap: number, list: [number, numbe
       }
       pc += 6
     }
+    else if (op === 0x6100) {
+      // Is a skater owed? (fightsfourbox.test.ts runs it.)
+      expect(hex(rom, pc + 2 + next, 6)).toBe('48e770007206')
+      z = size < 6 - Math.min(2, [...words.values()].filter((w) => w < 0x4000 && (w & 0x7ff) !== 0).length)
+      pc += 4
+    }
+    else if (op === 0x4e71) pc += 2
     else if (op >> 8 === 0x78) { d[4] = op & 0xff; pc += 2 }
     else if (op >> 8 === 0x70) { d[0] = op & 0xff; pc += 2 }
     else if (op === 0x4a34) { expect(next).toBe(0x4006); z = list[d[4]][1] === 0; pc += 4 }

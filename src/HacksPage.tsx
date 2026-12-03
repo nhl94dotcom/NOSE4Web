@@ -1025,7 +1025,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts
             in a substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the
             box. Either way a player hurt in the fight is out for the game (with this on, a substitute comes out of the
-            box for them), and an instigator penalty leaves that team one more skater short. Not yet tested in the game.
+            box for them), and an instigator penalty leaves that team one more skater short. With this on, a power-play
+            goal lets out the player with the least time left, so it ends a minor before a fighter's longer penalty. Not
+            yet tested in the game.
           </>,
         )}
         {hack(

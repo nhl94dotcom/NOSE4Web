@@ -45,7 +45,7 @@ import {
 import { bloodAdded, bloodChoice, bloodInNow, bloodTakenOut } from './genesisblood'
 import { clockwiseKept, clockwiseState, hasNoseTape, putClockwise, putFightTape, takeOutClockwise, takeOutFightTape } from './clockwise'
 import { GENESIS_HACK_GROUPS } from './hackgroups'
-import { PAIR, pairingOff, setPairingOff } from './fightpairing'
+import { fixHurtTimes, hurtTimesKnown, hurtTimesRunAlone, PAIR, pairingOff, setPairingOff } from './fightpairing'
 import { findGame, NHL94, type GameConfig } from './games'
 import type { RomProject } from './rom'
 import { discordPost } from './discord'
@@ -2765,14 +2765,45 @@ const fightMomentum: Part<boolean> = {
 //   on the ice for one skater more (the current line, with its stand-ins) who is
 //   not on it, their tmpdst made 0 and releasepl called. With no one to come,
 //   the team is at one more from the next line change.
-// The rest of a hurt player's time is as fightpairing.ts has it, put in when the
-// ROM is saved: not a man more on the power play clock, nor let out by a goal.
+// A goal and the power play clock pass over a hurt player too, as fightpairing.ts
+// has them; here they count one until their time has run out (below).
 const FOUR_COUNT = { at: 0x123fa, original: bytes('0832 0004 0066 6600 000C'), hacked: bytes('343C 07FF C472 0066 670A') }
 const FOUR_OUT_HOOK: Hook = { at: 0x1297e, original: bytes('35BC 1000 0066') }
+// - Two penalties of a team run at once, a third waits. With three in the box
+//   updatepentime_ut looks only whether the second's time is up, for when the
+//   first two end together; where the second ends alone, as a minor behind a
+//   5-minute fighter does, a skater came out with two still off (Match Viewer).
+//   A hurt fighter runs on their own, so one of those and two minors did it too.
+//   Its tst.w tmpdst(a2,d0.w) / bne.w (then bsr releasepl) becomes a jsr / bne.s
+//   to code that, the time up, lets one out only where the team is owed one:
+//   tmap less than 6 less those still serving, at most two. The hurt fighter's
+//   substitute, above, has the same test.
+// Entered at 0 for a player of the list, at 6 for a hurt fighter: Z set where a skater is owed. It counts as
+// InProgress_ap does: not the coincidental (bit 14), nor in NHL '95 the hurt (bit 12); in NHL 94, as FOUR_COUNT has it,
+// a hurt fighter until their time has run out.
+export const FOUR_OWED = bytes(
+  [
+    '4A72 0066 6634',
+    // d1 = 6, less one for each serving, not under 4
+    '48E7 7000 7206 7432 3632 2066 6F14 0803 000E 660E 0243 07FF 6708 0C41 0004 6702 5341 5542 6AE2',
+    // more than tmap? cmp.w tmap(a2),d1 / registers / bgt.s: Z cleared, or set
+    'B26A 0024 4CDF 000E 6E06 023C 00FB 4E75 003C 0004 4E75',
+  ].join(' '),
+)
+export const FOUR_OWED95 = bytes(
+  [
+    '4A72 0068 663A',
+    '48E7 7000 7206 7432 3632 2068 6F1A 0803 000E 6614 0803 000C 660E 0243 07FF 6708 0C41 0004 6702 5341 5542 6ADC',
+    'B26A 0024 4CDF 000E 6E06 023C 00FB 4E75 003C 0004 4E75',
+  ].join(' '),
+)
+const FOUR_OWED_HOOK = { at: 0x12952, original: bytes('4A72 0066 6600 000A') }
+export const FOUR_OWED_BRANCH = { original: bytes('000A'), hacked: bytes('6608') }
+const FOUR_OUT_LENGTH = 0x66
 const FOUR_OUT_CODE = bytes(
   [
-    // d2 = their word / out for the game / paired, or the team at six: no one comes out
-    '3432 0066 35BC 1000 0066 0802 000E 6654 0C6A 0006 0024 6C4C',
+    // d2 = their word / out for the game / paired, or no skater owed (bsr.w into FOUR_OWED, after this): no one comes out
+    `3432 0066 35BC 1000 0066 0802 000E 6654 6100 ${(FOUR_OUT_LENGTH + 6 - 0x12).toString(16).padStart(4, '0')} 4E71 664C`,
     // registers kept; SetPlList for one more
     '48E7 FFFE 526A 0024 4EB9 0001 5832 536A 0024 387C CF14 7805',
     // each place but the goalie's and empty ones: d0 = the player x 2; on the bench, or just let out?
@@ -2782,11 +2813,79 @@ const FOUR_OUT_CODE = bytes(
     // let them out
     '4272 0066 4EB9 0001 29D2',
     '4CDF 7FFF 4E75',
+    Array.from(FOUR_OWED, (b) => b.toString(16).padStart(2, '0')).join(''),
   ].join(' '),
 )
+const fourOwedIn = (rom: Uint8Array): boolean | undefined => {
+  if (is(rom, FOUR_OWED_HOOK.at, FOUR_OWED_HOOK.original)) return false
+  const base = hooked(rom, FOUR_OUT_HOOK, FOUR_OUT_CODE)
+  const { at } = FOUR_OWED_HOOK
+  return base !== null && readU16(rom, at) === OP_JSR && readU32(rom, at + 2) === base + FOUR_OUT_LENGTH && is(rom, at + 6, FOUR_OWED_BRANCH.hacked) ? true : undefined
+}
+// - A power-play goal (PenGoalStuff) lets out the first in the box who is not
+//   coincidental, in the order they went in. A fighter goes in before the
+//   teammate serving the instigator's minor, so with a 5-minute fight a goal let
+//   the fighter out, and from the minor's end the team that started the fight
+//   had the power play for what was left of the other's major. Now it is the one
+//   with the least time left (the first of those with the same), as in hockey,
+//   where a goal ends a minor. The step that takes the next of the list (clr.w
+//   d2 / move.b (a0)+,d2 / bmi.w out) becomes a jsr / bmi.s: code that finds
+//   them, points a0 past them and has them in d2; with no one to let out d2 is
+//   -1, the list's end.
+// The same in NHL '95 (nhl95hacks.ts), tmpdst at $68 there.
+export const fourGoalCode = (tmpdst: string) =>
+  bytes(
+    [
+      '2F0B 2648 323C 7FFF',
+      // each in the box: not the coincidental; less time than the least so far?
+      `4242 141B 6B1C 7040 C031 20${tmpdst} 66F2 3031 20${tmpdst} 0240 07FF B041 64E6 3200 41EB FFFF 60DE`,
+      // movea.l (sp)+,a3 / clr.w d2 / cmpi.w #$7FFF,d1 / beq.s / move.b (a0)+,d2 / rts; moveq #-1,d2 / rts
+      '265F 4242 0C41 7FFF 6704 1418 4E75 74FF 4E75',
+    ].join(' '),
+  )
+export const FOUR_GOAL_ORIGINAL = bytes('4242 1418 6B00')
+export const FOUR_GOAL_BRANCH = { original: bytes('002C'), hacked: bytes('6B2A') }
+// In NHL 94 the hurt too (Match Viewer: a goal let no one out where a hurt fighter was all the team was short for), who
+// are then out for the game, as when their time ends: the loop's own test (as fightpairing.ts has it) and its clr.w
+// tmpdst(a1,d2.w) become andi.w #$1000,tmpdst(a1,d2.w) / three nops.
+const FOUR_GOAL = hookedFix({ at: 0x1286c, original: FOUR_GOAL_ORIGINAL }, fourGoalCode('66'), [
+  { at: 0x12872, ...FOUR_GOAL_BRANCH },
+  { at: 0x12874, original: bytes('7050 C031 2066 66F0 4271 2066'), hacked: bytes('0271 1000 2066 4E71 4E71 4E71') },
+])
+// - The power play clock (GetLowestPen) goes by the times of both teams' boxes, and left out a hurt fighter's: 0:00, not
+//   2:00, for a hurt fighter and an instigator against one fighter (Match Viewer). Each of its two loops takes a
+//   player's word, passes over some and uses the rest as the time; now from a jsr that leaves the seconds alone, Z clear
+//   for the coincidental and a time run out: move.w tmpdst,dN / btst #14,dN / bne.s / andi.w #$7FF,dN / beq.s / cmp.w
+//   dN,dN / rts; andi #$FB,ccr / rts.
+const FOUR_CLOCKS = [
+  // The short team's box, d2: jsr / bne.s .getstatus / nop.
+  hookedFix({ at: 0x12a3e, original: bytes('3432 2066 B47C') }, bytes('3432 2066 0802 000E 6608 0242 07FF 6704 B442 4E75 023C 00FB 4E75'), [
+    { at: 0x12a44, original: bytes('1000 64EE'), hacked: bytes('66F0 4E71') },
+  ]),
+  // The other team's, d1: jsr, its bne.s kept, cmp.w d1,d0 / nop.
+  hookedFix({ at: 0x12a68, original: bytes('7250 C233 2066') }, bytes('3233 2066 0801 000E 6608 0241 07FF 6704 B241 4E75 023C 00FB 4E75'), [
+    { at: 0x12a70, original: bytes('B073 2066'), hacked: bytes('B041 4E71') },
+  ]),
+]
+// These places with the option off: the original's or fightpairing.ts's.
+const fourHurtIn = (rom: Uint8Array): boolean | undefined => {
+  if (hurtTimesKnown(rom) && is(rom, 0x1286c, FOUR_GOAL_ORIGINAL) && is(rom, 0x12872, FOUR_GOAL_BRANCH.original) && is(rom, 0x12a3e, bytes('3432 2066')) && is(rom, 0x12a70, bytes('B073 2066'))) return false
+  return hurtTimesRunAlone(rom) && [FOUR_GOAL, ...FOUR_CLOCKS].every((part) => part.detect(rom)) ? true : undefined
+}
+// - PenGoalStuff then always gives the team one skater more, with two of three
+//   still off too, and nothing counts again until the next penalty. Its addq.w
+//   #1,tmap(a1) / addq.w #1,tmPwrGoals(a2) becomes a jsr / nop to code that does
+//   the first only where a skater is owed (exg a1,a2 around FOUR_OWED).
+export const fourGoalOwedCode = (owed: Uint8Array) => Uint8Array.of(...bytes('C34A 6100 0016 C34A 6604 5269 0024 526A 0002 4E75'), ...owed)
+export const FOUR_GOAL_OWED_ORIGINAL = bytes('5269 0024 526A')
+export const FOUR_GOAL_OWED_NOP = { original: bytes('0002'), hacked: bytes('4E71') }
+const FOUR_GOAL_OWED = hookedFix({ at: 0x1288a, original: FOUR_GOAL_OWED_ORIGINAL }, fourGoalOwedCode(FOUR_OWED), [{ at: 0x12890, ...FOUR_GOAL_OWED_NOP }])
 const fightsFour: Part<boolean> = {
   detect(rom) {
     const parts = [
+      fourHurtIn(rom),
+      FOUR_GOAL_OWED.detect(rom),
+      fourOwedIn(rom),
       pairingOff(rom, PAIR),
       is(rom, FOUR_COUNT.at, FOUR_COUNT.original) ? false : is(rom, FOUR_COUNT.at, FOUR_COUNT.hacked) ? true : undefined,
       is(rom, FOUR_OUT_HOOK.at, FOUR_OUT_HOOK.original) ? false : hooked(rom, FOUR_OUT_HOOK, FOUR_OUT_CODE) !== null ? true : undefined,
@@ -2795,15 +2894,25 @@ const fightsFour: Part<boolean> = {
   },
   remove(rom) {
     if (!fightsFour.detect(rom)) return
-    setPairingOff(rom, PAIR, false)
     rom.set(FOUR_COUNT.original, FOUR_COUNT.at)
     erase(rom, hooked(rom, FOUR_OUT_HOOK, FOUR_OUT_CODE)!, FOUR_OUT_CODE.length)
     rom.set(FOUR_OUT_HOOK.original, FOUR_OUT_HOOK.at)
+    rom.set(FOUR_OWED_HOOK.original, FOUR_OWED_HOOK.at)
+    for (const part of [FOUR_GOAL, FOUR_GOAL_OWED, ...FOUR_CLOCKS]) part.remove(rom)
+    // As the original game; a save has them as fightpairing.ts does where fights need it.
+    fixHurtTimes(rom, false)
+    setPairingOff(rom, PAIR, false)
   },
   // Without fighting there are no fights: nothing to do.
   apply(work, value) {
     if (!value || !fightCodeIn(work.rom)) return
     hook(work, FOUR_OUT_HOOK, FOUR_OUT_CODE)
+    const base = hooked(work.rom, FOUR_OUT_HOOK, FOUR_OUT_CODE)!
+    writeU16(work.rom, FOUR_OWED_HOOK.at, OP_JSR)
+    writeU32(work.rom, FOUR_OWED_HOOK.at + 2, base + FOUR_OUT_LENGTH)
+    work.rom.set(FOUR_OWED_BRANCH.hacked, FOUR_OWED_HOOK.at + 6)
+    fixHurtTimes(work.rom, true)
+    for (const part of [FOUR_GOAL, FOUR_GOAL_OWED, ...FOUR_CLOCKS]) part.apply(work, true)
     work.rom.set(FOUR_COUNT.hacked, FOUR_COUNT.at)
     setPairingOff(work.rom, PAIR, true)
   },

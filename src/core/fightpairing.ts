@@ -19,7 +19,8 @@ import type { GameConfig } from './games'
 // - A power-play goal (PenGoalStuff) lets out the first player who is not coincidental: not a hurt one now.
 //
 // Fights 4 on 4 (fightsFour in hacks.ts and nhl95hacks.ts) makes the pairing's bcc.s a bra.s, so no two are sent off
-// together and each team is short while its fighter sits; that is kept here as it is.
+// together and each team is short while its fighter sits, hurt or not. It has these places in its own way, for hurt
+// players who do leave their team short, and they are kept here as they are.
 //
 // NHL '95 has the same pairing at its own place. Its fights injure no one, so it needs only that.
 interface Site {
@@ -70,13 +71,17 @@ export function setPairingOff(rom: Uint8Array, site: PairSite, off: boolean): vo
   else if (pairingOff(rom, site)) set(rom, site.at, site === PAIR && hexAt(rom, HURT[0]) === HURT[0].fixed ? site.fixed : site.original)
 }
 
+// The hurt players' places: as the original or this file has them, and put as this file has them, for fights 4 on 4.
+export const hurtTimesKnown = (rom: Uint8Array) => HURT.every((site) => [site.original, site.fixed].includes(hexAt(rom, site)))
+export const hurtTimesRunAlone = (rom: Uint8Array) => hexAt(rom, HURT[0]) === HURT[0].fixed
+export const fixHurtTimes = (rom: Uint8Array, fix: boolean) => HURT.forEach((site) => set(rom, site.at, fix ? site.fixed : site.original))
+
 const fightMinutes = (rom: Uint8Array, game: GameConfig) => FIGHTS.map((penalty) => rom[game.rulesOffset + readU16(rom, game.rulesOffset + penalty) + 1])
 
 export function syncFightPairing(rom: Uint8Array, game: GameConfig): void {
-  const off = pairingOff(rom, PAIR)
-  if (off === undefined || !HURT.every((site) => [site.original, site.fixed].includes(hexAt(rom, site)))) return
-  const fix = off || fightMinutes(rom, game).some((m) => m !== 5) || fightCodeIn(rom)
-  for (const site of off ? HURT : [PAIR, ...HURT]) set(rom, site.at, fix ? site.fixed : site.original)
+  if (pairingOff(rom, PAIR) !== false || !hurtTimesKnown(rom)) return
+  const fix = fightMinutes(rom, game).some((m) => m !== 5) || fightCodeIn(rom)
+  for (const site of [PAIR, ...HURT]) set(rom, site.at, fix ? site.fixed : site.original)
 }
 
 export function syncFightPairing95(rom: Uint8Array, game: GameConfig): void {

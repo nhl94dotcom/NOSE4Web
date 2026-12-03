@@ -475,8 +475,9 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   fightsFour: () => (
     <>
       With fighting on: what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts in a
-      substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the box.
-      Needs Fighting. Not yet tested in the game.
+      substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the box, and
+      a power-play goal lets out the player with the least time left, so it ends a minor before a fighter's longer
+      penalty. Needs Fighting. Not yet tested in the game.
     </>
   ),
   fightOnce: () => <>With fighting on: a player who has fought cannot fight again that game. A hard hit with that player stays a hit. Needs Fighting.</>,

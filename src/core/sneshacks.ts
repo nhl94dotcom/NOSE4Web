@@ -1436,10 +1436,25 @@ function syncFightPairing(rom: Uint8Array): void {
 //   the game, but only from after their time: without this they came out and played until the next change.
 //   The substitute's tmpdst is made 0, so setplayer has them leave the box, as the player served it for the other.
 //   A hurt player let out by a goal (PenGoalStuff) is out at once, and the next faceoff has the substitute.
+// - PenGoalStuff, after a power-play goal, lets out the first in the box who is not coincidental, in the order they
+//   went in: a fighter before the teammate serving the instigator's minor, so with a 5-minute fight the fighter came
+//   out, and after the minor the team that started the fight had a power play. Now the one with the least time left
+//   (the first of those with the same), as in hacks.ts. Its ldy a0 / lda tmboxlist,y becomes jsl / nop to code that
+//   finds them, points a0 at their place and does the two; with no one to let out, a0 is at the list's end.
+// - updatepentime runs two penalties at once and has a third wait. With three in the box it looks only whether the
+//   second's time is up, for when the first two end together; where the second ends alone, as a minor behind a
+//   5-minute fighter does, a skater came out with two still off (Match Viewer). Its jsl releasepl becomes a jsl to
+//   code that goes on to it only where the team is owed a skater: tmap less than coinsearch would make it now.
+//   PenGoalStuff gives the team one more the same way, and nothing counts again until the next penalty: its ldy a1 /
+//   lda tmap,y (then inc a / sta tmap,y) becomes jsl / nop to code that takes 1 off first where none is owed.
 // With an instigator penalty too, that team is two skaters short (4 on 3 skaters, as both fighters are in the box).
 const FIGHT_RELEASE = 'bd....10f9..........a491b9(....)85a91a99'
 const FIGHT_RELEASE_AT = 5
 const FIGHT_RELEASE_ORIGINAL = 'A5A5 4A 85B1'
+const FIGHT_GOAL = '..........e68929ff0085ad898000d0..a58df003a934001865ada8b9(....)890040d0..a9000099'
+// cmp #6 / bpl / lda tmpdst,y / bne / jsl releasepl / rtl, then dec a / sta of the coincidental.
+const FIGHT_OWED = 'c9060010..b9....d00422(......)6b3a99'
+const FIGHT_OWED_AT = 10
 function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
   const pairing = findSnesPairing(rom)
   const releases = findCodeAll(rom, FIGHT_RELEASE)
@@ -1458,7 +1473,40 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
   const setPlList = rom.slice(list, list + 4)
   const listBank = rom[list + 10]
   const plList = readU16(rom, list + 15)
-  const code = asm65([
+  const goals = findCodeAll(rom, FIGHT_GOAL)
+  if (goals.length !== 1) return null
+  const goal = goals[0].at
+  // tmboxlist: from the place itself, or the end of the code there.
+  const goalIn = rom[goal] === 0x22 && rom[goal + 4] === 0xea
+  if (!goalIn && !(rom[goal] === 0xa4 && rom[goal + 1] === 0x89 && rom[goal + 2] === 0xb9)) return null
+  const goalAt = goalIn ? loRomOffset(rom[goal + 3], readU16(rom, goal + 1)) : -1
+  const boxList = goalIn ? rom.slice(goalAt + 8, goalAt + 10) : rom.slice(goal + 3, goal + 5)
+  const least = asm65([
+    'A9 FF7F 85A9',
+    { label: 'scan' },
+    bytesOf('A489 B9', boxList, '29 FF00 89 8000'),
+    { branch: BNE, to: 'end' },
+    '85AD A58D',
+    { branch: BEQ, to: 'home' },
+    'A9 3400',
+    { label: 'home' },
+    bytesOf('18 65AD A8 B9', tmpdst, '89 0040'),
+    { branch: BNE, to: 'next' },
+    // Less time than the least so far?
+    '29 FF07 C5A9',
+    { branch: 0xb0, to: 'next' },
+    '85A9 A589 85A5',
+    { label: 'next' },
+    'E689',
+    { branch: BRA, to: 'scan' },
+    { label: 'end' },
+    'A5A9 C9 FF7F',
+    { branch: BEQ, to: 'none' },
+    'A5A5 8589',
+    { label: 'none' },
+    bytesOf('A489 B9', boxList, '6B'),
+  ])
+  const release = asm65([
     // d3 = the player; X = their place in fightinj.
     bytesOf(FIGHT_RELEASE_ORIGINAL, 'DA A491'),
     { branch: BEQ, to: 'home' },
@@ -1503,13 +1551,48 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
     { label: 'back' },
     '68 859B 68 8599 68 85B9 68 85B5 FA 6B',
   ])
+  const owedSites = findCodeAll(rom, FIGHT_OWED)
+  if (owedSites.length !== 1) return null
+  const owedSite = owedSites[0].at + FIGHT_OWED_AT
+  // coinsearch's count for the team in a2 or a1, in d1 (updatepentime's own, done with; PenGoalStuff's, which it saves);
+  // then C clear where the team's tmap, in A, is less.
+  const count = (team: string) => asm65([
+    bytesOf('DA A9 0600 85A9 A5', team),
+    { branch: BEQ, to: 'home' },
+    'A9 3400',
+    { label: 'home' },
+    'A8 A2 1900',
+    { label: 'loop' },
+    bytesOf('B9', tmpdst),
+    { branch: BEQ, to: 'next' },
+    { branch: BMI, to: 'next' },
+    '89 0050',
+    { branch: BNE, to: 'next' },
+    'A5A9 C9 0400',
+    { branch: BEQ, to: 'next' },
+    'C6A9',
+    { label: 'next' },
+    'C8 C8 CA',
+    { branch: BPL, to: 'loop' },
+    bytesOf('FA A4', team, 'B9', tmap, 'C5A9'),
+  ])
+  const goalOwed = bytesOf(count('8D'), '9001 3A 6B')
+  const owedCount = bytesOf(count('91'), 'B004')
   const original = hexBytes(FIGHT_RELEASE_ORIGINAL.replace(/ /g, ''))
   const isIn = !same(rom, site, original)
+  const owedAt = release.length + least.length
   let room = -1
   if (isIn) {
     if (rom[site] !== 0x22 || rom[site + 4] !== 0xea) return null
     room = loRomOffset(rom[site + 3], readU16(rom, site + 1))
-  } else {
+    if (room < 0) return null
+  }
+  // releasepl's address: from the place itself, or the jml of the code there.
+  const addressAt = isIn ? room + owedAt + owedCount.length + 1 : owedSite + 1
+  const releasepl = rom.slice(addressAt, addressAt + 3)
+  const owed = bytesOf(owedCount, '5C', releasepl, '6B')
+  const code = bytesOf(release, least, owed, goalOwed)
+  if (!isIn) {
     for (const bank of [0x9b, 0x80, loRomBank(site, 0x80)]) {
       const start = (bank & 0x7f) << 15
       if (start < rom.length) room = roomInBank(rom, start, code.length)
@@ -1520,6 +1603,9 @@ function fightsFourPlaces(rom: Uint8Array): Placed[] | null {
   return [
     { at: pairing.branch, original: Uint8Array.of(pairing.without), hacked: Uint8Array.of(BRA) },
     { at: site, original, hacked: bytesOf('22', word(loRomAddress(room)), loRomBank(room, 0x80), 'EA') },
+    { at: goal, original: bytesOf('A489 B9', boxList), hacked: bytesOf('22', word(loRomAddress(room + release.length)), loRomBank(room, 0x80), 'EA') },
+    { at: goal + 46, original: bytesOf('A48D B9', tmap), hacked: bytesOf('22', word(loRomAddress(room + owedAt + owed.length)), loRomBank(room, 0x80), 'EA') },
+    { at: owedSite, original: bytesOf('22', releasepl), hacked: bytesOf('22', word(loRomAddress(room + owedAt)), loRomBank(room, 0x80)) },
     { at: room, original: unused(code.length), hacked: code },
   ]
 }

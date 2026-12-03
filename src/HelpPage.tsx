@@ -1467,8 +1467,8 @@ export function HelpPage() {
         <li>
           <b>Fights 4 on 4</b> (all three games, needs fighting on): what a fight leaves on the ice, however long its
           penalty is. Off, each fighter's team puts in a substitute and play stays 5 on 5; on, neither does, so play is
-          4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way. Not yet
-          tested in the game.
+          4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way. With it
+          on, a power-play goal lets out the player with the least time left. Not yet tested in the game.
         </li>
         <li>
           <b>Fight momentum</b> (Genesis and SNES NHL 94, needs fighting on): the team whose player wins a fight gets +2

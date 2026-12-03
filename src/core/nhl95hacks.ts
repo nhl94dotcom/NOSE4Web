@@ -7,6 +7,14 @@ import {
   assemble,
   assistFixes,
   BCHECK_TEXTS,
+  FOUR_GOAL_BRANCH,
+  FOUR_GOAL_ORIGINAL,
+  FOUR_GOAL_OWED_NOP,
+  FOUR_GOAL_OWED_ORIGINAL,
+  fourGoalOwedCode,
+  FOUR_OWED_BRANCH,
+  FOUR_OWED95,
+  fourGoalCode,
   HACK_RANGES,
   holdSeconds,
   hooked,
@@ -1379,6 +1387,37 @@ const fightOnce95: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------------- fights 4 on 4
+// As NHL 94's (hacks.ts), without its changes for a player hurt in a fight, as NHL '95's fights injure no one: the two
+// fighters never paired (fightpairing.ts), and a power-play goal letting out the one with the least time left
+// (PenGoalStuff, tmpdst at $68), and with three in the box a skater out only where the team is owed one (the tst.w /
+// bne.w before updatepentime_ut's bsr releasepl, and PenGoalStuff's addq.w #1,tmap(a1)).
+const fightsFour95 = once((): Part<boolean> => {
+  const goal = hookedFix({ at: 0x8c65c, original: FOUR_GOAL_ORIGINAL }, fourGoalCode('68'), [{ at: 0x8c662, ...FOUR_GOAL_BRANCH }], placeCode)
+  const owed = hookedFix({ at: 0x895f0, original: Uint8Array.of(0x4a, 0x72, 0x00, 0x68, 0x66, 0x00) }, FOUR_OWED95, [{ at: 0x895f6, ...FOUR_OWED_BRANCH }], placeCode)
+  const goalOwed = hookedFix({ at: 0x8c67a, original: FOUR_GOAL_OWED_ORIGINAL }, fourGoalOwedCode(FOUR_OWED95), [{ at: 0x8c680, ...FOUR_GOAL_OWED_NOP }], placeCode)
+  return {
+    detect(rom) {
+      const off = pairingOff(rom, PAIR95)
+      return [goal, owed, goalOwed].every((part) => part.detect(rom) === off) ? off : undefined
+    },
+    remove(rom) {
+      if (!fightsFour95().detect(rom)) return
+      setPairingOff(rom, PAIR95, false)
+      goal.remove(rom)
+      owed.remove(rom)
+      goalOwed.remove(rom)
+    },
+    apply(work, value) {
+      if (!value) return
+      goal.apply(work, true)
+      owed.apply(work, true)
+      goalOwed.apply(work, true)
+      setPairingOff(work.rom, PAIR95, true)
+    },
+  }
+})
+
 // ------------------------------------------------------ NHL 94's settings
 // NHL 94's numbers, switches and hooks (hacks.ts, under "play", the rules and
 // the statistics), where NHL '95 has the same instructions at other places: a
@@ -2508,8 +2547,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     penaltySeconds: penaltySeconds95.detect(rom),
     fightSeconds: fightSeconds95.detect(rom),
     fightMomentum: fightMomentum95.detect(rom),
-    // fightpairing.ts: NHL '95's fights injure no one, so never pairing the fighters is all of it.
-    fightsFour: pairingOff(rom, PAIR95),
+    fightsFour: fightsFour95().detect(rom),
     fightOnce: fightOnce95.detect(rom),
     noIcing: noIcing95.detect(rom),
     hybridIcing: hybridIcing95().detect(rom),
@@ -2639,7 +2677,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('penaltySeconds'),
     settingStep('fightSeconds'),
     ['fightMomentum', () => fightMomentum95.remove(work.rom), () => fightMomentum95.apply(work, want.fightMomentum)],
-    ['fightsFour', () => setPairingOff(work.rom, PAIR95, false), () => void (want.fightsFour && setPairingOff(work.rom, PAIR95, true))],
+    ['fightsFour', () => fightsFour95().remove(work.rom), () => fightsFour95().apply(work, want.fightsFour)],
     ['fightOnce', () => fightOnce95.remove(work.rom), () => fightOnce95.apply(work, want.fightOnce)],
     settingStep('noIcing'),
     settingStep('hybridIcing'),
