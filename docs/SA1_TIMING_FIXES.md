@@ -155,8 +155,9 @@ Half the odds and two thirds are both within chance of the original here. Half w
 earlier one (1.41 ± 0.07 in the original, 1.32 ± 0.07 and 1.64 ± 0.10). The SA-1 builds roll 1.6 to 1.8 times as often as the
 original; sticks reach the puck equally often on all four.
 
-McMarkis counted 2.33 steals and 31 rolls a minute in the original. Very likely pad 1 was still on the home team at
-Player Select, an idle person playing for Montreal: that way Match Viewer had 2.79 ± 0.21 and 31.9 ± 1.9. To be checked.
+McMarkis counted 2.33 steals and 31 rolls a minute in the original, with pad 1 left on Montreal and no buttons pressed
+(McMarkis confirmed it), so one Montreal skater stood idle. That way Match Viewer had 2.79 ± 0.21 and 31.9 ± 1.9. The 1.5
+times range was chosen from those games.
 
 ### 6. The loose-puck whistle (pucknorm)
 
@@ -207,8 +208,6 @@ and Yvel), so he stops twice as fast.
 ## Still open
 
 - Breakaways need more games to judge.
-- Whether pad 1 is why McMarkis counted more steals in the original (5).
-
 ## Where to look in NOSE4Web
 
 - `src/core/sneshacks.ts`: `puckFrictionFixPlaces` and `sixtyFpsPlaces`, each with a comment block, and the code as
