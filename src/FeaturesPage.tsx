@@ -89,7 +89,10 @@ export function FeaturesPage() {
         <li>A music editor: change any piece's notes on a piano roll.</li>
         <li>Pre-game songs: each home team's matchup screen music (Genesis).</li>
         <li>Goal sounds: what each home team's goals sound like (Genesis).</li>
-        <li>Rink colours.</li>
+        <li>
+          Rink colours, and each home team's own: its rink colours on NHL 94 for the Genesis, its crowd colours on NHL '95
+          and the SNES.
+        </li>
         <li>
           Rink pictures: ads on the boards, by PNG or drawn with Edit the rink; rink themes; the fans in the stands;
           and the benches.

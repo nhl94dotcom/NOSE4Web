@@ -53,7 +53,10 @@ export function HelpPage() {
           <b>Teams</b> opens a team's page. Choose the team from the list at the top of the page; ◀ and ▶ beside it go to
           the team before and after.
         </li>
-        <li>Make your changes. They take effect in the editor straight away, with no Apply button.</li>
+        <li>
+          Make your changes. Most take effect in the editor straight away. The Hacks page waits for its <b>Apply</b>{' '}
+          button, and bigger jobs, such as a trade or a bulk change, have a button of their own.
+        </li>
         <li>
           Click <b>Download ROM</b> to save the edited ROM, then try it in an emulator.
         </li>
@@ -161,8 +164,8 @@ export function HelpPage() {
         Hacks page): it makes the ROM 3 MB and still keeps saving working.
       </p>
       <p>
-        On the SNES, teams are stored whole in two separate areas, and a team cannot be split between them. So the
-        rosters can fit in total and still not fit as whole teams. So on the SNES the figure at the top reads{' '}
+        On the SNES, teams are stored whole in two separate areas, and a team cannot be split between them, so the
+        rosters can fit in total and still not fit as whole teams. There the figure at the top reads{' '}
         <i>At least 120 bytes free for each team</i>, or, when a team does not fit, <i>Boston is 12 bytes too
         large</i>. Shortening a few names or removing a player makes it fit. The original game has room for
         every team at 26 players (the most it allows) with names of about 11 letters on average.
@@ -269,7 +272,8 @@ export function HelpPage() {
             </li>
             <li>
               <b>Forwards</b> sets how many of the skaters after the goalies are forwards, counted from the top of the
-              Skaters table; the rest are defencemen. After adding or removing a forward, change this number to match.
+              Skaters table; the rest are defencemen. Adding or deleting a player keeps it right for you. Change it
+              yourself to turn the last forward into a defenceman, or the first defenceman into a forward.
             </li>
           </ul>
         </li>
@@ -348,7 +352,7 @@ export function HelpPage() {
           <b>Wgt</b>: weight in pounds, in steps of 8 from 140 to 260.
         </li>
         <li>
-          <b>Ratings</b> such as Agl and Spd: seven levels, 0 to 6, the steps the game keeps. <b>Show attributes as</b>
+          <b>Ratings</b> such as Agl and Spd: seven levels, 0 to 6, the steps the game keeps. <b>Show attributes as</b>{' '}
           the game's ranges shows the range the game displays for each instead, from 25-29 up to 99.
         </li>
         <li>
@@ -414,6 +418,14 @@ export function HelpPage() {
         only those whose name contains what you type. Both change only what you see. The roster itself stays in the
         order the game uses, and the move buttons are switched off until you return to roster order with nothing in
         Find.
+      </p>
+
+      <p>
+        <b>Roster card (PNG)…</b>, under More roster tools on the Roster tab, saves the roster as a picture to post for
+        the league: every player's number, position, overall and attributes, under the team's name and colours. It
+        opens its choices first (the sorting, how the ratings are written, and whether to show the overall), then{' '}
+        <b>Make card</b> saves the picture. The columns follow the order chosen with <b>Columns…</b>, and the choices are
+        kept in this browser.
       </p>
 
       <h3 id="help-ratinguse">What the ratings do in play</h3>
@@ -534,9 +546,9 @@ export function HelpPage() {
         a kind of skater (all-round, sniper, playmaker, speedster, power forward, two-way forward, grinder, enforcer,
         offensive or stay-at-home defenceman) or of goalie (all-round, quick, positional, rebound control), and a level
         from Superstar to Weak, then press <b>Make</b>. Each player gets that kind's strengths at that level, a little
-        different each time, so two snipers are not the same. <b>Random</b> gives attributes at random around the
-        level instead, with a random shooting or glove hand. Choose <b>Random</b> as the level, and each player
-        gets a level of their own anywhere from Weak to Superstar; with Random too, they are wholly random.
+        different each time, so two snipers are not the same. The <b>Random</b> button, beside Make, gives attributes at
+        random around the level instead, with a random shooting or glove hand. <b>Random</b> in the list of levels gives
+        each player a level of their own, anywhere from Weak to Superstar. Use both for wholly random players.
       </p>
       <ul>
         <li>Jersey numbers and photos stay, and so do names unless you ask for new ones (below). Make keeps each player's shooting and glove hand. Undo puts the old attributes back.</li>
@@ -585,12 +597,20 @@ export function HelpPage() {
       <h3 id="help-lines">Lines</h3>
       <p>
         Each row is one of the game's line combinations, and each column a position on the ice. Choose a player for
-        every position. The first line on the list, NLC, is the one used when line changes are off (Sc1 is, with
-        <b>Line changes Off plays Sc1</b> on the Hacks page). With line
-        changes on Auto it also takes Sc1's place as the first line in the rotation; with them On, Sc1 is used and
-        NLC not at all, unless <b>The NLC line when no line is chosen</b> (Hacks page) is on: then NLC comes on at
-        even strength when the line change box before a faceoff runs out with no line picked.
+        every position. Whether the first line on the list, NLC, plays depends on the game's line changes setting:
       </p>
+      <ul>
+        <li>
+          <b>Off:</b> NLC plays all game. With <b>Line changes Off plays Sc1</b> (Hacks page), Sc1 does instead.
+        </li>
+        <li>
+          <b>Auto:</b> NLC takes Sc1's place as the first line in the rotation.
+        </li>
+        <li>
+          <b>On:</b> Sc1 is used and NLC is not. With <b>The NLC line when no line is chosen</b> (Hacks page), NLC comes
+          on at even strength when the line change box before a faceoff runs out with no line picked.
+        </li>
+      </ul>
       <p>
         In NHL 94 (Genesis and SNES), <b>Line change box time</b> (Hacks page) sets how long the line change box stays open before a faceoff. The
         Hacks page can also rename the lines the game prints (Sc1, PP1 and so on) under <b>Line names</b>, up to 3
@@ -611,21 +631,22 @@ export function HelpPage() {
         is the best scorer not on the line, and the goalie stays the team's current starter.
       </p>
       <p>
-        When a line's two wingers, or its defence pair, shoot with different hands, <b>Wingers</b> and{' '}
-        <b>Defence</b> choose their sides: each on their shooting side (a left shot on the left), each on their off side
-        (a left shot on the right, as many players like their wingers), or either. They only swap the two players
-        chosen, never change who is chosen, and the choice is remembered in this browser. For defencemen the hand also
-        decides which way they turn when they turn right around: a left shot turns to their right, a right shot to their
-        left. So defencemen on their shooting side turn toward the middle, and on their off side toward the boards.
-        This is only on a full about-turn; a defenceman skating back to their own net with the puck ahead of them often
-        skates backwards instead. (Found by the NHL94 Match Viewer project and tested in the game on both systems.)
+        <b>Wingers</b> and <b>Defence</b>, beside those buttons, choose the sides when the two wingers or the two
+        defencemen a line is built with shoot with different hands: each on their shooting side (a left shot on the
+        left), each on their off side (a left shot on the right, as many players like their wingers), or either. They
+        only swap the two players chosen, never change who is chosen, and the choice is remembered in this browser.
+      </p>
+      <p>
+        A defenceman's hand also decides which way they turn when they turn right around: a left shot turns to their
+        right, a right shot to their left. So on their shooting side they turn toward the middle, and on their off side
+        toward the boards. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
         <b>Fix broken lines</b> rebuilds only the lines with a mistake: an empty position (other than those a 3 on
         3 or smaller ROM leaves empty), a player past the end of the roster, a goalie out of goal or a skater in
         goal, or a skater on a line twice. The ratings are only a guide to how a player plays, so take the result as
-        a starting point and change what you like; Undo takes it back. The League page does the same for every team
-        at once.
+        a starting point and change what you like; Undo takes it back. <b>Bulk changes</b> does the same for every team
+        at once, with <b>Build every team's lines</b> and <b>Fix broken lines only</b>.
       </p>
       <p>
         Each position offers only the players it is for, as the game's own Edit Lines does: goalies in the G column,
@@ -826,7 +847,7 @@ export function HelpPage() {
         it; changing the uniform colours changes the logos with them. <b>Show Boston's letters instead</b> and{' '}
         <b>Give Boston a score logo</b> act on that team alone, and <b>Take score logos out of this ROM</b> puts the
         game back as it was. In the original game, adding them makes the ROM 2 MB. ROMs with a different score box,
-        such as EVO, do not offer them.
+        such as EVO, do not offer them. For the SNES, see <i>The SNES game</i>, below.
       </p>
 
       <h3 id="help-genesis-blood">Head bleeding (Genesis)</h3>
@@ -864,7 +885,7 @@ export function HelpPage() {
           for in its list. Check ROM warns about a setup screen card for a player the roster does not have.
         </li>
         <li>
-          The arrows change the order, which matters for the setup screen's first six. <b>Add a photo for…</b>
+          The arrows change the order, which matters for the setup screen's first six. <b>Add a photo for…</b>{' '}
           adds a player, with the generic picture until you give them one. Undo takes any of it back.
         </li>
       </ul>
@@ -905,7 +926,8 @@ export function HelpPage() {
         <li>
           <b>Clock</b>: the period lengths in seconds, with the text the menu shows for each, and the overtime and
           shootout lengths. The most a clock can hold is {MAX_SECONDS} seconds. Changing the seconds does not rewrite
-          the menu text, so change both.
+          the menu text, so change both. On the SNES, <b>Computer pulls its goalie</b> sets how many goals behind, and how
+          late in the third period, the computer does it.
         </li>
         <li>
           <b>Announcer picture</b>: Ron Barr's picture before each game, on the Genesis's matchup screen and the
@@ -944,9 +966,8 @@ export function HelpPage() {
           fit the room the ROM has for them, and the count above the boxes says how much is used. The first page is
           EA's copyright notice; a fourth line on it shows right at the bottom edge of the screen. There must be at
           least one page after the first. The game rolls the credits once after power-on or reset, then goes to the
-          menus. Changing the first page's length used to crash the title screen; since 15 November 2026 NOSE4Web
-          handles it, and downloading an older ROM again fixes one made before then. From smozoma's forum guide;
-          tested in the game by the NHL94 Match Viewer project.
+          menus. If a ROM made with an older NOSE4Web crashes on the title screen, open it here and download it again:
+          that fixes it. From smozoma's forum guide; tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Title screen credits</b> (SNES): a box for each credit title. Its first line is the title, and each line
@@ -961,7 +982,8 @@ export function HelpPage() {
         <li>
           <b>Rule messages</b>: the text shown for icing, penalties and so on, how long each stays on screen, and
           the penalty minutes. A message cannot be longer than the space the game gives it. Some appear more than
-          once because the game keeps separate copies for different situations.
+          once because the game keeps separate copies for different situations. If you change how long a fight's
+          penalty is, give <b>Fighting</b> and <b>Fighting *</b> the same minutes.
         </li>
         <li>
           <b>Playoff draws</b>: the game picks one of these at random when a new playoff starts. Each lists 16 teams
@@ -997,33 +1019,34 @@ export function HelpPage() {
             <li>
               The <b>background</b> is fitted inside the screen, 320 by 224 pixels, in up to 13 colours of its own. The
               colours of the &quot;Press [ or ] to page&quot; text, the team banners, the lettering and the bracket stay as
-              they are, and so does the colour behind the picture. It can have 661 different 8 by 8 squares in the
-              original game, and fewer in a ROM with more teams; a busier picture has its most alike merged. A very busy
-              background leaves the in-game banners less room to change, as this screen loads both.
+              they are, and so does the colour behind the picture. A very detailed picture is simplified to fit, and leaves
+              the in-game banners less room to change, as this screen loads both.
             </li>
             <li>
               The <b>cup</b> is fitted inside 64 by 144 pixels, standing at the bottom, in up to 15 colours. Parts that are
               see-through in your picture show the background.
             </li>
             <li>
-              <b>Export</b> saves each as a PNG, and <b>Put back the original</b> restores each. Tested in the game by
-              the NHL94 Match Viewer project.
+              Each has its own button to export it as a PNG and to put back the original. Tested in the game by the NHL94
+              Match Viewer project.
             </li>
           </ul>
         </li>
         <li>
           <b>Main menu background</b> (SNES): the picture behind the Game Setup screen, over the pattern the game's other
           menus share. Import a picture of your own and it is fitted inside the screen, 256 by 224 pixels, in 15
-          colours of its own plus the pattern's, with room for 407 different 8 by 8 squares (a busier picture has its
-          most alike merged). Squares that match the pattern, and the parts the logo boxes and team names always cover,
-          are left to the pattern. On retail and the 32-team builds. Tested in the game by the NHL94 Match Viewer project.
+          colours of its own plus the pattern's. A very detailed picture is simplified to fit. The parts the logo boxes
+          and team names always cover are left to the pattern. On the original game and the 32-team builds. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Title screen picture</b> (Genesis, NHL 94 and NHL '95): the picture on the title screen, under the NHL
           shield, NHLPA logo and lettering that slide in and the credits. Import a picture of your own and it is fitted
           inside the screen, 256 by 224 pixels, in up to 33 colours of its own (NHL '95: 42) plus the colours of the shield, logo and lettering (NHL '95: the lettering).
-          Every 8 by 8 square can be different, so detail is kept. <b>Export as PNG</b> saves the picture to edit, and{' '}
-          <b>Put back the original</b> puts the game's own back. Tested in the game by the NHL94 Match Viewer project.
+          Detail is kept. <b>Export as PNG</b> saves the picture to edit, and{' '}
+          <b>Put back the original</b> puts the game's own back. <b>Add a logo…</b> paints a PNG of your own into the
+          picture, at the top left, centre or right. On NHL 94 you can also change the "NHL Hockey 94" lettering: type
+          your league's name and choose <b>Put in this text</b>, draw it with <b>Edit the lettering…</b>, or import a PNG.
+          Tested in the game by the NHL94 Match Viewer project.
         </li>
       </ul>
 
@@ -1051,18 +1074,25 @@ export function HelpPage() {
           </ul>
           <b>Used by</b> shows which teams have each song in a slot,
           and whether Random picks from it; the list above it names the songs no team uses, which are the best ones
-          to replace. Short tunes of 10 to 30 seconds suit the game, as its own are. Tested in the game by the NHL94
-          Match Viewer project.
+          to replace. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Game music</b> (NHL '95): its title music (the title screen, the credits and the main menu), end of period
           music and scouting report music (also the playoff and Stanley Cup screens) are played, exported and replaced
           as NHL 94's below, on NHL '95's own instruments: a plucked bass, a brass swell, a mellow horn, a mallet (short
-          notes only: it fades fast), a sustained lead, a whistle and the square wave. The console plays one note at a time on each of them but the
-          square wave, which plays three, so each instrument takes one part, and of a chord on the others the highest
-          note is kept (the lowest on the bass). The drum channel plays on the game's kick, toms, snare and hi-hats. At
-          most six of the instruments sound at once (the kick and the snare among them), the drums and the bass kept
-          first. Tested in the game by the NHL94 Match Viewer project.
+          notes only: it fades fast), a sustained lead, a whistle and the square wave.
+          <ul>
+            <li>
+              Give each instrument one part. Each plays one note at a time, but for the square wave, which plays three.
+              Of a chord on the others, the highest note is kept (the lowest on the bass).
+            </li>
+            <li>The drum channel plays on the game's kick, toms, snare and hi-hats.</li>
+            <li>
+              At most six instruments sound at once, the kick and the snare among them. The drums and the bass are kept
+              first.
+            </li>
+          </ul>
+          Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Game music</b> (NHL 94 Genesis): the game's three other pieces: the title music (the title screen
@@ -1080,30 +1110,34 @@ export function HelpPage() {
         </li>
         <li>
           <b>Game music</b> (SNES): the title music, the menu music (the main menu, and between periods early in the
-          playoffs) and the playoff music. <b>Play</b> plays one on the game's own instruments; <b>Export MIDI</b>
+          playoffs) and the playoff music. <b>Play</b> plays one on the game's own instruments; <b>Export MIDI</b>{' '}
           saves it as a MIDI file, each part on a track of its own named as the game names it (such as "BASS" or
           "HORN (L)"), and the drums on the drum channel. <b>Replace</b> puts a MIDI file of your own in its place.
-          Before it goes in you choose what each of the file's parts plays on: one of the game's own instruments (the
-          bass, brass, chugging, distorted and power guitars, organ, orchestra hit, timpani and others), with how many
-          notes each can play at once, and the drum channel on the game's drums (kick, snare, hi-hats, toms, crash and
-          cowbell), or any part left out. The console has eight voices for the music, its drums included, and each
-          instrument may use only some of them: where an instrument's voices are all taken, the drums are kept first,
-          then the bass, then the higher notes. Notes are moved by octaves into each instrument's range, each part is
-          played as loud as the game's own parts on its instrument, the file's timing is kept with its rests at the
-          start and end, and the new piece plays again from its start when it ends (or from the file's loop marker,
-          which the pieces' own MIDI files have: the menu and playoff music start again a moment after their start).
-          A part on the organ is played twice, a moment apart, as the playoff music plays its organ. A piece's own
-          MIDI file put back keeps each part on its own side (such as "Chugging guitar (left)") and as loud as it was,
-          so it sounds as wide as the game's; a part can be put on an instrument's left, centre or right where it has
-          more than one. All three pieces play on the menus' sounds, the title music too.
           <ul>
             <li>
-              A new piece needs free room in the ROM. The original game has about 6 KB in one place. That is enough
-              for a piece of about 1,200 notes (the playoff music has 700, the title music 1,700).
+              Before it goes in you choose what each of the file's parts plays on, or leave it out: one of the game's own
+              instruments (the bass, brass, chugging, distorted and power guitars, organ, orchestra hit, timpani and
+              others), shown with how many notes each can play at once. The drum channel plays on the game's drums (kick,
+              snare, hi-hats, toms, crash and cowbell). Where an instrument has a left, centre and right, you choose the
+              side too.
             </li>
             <li>
-              Where a 1 MB ROM has too little room, it grows to 2 MB, as it does for the fighting, and the piece goes
-              in the new half. The 2 MB builds have plenty. A piece can be up to 32 KB.
+              At most eight notes sound at once, drums included, and each instrument has its own limit. Where there are
+              too many, the drums are kept first, then the bass, then the higher notes.
+            </li>
+            <li>
+              Notes too low or too high for an instrument move by octaves, and each part is as loud as the game's own
+              parts on that instrument. A part on the organ is played twice, a moment apart, as in the playoff music.
+            </li>
+            <li>
+              The piece plays again from its start when it ends, with the file's rests at both ends kept. If the file has
+              a loop marker, as the game's own exported files do, it plays again from there.
+            </li>
+            <li>A piece exported and put back sounds as it did, each part on its own side.</li>
+            <li>
+              A new piece needs free room in the ROM. The original game has room for a piece of about 1,200 notes (the
+              playoff music has 700, the title music 1,700). A 1 MB ROM with too little room grows to 2 MB, as it does
+              for the fighting. The 2 MB builds have plenty.
             </li>
             <li>
               <b>Put back the original</b> restores the game's piece and frees the room. A ROM grown for the music
@@ -1138,9 +1172,8 @@ export function HelpPage() {
       </p>
       <ul>
         <li>
-          <b>The file:</b> a standard MIDI file (<code>.mid</code>), of the usual kinds, one track or several (format 0
-          or 1), timed in beats, as music programs save them. A file timed in SMPTE frames, or holding several separate
-          songs (format 2), is refused with a message saying so.
+          <b>The file:</b> a standard MIDI file (<code>.mid</code>), as music programs save them. The rare kinds that do
+          not work, such as a file holding several separate songs, are refused with a message saying so.
         </li>
         <li>
           <b>Length:</b> the game's own songs last 10 to 30 seconds, and that suits it best: a goal, a faceoff or the
@@ -1161,8 +1194,7 @@ export function HelpPage() {
           near middle C (MIDI 60) is safe on all three.
         </li>
         <li>
-          <b>Timing:</b> tempo and its changes are followed. The game times notes in 60ths of a second, so very fast
-          runs and trills may blur. The sustain pedal, pitch bends and other controls are ignored: give each note its
+          <b>Timing:</b> tempo and its changes are followed. Very fast runs and trills may blur. The sustain pedal, pitch bends and other controls are ignored: give each note its
           full length in the file.
         </li>
         <li>
@@ -1226,21 +1258,44 @@ export function HelpPage() {
       </p>
       <ul>
         <li>
-          On the Genesis: the weight bug and C-then-B fix (taking out smozoma's legacy weight bug fix), the
-          second-assist, one-timer assist and regained-puck assist fixes, the Aggression, power play and penalty
-          kill, comeback bonus, rocket pass and runaway speed fixes, both penalty shot fixes, counting stick
-          deflections as shots, the one-timer open net, repeated checks, short-handed lineup and computer forwards'
-          awareness fixes,
-          B-checks with penalties off tripping as with penalties on, and the improved three stars. The three stars
-          version is the one for line changes on or off, whichever the ROM's main menu starts with. A ROM that already
-          has an improved version keeps it.
+          On the Genesis:
+          <ul>
+            <li>checking: the weight bug and C-then-B fix (taking out smozoma's legacy fix) and the repeated checks fix;</li>
+            <li>
+              statistics: the second-assist, one-timer assist and regained-puck assist fixes, counting stick deflections
+              as shots, and the improved three stars;
+            </li>
+            <li>ratings: the Aggression, power play and penalty kill, and comeback bonus fixes;</li>
+            <li>
+              play: the rocket pass, runaway speed, one-timer open net and computer forwards' awareness fixes;
+            </li>
+            <li>
+              penalties: both penalty shot fixes, the short-handed lineup fix, and B-checks with penalties off tripping as
+              with penalties on.
+            </li>
+          </ul>
+          There are two improved three stars, for line changes on and off. You get the one for how the ROM's main menu
+          starts, and a ROM that already has either keeps it.
         </li>
         <li>
-          On the SNES: the power play and penalty kill, comeback bonus, penalty shot, extra attacker, second-assist
-          and regained-puck assist fixes, counting stick deflections as shots, defence control on from the start, and
-          the B while checking or bursting, L and R while busy, one-timer that never fires, shot that never fires,
-          return from the penalty box, computer goalie save (SA-1 builds) and computer forwards' awareness fixes, no icing within the crease, the goalie poke check reaching the ice, the
-          bodycheck counts and their column in Player Stats, and skipping both intros.
+          On the SNES:
+          <ul>
+            <li>
+              statistics: the second-assist and regained-puck assist fixes, counting stick deflections as shots, and the
+              bodycheck counts with their column in Player Stats;
+            </li>
+            <li>ratings: the power play and penalty kill, and comeback bonus fixes;</li>
+            <li>
+              controls: defence control on from the start, and the fixes for B while checking or bursting, L and R while
+              busy, and one-timers and shots that never fire;
+            </li>
+            <li>
+              play: the computer forwards' awareness fix, the goalie poke check reaching the ice, no icing within the
+              crease and, on the SA-1 builds, the computer goalie save fix;
+            </li>
+            <li>penalties: the penalty shot, extra attacker and return from the penalty box fixes;</li>
+            <li>skipping both intros.</li>
+          </ul>
         </li>
         <li>
           Left for each league to choose: Faceoffs on the dots (a choice between eras), every option, and the fixes
@@ -1309,6 +1364,10 @@ export function HelpPage() {
           Minutes, or after the Giveaways, Takeaways and Blocked Shots pages when those are on.
           The other pages are unchanged. On the SNES, <b>time on ice for each player</b> counts it for tools that
           read save states (McMarkis's builds count their own).
+        </li>
+        <li>
+          <b>Giveaways and takeaways</b> (all three games): counts each player's, with pages of their own in Player
+          Stats and each team's totals in Game Stats. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Blocked shots</b> (Genesis and SNES): counts each skater's blocked shots, a shot by the other team that hits
@@ -1392,10 +1451,6 @@ export function HelpPage() {
           Import a team converts ratings and weights when the other ROM is on a different scale or base weight.
         </li>
         <li>
-          If a ROM has been changed where a hack goes, in a way the editor does not recognise, that hack is greyed
-          out and left exactly as it is. The others can still be changed.
-        </li>
-        <li>
           Some league ROMs carry an earlier version of the bodycheck statistics, or an earlier, simpler weight bug
           fix. Each is kept as it is unless you choose On, which replaces it with the current version, or Off.
         </li>
@@ -1420,6 +1475,12 @@ export function HelpPage() {
           set the two by what the editor showed before should check them once the fix is in.
         </li>
         <li>
+          <b>Repeated checks fix</b> (in with the fixes, NHL 94 Genesis): after a player knocks someone down, the
+          original game ignores their later hits on the same skater until another hit lands somewhere on the ice. With
+          the fix they only have to let the skater recover, for a second or two. Tested in the game by the NHL94 Match
+          Viewer project.
+        </li>
+        <li>
           <b>Aggression bug fix</b> and <b>comeback bonus fix</b> (in with the fixes): two bugs found by the NHL94
           Match Viewer project. In the original game Aggression wraps round, so a 4 plays like a 1, and a 6 or a 3
           draws the most penalties; the fix makes it rise with the rating. It also affects goalies, whose glove
@@ -1428,7 +1489,7 @@ export function HelpPage() {
           when it is meant for the second; the fix puts it in the second.
         </li>
         <li>
-          <b>Rocket pass fix</b> (in with the fixes, NHL 94 Genesis and NHL '95): because of a rounding error, many passes go
+          <b>Rocket pass fix</b> (in with the fixes, NHL 94 Genesis and NHL '95): because of a mistake in the game's arithmetic, many passes go
           nearly twice as fast as the passer's rating allows, and a pass to a teammate skating away close by can
           go faster still. With the fix, passes go at the speed the Passing rating sets. The SNES game never had the bug.
         </li>
@@ -1453,13 +1514,18 @@ export function HelpPage() {
           tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Penalty time</b> (both systems): how many seconds a player spends in the box for each penalty minute,
+          <b>Three-round shootout</b> (all three games; <b>NHL shootout</b> on NHL '95): shootouts are three rounds, then
+          sudden death, as in today's NHL, and end as soon as one team cannot catch up. Tested in the game by the NHL94
+          Match Viewer project.
+        </li>
+        <li>
+          <b>Penalty time</b> (all three games): how many seconds a player spends in the box for each penalty minute,
           60 in the original game. Each penalty keeps its minutes (set under Rule messages on the Game settings
           page), so at 30 a 2-minute minor lasts 1:00 and a major 2:30, to suit short periods. The penalty minutes in
           the statistics stay as they are.
         </li>
         <li>
-          <b>Fighting penalty time</b> (both systems): how long a fight keeps each fighter in the box, in seconds of
+          <b>Fighting penalty time</b> (all three games): how long a fight keeps each fighter in the box, in seconds of
           the game clock, whatever the penalty time; Off leaves a fight at its 5 minutes, timed by the penalty time. Both
           fighters get the same, so there is no power play. On the SNES it works with McMarkis's fighting
           builds and NOSE4Web's own fighting. Tested in the game by the NHL94 Match Viewer project.
@@ -1467,20 +1533,30 @@ export function HelpPage() {
         <li>
           <b>Fights 4 on 4</b> (all three games, needs fighting on): what a fight leaves on the ice, however long its
           penalty is. Off, each fighter's team puts in a substitute and play stays 5 on 5; on, neither does, so play is
-          4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way,
-          but on the SNES with this on, they play one last shift when their time ends. On, a power-play goal also lets
-          out the player with the least time left. Not yet tested in the game.
+          4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way. With this
+          on, when their time ends, a substitute comes out of the box for them on the Genesis, and on the SNES they play
+          one last shift themselves. (No one is hurt in NHL '95's fights.) With this on, a power-play goal also lets out
+          the player with the least time left. Not yet tested in the game.
         </li>
         <li>
-          <b>Fight momentum</b> (Genesis and SNES NHL 94, needs fighting on): the team whose player wins a fight gets +2
+          <b>Fight momentum</b> (all three games, needs fighting on): the team whose player wins a fight gets +2
           Agility and +2 Speed for its skaters, not the goalie, for 90 seconds of play, on top of any crowd boost.
           On the SNES it is +1 of each, on its smaller rating scale, with NOSE4Web's fights or McMarkis's builds' own.
           The time runs only with the clock and carries over an intermission; another fight hands it on. Tested in
           the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>One fight a game</b> (Genesis and SNES NHL 94, needs fighting on): a player who has fought cannot fight
+          <b>One fight a game</b> (all three games, needs fighting on): a player who has fought cannot fight
           again that game. A hard hit with that player stays a hit. Tested in the game by the NHL94 Match Viewer project.
+        </li>
+        <li>
+          <b>Late checks start fights</b> (NHL 94 Genesis, needs fighting on): a player who checks the same opponent
+          twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project.
+        </li>
+        <li>
+          <b>Instigator penalties</b> (NHL 94 Genesis, needs fighting on): which fights may give an extra minor to the
+          team that started it: some fights, some but only after the whistle, every fight after the whistle, or none.
+          Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 Genesis, needs fighting on): how often the loser of a fight is hurt: as in the
@@ -1538,8 +1614,8 @@ export function HelpPage() {
         </li>
         <li>
           <b>Short-handed lineup fix</b> (in with the fixes, NHL 94 Genesis, where it is recommended, and
-          NHL '95; the SNES does not have this bug): the game means every team to have at least three skaters, but with several players in the box it can lose a substitute, leaving two skaters, or even one.
-          With the fix a team always has the skaters it should. It matters most with fighting on.
+          NHL '95; the SNES does not have this bug): the game means every team to have at least three skaters, but with
+          several players in the box it can lose a substitute, leaving two skaters, or even one. With the fix a team always has the skaters it should. It matters most with fighting on.
         </li>
         <li>
           <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the
@@ -1648,8 +1724,21 @@ export function HelpPage() {
       <p>Some of the other options (each is explained beside its setting on the Hacks page):</p>
       <ul>
         <li>
-          <b>One-timer assist fix</b> and <b>regained-puck assist fix</b> (in with the fixes): assists the original
-          game leaves out, after a one-timer and when a player wins the puck back themselves and passes to the scorer.
+          <b>One-timer assist fix</b> (Genesis and NHL '95) and <b>regained-puck assist fix</b> (all three games), in with
+          the fixes: assists the original game leaves out, after a one-timer and when a player wins the puck back
+          themselves and passes to the scorer.
+        </li>
+        <li>
+          <b>Clutch time</b> (all three games): in the last 2:00 of a close third period, everyone on the ice plays half
+          a rating point better.
+        </li>
+        <li>
+          <b>Choppy ice</b> (all three games): the puck slows a little more as each period wears on, and the ice is fresh
+          again after each intermission.
+        </li>
+        <li>
+          <b>Organ music after a pause</b> (all three games): the organ carries on with its song, instead of staying
+          quiet.
         </li>
         <li>
           <b>Injuries</b>: as in the original game; <b>never</b> (a hit is only a fall); <b>the penalty, but no
@@ -1668,7 +1757,7 @@ export function HelpPage() {
           Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Hot and cold range</b>: how far hot and cold swing a rating.
+          <b>Hot and cold range</b> (Genesis and NHL '95): how far hot and cold swing a rating.
         </li>
         <li>
           <b>No icing</b>: icing is never called.
@@ -1712,7 +1801,7 @@ export function HelpPage() {
           for it.
         </li>
         <li>
-          <b>SA-1 timing fixes</b> (SNES): the SA-1 builds run the game twice as often as the original, so some
+          <b>SA-1 timing fixes</b> (SNES): the SA-1 builds (McMarkis's 60 FPS ROMs, and those made from them) run the game twice as often as the original, so some
           things happen twice as fast. With this on, the puck's slowing, animations, the computer's checks and
           steals, the whistle for a stopped loose puck and energy run at the original's pace. The faceoff swing
           keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
@@ -1751,12 +1840,23 @@ export function HelpPage() {
           make the puck slide as in the original game.
         </li>
         <li>
-          <b>Looks and sound</b>: <b>puck colours</b> and <b>net colours</b> (drawn in the crowd's or a team's
-          colours), <b>the fan in green</b> (their missing arm and leg put back), <b>Clockwise's sprite edit</b> (taped sticks,
-          eyes and redrawn nets, with NOSE4Web's tape in frames Clockwise left untaped, the faceoff close-up and the fight frames), <b>Ron Barr's pick every game</b> (Ron Barr
-          names the team that came out hotter before every game, not only when the gap is wide) or <b>by a coin
-          flip</b> (a team named every game at random, whatever its form), and the <b>intro
-          screen wait</b>.
+          <b>Looks and sound</b>:
+          <ul>
+            <li><b>puck colours</b> and <b>net colours</b>: drawn in the crowd's or a team's colours;</li>
+            <li><b>the fan in green</b>: their missing arm and leg put back; and <b>no fans in the stands</b>;</li>
+            <li>
+              <b>Clockwise's sprite edit</b>: taped sticks, eyes and redrawn nets, with more of the same by NOSE4Web;
+            </li>
+            <li>
+              the title screen without its <b>"NHL Hockey 94" lettering</b>, <b>NHL shield</b> or <b>NHLPA logo</b>, so a
+              title picture can carry the league's own (NHL 94 Genesis);
+            </li>
+            <li>
+              <b>Ron Barr's pick every game</b>: Ron Barr names the team that came out hotter before every game, not only
+              when the gap is wide; or <b>by a coin flip</b>: a team named at random, whatever its form;
+            </li>
+            <li>the <b>intro screen wait</b>.</li>
+          </ul>
         </li>
       </ul>
       <p>
@@ -1782,7 +1882,8 @@ export function HelpPage() {
 
       <h3 id="help-rink">Rink colours</h3>
       <p>
-        <b>Rink colours</b>, below the teams, has 16 colours for the ice and 16 for the arena around it. They are
+        <b>Rink colours</b>, below the teams, has 16 colours for the ice and 16 for the arena around it (the SNES has more;
+        see <i>The SNES game</i>). They are
         shared by every rink in the game (on NHL 94 each home team can have its own boards trim and red markings, and on
         NHL '95 and the SNES its own crowd colours; see below). Use the list above the picture to preview different parts of the rink and
         the pause menu.
@@ -1908,13 +2009,14 @@ export function HelpPage() {
           at a number to see its forwards and its defence pair apart.
         </li>
         <li>
-          <b>Strength</b> (Genesis): how strong a team should play, from the NHL94 Match Viewer project's study of
+          <b>Strength</b> (NHL 94 Genesis): how strong a team should play, from the NHL94 Match Viewer project's study of
           the Classic leagues' results. It is 71% the average league value of the team's four best forwards, 15% its
           three best defencemen and 14% its best goalie, so on the same 0–99 scale as the league value (see{' '}
           <b>LV</b> under the team pages). Built only on the best players, it does not depend on how the lines are
           set. It predicts how strong a team plays far better than the game's Overall, so it is the better measure
-          of whether a league is balanced. <b>League balance</b> can be measured by it too. It is for the Genesis
-          game with its own ratings; SNES team results vary too much from season to season to build one.
+          of whether a league is balanced. <b>League balance</b> can be measured by it too. It is not for ROMs
+          with 0 to 15 ratings, nor for NHL '95, which has no league value. SNES team results vary too much from season to
+          season to build one.
         </li>
         <li>
           <b>Two teams side by side</b> puts any two teams' ratings next to each other: the overall, every line,
@@ -2117,8 +2219,8 @@ export function HelpPage() {
           gets the forward's rating: Paul Coffey a 5 in 1985-86, and Bobby Orr, with more assists than any forward in
           1970-71, a 6. A player's size does not lower their Agility (Weight already does that in the game), age counts a little
           against Agility and Speed, and age does not count for skills such as passing. The weights were set so that 1992-93, the season EA rated the original game from, gives back EA's
-          ratings within one step for about nine players in ten (98 or more in a hundred for Offensive Awareness, Shot
-          Accuracy, Roughness and Aggression). Speed, Agility and Checking are the least sure, as no stat measures them.
+          ratings within one step for about nine players in ten, and nearly all of them for Offensive Awareness, Shot
+          Accuracy, Roughness and Aggression. Speed, Agility and Checking are the least sure, as no stat measures them.
           Weight, shooting hand and glove hand are the player's own; fighting comes from penalty minutes and size. The
           Walkthroughs page, under <i>How Real NHL season rates players</i>, has the whole method and every weight.
         </li>
@@ -2304,6 +2406,10 @@ export function HelpPage() {
         </li>
         <li>Columns the editor does not know, such as your own notes, are ignored. So are Team name, Overall and League value.</li>
         <li>Importing a set changes the Name box to that set's name.</li>
+        <li>
+          <b>League website players file</b>, at the bottom of the page, saves every player in the format the league
+          website asks for when a new league is set up. It is for the website only: it does not import back.
+        </li>
       </ul>
       <p>
         To build a ROM for a new season: open the base ROM, add roster space if the button is offered, import that
@@ -2325,7 +2431,8 @@ export function HelpPage() {
         <li>
           Each file's name says what it is: <code>03_Buffalo_Sabres_menu_logo.png</code>. The number is the team's
           place in the list and the ending is the picture: <code>rink_logo</code>, <code>menu_logo</code>,{' '}
-          <code>menu_banner</code>, <code>visitor_banner</code> or <code>game_banner</code>. The team name in the
+          <code>menu_banner</code>, <code>visitor_banner</code>, <code>game_banner</code> or, on NHL '95,{' '}
+          <code>pause_banner</code>. The team name in the
           middle is only there for you, so renaming a team does not send its pictures astray.
         </li>
         <li>
@@ -2406,15 +2513,13 @@ export function HelpPage() {
         <li>
           <b>Likely to cause trouble in the game</b>: a line position with no player, a goalie in a skater's position,
           a player with no name, a jersey number that is not 00 to 99, a playoff draw naming a team that does not
-          exist, a team twice in one playoff draw, a menu item starting on a choice that does not exist, or team data
-          too large to fit.
+          exist, a team twice in one playoff draw, a team that no playoff draw has (starting new playoffs with it freezes
+          the game), a menu item starting on a choice that does not exist, or team data too large to fit.
         </li>
         <li>
           <b>Unusual, and worth a look</b>: a line without the first goalie in goal, a player twice on one line, two
-          players sharing a jersey number, an attribute outside its normal range, a name with no space, a team
-          twice in one playoff draw, a team the menu offers that no playoff draw has (starting new playoffs with it
-          freezes the game), playoff draws with teams the menu does not offer, or a main menu starting team the menu
-          does not offer.
+          players sharing a jersey number, an attribute outside its normal range, a name with no space, playoff draws
+          with teams the menu does not offer, or a main menu starting team the menu does not offer.
         </li>
       </ul>
       <p>
@@ -2431,19 +2536,6 @@ export function HelpPage() {
         colours, so a team's home colours are compared with every other team's away colours, by the colour of the
         jersey and of the pants; and colours close to the colour of the ice all over are noted too. These are notes,
         not problems: the game plays the same, but the players are harder to follow.
-      </p>
-
-      <p>
-        A team's page can also save its <b>roster card</b>: the roster as a picture, with every player's number,
-        position, overall and attributes under the team's name and colours, sized to post where the league can see
-        it.
-      </p>
-      <p>
-        <b>Roster card (PNG)…</b>, under More roster tools on the Roster tab, first opens its choices, then <b>Make card</b> saves the picture. Goalies and
-        skaters are listed apart, and each can be sorted by roster order, number, position, name, overall or any
-        attribute, and reversed. The ratings can be written as NOSE4Web shows them (63-80 and so on), as the game's
-        own ratings from 0 to 6, or as the values stored in the ROM. The overall column can be left out, and the
-        columns follow the order chosen with <b>Columns…</b>. The choices are kept in this browser.
       </p>
 
       <h3 id="help-rules">Your league's rules</h3>
@@ -2619,14 +2711,17 @@ export function HelpPage() {
             </li>
           </ul>
         </li>
-        <li>Other games in the series, and hacks that rearrange the game's data in other ways, are not supported yet.</li>
+        <li>
+          Other games in the series, such as NHLPA '93 and NHL 96, and hacks that rearrange the game's data in other ways,
+          are not supported.
+        </li>
         <li>
           Some hacks store a count of defencemen that does not match the roster, or fill a roster with copies of
           one player. Check ROM mentions these as notes; they are how the hack was made, not mistakes. Adding or
           removing a player, or changing the number of forwards, sets the defence count to fit the roster.
         </li>
         <li>
-          Team logos and banners can be replaced, and player photos and the announcer's picture. On the Genesis the
+          Team logos and banners can be replaced, and on NHL 94 player photos and the announcer's picture. On the Genesis the
           title screen picture and the rink can be replaced too, and in NHL 94 also the splash screen, the main menu
           background, the Stanley Cup screen&apos;s background and cup, and the side-on scoreboard. On the SNES the main menu background, the rink and the pause side
           view can be. Other graphics, such as the players on the ice, cannot.
@@ -2647,8 +2742,8 @@ export function HelpPage() {
       <ul>
         <li>
           <b>Overall shown:</b> the team overall on the matchup screen and the player cards is a stored number, so it
-          does not change when the players do. It is on the team page and in the Teams spreadsheet; see below for
-          setting it to the roster's average.
+          does not change when the players do. It is on the team page and in the Teams spreadsheet, and{' '}
+          <b>Bulk changes</b> can set every team's to its roster's average.
         </li>
         <li>
           <b>Ovr</b> for players is worked out as the SNES game does it on its roster screens. For skaters that is
@@ -2700,7 +2795,7 @@ export function HelpPage() {
               or holding; now they take the defenceman),{' '}
               <b>one-timer that never fires</b> (a one-timer whose pass came too late left the player swinging with the
               puck and never shooting) and <b>shot that never fires</b> (a shooter who gathered the puck again during
-              their wind-up after it was knocked loose never shot), all recommended. <b>No icing within the crease</b>
+              their wind-up after it was knocked loose never shot), all recommended. <b>No icing within the crease</b>{' '}
               (recommended): a puck crossing the goal line within the crease's width is not icing, as on the Genesis.
             </li>
             <li>
@@ -2715,13 +2810,12 @@ export function HelpPage() {
             <li>
               <b>Fighting</b>: McMarkis's port of the NHLPA 93 SNES fights, built in with their permission, with a
               bonus to every player's fighting rating (2 by default, as in their patch; higher makes fights more common).
-              It makes a 1 MB ROM 2 MB. Turning it off gives the ROM back as it was. It works alongside the injury risk option (tested in the
-              game by the NHL94 Match Viewer project). It is for ROMs built on the original game, not McMarkis's SA-1
-              and 32-team builds, which have fights of their own. It includes their later fixes, as in those builds: a
-              player hurt in a fight is out for the rest of the game, the two fighters' majors offset, so the teams
-              stay at full strength while they sit, and a fighter stays with the controller that already has them
-              (since 3 December 2026). For a ROM with earlier fighting, press <b>Put in NOSE4Web's version</b> under
-              Fighting.
+              It makes a 1 MB ROM 2 MB. Turning it off gives the ROM back as it was. It is for ROMs built on the original
+              game, not McMarkis's SA-1 and 32-team builds, which have fights of their own. The two fighters' majors
+              offset, so the teams stay at full strength while they sit (or play 4 on 4, with <b>Fights 4 on 4</b>). A
+              player hurt in a fight is out for the rest of the game, and a fighter stays with the controller that already
+              has them. If your ROM has an earlier version of it, press <b>Put in NOSE4Web's version</b> under Fighting.
+              Tested in the game by the NHL94 Match Viewer project.
             </li>
             <li>
               <b>Overtime until a goal in the regular season</b>: a regular-season game still tied after its 5:00
@@ -2758,7 +2852,9 @@ export function HelpPage() {
               momentum, one fight a game, hybrid icing and no icing, the injured sitting out the shootout, a
               three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
-              settings, the SA-1 timing fixes, and the line options (the NLC line, line changes Off playing Sc1, the
+              settings, the open net shot fix, the return from the penalty box fix (recommended), posts counted for the
+              right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
+              options (the NLC line, line changes Off playing Sc1, the
               line change box time and line names).
             </li>
           </ul>
@@ -2939,16 +3035,18 @@ export function HelpPage() {
           94's banner lettering is not offered for NHL '95. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it is tested in the game by the NHL94
-          Match Viewer project. It has:
+          <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it but Fights 4 on 4 is tested in the
+          game by the NHL94 Match Viewer project. It has no <b>Turn on the recommended fixes</b> button. It has:
           <ul>
             <li>
               Fixes: NHL 94's fixes where NHL '95 has the same code: the three assist fixes, the Aggression, power
               play and penalty kill, comeback bonus and computer forwards' awareness fixes, faceoffs on the dots,
               counting stick deflections as shots, the one-timer open net fix, the five-hole blind spot fix, the{' '}
               <b>rocket pass fix</b>, the runaway speed fix, the computer goalie pull fix, the pulled-goalie sniping
-              fix (an option) and the two penalty shot fixes. Also the <b>pass direction fix</b>, an option: in NHL
-              '95 a pass now and then goes straight across, or back behind the passer, instead of to the teammate
+              fix (an option), the two penalty shot fixes, the computer centres' defence, goalie turning and bottom net
+              shot aim fixes, and the short-handed lineup fix. NHL '95's own are the <b>stick reach fix</b>,{' '}
+              <b>skaters block the puck</b>, the <b>B button while your skater is down fix</b> (B switches skaters then too)
+              and the <b>pass direction fix</b>, an option: in NHL '95 a pass now and then goes straight across, or back behind the passer, instead of to the teammate
               they are pointing at.
             </li>
             <li>
@@ -2970,7 +3068,7 @@ export function HelpPage() {
               a Fighting setting to Game Setup (Off, On, or On - Arcade Mode), and a league chooses which it starts
               at. Players fight by their Fighting rating (in Handed/Fighting): 71 or more to start a fight, 14 or more
               to fight back. The WN95HL's Season 18 ROM rates no one, so a league there raises some. With fighting
-              on: fighting penalty time; <b>fight momentum</b> (the team whose player wins a fight gets +2 Agility
+              on: fighting penalty time; <b>Fights 4 on 4</b>; <b>fight momentum</b> (the team whose player wins a fight gets +2 Agility
               and +2 Speed for its skaters for 90 seconds of play); and <b>one fight a game</b> (a player who has
               fought cannot fight again that game).
             </li>
@@ -3020,7 +3118,8 @@ export function HelpPage() {
       </p>
       <p>
         Fighting on the Genesis is chaos's fighting patch, made by chaos with McMarkis and AbdulBCRT
-        (github.com/Chaos81/nhl94-patches), under the MIT licence: Copyright (c) 2025 Chaos81. Head bleeding follows
+        (github.com/Chaos81/nhl94-patches), under the MIT licence: Copyright (c) 2025 Chaos81. Fighting in
+        NHL '95 is Vancecookcobxin's patch, with a fix by the NHL94 Match Viewer project. Head bleeding follows
         NHLPA '93's. Fighting on the SNES is McMarkis's port of the NHLPA 93 SNES fights, built in with their
         permission, with their fix keeping a player hurt in a fight out for the game; the SNES time on ice count and
         Player Stats page are theirs too, adapted with their permission. McMarkis's own SNES builds (32 teams, 60 FPS, fighting, the SA-1 chip) are their releases; NOSE4Web

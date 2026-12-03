@@ -100,8 +100,8 @@ export function ProjectPage({ project, opened, name, onOpen }: Props) {
             reads.
           </li>
           <li>
-            <b>Spreadsheet files</b> are for editing in Excel. They hold the teams and settings, but not pictures or
-            free agents.
+            <b>Spreadsheet files</b> are for editing in Excel. They hold the teams, free agents and settings, but not
+            pictures.
           </li>
           <li>
             <b>A patch</b> turns one exact ROM into your edited ROM, for people who will play it, not edit it.

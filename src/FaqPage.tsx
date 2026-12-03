@@ -76,23 +76,43 @@ export function FaqPage() {
         <dt>A hack says "This ROM has an earlier version of it".</dt>
         <dd>
           NOSE4Web has improved that hack since it went into this ROM (Clockwise's stick tape, giveaways, the season
-          shootout and others). <b>Put in the current version</b> beside it updates it; nothing else changes, and Undo
-          takes it back.
+          shootout and others). <b>Put in the current version</b> beside it (on the SNES,{' '}
+          <b>Put in NOSE4Web's version</b>) updates it; nothing else changes, and Undo takes it back.
         </dd>
 
         <dt>A hack is greyed out and says this ROM already has changes there.</dt>
         <dd>
           Something other than the original game's code is where that hack goes, so NOSE4Web leaves it alone rather than
           risk breaking it: another tool's patch, or a build of the game it does not know yet. If you think the option
-          should work on your ROM, send the ROM: often NOSE4Web only needs to learn that build (as for a later SA-1 60
-          fps build, whose energy options were greyed out until 26 November 2026).
+          should work on your ROM, send the ROM: often NOSE4Web only needs to learn that build.
         </dd>
 
         <dt>Which bug fixes should a league use?</dt>
         <dd>
           On NHL 94's Hacks page (Genesis and SNES), <b>Turn on the recommended fixes</b> picks the ones most leagues
-          use. Each option says whether the
-          NHL94 Match Viewer project has tested it in the game, so you can try the others on their own first.
+          use. NHL '95's Hacks page has no such button: choose from its <b>Fixes</b>. Each option says whether the NHL94
+          Match Viewer project has tested it in the game, so you can try the others on their own first.
+        </dd>
+
+        <dt>Can we have fighting?</dt>
+        <dd>
+          Yes, on all three games: <b>Fighting</b> on the Hacks page. McMarkis's 32-team and SA-1 builds for the SNES have
+          it already. Only players with a high enough fighting rating fight, so a league may need to raise some. The
+          options beside it set how long a fight's penalty keeps players in the box and whether play goes to 4 on 4, among
+          others.
+        </dd>
+
+        <dt>Can a tied game go to a shootout, or more overtime?</dt>
+        <dd>
+          Yes, on all three games. On the Hacks page, under Rules, a tied regular-season game can play overtime until a
+          goal, or go to a shootout, with 3 on 3 overtime if you like. The lengths of the periods and overtime are under{' '}
+          <b>Clock</b> on Game settings.
+        </dd>
+
+        <dt>Does it work with NHL '95?</dt>
+        <dd>
+          Yes, for the Genesis game, and league ROMs built on it. It has a Hacks page of its own. A few things are NHL 94
+          only, such as player photos and score logos: Help's <i>NHL '95</i> lists them.
         </dd>
 
         <dt>Can the game show stats between periods?</dt>
@@ -212,7 +232,7 @@ export function FaqPage() {
           leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
           they then stay as your ROM has them. Benches or boxes you drew yourself in the picture (grey penalty boxes, say)
           still go in. A zip from <b>Export all pictures</b> imported on Picture files brings its
-          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches from another ROM</b>
+          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches from another ROM</b>{' '}
           with <b>and the penalty boxes</b> ticked, and your league's ROM from before the import.
         </dd>
 

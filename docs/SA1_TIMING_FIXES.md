@@ -207,7 +207,9 @@ and Yvel), so he stops twice as fast.
 
 ## Still open
 
-- Breakaways need more games to judge.
+- Breakaways and penalties: with the timing and goalie fixes both in, 70 games each gave more of both than the
+  original game (breakaways 3.99 a game against 2.69, penalties 3.71 against 2.74). The cause is not known.
+
 ## Where to look in NOSE4Web
 
 - `src/core/sneshacks.ts`: `puckFrictionFixPlaces` and `sixtyFpsPlaces`, each with a comment block, and the code as

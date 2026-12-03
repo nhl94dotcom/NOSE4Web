@@ -15,8 +15,8 @@ source code and the notes distributed with it. The colour preview images are
 converted from the templates NOSE ships.
 
 Many of its Genesis hacks are the work of **smozoma** (Michael
-Capewell), ported from his program
-[smozROM](https://github.com/nhl94dotcom/smozROM) with his permission and
+Capewell), ported from their program
+[smozROM](https://github.com/nhl94dotcom/smozROM) with their permission and
 under its licence, the GNU General Public License, version 3 or later.
 
 Its SNES editing is built on the community's SNES disassemblies:
@@ -25,16 +25,17 @@ Its SNES editing is built on the community's SNES disassemblies:
 thanks to **smozoma** and **kingraph**; and
 [NHL94SNESVault](https://github.com/Mhopkinsinc/NHL94SNESVault) by
 **McMarkis** (Mhopkinsinc), whose patches are the SNES hacks. The score box
-logos it can add to the original SNES game are adapted, with his permission,
+logos it can add to the original SNES game are adapted, with their permission,
 from McMarkis's 32-team SNES build, and its SNES fighting is McMarkis's port of
-the NHLPA 93 SNES fights, built in with his permission, as are his fix that keeps
-a player hurt in a fight out for the game and his time on ice count and Player
-Stats page.
+the NHLPA 93 SNES fights, built in with their permission, as are their fix that
+keeps a player hurt in a fight out for the game and their time on ice count and
+Player Stats page.
 
 Fighting on the Genesis is **chaos**'s
 [fighting patch](https://github.com/Chaos81/nhl94-patches), made with
 **McMarkis** and **AbdulBCRT**, under the MIT licence (Copyright (c) 2025
-Chaos81).
+Chaos81). Fighting in NHL '95 is **Vancecookcobxin**'s patch, with a fix by the
+NHL94 Match Viewer project.
 
 Most of the fixes, and the tests in the game of every hack, come from the
 [NHL94 Match Viewer](https://github.com/nhl94dotcom/NHL94MatchViewer) project,
@@ -67,7 +68,7 @@ That licence does not cover:
   stay under its MIT licence, Copyright (c) 2025 Chaos81, given in full in that
   file;
 - Vancecookcobxin's NHL '95 fighting patch (in `src/core/nhl95fightdata.ts`),
-  included with credit, on terms that are his;
+  included with credit, on terms that are theirs;
 - any ROM. None is included, and you need your own.
 
 ## What it edits
@@ -101,39 +102,39 @@ That licence does not cover:
 - The Music page: the organ songs and the game's other music, played,
   exported and replaced, a piano-roll editor for any piece's notes, and on
   the Genesis each home team's pre-game song and goal sound
-- Rink colours, and the rink's picture: ads on the boards by PNG or drawn
-  with Edit the rink, rink themes, the benches' floor and the fans in the
-  stands
-- The title screen picture (Genesis), with a logo of your own, and the
-  side-on scoreboard (NHL 94 Genesis)
+- Rink colours, with each home team's own rink colours (NHL 94 Genesis) or
+  crowd colours (NHL '95 and the SNES), and the rink's picture: ads on the
+  boards by PNG or drawn with Edit the rink, rink themes, the benches' floor
+  and the fans in the stands
+- The title screen picture (Genesis), with a logo of your own; the main menu
+  background (NHL 94 Genesis and the SNES); the announcer's picture (NHL 94);
+  and the splash screen, the Stanley Cup screen and the side-on scoreboard
+  (NHL 94 Genesis)
 - Real NHL season: every team's players from any season since 1967-68,
   rated from that season's stats; and on the League page a schedule maker
 - Hacks to the game itself, from smozoma's smozROM: the second-assist fix,
   bodycheck and plus-minus statistics, the improved three stars, 0 to 15
   ratings, the hot and cold bonuses and the base weight for another era (and
-  his weight bug fix, kept as a legacy hack for league ROMs that have it)
+  smozoma's weight bug fix, kept as a legacy hack for league ROMs that have it)
 - Hacks to how the game plays, from findings on the NHL94 forums: the goalie's
   range and hold time, energy and stamina, the speed burst, stopping and
   turning, and a real-time clock; and the weight bug and C-then-B fix, which
   the NHL94 Match Viewer project found mends both
-- Fighting on the Genesis (chaos's patch) and on the SNES (McMarkis's port),
-  with head bleeding for the Genesis
+- Fighting on the Genesis (chaos's patch), the SNES (McMarkis's port) and NHL
+  '95 (Vancecookcobxin's patch), with options for how long fighters sit, 4 on 4
+  after a fight, fight momentum and one fight a game, and on NHL 94 for the
+  Genesis fights from late checks, instigator penalties and fight injuries
 - Rules: a shootout or overtime until a goal for tied regular-season games,
   3 on 3 overtime as the NHL plays it, penalties called on either
   team during a delayed penalty (Genesis), and the injuries choices
 - Energy and injury options from a community idea: hits that cost the skater
   hit energy (or energy from hits only), and knockdowns that make a later
   injury a little likelier
-- NHL '94 for the SNES too: rosters (with the unused room at the end of
-  the teams' bank as more room for them), lines, team names and ratings, team
-  colours shown on the game's own players, the team overall the SNES shows,
-  team logos and centre ice logos as PNG images (one at a time or every team's in
-  Picture files), name banner colours, copying a team's colours and logos to
-  another, the main menu's starting
-  choices, and the disassembly's hacks, among them the fix for the SNES hot and cold
-  bug, with spreadsheets, project files, trades,
-  checking and comparing, from the community's SNES disassembly,
-  [NHL94SNESVault](https://github.com/Mhopkinsinc/NHL94SNESVault)
+- NHL '94 for the SNES too: rosters, lines, team names, ratings and colours,
+  the team overall the SNES shows, team and centre ice logos, name banner
+  colours, the main menu's starting choices, and hacks of its own, among them
+  NHL94SNESVault's fix for the SNES hot and cold bug. Spreadsheets, project
+  files, trades, checking and comparing work on it as on the Genesis
 - Fixes for bugs found by the
   [NHL94 Match Viewer](https://github.com/nhl94dotcom/NHL94MatchViewer)
   project: Aggression wrapping round, the comeback bonus coming at the wrong
@@ -150,7 +151,7 @@ That licence does not cover:
 - Penalty shot fixes (the right penalty shot for each foul, no retakes, no
   ghost puck; on the SNES no retake after a knocked-off net or a still puck),
   options for the computer's goalie pull and the goalie's five-hole blind
-  ring, and, on the SNES, NHL94SNESVault's extra attacker fix and a Y button
+  spot, and, on the SNES, NHL94SNESVault's extra attacker fix and a Y button
   fix, all tested in the game with the NHL94 Match Viewer project
 - On the SNES, NHL94SNESVault's hacks for Edit Lines (any skater at any
   position, and the maximum boost of the hot and cold bug shown) and for
@@ -172,8 +173,8 @@ That licence does not cover:
   (SNES), the injured sitting out a shootout, and how long a penalty minute and
   a fight keep a player in the box
 - Time on ice: a Time On Ice page in Player Stats on both systems (the Genesis
-  counts it but never showed it; on the SNES, McMarkis's count, adapted with his
-  permission)
+  counts it but never showed it; on the SNES, McMarkis's count, adapted with
+  their permission)
 - Giveaways and takeaways, counted for each player on both systems, with each
   team's totals in Game Stats and Giveaways and Takeaways pages in Player Stats
 - Clutch time (everyone on the ice a little better in the last two minutes of
@@ -186,11 +187,11 @@ That licence does not cover:
 - An intermission report of stats between periods (NHL 94 Genesis and SNES)
 - Lines in the game (NHL 94 Genesis and SNES): the NLC line when no line is
   chosen, Sc1 when line changes are Off, and the line change box time; on the
-  Genesis, line names too
+  Genesis, holding A to change lines and keep the puck; and line names
 - On NHL 94 for the Genesis: shootout shooters from Sc1, and playoffs that
   start in round 2
 - On the SNES SA-1 builds, fixes for timing that differs from the original
-  game
+  game, and for the computer's goalie standing still on pucks moving right
 - Playoff draws, on-screen rule messages, period, overtime and shootout
   lengths, and the main menu's starting choices; and how many teams the menu
   offers, for a league smaller than the ROM (NHL 94, Genesis and SNES, not
@@ -269,7 +270,8 @@ and are downloaded as `.smc` of the same kind.
 
 ## Running it yourself
 
-You need [Node.js](https://nodejs.org) 22 or later.
+You need [Node.js](https://nodejs.org) 22.12 or later (24 is what the site is
+built with).
 
 ```
 npm install
@@ -284,7 +286,7 @@ Then open the address it prints. Other commands:
 | `npm run test:browser` | Opens the built site in a real browser and uses it |
 | `npm run build` | Builds the site into `dist` |
 | `npm run lint` | Checks the code for common mistakes |
-| `npm run verify` | Checks the last commit as GitHub will: a fresh copy with no ROMs, then the lint, the tests and the build; then the tests again in a fresh copy with your ROMs, where you have them (`npm run verify -- --no-roms` leaves that out) |
+| `npm run verify` | Checks the last commit as GitHub will: a fresh copy with no ROMs, then the lint, the tests, the browser tests and the build; then both sets of tests again in a fresh copy with your ROMs, where you have them (`npm run verify -- --no-roms` leaves that out) |
 
 The browser tests need a one-off download of the browser they drive:
 

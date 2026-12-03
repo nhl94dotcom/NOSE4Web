@@ -188,7 +188,7 @@ export function GuidesPage() {
         <li>
           From the <b>League</b> page: type part of the name in <b>Find a player</b>, tick the player in the{' '}
           <b>Copy</b> column, and choose <b>Copy the ticked player</b>. Ticks stay as you search for others, so you can
-          copy several players together.
+          copy several players together (the button then says how many).
         </li>
         <li>
           Or from a team's page: tick the player and choose <b>Copy selected</b>.
@@ -227,8 +227,8 @@ export function GuidesPage() {
           new player goes after the team's last player of that kind, named with their roster number, such as{' '}
           <i># 12</i>. The game goes by roster order, not by a player's own position, so choose the right button: to
           change it later, move the player on the roster and change <b>Forwards</b> on the Team tab. The buttons are
-          greyed out when the team has {MAX_ROSTER} players (or 15 forwards, 15 defencemen or 4 goalies). Each new
-          player takes 14 bytes of the ROM's room for names and players, plus their name: if the top of the page says
+          greyed out when the team has {MAX_ROSTER} players (or 15 forwards, 15 defencemen or 4 goalies). Each player
+          takes 10 bytes of the ROM's room for names and players, plus one for each letter of their name: if the top of the page says
           the ROM is over the limit, see Help's <i>Space in the ROM</i>.
         </li>
         <li>Type their name and jersey number in the roster table.</li>
@@ -300,14 +300,30 @@ export function GuidesPage() {
           different ones, and the page says if a picture needs more.
         </li>
         <li>
-          The arena's look: on Rink colours, each home team's rink colours (NHL 94) or crowd colours (NHL '95, SNES), a
-          <b> Rink theme</b> (NHL 94: Outdoor or Empty arena; the fans over the new stands are hidden with it),{' '}
-          <b>Show the fans</b> (Genesis: hides or shows each fan that jumps), <b>The bench players' shadows</b> (NHL
-          94: the colour of the dark shadows at the bench players' legs, one every team shares, so both benches match),{' '}
-          <b>The benches' floor</b> (NHL 94: see-through, or one of the rink's colours), <b>Copy the benches from
-          another ROM…</b> (NHL 94: puts the benches back as another ROM has them, in each team's colours), and
-          the side-on scoreboard (NHL 94). On Game settings, under Pictures, the title screen picture (Genesis), the
-          main menu background (Genesis NHL 94 and the SNES) and the Stanley Cup screen (Genesis NHL 94).
+          The arena's look, on <b>Rink colours</b> (NHL 94 here is the Genesis game):
+          <ul>
+            <li>each home team's rink colours (NHL 94) or crowd colours (NHL '95 and the SNES);</li>
+            <li>
+              <b>Rink theme</b> (NHL 94): Outdoor or Empty arena, with the fans over the new stands hidden;
+            </li>
+            <li>
+              <b>Show the fans</b> (both Genesis games): hides or shows each fan that jumps;
+            </li>
+            <li>
+              <b>The bench players' shadows</b> (NHL 94): one colour for every team, so both benches match;
+            </li>
+            <li>
+              <b>The benches' floor</b> (NHL 94): see-through, or one of the rink's colours;
+            </li>
+            <li>
+              <b>Copy the benches from another ROM…</b> (NHL 94): puts the benches back as another ROM has them;
+            </li>
+            <li>the side-on scoreboard (NHL 94).</li>
+          </ul>
+        </li>
+        <li>
+          The game's screens, on <b>Game settings</b> under Pictures: the title screen picture (both Genesis games), the
+          main menu background (NHL 94 Genesis and the SNES) and the Stanley Cup screen (NHL 94 Genesis).
         </li>
       </ul>
 
@@ -325,9 +341,9 @@ export function GuidesPage() {
           off, so every pixel is a rink colour.
         </li>
         <li>
-          Keep it cheap: the rink stores each different 8 by 8 square once, and the original rink leaves room for only
-          about 20 more (NHL '95's rink none: there an ad has to reuse squares the rink has, or replace some, such as part
-          of the crowd). Line the ads up with the grid, use flat colour, and repeat the same squares (the same ad again
+          Keep it simple: the rink stores each different 8 by 8 square once, and the original rink has room for only
+          about 20 more. NHL '95's has room for none, so there an ad has to reuse squares the rink has, or replace some,
+          such as part of the crowd. Line the ads up with the grid, use flat colour, and repeat the same squares (the same ad again
           further along the boards costs nothing). A small logo of a few squares fits; a photo does not.
         </li>
         <li>
@@ -410,8 +426,8 @@ export function GuidesPage() {
           for the real sound.
         </li>
         <li>
-          <b>Put it in</b> (an organ song) or <b>Choose the instruments</b> (game music: the instruments first chosen are
-          the piece's own where the editor can tell them, and you can change each). <b>Save as MIDI</b> keeps your edit
+          For an organ song, choose <b>Put it in</b>. For game music, choose <b>Choose the instruments</b>: they start as
+          the piece's own where the editor can tell them, and you can change each. <b>Save as MIDI</b> keeps your edit
           as a file, to finish later or in another music program. Undo takes a put-in piece back, and{' '}
           <b>Put back the original</b> brings back the game's own.
         </li>
@@ -422,11 +438,9 @@ export function GuidesPage() {
         the Music page (Genesis NHL 94 and NHL '95).
       </p>
       <p>
-        Things to know. Every organ note plays on the organ, drums left out, at most 4 at once (7 in NHL '95), each
-        moved by octaves into the organ's range. On NHL '95 each game instrument plays one note at a time and one part,
-        so chords in a part thin out. On the SNES, a game piece edited here goes back on its parts' own instruments and
-        sides, at the game's usual loudness for each, its crash and other percussion played from the drum track. Short
-        organ songs, 10 to 30 seconds, suit the game best.
+        Things to know. An organ song plays only on the organ, at most 4 notes at once (7 in NHL '95), with drums left
+        out; 10 to 30 seconds suits the game best. In NHL '95's game music most instruments play one note at a time, so
+        a chord keeps only one of its notes. Help's <i>Music</i> has the rest.
       </p>
 
       <h3 id="guide-size">A league with fewer teams than the ROM</h3>
@@ -511,7 +525,8 @@ export function GuidesPage() {
         </li>
         <li>
           The ROM itself: <b>Download ROM</b>. A downloaded ROM opens in the editor again with everything in it except
-          the free agents and the season's starting point, which only this browser and a project file keep.
+          the free agents, your league's rules and the season's starting point, which only this browser and a project
+          file keep.
         </li>
       </ul>
 
