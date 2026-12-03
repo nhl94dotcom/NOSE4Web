@@ -73,6 +73,7 @@ export const ALL_HACKS: HackChoices = {
   anyPosition: true,
   nlcDefault: true,
   offPlaysSc1: true,
+  holdALines: true,
   shootoutSc1: true,
   playoffsRound2: true,
   lineBoxSeconds: 4,
