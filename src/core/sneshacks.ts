@@ -4447,9 +4447,10 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 //   cmp #$0000, which never passes, so one roll a frame, the original's two every 2 frames.
 // - Stick-check steals (puckstick: jsl randoma / cmp #$0003 / bcs, a roll a step while the stick touches the carried
 //   puck): the jsl becomes jsl to code that at timestep 1 gives no steal on odd steps, half the odds, else goes on to
-//   randoma. Match Viewer (2026-12-02, 100 to 168 minutes a figure): retail 1.35 steals a minute, half the odds 1.28, and
-//   McMarkis's two thirds (a range 1.5 times as long) 1.64; the SA-1 rolls about twice as often as retail. McMarkis
-//   measured retail 2.33, half 1.42 and two thirds 2.32, with twice the rolls in retail; why is not known.
+//   randoma. Match Viewer (2026-12-02, 25 whole computer games a build, a minute with the clock running): retail 1.27
+//   steals a minute, unfixed 1.94, half the odds 1.13, and McMarkis's two thirds (a range 1.5 times as long) 1.43, each
+//   about +-0.1; the SA-1 rolls 1.6 to 1.8 times as often as retail. McMarkis's higher count in retail (2.33) is very
+//   likely from pad 1 left on the home team, idle: Match Viewer had 2.79 that way.
 // - The loose puck whistle (pucknorm: dec temp2b a step, reloaded with $78, 120 steps): reloaded with $F0, 4 seconds.
 // - The computer's breakaway (assbreakaway .4: RandomWord and #$0F80, and #$0600, rolls a step to shoot): #$0FC0 and
 //   #$0700, half the chance a step.

@@ -142,17 +142,21 @@ frames.
 
 McMarkis's source makes the range 1.5 times as long instead: two thirds of the odds.
 
-**Measured (steals a minute):**
+**Measured by Match Viewer** in McMarkis's setup: 25 whole computer games a build, LA at Montreal, 5-minute periods,
+penalties On (No Offside), line changes Off. A minute is 3,600 frames with the clock running; ± is from the spread
+between games.
 
-| | Original | Unfixed | Half the odds | Two thirds |
+| A minute | Original | Unfixed | Half the odds | Two thirds |
 |---|---|---|---|---|
-| Match Viewer, LA at Montreal | 1.35 ± 0.09 | | 1.28 ± 0.09 | 1.64 ± 0.10 |
-| Match Viewer, all skaters rated the same | 1.28 ± 0.11 | 2.06 ± 0.14 | | 1.84 ± 0.13 |
-| McMarkis, whole computer games | 2.33 | 3.15 | 1.42 | 2.32 |
+| Steals | 1.27 ± 0.09 | 1.94 ± 0.11 | 1.13 ± 0.08 | 1.43 ± 0.11 |
+| Rolls (at the `jsl` in `puckstick`) | 15.0 ± 0.6 | 24.4 ± 1.0 | 26.6 ± 1.1 | 26.7 ± 1.0 |
 
-Match Viewer counted every roll and every steal in the game, over 100 to 168 minutes a figure: the SA-1 builds roll 31 to
-33 times a minute, the original 15 to 17, so half the odds comes closest. McMarkis's figure for the original has about
-twice those rolls. Why is not known.
+Half the odds and two thirds are both within chance of the original here. Half was the nearer in this set and in an
+earlier one (1.41 ± 0.07 in the original, 1.32 ± 0.07 and 1.64 ± 0.10). The SA-1 builds roll 1.6 to 1.8 times as often as the
+original; sticks reach the puck equally often on all four.
+
+McMarkis counted 2.33 steals and 31 rolls a minute in the original. Very likely pad 1 was still on the home team at
+Player Select, an idle person playing for Montreal: that way Match Viewer had 2.79 ± 0.21 and 31.9 ± 1.9. To be checked.
 
 ### 6. The loose-puck whistle (pucknorm)
 
@@ -203,7 +207,7 @@ and Yvel), so he stops twice as fast.
 ## Still open
 
 - Breakaways need more games to judge.
-- Why McMarkis and Match Viewer count the original's steals differently (5).
+- Whether pad 1 is why McMarkis counted more steals in the original (5).
 
 ## Where to look in NOSE4Web
 
