@@ -155,6 +155,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of their energy; the original game takes none.`,
   anyPosition: () => "The game's Edit Lines offers every skater for every position, and keeps such lines when they are saved; a player plays the position the line gives them.",
   lineNames: (c) => `The game names the lines ${c.lineNames.split('|').slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${c.lineNames.split('|')[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
+  holdALines: () => 'With line changes On, holding A with the puck opens the line change box and you keep the puck, as in NHLPA 93. A tap of A still dumps it.',
   offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
   shootoutSc1: () => "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
   playoffsRound2: () => 'New playoffs start in round 2, with 8 teams.',

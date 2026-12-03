@@ -262,7 +262,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'cardStats' | 'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' |'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
+  const onOff = (key: 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' |'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -1406,6 +1406,17 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Once the ROM has this option, NOSE4Web's line editor also lets any skater go in any position. As McMarkis's SNES hack
             in NHL94SNESVault, brought to the Genesis by the NHL94 Match Viewer project. Tested in the game by the NHL94
             Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'holdALines',
+          onOff('holdALines'),
+          <>
+            With line changes On, holding A with the puck dumps it as the line change box opens. With this on you keep
+            the puck: hold A for a quarter of a second, then pick a line with A, B or C, as in NHLPA &apos;93. You
+            can&apos;t pass or shoot until you pick. The player with the puck stays on until they give it up. A quick tap
+            of A still dumps the puck. With line changes Off or Auto, A works as before. The SNES game already keeps the
+            puck, with Select. From a league&apos;s request. Not yet tested in the game.
           </>,
         )}
         {hack(

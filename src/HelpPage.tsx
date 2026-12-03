@@ -1691,6 +1691,11 @@ export function HelpPage() {
           <b>Goalie control delay</b>: how long B is held before you take the goalie.
         </li>
         <li>
+          <b>Hold A to change lines and keep the puck</b> (NHL 94 Genesis): with line changes On, holding A opens the
+          line change box without dumping the puck, as in NHLPA &apos;93. A tap of A still dumps it. The SNES game does
+          this already, with Select.
+        </li>
+        <li>
           <b>Shootout shooters from Sc1</b> (NHL 94 Genesis): the shootout's starting shooters come from each team's
           Sc1 line, not NLC.
         </li>

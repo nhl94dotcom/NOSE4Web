@@ -214,6 +214,8 @@ export interface HackChoices {
   nlcDefault: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
+  // With line changes On, the puck carrier holding A opens the line change box and keeps the puck; a tap still dumps it.
+  holdALines: boolean
   // The shootout's default shooters come from Sc1, not NLC.
   shootoutSc1: boolean
   // New playoffs start at round 2, with 8 teams (each draw holding them in pairs).
@@ -358,6 +360,7 @@ export type HackPart =
   | 'anyPosition'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'holdALines'
   | 'shootoutSc1'
   | 'playoffsRound2'
   | 'lineBoxSeconds'
@@ -468,6 +471,7 @@ export const NO_HACKS: HackChoices = {
   anyPosition: false,
   nlcDefault: false,
   offPlaysSc1: false,
+  holdALines: false,
   shootoutSc1: false,
   playoffsRound2: false,
   lineBoxSeconds: 0,
@@ -3868,6 +3872,35 @@ const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 20
 // the game's Edit Lines and saves then hold Sc1 in the first line, as with On.
 const offPlaysSc1 = switchPart(0x171ce, bytes('4A78 D058 6700 0020'), bytes('0838 0001 D059 671E'))
 
+// ------------------------------------------------------ hold A for line changes, keeping the puck
+// A league's request (2026-12-03), as NHLPA '93 and the SNES's Select: doinput_ispc (the puck carrier's buttons) starts a
+// 15-frame count (aholdtimer, a byte a pad) at a press of A. Let go: the dump (bit 3 of sflags5 / setpassmode). Still
+// held when it runs out: the dump and the line change box (SetLCmode) together. The code from the count to the release
+// ($B788-$B7FB) becomes, in the same room and nops after it:
+//   lea (aholdtimer).w,a0 / tst.w d4 / beq.s / addq.w #1,a0      this pad's count
+//   tst.b (a0) / beq.s .skate      0: no press of A to act on (or it opened the box already)
+//   btst #6,d3 / beq.s .up / subq.b #1,(a0) / bne.s .skate      held: count down
+//   tst.w (OptLine).w, btst #4,(sflags7).w (Auto), btst #2,(BA_PS_flags).w (a penalty shot): bne.s .dump; bra.w SetLCmode
+//   .up: clr.b (a0) / btst #6,d2 / beq.s .skate
+//   .dump: bset #3,(sflags5).w / bra.w setpassmode
+// The count stays 0 once the box is open, so letting go of A, or picking the A row and letting go, dumps nothing. With line
+// changes Off or Auto, and in a penalty shot, holding A dumps as before. A press from before the player had the puck no
+// longer dumps it. The carrier stays on until they give up the puck (check4bench), as in NHLPA '93; a0 is reloaded by
+// doinput's callers. The computer's line changes (chk4lc) still shoot the puck away.
+const holdALines = switchPart(
+  0xb788,
+  bytes(
+    '0803 0006 6700 0054 4A44 6700 0028 5338 D41F 6A00 0008 11FC 0000 D41F 4A38 D41F 6600 0038 08F8 0003 C2F6 4EB9 0000 BC06 6000 0138' +
+      '5338 D41E 6A00 0008 11FC 0000 D41E 4A38 D41E 6600 0012 08F8 0003 C2F6 4EB9 0000 BC06 6000 0112' +
+      '0803 0006 6600 0014 0802 0006 6700 000C 08F8 0003 C2F6 6000 040C',
+  ),
+  bytes(
+    '41F8 D41E 4A44 6702 5248 4A10 6766 0803 0006 671E 5310 665C 4A78 D058 661C 0838 0004 C2FC 6614 0838 0002 C2F2 660C 6000 013A' +
+      '4210 0802 0006 673A 08F8 0003 C2F6 6000 043C' +
+      '4E71'.repeat(24),
+  ),
+)
+
 // ------------------------------------------------------ shootout shooters from Sc1
 // The shootout's shooter lists (homeshooters / awayshooters) are filled only by InitShooters (from ClearShootout: the
 // main menu's Shootout mode, and NOSE4Web's season shootout and three-round shootout too), from the team data's line 1
@@ -4751,6 +4784,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
+    holdALines: found('holdALines', holdALines.detect(rom), NO_HACKS.holdALines),
     shootoutSc1: found('shootoutSc1', shootoutSc1.detect(rom), NO_HACKS.shootoutSc1),
     playoffsRound2: found('playoffsRound2', playoffsRound2.detect(rom), NO_HACKS.playoffsRound2),
     lineBoxSeconds: found('lineBoxSeconds', lineBoxSeconds.detect(rom), NO_HACKS.lineBoxSeconds),
@@ -4912,6 +4946,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
+    ['holdALines', () => holdALines.remove(work.rom), () => holdALines.apply(work, wanted.holdALines)],
     ['shootoutSc1', () => shootoutSc1.remove(work.rom), () => shootoutSc1.apply(work, wanted.shootoutSc1)],
     ['playoffsRound2', () => playoffsRound2.remove(work.rom), () => playoffsRound2.apply(work, wanted.playoffsRound2)],
     ['lineBoxSeconds', () => lineBoxSeconds.remove(work.rom), () => lineBoxSeconds.apply(work, wanted.lineBoxSeconds)],
@@ -5239,6 +5274,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  holdALines: 'Hold A to change lines and keep the puck',
   shootoutSc1: 'Shootout shooters from Sc1',
   playoffsRound2: 'Playoffs start in round 2',
   lineBoxSeconds: 'Line change box time',
@@ -5344,6 +5380,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
   offPlaysSc1: 'offPlaysSc1',
+  holdALines: 'holdALines',
   shootoutSc1: 'shootoutSc1',
   playoffsRound2: 'playoffsRound2',
   lineBoxSeconds: 'lineBoxSeconds',
