@@ -119,6 +119,7 @@ export type SnesHack =
   | 'puckFriction'
   | 'puckFrictionFix'
   | 'sixtyFpsFixes'
+  | 'sa1GoalieFix'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -417,6 +418,7 @@ export const SNES_HACKS: SnesHack[] = [
   // After puck friction, whose amount its code follows.
   'puckFrictionFix',
   'sixtyFpsFixes',
+  'sa1GoalieFix',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -503,6 +505,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   puckFriction: 'Puck friction',
   puckFrictionFix: 'Puck friction fix (SA-1)',
   sixtyFpsFixes: 'SA-1 timing fixes',
+  sa1GoalieFix: 'Computer goalie save fix (SA-1)',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -4634,6 +4637,30 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   return places
 }
 
+// -------------------------------------------------- the SA-1 computer goalie
+// Found by McMarkis from a player's report (their 7afcd305, 2026-12-02): the SA-1 builds' Mul16U, SA1Mul16U (A * Y
+// into r2), leaves the product's low word in A, where the original game's leaves the high word and carry clear. One
+// caller uses A: pucknorm, for where the puck will cross the goal line (jsl Mul16XS / adc puckx). For a puck moving
+// right that came out far wide (a negative factor takes another way out, which is right), so the computer's goalie made
+// no save and did not move across. Its sta r2 / stx r2+2 becomes jsl to code that does them and then txa / clc, as
+// McMarkis's source does in place. SA1Mul16x8U after it has the same fault, but nothing uses its A. The SA-1 timing
+// fixes are another matter: McMarkis's builds with their own have this too. Only on the SA-1 builds.
+const NOT_SA1_GOALIE = 'Only for the SA-1 builds: the others never had this problem.'
+const OWN_SA1_GOALIE = "This build has McMarkis's own fix for this, so NOSE4Web's is not needed."
+// SA1Mul16x8U's start (pha / tya / and #$FF / tay / pla), right after SA1Mul16U's ply / rtl.
+const SA1_MUL_NEXT = '7a6b489829ff00a86820'
+const ownSa1Goalie = (rom: Uint8Array) => findCodeAll(rom, '20....85..86..8a18' + SA1_MUL_NEXT).length === 1
+function sa1GoaliePlaces(rom: Uint8Array): Placed[] | null {
+  // jsr SA1MulU16 / sta r2 / stx r2+2, or the jsl; r2 from SA1Mul16x8U's own sta r2 / stx r2+2.
+  const after = SA1_MUL_NEXT + '....85(..)86(..)7a6b'
+  const plain = findCodeAll(rom, '20....85..86..' + after)
+  const found = plain.length ? plain : findCodeAll(rom, '20....22......' + after)
+  if (found.length !== 1) return null
+  const [r2, high] = found[0].groups
+  const stores = bytesOf('85', r2, '86', high)
+  return withFarCode(rom, found[0].at + 3, stores, 0, bytesOf(stores, '8A 18 6B'))
+}
+
 // --------------------------------------------------------------- clutch time
 // As on the Genesis (hacks.ts, clutchTime): in the last 2:00 of the third
 // period with the score within a goal, everyone on the ice plays half a rating
@@ -5431,6 +5458,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   puckFriction: (rom, _source, amount) => puckFrictionPlaces(rom, amount),
   puckFrictionFix: (rom) => puckFrictionFixPlaces(rom),
   sixtyFpsFixes: (rom) => sixtyFpsPlaces(rom),
+  sa1GoalieFix: (rom) => sa1GoaliePlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -6517,6 +6545,11 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.sixtyFpsFixes = NOT_SA1_TIMING
     unknown.splice(unknown.indexOf('sixtyFpsFixes'), 1)
   }
+  // The computer goalie save fix too: elsewhere, or with McMarkis's own, not offered.
+  if (unknown.includes('sa1GoalieFix') && (shift(rom) !== 0x6000 || ownSa1Goalie(rom))) {
+    notOffered.sa1GoalieFix = shift(rom) !== 0x6000 ? NOT_SA1_GOALIE : OWN_SA1_GOALIE
+    unknown.splice(unknown.indexOf('sa1GoalieFix'), 1)
+  }
   // A build with McMarkis's own timing fixes has no need of them.
   if (ownSa1Timing(rom)) {
     for (const hack of ['puckFrictionFix', 'sixtyFpsFixes'] as const) {
@@ -6729,7 +6762,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.
