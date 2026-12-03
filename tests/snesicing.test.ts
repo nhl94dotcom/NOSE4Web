@@ -72,8 +72,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES icing options', () => {
   it('go with every other SNES hack, in and out', { timeout: 120_000 }, () => {
     const rom = open('NHL94.smc')
     const hacks = otherSnesHacks(rom, ['creaseIcing', 'hybridIcing'])
-    // Every other hack but the posts fix and the SA-1 puck friction and timing fixes, not offered on the 1 MB game.
-    expect(hacks.length).toBe(SNES_HACKS.length - 5)
+    // Every other hack but the posts fix and the SA-1 puck friction, timing and goalie fixes, not offered on the 1 MB game.
+    expect(hacks.length).toBe(SNES_HACKS.length - 6)
     for (const hack of hacks) {
       const base = snesHackBase(rom, hack)
       const with2 = applySnesHacks(base, { creaseIcing: true, hybridIcing: true })

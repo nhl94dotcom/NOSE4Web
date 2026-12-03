@@ -54,6 +54,23 @@ describe.skipIf(!SA1.length)('the computer goalie save fix (SA-1)', () => {
     }
   })
 
+  // Its code is 7 bytes, and the blocked shots row's table ends in 8 of $FF, which are not free room.
+  it("leaves the end of the blocked shots row's table alone, with the bank it goes in filled to it", () => {
+    const rom = open(SA1[0])
+    const more = { thirtySecondPeriods: true, extraAttackerFix: true, noSkatingDrain: true, giveaways: true, blockedShots: true, blockedShotsShown: true, puckFrictionFix: true }
+    const without = applySnesHacks(rom, more)
+    for (const on of [applySnesHacks(rom, { ...more, sa1GoalieFix: true }), applySnesHacks(reopen(without), { sa1GoalieFix: true })]) {
+      expect(detectSnesHacks(reopen(on).bytes).choices).toMatchObject({ ...more, sa1GoalieFix: true })
+      expect(same(applySnesHacks(reopen(on), { sa1GoalieFix: false }), without)).toBe(0)
+      // The fix's code went into room none of the others had.
+      const target = /20....22(......)7a6b489829ff00a86820/.exec(hex(on.bytes, 0x100000, 0x8000))![1]
+      const [low, high, bank] = target.match(/../g)!.map((b) => parseInt(b, 16))
+      const at = loRomOffset(bank, low | (high << 8))
+      expect(hex(on.bytes, at, 7)).toMatch(/^85..86..8a186b$/)
+      expect(hex(without.bytes, at - 8, 15)).toBe('ff'.repeat(15))
+    }
+  })
+
   it('is among the recommended fixes, where it is offered', () => {
     const choices = (name: string) => {
       const state = detectSnesHacks(open(name).bytes)

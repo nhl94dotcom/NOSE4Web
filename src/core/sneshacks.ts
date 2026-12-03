@@ -615,15 +615,17 @@ function only(rom: Uint8Array, pattern: string): number {
   return found.length === 1 ? found[0].at : -1
 }
 
-// Room for `count` bytes in the bank of `near`: the end of the last unused
-// run there long enough, a byte of it left before.
+// Room for `count` bytes in the bank of `near`: the end of the last unused run there long enough, 8 bytes of it left
+// before, as what comes before it can end in $FF itself: a Game Stats row's table ends in 8 (statRowPlaces), and a
+// byte left was too few for the SA-1 goalie fix's 7 bytes, which went on top of them.
+const ROOM_BEFORE = 8
 function roomInBank(rom: Uint8Array, near: number, count: number): number {
   const start = near - (near % 0x8000)
   const end = Math.min(rom.length, start + 0x8000)
   for (let i = end; i > start; ) {
     let run = i
     while (run > start && rom[run - 1] === 0xff) run--
-    if (i - run > count) return i - count
+    if (i - run >= count + ROOM_BEFORE) return i - count
     i = run - 1
   }
   return -1
