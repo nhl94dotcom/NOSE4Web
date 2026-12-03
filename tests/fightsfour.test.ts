@@ -22,121 +22,44 @@ const find = (b: Uint8Array, pattern: string) => {
 const u16 = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8)
 
 // ---------------------------------------------------------------- the SNES
-interface Out {
-  // The player who comes out, as releasepl's d3, and the states after.
-  player: number
-  states: Map<number, number>
-  tmap: number
-}
-interface Box {
-  team: 0 | 1
-  player: number
-  hurt: boolean
-  // The six places SetPlList gives (roster number from 1, position), and the states of players not at 0.
-  list: [number, number][]
-  states: Record<number, number>
-  tmap: number
-  // Players a line change is bringing on, by the team's object (0 to 5).
-  coming?: Record<number, number>
-}
-// Runs releasepl's jsl on a small 65816 simulator, SetPlList answered by the test.
-function snesRelease(rom: Uint8Array, site: number, box: Box): Out {
-  expect(rom[site]).toBe(0x22)
-  expect(rom[site + 4]).toBe(0xea)
-  const mem = new Map<number, number>()
-  const read = (at: number) => (mem.get(at) ?? 0) | ((mem.get(at + 1) ?? 0) << 8)
-  const write = (at: number, v: number) => void (mem.set(at, v & 0xff), mem.set(at + 1, (v >> 8) & 0xff))
-  const long = (at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
-  // The build's own addresses.
-  const tmap = u16(rom, site + 8)
-  // FightInjuredKeep: phx / phy / ldx #$33 / lda.l fightinj,x / and #$FF / beq / txa / asl / tay / lda tmpdst,y.
-  const keep = find(rom, 'da5aa23300bf')
-  expect(hex(rom, keep + 9, 3) + hex(rom, keep + 14, 4)).toBe('29ff008a0aa8b9')
-  const tmpdst = u16(rom, keep + 18)
-  const fightinj = long(keep + 6)
-  const setpersonel = rom.findIndex((_, i) => rom[i] === 0x22 && hex(rom, i + 4, 6) === 'a9050085b5a9' && hex(rom, i + 12, 3) === '859ba9')
-  const plList = (rom[setpersonel + 10] << 16) | u16(rom, setpersonel + 15)
-  const at = (player: number) => tmpdst + (box.team ? 0x34 : 0) + player * 2
-  for (const [player, state] of Object.entries(box.states)) write(at(Number(player)), state)
-  write(tmap + box.team * 2, box.tmap)
-  if (box.hurt) mem.set(fightinj + (box.team ? 26 : 0) + box.player, 1)
-  write(0x91, box.team * 2)
-  write(0xa5, box.player * 2)
-  // setpersonel's start: ldx tmsort,y, then newpos and newpnum -1 for six objects. The other team's all want player 9.
-  const six = find(rom, 'a9050085b5a9ffff9d') - 5
-  expect([rom[six], rom[six + 16], hex(rom, six + 19, 2)]).toEqual([0xbe, 0x9d, 'e8e8'])
-  const [tmsort, newpnum] = [u16(rom, six + 1), u16(rom, six + 17)]
-  write(tmsort, 0)
-  write(tmsort + 2, 12)
-  for (let i = 0; i < 6; i++) {
-    write(newpnum + box.team * 12 + i * 2, box.coming?.[i] ?? 0xffff)
-    write(newpnum + (1 - box.team) * 12 + i * 2, 9)
-  }
-  for (const [dp, v] of [[0xb5, 0x1111], [0xb9, 0x2222], [0x99, 0x3333], [0x9b, 0x4444]]) write(dp, v)
+// FightInjuredKeep, each frame after the penalty clock (and so after releasepl): the 52 players' tmpdst words (home's 26
+// first) after it, with these hurt in a fight.
+function snesKeep(rom: Uint8Array, words: number[], hurt: number[]): number[] {
+  // phx / phy / ldx #$33 / lda.l fightinj,x / and #$FF / beq / txa / asl / tay / lda tmpdst,y
+  const start = find(rom, 'da5aa23300bf')
+  const tmpdst = u16(rom, start + 18)
+  const after = words.slice()
   const stack: number[] = []
-  let [a, x, y, z, n, c, called] = [0, 0x0a, 0x77, false, false, false, 0]
-  const flags = (v: number) => void ([z, n] = [(v & 0xffff) === 0, (v & 0x8000) !== 0])
-  const offset = (address: number) => (((address >> 16) & 0x7f) << 15) | (address & 0x7fff)
-  let pc = offset(long(site + 1))
-  for (let steps = 0; steps < 400; steps++) {
+  let [a, x, y, z, n, pc] = [0, 0x0a, 0x77, false, false, start]
+  const set = (v: number) => {
+    v &= 0xffff
+    ;[z, n] = [v === 0, v >= 0x8000]
+    return v
+  }
+  for (let steps = 0; steps < 2000; steps++) {
     const op = rom[pc]
     const b = rom[pc + 1]
     const w = u16(rom, pc + 1)
-    if (op === 0xa5) { a = read(b); flags(a); pc += 2 }
-    else if (op === 0xa4) { y = read(b); flags(y); pc += 2 }
-    else if (op === 0x85) { write(b, a); pc += 2 }
-    else if (op === 0xa9) { a = w; flags(a); pc += 3 }
-    else if (op === 0xa2) { x = w; flags(x); pc += 3 }
-    else if (op === 0xa0) { y = w; flags(y); pc += 3 }
-    else if (op === 0xb9) { a = read(w + y); flags(a); pc += 3 }
-    else if (op === 0xbe) { x = read(w + y); flags(x); pc += 3 }
-    else if (op === 0xdd) { const v = read(w + x); flags(a - v); c = a >= v; pc += 3 }
-    else if (op === 0xe8) { x = (x + 1) & 0xffff; flags(x); pc += 1 }
-    else if (op === 0x88) { y = (y - 1) & 0xffff; flags(y); pc += 1 }
-    else if (op === 0x99) { write(w + y, a); pc += 3 }
-    else if (op === 0xbf) { a = read(long(pc + 1) + x); flags(a); pc += 4 }
-    else if (op === 0x29) { a &= w; flags(a); pc += 3 }
-    else if (op === 0xc9) { flags(a - w); c = a >= w; pc += 3 }
-    else if (op === 0x18) { c = false; pc += 1 }
-    else if (op === 0x69 || op === 0x65) {
-      const sum = a + (op === 0x69 ? w : read(b)) + (c ? 1 : 0)
-      a = sum & 0xffff; c = sum > 0xffff; flags(a); pc += op === 0x69 ? 3 : 2
-    }
-    else if (op === 0x4a) { c = (a & 1) === 1; a >>= 1; flags(a); pc += 1 }
-    else if (op === 0x0a) { c = (a & 0x8000) !== 0; a = (a << 1) & 0xffff; flags(a); pc += 1 }
-    else if (op === 0x1a) { a = (a + 1) & 0xffff; flags(a); pc += 1 }
-    else if (op === 0x3a) { a = (a - 1) & 0xffff; flags(a); pc += 1 }
-    else if (op === 0xca) { x = (x - 1) & 0xffff; flags(x); pc += 1 }
-    else if (op === 0xa8) { y = a; flags(y); pc += 1 }
-    else if (op === 0xaa) { x = a; flags(x); pc += 1 }
-    else if (op === 0xda) { stack.push(x); pc += 1 }
+    if (op === 0xda) { stack.push(x); pc += 1 }
     else if (op === 0x5a) { stack.push(y); pc += 1 }
-    else if (op === 0xd4) { stack.push(read(b)); pc += 2 }
-    else if (op === 0xfa) { x = stack.pop()!; flags(x); pc += 1 }
-    else if (op === 0x7a) { y = stack.pop()!; flags(y); pc += 1 }
-    else if (op === 0x68) { a = stack.pop()!; flags(a); pc += 1 }
-    else if (op === 0x22) {
-      // SetPlList, as setpersonel calls it: for one skater more, the hurt player out for the game.
-      expect(hex(rom, pc, 4)).toBe(hex(rom, setpersonel, 4))
-      expect(read(tmap + box.team * 2)).toBe(box.tmap + 1)
-      expect(read(at(box.player))).toBe(0xfffc)
-      box.list.forEach(([number, position], i) => {
-        mem.set(plList + i, number)
-        mem.set(plList + 6 + i, position)
-      })
-      for (const dp of [0x89, 0x8d, 0x99, 0x9b, 0xa5, 0xa9, 0xb1, 0xb5, 0xb9, 0xc5]) write(dp, 0xdead)
-      called++
-      ;[a, x, y] = [0xdead, 0xbeef, 0xcafe]
-      pc += 4
-    }
-    else if ([0xf0, 0xd0, 0x10, 0x80].includes(op)) pc += 2 + ((op === 0xf0 ? z : op === 0xd0 ? !z : op === 0x10 ? !n : true) ? (b << 24) >> 24 : 0)
+    else if (op === 0xfa) { x = set(stack.pop()!); pc += 1 }
+    else if (op === 0x7a) { y = set(stack.pop()!); pc += 1 }
+    else if (op === 0xa2) { x = set(w); pc += 3 }
+    else if (op === 0xa9) { a = set(w); pc += 3 }
+    else if (op === 0xbf) { a = set(hurt.includes(x) ? 1 : 0); pc += 4 }
+    else if (op === 0xb9) { expect(w).toBe(tmpdst); a = set(after[y / 2]); pc += 3 }
+    else if (op === 0x99) { expect(w).toBe(tmpdst); after[y / 2] = a; pc += 3 }
+    else if (op === 0x29) { a = set(a & w); pc += 3 }
+    else if (op === 0x89) { z = (a & w) === 0; pc += 3 }
+    else if (op === 0xc9) { set(a - w); pc += 3 }
+    else if (op === 0x8a) { a = set(x); pc += 1 }
+    else if (op === 0x0a) { a = set(a << 1); pc += 1 }
+    else if (op === 0xa8) { y = set(a); pc += 1 }
+    else if (op === 0xca) { x = set(x - 1); pc += 1 }
+    else if ([0xf0, 0xd0, 0x10, 0x30, 0x80].includes(op)) pc += 2 + ({ 0xf0: z, 0xd0: !z, 0x10: !n, 0x30: n, 0x80: true }[op] ? (b << 24) >> 24 : 0)
     else if (op === 0x6b) {
-      // What releasepl goes on with, and does not save itself.
-      expect(stack).toEqual([])
-      expect([x, read(0x91), read(0xb5), read(0xb9), read(0x99), read(0x9b)]).toEqual([0x0a, box.team * 2, 0x1111, 0x2222, 0x3333, 0x4444])
-      expect(called).toBe(box.hurt ? 1 : 0)
-      const states = new Map(Array.from({ length: 26 }, (_, player) => [player, read(at(player))] as [number, number]))
-      return { player: read(0xb1), states, tmap: read(tmap + box.team * 2) }
+      expect([stack.length, x, y]).toEqual([0, 0x0a, 0x77])
+      return after
     } else throw new Error(`opcode ${op.toString(16)} at ${pc.toString(16)}`)
   }
   throw new Error('ran too long')
@@ -195,28 +118,18 @@ describe.skipIf(!has('NHL94.smc'))('SNES: fights 4 on 4', () => {
     expectSameBytes(buildRom(applySnesHacks(on, { fighting: false, fightsFour: false })), buildRom(rom))
   })
 
-  it.each(BUILDS)('%s: a hurt fighter stays out and a substitute leaves the box; anyone else comes out as before', (name) => {
+  it.each(BUILDS)('%s: a hurt fighter comes out of the box for one last shift, and is then out for the game', (name) => {
     const rom = applySnesHacks(open(name), { ...(name === 'NHL94.smc' ? { fighting: true } : {}), fightsFour: true }).bytes
-    const site = rom.findIndex((_, i) => rom[i] === 0x10 && rom[i + 1] === 0xf9 && rom[i + 2] === 0x22 && rom[i + 6] === 0xea && rom[i + 7] === 0xa4 && rom[i + 8] === 0x91) + 2
-    for (const team of [0, 1] as const) {
-      const box: Box = { team, player: 7, hurt: false, list: LIST, states: STATES, tmap: 4 }
-      const healthy = snesRelease(rom, site, box)
-      expect([healthy.player, healthy.states.get(7), healthy.tmap]).toEqual([7, 0, 4])
-      const hurt = snesRelease(rom, site, { ...box, hurt: true })
-      // Player 9, as from the box (0), which setplayer then puts on the ice.
-      expect([hurt.player, hurt.states.get(9), hurt.states.get(7), hurt.tmap]).toEqual([9, 0, OUT, 4])
-      expect(hurt.states.get(12)).toBe(BENCH)
-      // Players 9 and 11 wanted, one of them on the way in a line change (by each of the six): the other.
-      const list: [number, number][] = [[1, 0], [3, 1], [12, 2], [6, 4], [10, 3], [0, 0]]
-      for (let i = 0; i < 6; i++) {
-        for (const [on, out] of [[9, 11], [11, 9]]) {
-          const change = snesRelease(rom, site, { ...box, hurt: true, list, states: { ...STATES, 11: BENCH }, coming: { [i]: on } })
-          expect([change.player, change.states.get(out), change.states.get(on), change.states.get(7)]).toEqual([out, 0, BENCH, OUT])
-        }
+    // releasepl puts on the ice whoever's time is up, hurt or not: lda d0 / lsr a / sta d3, as the original.
+    find(rom, '10f9a5a54a85b1a491b9')
+    // On the ice from that frame they are out for the game to the next line change or faceoff (SetPlList passes over
+    // them), as they are from the bench; not while they have box time. Nothing changes for those not hurt.
+    for (const player of [7, 26 + 7]) {
+      for (const [word, then] of [[0x0078, 0x0078], [0x2078, 0x2078], [0x0001, 0x0001], [0, OUT], [ICE, OUT], [BENCH, OUT], [OUT, OUT]]) {
+        const words = Array.from({ length: 52 }, (_, i) => (i === player ? word : i === 12 ? 0x40 : i === 13 ? 0 : i % 2 ? ICE : BENCH))
+        expect(snesKeep(rom, words, [])).toEqual(words)
+        expect(snesKeep(rom, words, [player])).toEqual(words.map((v, i) => (i === player ? then : v)))
       }
-      // A goalie on the bench is no substitute, nor is an empty place: the hurt player comes out, as without the option.
-      const none = snesRelease(rom, site, { ...box, hurt: true, list: [[2, 0], [3, 1], [4, 2], [6, 4], [0, 3], [0, 0]], states: { ...STATES, 1: BENCH } })
-      expect([none.player, none.states.get(7), none.states.get(1)]).toEqual([7, 0, BENCH])
     }
   })
 })
