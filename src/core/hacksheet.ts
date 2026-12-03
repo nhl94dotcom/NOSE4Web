@@ -118,6 +118,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
         : `Every injury keeps the player out for the ${c.injuries === 'game' ? 'rest of the game' : 'rest of the period'}, whoever made the hit.`,
   injuryNames: () => 'The penalty for a hit that injures is called by one of four names, picked at random: its usual name, Elbowing, Kneeing or Boarding.',
   fightMomentum: () => "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters (not the goalie) for 90 seconds of play.",
+  fightsFour: () => 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: () => 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   lateCheckFights: () => 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',
   instigator: (c) =>
@@ -330,6 +331,7 @@ const SNES: Record<SnesHack, string> = {
   threeOnThree: "Overtime is 3 on 3, each team's goalie and its line's LW, C and RD; a power play adds a skater (4 on 3, 5 on 3).",
   fightTime: 'A fight keeps each fighter in the box for a set time, whatever its minutes; the statistics still show its usual penalty minutes.',
   fightMomentum: 'The team whose player wins a fight gets +1 Agility and +1 Speed (of 0-15) for its skaters for 90 seconds of play.',
+  fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   penaltyTime: 'Each penalty minute keeps a player in the box for a set number of seconds, for leagues that play shorter periods; the statistics still show the usual minutes.',
   goaliePoke: "A goalie's poke check (X) straight up or down the ice now reaches the puck on the ice and knocks it loose, as one to the side already does.",

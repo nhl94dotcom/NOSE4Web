@@ -45,6 +45,7 @@ import {
 import { bloodAdded, bloodChoice, bloodInNow, bloodTakenOut } from './genesisblood'
 import { clockwiseKept, clockwiseState, hasNoseTape, putClockwise, putFightTape, takeOutClockwise, takeOutFightTape } from './clockwise'
 import { GENESIS_HACK_GROUPS } from './hackgroups'
+import { PAIR, pairingOff, setPairingOff } from './fightpairing'
 import { findGame, NHL94, type GameConfig } from './games'
 import type { RomProject } from './rom'
 import { discordPost } from './discord'
@@ -172,6 +173,8 @@ export interface HackChoices {
   injuryNames: boolean
   // With fighting, the fight winner's team gets +2 Agility and +2 Speed for 90 seconds of play.
   fightMomentum: boolean
+  // With fighting, each team a skater short while its fighter is in the box, in place of both at full strength.
+  fightsFour: boolean
   // With fighting, a player who has fought cannot fight again that game.
   fightOnce: boolean
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
@@ -342,6 +345,7 @@ export type HackPart =
   | 'injuryNames'
   | 'referees'
   | 'fightMomentum'
+  | 'fightsFour'
   | 'fightOnce'
   | 'lateCheckFights'
   | 'instigator'
@@ -453,6 +457,7 @@ export const NO_HACKS: HackChoices = {
   injuryNames: false,
   referees: 'original',
   fightMomentum: false,
+  fightsFour: false,
   fightOnce: false,
   lateCheckFights: false,
   instigator: 'every',
@@ -2743,6 +2748,67 @@ const fightMomentum: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------------- fights 4 on 4
+// With chaos's fighting: each team is a skater short for as long as its fighter
+// is in the box, whatever the fight's time, where the two are sent off together
+// with no one short (fightpairing.ts). The pairing never happens, so the two
+// count and come out as any other penalty does. A fighter hurt in it needs two
+// changes more, as their box time has bit 12 ($1000, out for the game), which
+// the game takes for no one short:
+// - InProgress_ap, counting who is off the ice, passes over bit 12 (btst #4 /
+//   bne.w); now over a time that has run out (move.w #$7FF,d2 / and.w
+//   tmpdst(a2,d0.w),d2 / beq.s), so a hurt fighter counts until it has.
+// - updatepentime_ut counts a hurt player down on their own and at the end
+//   leaves $1000 (the move.w at $1297E) and lets no one out. That becomes a jsr
+//   to code that does it and then, for one not paired (bit 14 clear) and a team
+//   not at six, has a substitute leave the box: the first player SetPlList wants
+//   on the ice for one skater more (the current line, with its stand-ins) who is
+//   not on it, their tmpdst made 0 and releasepl called. With no one to come,
+//   the team is at one more from the next line change.
+// The rest of a hurt player's time is as fightpairing.ts has it, put in when the
+// ROM is saved: not a man more on the power play clock, nor let out by a goal.
+const FOUR_COUNT = { at: 0x123fa, original: bytes('0832 0004 0066 6600 000C'), hacked: bytes('343C 07FF C472 0066 670A') }
+const FOUR_OUT_HOOK: Hook = { at: 0x1297e, original: bytes('35BC 1000 0066') }
+const FOUR_OUT_CODE = bytes(
+  [
+    // d2 = their word / out for the game / paired, or the team at six: no one comes out
+    '3432 0066 35BC 1000 0066 0802 000E 6654 0C6A 0006 0024 6C4C',
+    // registers kept; SetPlList for one more
+    '48E7 FFFE 526A 0024 4EB9 0001 5832 536A 0024 387C CF14 7805',
+    // each place but the goalie's and empty ones: d0 = the player x 2; on the bench, or just let out?
+    '4A34 4006 6716 7000 1034 4000 670E 5340 D040 3232 0066 670E 5441 670A 51CC FFE2',
+    // no one
+    '526A 0024 600A',
+    // let them out
+    '4272 0066 4EB9 0001 29D2',
+    '4CDF 7FFF 4E75',
+  ].join(' '),
+)
+const fightsFour: Part<boolean> = {
+  detect(rom) {
+    const parts = [
+      pairingOff(rom, PAIR),
+      is(rom, FOUR_COUNT.at, FOUR_COUNT.original) ? false : is(rom, FOUR_COUNT.at, FOUR_COUNT.hacked) ? true : undefined,
+      is(rom, FOUR_OUT_HOOK.at, FOUR_OUT_HOOK.original) ? false : hooked(rom, FOUR_OUT_HOOK, FOUR_OUT_CODE) !== null ? true : undefined,
+    ]
+    return parts.every((part) => part === parts[0]) ? parts[0] : undefined
+  },
+  remove(rom) {
+    if (!fightsFour.detect(rom)) return
+    setPairingOff(rom, PAIR, false)
+    rom.set(FOUR_COUNT.original, FOUR_COUNT.at)
+    erase(rom, hooked(rom, FOUR_OUT_HOOK, FOUR_OUT_CODE)!, FOUR_OUT_CODE.length)
+    rom.set(FOUR_OUT_HOOK.original, FOUR_OUT_HOOK.at)
+  },
+  // Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    hook(work, FOUR_OUT_HOOK, FOUR_OUT_CODE)
+    work.rom.set(FOUR_COUNT.hacked, FOUR_COUNT.at)
+    setPairingOff(work.rom, PAIR, true)
+  },
+}
+
 // --------------------------------------------------------- one fight a game
 // With chaos's fighting, a player who has fought cannot start another fight
 // that game. checkfight (in the fight block) tests its exits, then pushes
@@ -4766,6 +4832,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     injuryNames: found('injuryNames', injuryNames.detect(rom), NO_HACKS.injuryNames),
     referees: found('referees', referees.detect(rom), NO_HACKS.referees),
     fightMomentum: found('fightMomentum', fightMomentum.detect(rom), NO_HACKS.fightMomentum),
+    fightsFour: found('fightsFour', fightsFour.detect(rom), NO_HACKS.fightsFour),
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
     lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
@@ -5011,6 +5078,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['goalieBladeFix', () => goalieBladeFix.remove(work.rom), () => goalieBladeFix.apply(work, wanted.goalieBladeFix)],
     // After fighting, whose code its winner hook goes into.
     ['fightMomentum', () => fightMomentum.remove(work.rom), () => fightMomentum.apply(work, wanted.fightMomentum)],
+    // After fighting: only for a ROM that has it.
+    ['fightsFour', () => fightsFour.remove(work.rom), () => fightsFour.apply(work, wanted.fightsFour)],
     // After fighting, whose code its two hooks go into.
     ['fightOnce', () => fightOnce.remove(work.rom), () => fightOnce.apply(work, wanted.fightOnce)],
     // After fighting, whose code it calls.
@@ -5257,6 +5326,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   injuryNames: 'Random names for injury penalties',
   referees: 'Referee strictness',
   fightMomentum: 'Fight momentum',
+  fightsFour: 'Fights 4 on 4',
   fightOnce: 'One fight a game',
   lateCheckFights: 'Late checks start fights',
   instigator: 'Instigator penalties',
@@ -5363,6 +5433,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   injuryNames: 'injuryNames',
   referees: 'referees',
   fightMomentum: 'fightMomentum',
+  fightsFour: 'fightsFour',
   fightOnce: 'fightOnce',
   lateCheckFights: 'lateCheckFights',
   instigator: 'instigator',

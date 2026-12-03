@@ -158,7 +158,7 @@ for (const [name, build] of Object.entries(BUILDS)) {
     it('goes in with every other hack this ROM takes, and both are recognised', { timeout: 60_000 }, () => {
       const project = open(name)
       const before = detectSnesHacks(project.bytes)
-      const others = otherSnesHacks(project, ['intermissionReport', 'showMaxBoost', 'fighting', 'fightMomentum', 'fightOnce', 'seasonShootout', 'barrCoin', 'blockedShotsShown'])
+      const others = otherSnesHacks(project, ['intermissionReport', 'showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'seasonShootout', 'barrCoin', 'blockedShotsShown'])
       const all = applySnesHacks(project, Object.fromEntries(others.map((hack) => [hack, true])))
       const both = applySnesHacks(all, { intermissionReport: true })
       const read = detectSnesHacks(both.bytes)

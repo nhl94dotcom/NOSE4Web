@@ -23,7 +23,7 @@ export function otherSnesHacks(rom: RomProject, leave: SnesHack[]): SnesHack[] {
 // NOSE4Web's fights, so they get fighting on too.
 export function snesHackBase(rom: RomProject, hack: SnesHack): RomProject {
   let choices = detectSnesHacks(rom.bytes).choices
-  if (hack === 'fightMomentum' || hack === 'fightOnce') choices = withSnesHackChoice(choices, 'fighting', true)
+  if (hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce') choices = withSnesHackChoice(choices, 'fighting', true)
   return applySnesHacks(rom, withSnesHackChoice(choices, hack, true))
 }
 

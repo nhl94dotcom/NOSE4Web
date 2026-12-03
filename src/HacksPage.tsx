@@ -1005,9 +1005,27 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             An option for leagues that play with fighting (chaos's patch, above): how long a fight keeps each fighter in
             the box, in seconds of the game clock, in place of what its five minutes and the penalty time below would
             give. 0 is off, as the original game: a fight is a 5-minute major like any other. Only the time in the box
-            changes: the fight still counts as 5 penalty minutes in the statistics, and the two fighters still go off
-            together with no power play, as both get the same time. An instigator's extra minor is as before. Tested
+            changes: the fight still counts as 5 penalty minutes in the statistics, and there is still no power play, as
+            both fighters get the same time. An instigator's extra minor is as before. Tested
             in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'fightsFour',
+          <select
+            aria-label={HACK_TITLES.fightsFour}
+            disabled={unknown('fightsFour') || (wanted.fighting === 'none' && !wanted.fightsFour)}
+            value={wanted.fightsFour ? 'on' : 'off'}
+            onChange={(e) => set({ fightsFour: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts
+            in a substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the
+            box. Either way a player hurt in the fight is out for the game (with this on, a substitute comes out of the
+            box for them), and an instigator penalty leaves that team one more skater short. Not yet tested in the game.
           </>,
         )}
         {hack(

@@ -148,7 +148,9 @@ export function snesFightState(rom: Uint8Array, ignore: number[] = []): SnesFigh
     const at = bankAt(bank)
     const bonus = rom[at + version.bonus[0]] | (rom[at + version.bonus[0] + 1] << 8)
     const skip = (i: number) =>
-      version.pairing.some((p) => i === p || i === p + 1) || (version.momentum >= 0 && i >= version.momentum && i < version.momentum + 6) || version.once.some(({ at, length }) => i >= at && i < at + length)
+      version.pairing.some((p) => i === p || i === p + 1) ||
+      // The first's bne, after it, which fights 4 on 4 (sneshacks.ts) makes a bra.
+      (version.pairing.length > 0 && i === version.pairing[0] + 2) || (version.momentum >= 0 && i >= version.momentum && i < version.momentum + 6) || version.once.some(({ at, length }) => i >= at && i < at + length)
     if (!same(rom, at, blockFor(bank, bonus, version), skip) || !markAt(rom, at + version.block.length)) continue
     return version === CURRENT ? { kind: 'in', bank, bonus } : { kind: 'in', bank, bonus, earlier: true, version: OLDER.indexOf(version) }
   }

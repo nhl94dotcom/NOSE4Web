@@ -17,18 +17,28 @@ import type { GameConfig } from './games'
 //   coincidental are: their time runs on its own, ends at $1000, and no one comes out for them.
 // - The power-play clock (GetLowestPen) passes over them too, where it would show the $1000 as 68 minutes more.
 // - A power-play goal (PenGoalStuff) lets out the first player who is not coincidental: not a hurt one now.
+//
+// Fights 4 on 4 (fightsFour in hacks.ts and nhl95hacks.ts) makes the pairing's bcc.s a bra.s, so no two are sent off
+// together and each team is short while its fighter sits; that is kept here as it is.
+//
+// NHL '95 has the same pairing at its own place. Its fights injure no one, so it needs only that.
 interface Site {
   at: number
   original: string
   fixed: string
 }
-const PAIR: Site = {
-  at: 0x1228c,
+const pairSite = (at: number, sflags5: string) => ({
+  at,
   // cmp.b #5,d2 / bne.w .1 / bset #5,(sflags5).w
-  original: 'b43c00056600000808f80005c2f6',
+  original: `b43c00056600000808f80005${sflags5}`,
   // moveq #-$26,d1 / add.b d0,d1 / subq.b #3,d1 / bcc.s .1 / the bset: d0 is the penalty, always even.
-  fixed: '72dad2005701640608f80005c2f6',
-}
+  fixed: `72dad2005701640608f80005${sflags5}`,
+  // The bcc.s a bra.s.
+  never: `72dad2005701600608f80005${sflags5}`,
+})
+export type PairSite = ReturnType<typeof pairSite>
+export const PAIR = pairSite(0x1228c, 'c2f6')
+export const PAIR95 = pairSite(0x893a6, 'befc')
 const HURT: Site[] = [
   // updatepentime_ut: btst #6,tmpdst(a2,d0.w), then bne.w; moveq #$50,d2 / and.b tmpdst(a2,d0.w),d2
   { at: 0x12900, original: '083200060066', fixed: '7450c4320066' },
@@ -47,14 +57,29 @@ const set = (rom: Uint8Array, at: number, hex: string) => {
   for (let i = 0; i < hex.length; i += 2) rom[at + i / 2] = parseInt(hex.slice(i, i + 2), 16)
 }
 
+// Whether a ROM's fighters are never sent off together (fights 4 on 4); undefined for other code. The pairing on is as
+// the original has it, with the minutes NOSE4Web's earlier version set (30 November 2026), or by the penalty.
+export function pairingOff(rom: Uint8Array, site: PairSite): boolean | undefined {
+  const pair = hexAt(rom, site)
+  if (pair === site.never) return true
+  return pair === site.fixed || (pair.startsWith(site.original.slice(0, 6)) && pair.endsWith(site.original.slice(8))) ? false : undefined
+}
+// Fights 4 on 4 in or out. Out, as the rest of the ROM has been made (hurt players' time): what a save would give.
+export function setPairingOff(rom: Uint8Array, site: PairSite, off: boolean): void {
+  if (off) set(rom, site.at, site.never)
+  else if (pairingOff(rom, site)) set(rom, site.at, site === PAIR && hexAt(rom, HURT[0]) === HURT[0].fixed ? site.fixed : site.original)
+}
+
+const fightMinutes = (rom: Uint8Array, game: GameConfig) => FIGHTS.map((penalty) => rom[game.rulesOffset + readU16(rom, game.rulesOffset + penalty) + 1])
+
 export function syncFightPairing(rom: Uint8Array, game: GameConfig): void {
-  // The pairing as the original has it, or with the minutes NOSE4Web's earlier version set (30 November 2026).
-  const pair = hexAt(rom, PAIR)
-  const known =
-    (pair === PAIR.fixed || (pair.startsWith(PAIR.original.slice(0, 6)) && pair.endsWith(PAIR.original.slice(8)))) &&
-    HURT.every((site) => [site.original, site.fixed].includes(hexAt(rom, site)))
-  if (!known) return
-  const minutes = FIGHTS.map((penalty) => rom[game.rulesOffset + readU16(rom, game.rulesOffset + penalty) + 1])
-  const fix = minutes.some((m) => m !== 5) || fightCodeIn(rom)
-  for (const site of [PAIR, ...HURT]) set(rom, site.at, fix ? site.fixed : site.original)
+  const off = pairingOff(rom, PAIR)
+  if (off === undefined || !HURT.every((site) => [site.original, site.fixed].includes(hexAt(rom, site)))) return
+  const fix = off || fightMinutes(rom, game).some((m) => m !== 5) || fightCodeIn(rom)
+  for (const site of off ? HURT : [PAIR, ...HURT]) set(rom, site.at, fix ? site.fixed : site.original)
+}
+
+export function syncFightPairing95(rom: Uint8Array, game: GameConfig): void {
+  if (pairingOff(rom, PAIR95) !== false) return
+  set(rom, PAIR95.at, fightMinutes(rom, game).some((m) => m !== 5) ? PAIR95.fixed : PAIR95.original)
 }

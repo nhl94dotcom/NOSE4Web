@@ -52,7 +52,7 @@ describe('SNES fight momentum', () => {
     expect(withSnesHackChoice(on, 'fighting', false).fightMomentum).toBe(false)
     expect(withSnesHackChoice(on, 'fighting', true).fightMomentum).toBe(true)
     const fighting = SNES_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
-    expect(fighting.indexOf('fightMomentum')).toBe(fighting.indexOf('fightTime') + 1)
+    expect(fighting.indexOf('fightMomentum')).toBe(fighting.indexOf('fightsFour') + 1)
     expect(code(0x8000).length / 2).toBe(13 + 35 + 21 + 19 + 15 + 15 + 25)
   })
 

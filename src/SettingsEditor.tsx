@@ -421,7 +421,7 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
             <p className="note">
               The original game sends two fighters off together, with no power play, only when their fights are 5
               minutes. NOSE4Web makes it work for fights of any length, as long as Fighting and Fighting * have the same
-              minutes, and a player hurt in a fight no longer leaves their team short long after. Worked out with
+              minutes (Fights 4 on 4 on the Hacks page leaves both teams a skater short instead), and a player hurt in a fight no longer leaves their team short long after. Worked out with
               the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
             </p>
           )}

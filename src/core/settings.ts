@@ -1,6 +1,6 @@
 import { readAscii, readU16, readU32, writeAscii, writeU16 } from './bytes'
 import { parseCredits, repairCreditsPointer, writeCredits, type Credits } from './credits'
-import { syncFightPairing } from './fightpairing'
+import { syncFightPairing, syncFightPairing95 } from './fightpairing'
 import { isGenesis94, type GameConfig } from './games'
 import { parseMenuTeams, writeMenuTeams, type MenuTeams } from './menuteams'
 import { parseScouting, type Scouting, writeScoutingIfChanged } from './scouting'
@@ -254,6 +254,7 @@ export function writeSettings(rom: Uint8Array, game: GameConfig, settings: Setti
   if (credits) repairCreditsPointer(rom)
   writeScoutingIfChanged(rom, settings.scouting)
   if (isGenesis94(game)) syncFightPairing(rom, game)
+  else if (game.edition === 95) syncFightPairing95(rom, game)
 }
 
 // Whether the project has game settings to edit: all of them, or for the

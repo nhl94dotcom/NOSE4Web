@@ -1,5 +1,6 @@
 import { convertWeight, isWeight, WEIGHT_BASES } from './attributes'
 import { discordPost } from './discord'
+import { PAIR95, pairingOff, setPairingOff } from './fightpairing'
 import { findGame, NHL95_WEIGHT_AT, type GameConfig } from './games'
 import { readU16, readU32, writeU16, writeU32 } from './bytes'
 import {
@@ -93,6 +94,7 @@ export interface Nhl95HackChoices {
   penaltySeconds: number
   fightSeconds: number
   fightMomentum: boolean
+  fightsFour: boolean
   fightOnce: boolean
   noIcing: boolean
   hybridIcing: boolean
@@ -140,7 +142,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
-  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightMomentum', 'fightOnce', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
+  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime',
@@ -191,6 +193,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   penaltySeconds: 60,
   fightSeconds: 0,
   fightMomentum: false,
+  fightsFour: false,
   fightOnce: false,
   noIcing: false,
   hybridIcing: false,
@@ -291,6 +294,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   penaltySeconds: 'Penalty time',
   fightSeconds: 'Fighting penalty time',
   fightMomentum: 'Fight momentum',
+  fightsFour: 'Fights 4 on 4',
   fightOnce: 'One fight a game',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -2504,6 +2508,8 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     penaltySeconds: penaltySeconds95.detect(rom),
     fightSeconds: fightSeconds95.detect(rom),
     fightMomentum: fightMomentum95.detect(rom),
+    // fightpairing.ts: NHL '95's fights injure no one, so never pairing the fighters is all of it.
+    fightsFour: pairingOff(rom, PAIR95),
     fightOnce: fightOnce95.detect(rom),
     noIcing: noIcing95.detect(rom),
     hybridIcing: hybridIcing95().detect(rom),
@@ -2583,6 +2589,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if ((want.fightingOff || want.fightingArcade) && !want.fighting) throw new Nhl95HackError('The Fighting setting at power-on needs Fighting on.')
   if (want.fightingOff && want.fightingArcade) throw new Nhl95HackError('The Fighting setting at power-on is one of Off, On and On - Arcade Mode.')
   if (want.fightMomentum && !want.fighting) throw new Nhl95HackError('Fight momentum needs Fighting on.')
+  if (want.fightsFour && !want.fighting) throw new Nhl95HackError('Fights 4 on 4 needs Fighting on.')
   if (want.fightOnce && !want.fighting) throw new Nhl95HackError('One fight a game needs Fighting on.')
   // Without the body fix no puck ever reaches a skater's body, so there would be nothing to count.
   if (want.blockedShots && !want.bodyBlockFix) throw new Nhl95HackError('Blocked shots needs Skaters block the puck on: without it pucks pass through skaters.')
@@ -2632,6 +2639,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('penaltySeconds'),
     settingStep('fightSeconds'),
     ['fightMomentum', () => fightMomentum95.remove(work.rom), () => fightMomentum95.apply(work, want.fightMomentum)],
+    ['fightsFour', () => setPairingOff(work.rom, PAIR95, false), () => void (want.fightsFour && setPairingOff(work.rom, PAIR95, true))],
     ['fightOnce', () => fightOnce95.remove(work.rom), () => fightOnce95.apply(work, want.fightOnce)],
     settingStep('noIcing'),
     settingStep('hybridIcing'),
@@ -2774,6 +2782,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
+  fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   realTime: 'The clocks count real seconds, so a period lasts as long as it says.',
   penaltySeconds: (c) =>
@@ -2911,7 +2920,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing',
     ],
   },
-  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightMomentum', 'fightOnce'] },
+  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce'] },
   { id: 'energy', title: 'Energy and injury risk', hacks: ['stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus', 'injuryCap'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },

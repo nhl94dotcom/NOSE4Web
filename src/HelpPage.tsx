@@ -1461,8 +1461,14 @@ export function HelpPage() {
         <li>
           <b>Fighting penalty time</b> (both systems): how long a fight keeps each fighter in the box, in seconds of
           the game clock, whatever the penalty time; Off leaves a fight at its 5 minutes, timed by the penalty time. Both
-          fighters get the same, so the teams stay at full strength. On the SNES it works with McMarkis's fighting
+          fighters get the same, so there is no power play. On the SNES it works with McMarkis's fighting
           builds and NOSE4Web's own fighting. Tested in the game by the NHL94 Match Viewer project.
+        </li>
+        <li>
+          <b>Fights 4 on 4</b> (all three games, needs fighting on): what a fight leaves on the ice, however long its
+          penalty is. Off, each fighter's team puts in a substitute and play stays 5 on 5; on, neither does, so play is
+          4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way. Not yet
+          tested in the game.
         </li>
         <li>
           <b>Fight momentum</b> (Genesis and SNES NHL 94, needs fighting on): the team whose player wins a fight gets +2

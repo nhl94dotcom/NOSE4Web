@@ -260,7 +260,7 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const hacks = otherSnesHacks(rom, ['sixtyFpsFixes'])
     for (const hack of hacks) {
       // Fight momentum and one fight a game hook NOSE4Web's own fights, which the SA-1 builds cannot take (they have theirs).
-      if (hack === 'fightMomentum' || hack === 'fightOnce') continue
+      if (hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce') continue
       const base = snesHackBase(rom, hack)
       const baseState = detectSnesHacks(base.bytes)
       // The fixes after the other.

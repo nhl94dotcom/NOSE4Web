@@ -19,8 +19,8 @@ function othersFor(state: ReturnType<typeof detectSnesHacks>): Partial<Record<Sn
   const others: Partial<Record<SnesHack, boolean>> = {}
   for (const hack of SNES_HACKS) {
     if (state.unknown.includes(hack) || state.notOffered?.[hack] || hack === 'fighting') continue
-    // Blocked shots' Game Stats row goes where giveaways' does; fight momentum needs the fights.
-    if (['showMaxBoost', 'seasonOvertime', 'barrCoin', 'blockedShotsShown', 'fightMomentum', 'fightOnce'].includes(hack)) continue
+    // Blocked shots' Game Stats row goes where giveaways' does; the fight options need the fights.
+    if (['showMaxBoost', 'seasonOvertime', 'barrCoin', 'blockedShotsShown', 'fightsFour', 'fightMomentum', 'fightOnce'].includes(hack)) continue
     if (['giveaways', 'giveawaysShown', 'giveawayPages'].includes(hack)) continue
     others[hack] = true
   }
@@ -424,7 +424,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: giveaways and takeaways',
       const all = applySnesHacks(rom, othersFor(detectSnesHacks(rom.bytes)))
       const pages = { giveaways: true, giveawaysShown: true, giveawayPages: true }
       const noPages = { giveaways: false, giveawaysShown: false, giveawayPages: false }
-      const free = (bytes: Uint8Array) => bytes.filter((byte) => byte === 0xff).length
+      // But for the checksum ($7FDC-$7FDF), which can be $FF by chance.
+      const free = (bytes: Uint8Array) => bytes.filter((byte, i) => byte === 0xff && (i < 0x7fdc || i > 0x7fdf)).length
       const before = buildRom(all)
       let now = openRom(before)
       for (let round = 0; round < 2; round++) {
