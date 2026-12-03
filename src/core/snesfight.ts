@@ -24,9 +24,9 @@ export const SNES_FIGHT_BONUS_DEFAULT = 2
 export const SNES_FIGHT_BONUS_RANGE: [number, number] = [0, 8]
 
 const decode = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-// A version of the patch: the current one, NOSE4Web's second (without McMarkis's pairing of the fighters' majors)
-// and its first (without their fix for a player hurt in a fight either), recognised so that they can be taken out or
-// brought up to date.
+// A version of the patch: the current one, NOSE4Web's third (without the pads kept, see GIVE_PAD), its second (without
+// McMarkis's pairing of the fighters' majors either) and its first (without their fix for a player hurt in a fight
+// either), recognised so that they can be taken out or brought up to date.
 interface FightVersion {
   changes: { at: number; original: Uint8Array; patched: Uint8Array }[]
   block: Uint8Array
@@ -69,10 +69,28 @@ const versionOf = (data: typeof SNES_FIGHT | typeof SNES_FIGHT_UNPAIRED | typeof
   momentum: momentumIn(decode(data.block)),
   once: onceIn(decode(data.block)),
 })
-const CURRENT = versionOf(SNES_FIGHT)
+// F_givepad, which gives a fighter (X) to the first pad of their team as a fight starts, took them from a later pad that
+// had them already: pad 3 or 4, or pad 2 with both on one team (McMarkis's 6bad7565, 2026-12-02, on a user's report).
+// As there, a fighter a pad has keeps it: lda playerpad,x / bpl rts first, in the same 46 bytes, where the loop's test
+// of whether the pad found has the fighter (txa / cmp c1playernum,y / beq), no longer needed, made room.
+const GIVE_PAD = {
+  original: 'a90100bc0315f0011a85b1a00000b9841cc5b1d0118ad9ec19f012da86a584b52268cb9ffa60c8c8c00a00d0e160',
+  keeps: 'bdd4191027a90100bc0315f0011a85b1a00000b9841cc5b1d00bda86a584b52268cb9ffa60c8c8c00a00d0e760ea',
+}
+const fromHex = (hex: string) => Uint8Array.from(hex.match(/../g)!, (b) => parseInt(b, 16))
+function keepsPads(version: FightVersion): FightVersion {
+  const found = findCodeAll(version.block, GIVE_PAD.original)
+  if (found.length !== 1) throw new Error("The fights' F_givepad is not where it was.")
+  const block = version.block.slice()
+  block.set(fromHex(GIVE_PAD.keeps), found[0].at)
+  return { ...version, block }
+}
+// NOSE4Web's third version (November to 3 December 2026): as the current one, without the pads kept.
+const FIRST_PAD = versionOf(SNES_FIGHT)
+const CURRENT = keepsPads(FIRST_PAD)
 const UNPAIRED = versionOf(SNES_FIGHT_UNPAIRED)
 const EARLIER = versionOf(SNES_FIGHT_EARLIER)
-const OLDER = [UNPAIRED, EARLIER]
+const OLDER = [UNPAIRED, EARLIER, FIRST_PAD]
 const CHANGES = CURRENT.changes
 const BLOCK = CURRENT.block
 const BONUS = CURRENT.bonus
@@ -102,8 +120,7 @@ const patchedFor = (change: (typeof CHANGES)[number], bank: number, version = CU
 const same = (rom: Uint8Array, at: number, bytes: Uint8Array, skip: (i: number) => boolean = () => false) =>
   at + bytes.length <= rom.length && bytes.every((byte, i) => skip(i) || rom[at + i] === byte)
 
-// `earlier`: one of NOSE4Web's earlier versions (without the pairing of the fighters' majors, or without the fix for
-// a player hurt in a fight too); `version` says which, for taking it out.
+// `earlier`: one of NOSE4Web's earlier versions (OLDER); `version` says which, for taking it out.
 export type SnesFightState = { kind: 'none' } | { kind: 'in'; bank: number; bonus: number; earlier?: boolean; version?: number }
 
 // FallDown's place where a check is counted ($9E:9BD2), which the fights and the SNES injury risk both hook.
