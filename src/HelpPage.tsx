@@ -1246,7 +1246,8 @@ export function HelpPage() {
           not marked Recommended. Among those are three fixes leagues may not want: the Genesis pulled-goalie
           sniping fix (a quirk some leagues like), the SNES hot and cold bug fix (players play lower than people are
           used to) and the SNES Y button fix (a habit people expect). Others include the Genesis computer goalie
-          pull fix, and the SNES open net shot fix, posts counted for the right team and SA-1 timing fixes.
+          pull fix, and the SNES open net shot fix, posts counted for the right team, computer goalie save fix and
+          SA-1 timing fixes.
         </li>
       </ul>
       <p>
@@ -1703,6 +1704,11 @@ export function HelpPage() {
           things happen twice as fast. With this on, the puck's slowing, animations, the computer's checks and
           steals, the whistle for a stopped loose puck and energy run at the original's pace. The faceoff swing
           keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
+        </li>
+        <li>
+          <b>Computer goalie save fix (SA-1)</b> (SNES, recommended): on the SA-1 builds, a goalie the computer plays often stands
+          still for a puck moving to the right. With this it goes after the puck, as in the original game. Found by
+          McMarkis, whose builds from 2 December 2026 have it already.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only

@@ -345,6 +345,7 @@ const SNES: Record<SnesHack, string> = {
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
   puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast. Only this part of the SA-1 timing fixes.',
+  sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, where it often stood still and made no save.",
   sixtyFpsFixes:
     "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
