@@ -938,6 +938,9 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   teammate who could take it; GLHL fights in a stoppage 6 of 6; none in 266 fights in play or 72 with Penalties Off; all
   717 stoppages resumed. The first eligible teammate in record order takes it. Each late fight takes three players off,
   so teams run short sooner: at restarts a team had 1 skater 17 times and 2 skaters 14 times in 222 (retail, 70 fights).
+- **Always after the whistle, sometimes during play** (`lateAlwaysPlay`, 2026-12-03; not yet tested in the game): the
+  same hook, 32 bytes (`4A78 <OptPen> 6710 0838 0000 C2EA 6710 588F 4EF9 002004F0 588F 4EF9 0020013E 4E75`): as
+  `lateAlways` with the clock stopped or Penalties Off, but with the clock running it returns to the patch's roll.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed

@@ -480,6 +480,18 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect(Buffer.from(hackRom(always, { ...choices, fighting: 'on', instigator: 'late' })).equals(Buffer.from(lateOnly))).toBe(true)
     expect(Buffer.from(hackRom(always, choices)).equals(Buffer.from(hackRom(fights, choices)))).toBe(true)
 
+    // Always after the whistle, sometimes during play: the same, but with the clock running it returns to the roll.
+    const play = hackRom(before, { ...choices, fighting: 'on', instigator: 'lateAlwaysPlay' })
+    const playCode = target(play, FIGHT_INSTIGATOR_AT - 4)
+    expect(hex(play, FIGHT_INSTIGATOR_AT - 4, 8)).toBe(`4eb9${playCode.toString(16).padStart(8, '0')}4e71`)
+    expect(hex(play, playCode, 32)).toBe('4a78d056671008380000c2ea6710588f4ef9002004f0588f4ef90020013e4e75')
+    // Each branch lands on an instruction: no penalties on the second addq.l, the clock running on the rts.
+    expect([hex(play, playCode + 6 + 0x10, 2), hex(play, playCode + 14 + 0x10, 2)]).toEqual(['588f', '4e75'])
+    expect(detectHacks(play)).toEqual({ choices: { ...detectHacks(fights).choices, instigator: 'lateAlwaysPlay' }, unknown: [] })
+    expect(Buffer.from(hackRom(always, { ...choices, fighting: 'on', instigator: 'lateAlwaysPlay' })).equals(Buffer.from(play))).toBe(true)
+    expect(Buffer.from(hackRom(play, { ...choices, fighting: 'on', instigator: 'lateAlways' })).equals(Buffer.from(always))).toBe(true)
+    expect(Buffer.from(hackRom(play, choices)).equals(Buffer.from(hackRom(fights, choices)))).toBe(true)
+
     // Both, with the other fighting options and the menu's choice changed: all recognised.
     const all = { ...choices, fighting: 'arcade' as const, lateCheckFights: true, instigator: 'late' as const, fightOnce: true, fightMomentum: true, fightSeconds: 120 }
     const both = hackRom(late, all)
@@ -487,7 +499,7 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect(hex(both, 0x20025e, 2)).toBe('4eb9')
 
     // Off again: the fighting ROM as it was, byte for byte.
-    for (const rom of [late, none, lateOnly, always, both]) expect(Buffer.from(hackRom(rom, { ...choices, fighting: 'on' })).equals(Buffer.from(fights))).toBe(true)
+    for (const rom of [late, none, lateOnly, always, play, both]) expect(Buffer.from(hackRom(rom, { ...choices, fighting: 'on' })).equals(Buffer.from(fights))).toBe(true)
     expect(Buffer.from(hackRom(both, { ...choices, fighting: 'on', fightOnce: true })).equals(Buffer.from(hackRom(before, { ...choices, fighting: 'on', fightOnce: true })))).toBe(true)
     // Fighting out takes them with it.
     const out = hackRom(both, { ...choices, lateCheckFights: true, instigator: 'late' })

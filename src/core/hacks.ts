@@ -180,7 +180,7 @@ export interface HackChoices {
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
   lateCheckFights: boolean
   // With fighting, which fights may give an instigator minor: any fight, by the patch's roll; only those after the
-  // whistle, by the same roll or every time; or none.
+  // whistle, by the same roll or every time; every one after the whistle and, by the roll, those in play; or none.
   instigator: Instigator
   // With fighting, how often a fight's loser is hurt, against the patch.
   fightInjuries: FightInjuries
@@ -291,7 +291,7 @@ export type BCheckPenaltiesOff = 'original' | 'asPenaltiesOn' | 'forum'
 export type Injuries = 'original' | 'never' | 'penaltyOnly' | 'period' | 'game' | 'longFall'
 // How often the referee calls the judgement penalties (see referees).
 export type Referees = 'veryLenient' | 'lenient' | 'original' | 'strict' | 'veryStrict'
-export type Instigator = 'every' | 'late' | 'lateAlways' | 'never'
+export type Instigator = 'every' | 'late' | 'lateAlways' | 'lateAlwaysPlay' | 'never'
 export type FightInjuries = 'patch' | 'half' | 'quarter' | 'never'
 
 // 'ratings' covers the rating scale and the bonuses, whose code is shared.
@@ -3141,6 +3141,8 @@ const lateCheckFights: Part<boolean> = {
 // - Always after the whistle: the same, but with the clock stopped it drops
 //   its return and goes on past the roll (PAST_ROLL_AT, $2004F0), so the minor
 //   is given whenever a teammate on the ice can take it (the patch's loop).
+// - Always after the whistle, sometimes during play: as the last, but with the
+//   clock running it returns to the roll, as the patch does.
 // The fighting majors are as before. fight.ts SKIPPED holds the 8 bytes.
 const INSTIGATOR_AT = FIGHT_INSTIGATOR_AT - 4
 const INSTIGATOR = { original: bytes('6700 FC5E'), hacked: bytes('6000 FC5E') }
@@ -3153,14 +3155,16 @@ const INSTIGATOR_CODES = {
   late: (optPen: number) => bytes(`4A78 ${hex4(optPen)} 670A 0838 0000 C2EA 6702 4E75 588F 4EF9 ${hex8(RTSS_AT)}`),
   lateAlways: (optPen: number) =>
     bytes(`4A78 ${hex4(optPen)} 6710 0838 0000 C2EA 6708 588F 4EF9 ${hex8(PAST_ROLL_AT)} 588F 4EF9 ${hex8(RTSS_AT)}`),
+  lateAlwaysPlay: (optPen: number) =>
+    bytes(`4A78 ${hex4(optPen)} 6710 0838 0000 C2EA 6710 588F 4EF9 ${hex8(PAST_ROLL_AT)} 588F 4EF9 ${hex8(RTSS_AT)} 4E75`),
 }
 // Which after-the-whistle code is there and where, from its jsr.
-const instigatorAfter = (rom: Uint8Array): { choice: 'late' | 'lateAlways'; base: number; optPen: number; length: number } | null => {
+const instigatorAfter = (rom: Uint8Array): { choice: keyof typeof INSTIGATOR_CODES; base: number; optPen: number; length: number } | null => {
   if (INSTIGATOR_AT + 8 > rom.length || readU16(rom, INSTIGATOR_AT) !== OP_JSR || readU16(rom, INSTIGATOR_AT + 6) !== 0x4e71) return null
   const base = readU32(rom, INSTIGATOR_AT + 2)
   if (base + 4 > rom.length || readU16(rom, base) !== 0x4a78) return null
   const optPen = readU16(rom, base + 2)
-  for (const choice of ['late', 'lateAlways'] as const) {
+  for (const choice of ['late', 'lateAlways', 'lateAlwaysPlay'] as const) {
     const code = INSTIGATOR_CODES[choice](optPen)
     if (base + code.length <= rom.length && is(rom, base, code)) return { choice, base, optPen, length: code.length }
   }
@@ -5625,6 +5629,7 @@ export const INSTIGATOR_TEXTS: Record<Instigator, string> = {
   every: 'Sometimes, in any fight',
   late: 'Sometimes, only after the whistle',
   lateAlways: 'Always after the whistle, never during play',
+  lateAlwaysPlay: 'Always after the whistle, sometimes during play',
   never: 'Never',
 }
 export const FIGHT_INJURY_TEXTS: Record<FightInjuries, string> = {

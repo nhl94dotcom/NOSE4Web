@@ -126,9 +126,11 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       ? 'Some fights after the whistle give an instigator minor; fights in play never do.'
       : c.instigator === 'lateAlways'
         ? 'Every fight after the whistle gives an instigator minor; fights in play never do.'
-        : c.instigator === 'never'
-          ? 'No fight gives an instigator minor; the fighting majors are as before.'
-          : 'Any fight may give an instigator minor, as in the fighting patch.',
+        : c.instigator === 'lateAlwaysPlay'
+          ? 'Every fight after the whistle gives an instigator minor, and some fights in play do.'
+          : c.instigator === 'never'
+            ? 'No fight gives an instigator minor; the fighting majors are as before.'
+            : 'Any fight may give an instigator minor, as in the fighting patch.',
   fightInjuries: (c) =>
     c.fightInjuries === 'never'
       ? 'Nobody is hurt in a fight.'

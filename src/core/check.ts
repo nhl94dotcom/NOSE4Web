@@ -314,14 +314,6 @@ export function checkProject(project: RomProject): Finding[] {
   // With playoffs from round 2 each draw holds its 8 teams twice, side by side: round 1's pairs, never played.
   const round2 = playoffsFromRound2(project.bytes, project.game)
   const repeats = (draw: number[]) => new Set(draw).size < draw.length && !(round2 && isRound2Draw(draw))
-  settings.playoffDraws.forEach((draw, d) => {
-    const where = `Playoff draw ${d + 1}`
-    if (draw.some((team) => team >= teams.length)) {
-      findings.push({ level: 'problem', where, message: 'It names a team the ROM does not have.' })
-    } else if (repeats(draw)) {
-      findings.push({ level: 'note', where, message: 'A team appears in it more than once.' })
-    }
-  })
 
   if (project.freeAgents.length > 0) {
     findings.push({

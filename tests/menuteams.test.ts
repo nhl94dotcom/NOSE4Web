@@ -92,6 +92,14 @@ describe.skipIf(!existsSync(GENESIS))('playoff draws that would freeze the game,
     // A team the ROM does not have.
     const invalid = project.settings.playoffDraws.map((draw, d) => (d === 0 ? [40, ...draw.slice(1)] : draw))
     expect(checkProject({ ...project, settings: { ...project.settings, playoffDraws: invalid } }).some((f) => f.message.includes('a team this ROM does not have'))).toBe(true)
+    // Each is reported once.
+    const reported = (draw: number[]) => {
+      const playoffDraws = project.settings.playoffDraws.map((d, i) => (i === 0 ? draw : d))
+      return checkProject({ ...project, settings: { ...project.settings, playoffDraws } }).filter((f) => f.where.startsWith('Playoff draw'))
+    }
+    const first = project.settings.playoffDraws[0]
+    expect(reported([40, ...first.slice(1)]).filter((f) => !f.message.startsWith('Starting')).map((f) => f.level)).toEqual(['problem'])
+    expect(reported([first[1], ...first.slice(1)]).filter((f) => !f.message.startsWith('Starting')).map((f) => f.level)).toEqual(['problem'])
   })
 })
 
