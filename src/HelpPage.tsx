@@ -1229,7 +1229,8 @@ export function HelpPage() {
           On the Genesis: the weight bug and C-then-B fix (taking out smozoma's legacy weight bug fix), the
           second-assist, one-timer assist and regained-puck assist fixes, the Aggression, power play and penalty
           kill, comeback bonus, rocket pass and runaway speed fixes, both penalty shot fixes, counting stick
-          deflections as shots, the one-timer open net, repeated checks and computer forwards' awareness fixes,
+          deflections as shots, the one-timer open net, repeated checks, short-handed lineup and computer forwards'
+          awareness fixes,
           B-checks with penalties off tripping as with penalties on, and the improved three stars. The three stars
           version is the one for line changes on or off, whichever the ROM's main menu starts with. A ROM that already
           has an improved version keeps it.
@@ -1237,8 +1238,8 @@ export function HelpPage() {
         <li>
           On the SNES: the power play and penalty kill, comeback bonus, penalty shot, extra attacker, second-assist
           and regained-puck assist fixes, counting stick deflections as shots, defence control on from the start, and
-          the B while checking or bursting, L and R while busy, one-timer that never fires, shot that never fires and
-          computer forwards' awareness fixes, no icing within the crease, the goalie poke check reaching the ice, the
+          the B while checking or bursting, L and R while busy, one-timer that never fires, shot that never fires,
+          return from the penalty box, computer goalie save (SA-1 builds) and computer forwards' awareness fixes, no icing within the crease, the goalie poke check reaching the ice, the
           bodycheck counts and their column in Player Stats, and skipping both intros.
         </li>
         <li>
@@ -1246,8 +1247,7 @@ export function HelpPage() {
           not marked Recommended. Among those are three fixes leagues may not want: the Genesis pulled-goalie
           sniping fix (a quirk some leagues like), the SNES hot and cold bug fix (players play lower than people are
           used to) and the SNES Y button fix (a habit people expect). Others include the Genesis computer goalie
-          pull fix, and the SNES open net shot fix, posts counted for the right team, computer goalie save fix and
-          SA-1 timing fixes.
+          pull fix, and the SNES open net shot fix, posts counted for the right team and SA-1 timing fixes.
         </li>
       </ul>
       <p>
