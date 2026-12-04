@@ -51,6 +51,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   fightMomentum: 'The team whose player wins a fight gets +2 Agility and +2 Speed for 90 seconds.',
   fightsFour: 'Both teams play a skater short while their fighters are in the box.',
   fightOnce: 'A player who has fought cannot fight again that game.',
+  lateCheckFights: 'A player who checks the same opponent twice after a whistle starts a fight with them.',
   instigator: 'Which fights give an extra minor to the team of the player who started it.',
   noIcing: 'Icing is never called.',
   hybridIcing: 'Icing decided as the puck crosses the goal line, by who is nearer the end-zone faceoff dots.',
@@ -496,11 +497,21 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
     </>
   ),
   fightOnce: () => <>With fighting on: a player who has fought cannot fight again that game. A hard hit with that player stays a hit. Needs Fighting.</>,
+  lateCheckFights: () => (
+    <>
+      With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The game
+      allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting majors, and an
+      instigator minor may be given as in any fight. Not after the final whistle, in overtime, shootouts or penalty shots,
+      and never with a goalie or a player already given a penalty. Needs Fighting. Not yet tested in the game.
+    </>
+  ),
   instigator: () => (
     <>
       With fighting on: which fights give an extra minor to the team of the player who started it, served by a teammate.
       As in the fighting patch: about 1 fight in 4. In every fight: each one does, as long as a teammate on the ice can
-      serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. Needs Fighting.
+      serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. The three choices with
+      &ldquo;after the whistle&rdquo; go with Late checks start fights, as only those fights start after a whistle; they are
+      not yet tested in the game. Needs Fighting.
     </>
   ),
   noIcing: () => <>Icing is never called: the puck plays on, and the goalie plays it as any loose puck. A ROM that already has the forum's version (TheTome's) shows as On.</>,
@@ -816,7 +827,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
     return (
       <select
         aria-label={label}
-        disabled={unknown(hack) || ((hack === 'fightingOff' || hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce') && !wanted.fighting) || (hack === 'blockedShots' && !wanted.bodyBlockFix)}
+        disabled={unknown(hack) || ((hack === 'fightingOff' || hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && !wanted.fighting) || (hack === 'blockedShots' && !wanted.bodyBlockFix)}
         value={hack === 'fightingOff' ? (wanted.fightingOff ? 'off' : wanted.fightingArcade ? 'arcade' : 'on') : wanted[hack] ? 'on' : 'off'}
         onChange={(e) => {
           if (hack === 'fightingOff') set({ fightingOff: e.target.value === 'off', fightingArcade: e.target.value === 'arcade' })

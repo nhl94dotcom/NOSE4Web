@@ -337,6 +337,7 @@ const SNES: Record<SnesHack, string> = {
   fightMomentum: 'The team whose player wins a fight gets +1 Agility and +1 Speed (of 0-15) for its skaters for 90 seconds of play.',
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
+  lateCheckFights: 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',
   instigator: "Which fights give an extra minor to the team of the player who started it.",
   fightInjuries: 'How often the loser of a fight is hurt and out for the game.',
   bCheckPenaltiesOff: 'A B-check trips with penalties off as it does with them on.',
@@ -413,9 +414,14 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
             : 'The referee is more lenient: holding, hooking, tripping, charging and roughing are called about three quarters as often; goalie interference as before.'
           : `The referee is stricter: holding, hooking, tripping, charging, roughing and goalie interference are called ${amounts.referees === 4 ? 'about twice' : 'about one and a half times'} as often.`
       : hack === 'instigator' && amounts?.instigator
-        ? amounts.instigator === 1
-          ? 'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.'
-          : 'No fight gives an instigator minor; the fighting majors are as before.'
+        ? [
+            '',
+            'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.',
+            'No fight gives an instigator minor; the fighting majors are as before.',
+            'Some fights after the whistle give an instigator minor; fights in play never do.',
+            'Every fight after the whistle gives an instigator minor; fights in play never do.',
+            'Every fight after the whistle gives an instigator minor, and some fights in play do.',
+          ][amounts.instigator] || SNES[hack]
       : hack === 'fightInjuries' && amounts?.fightInjuries
         ? amounts.fightInjuries === 3
           ? 'Nobody is hurt in a fight.'

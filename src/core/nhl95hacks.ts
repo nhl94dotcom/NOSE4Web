@@ -107,7 +107,8 @@ export interface Nhl95HackChoices {
   fightMomentum: boolean
   fightsFour: boolean
   fightOnce: boolean
-  // With fighting, which fights give an instigator minor: some, as in the patch, each one, or none.
+  lateCheckFights: boolean
+  // With fighting, which fights give an instigator minor: some, as in the patch, by the clock, each one, or none.
   instigator: Instigator95
   noIcing: boolean
   hybridIcing: boolean
@@ -144,7 +145,7 @@ export interface Nhl95HackChoices {
   hotColdRange: number
   clutchTime: boolean
 }
-export type Instigator95 = 'patch' | 'always' | 'never'
+export type Instigator95 = 'patch' | 'late' | 'lateAlways' | 'lateAlwaysPlay' | 'always' | 'never'
 export type Nhl95Hack = keyof Nhl95HackChoices
 // In the order they are taken out and put in: the one-timer fix takes over a
 // place the second-assist fix calls from, as in NHL 94; fighting, whose code
@@ -156,7 +157,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
-  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
+  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime',
@@ -211,6 +212,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   fightMomentum: false,
   fightsFour: false,
   fightOnce: false,
+  lateCheckFights: false,
   instigator: 'patch',
   noIcing: false,
   hybridIcing: false,
@@ -252,7 +254,14 @@ export const NHL95_HACK_RANGES = Object.fromEntries(NUMBER_HACKS.map((hack) => [
 export const NHL95_HACK_CHOICES = {
   threeStars: { original: "The original game's", linesOff: 'Improved, for line changes off', linesOn: 'Improved, for line changes on' },
   bodychecks: { off: 'Off', on: 'On' },
-  instigator: { patch: 'As in the fighting patch', always: 'In every fight', never: 'Never' },
+  instigator: {
+    patch: 'As in the fighting patch',
+    late: 'Sometimes, only after the whistle',
+    lateAlways: 'Always after the whistle, never during play',
+    lateAlwaysPlay: 'Always after the whistle, sometimes during play',
+    always: 'In every fight',
+    never: 'Never',
+  },
   bCheckPenaltiesOff: BCHECK_TEXTS,
   injuries: INJURY_TEXTS,
   referees: REFEREE_TEXTS,
@@ -316,6 +325,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   fightMomentum: 'Fight momentum',
   fightsFour: 'Fights 4 on 4',
   fightOnce: 'One fight a game',
+  lateCheckFights: 'Late checks start fights',
   instigator: 'Instigator penalties',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -1162,11 +1172,17 @@ function fightMode(rom: Uint8Array): FightStart | null | undefined {
   const word = FIGHT_START_AT - FIGHT95_AT
   // Fight momentum's jsr in place of the knockout's move.w #$FFFF,$44(a3) is not the patch's own: skipped here.
   const winner = momentumWinnerHooked(rom) ? FIGHT95_WINNER_AT - FIGHT95_AT : -1
-  // And one fight a game's jsrs in place of its two, and the branches instigator penalties changes.
+  // And one fight a game's jsrs in place of its two, and the branches or the jsr of instigator penalties.
   const once = onceHookedPlaces95(rom).map((site) => site.at - FIGHT95_AT)
   const branches = INSTIGATOR_SITES95.filter((site) => matches(rom, site.at, site.hacked)).map((site) => site.at - FIGHT95_AT)
+  const after = instigatorAfter95(rom) ? INSTIGATOR_AT95 - FIGHT95_AT : -INSTIGATOR_TEST95.length
   const skip = (i: number) =>
-    i === word || i === word + 1 || (i >= winner && i < winner + MOMENTUM_WINNER95.length) || once.some((at) => i >= at && i < at + 6) || branches.some((at) => i >= at && i < at + 4)
+    i === word ||
+    i === word + 1 ||
+    (i >= winner && i < winner + MOMENTUM_WINNER95.length) ||
+    once.some((at) => i >= at && i < at + 6) ||
+    branches.some((at) => i >= at && i < at + 4) ||
+    (i >= after && i < after + INSTIGATOR_TEST95.length)
   if (!code.every((byte, i) => skip(i) || rom[FIGHT95_AT + i] === byte)) return undefined
   const start = (rom[FIGHT_START_AT] << 8) | rom[FIGHT_START_AT + 1]
   return FIGHT_STARTS.find((s) => s === start)
@@ -1404,33 +1420,162 @@ const fightOnce95: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------ late checks start fights
+// NHL 94's (hacks.ts, lateCheckFights) with fighting: the second late check (after the whistle) by the same checker on
+// the same opponent in one stoppage starts a fight between them. NHL '95's CCStart (a3 the checker, a2 the one hit) has
+// no clock test of its own; a check that connects (a3 in SPAburst2) reaches .nofight, $7AD8E, once, and its first three
+// instructions (move.w (a2),d0 / sub.w (a3),d0 / move.w Ypos(a2),d1) become a jsr and a nop. The code does them, and
+// with the clock stopped (gmode $BEF0 bit 0) counts the check first, unless: the Fighting row is Off ($CC63), the game
+// is over or a highlight plays (gmode bits 6 and 4), it is past period 3 (gsp $C020), a shootout (gmode2 $BF00 bit 0), a
+// penalty shot on or given (BA_PS_flags $BEF8 bits 2 and 3), the box scene (sflags $BEF2 bit 7), practice (sflags9 $BF06
+// bit 7), a fight on (the puck's flag, $B3C5), the puck on neither pucknorm (1) nor puckunflip (5; NHL '95 numbers them
+// its own way, and a faceoff is 3 and 4), either a goalie (position 0 or less), or either fighting or penalized ($63
+// bits 0 and 4). The count is NHL 94's: 8 entries of 3 bytes (checker, the one hit, 1), each the roster index ($66)
+// with the team bit, at $FFF75C-$FFF773, and the next entry to replace at $FFF774: past one fight a game's
+// $FFF754-$FFF75B and before the organ's $FFF800, in the range Match Viewer found unused ($FFDC84-$FFFC03). A pair
+// already there starts the fight by the patch's own code, as its check at $1E031E does past its tests: one fight a
+// game's test if its jsr is at $1E03A4 (read while the game runs, so the two go in either order), both fight bits and
+// the instigator roll for the checker's team ($1E054E), then the fight ($1E03DE: the majors by AddPenalty2, which works
+// with the clock stopped; checkfornewpen then starts the penalty's countdown again). With the fight on, the code drops
+// its return and leaves CCStart, so no check animation or fall overrides it. Cleared at each faceoff's drop
+// (Endfaceoff's bclr #gmclock,(gmode).w, $88C68) and each period's start (StartPer's clr.w (fox).w / clr.w (foy).w,
+// $9E04). The same bytes in NHL_95, W18 and W18p.
+const LATE_HOOK95: Hook = { at: 0x7ad8e, original: hex('3012 9053 322A 0014') }
+const LATE_DROP95: Hook = { at: 0x88c68, original: hex('08B8 0000 BEF0') }
+const LATE_PERIOD95: Hook = { at: 0x9e04, original: hex('4278 BB9A 4278 BB9C') }
+const LATE_AROUND95 = [
+  { at: 0x7ad82, bytes: hex('0C6B 11AE 0058 6700 0004 4E75') }, // cmpi.w #SPAburst2,SPA(a3) / beq.w .nofight / rts
+  { at: 0x7ad96, bytes: hex('926B 0014 6100') }, // sub.w Ypos(a3),d1 / bsr.w vtoa
+  { at: 0x88c62, bytes: hex('08B8 0002 BEF4') }, // bclr #sf2drec,(sflags2).w
+  { at: 0x9e00, bytes: hex('367C B362') }, // movea.w #puckx,a3
+]
+const LATE_ENTRIES95 = { check: 0, drop: 0x162, period: 0x16c }
+// For the tests, which run it.
+export const LATE_CHECK_CODE95 = hex(
+  [
+    // +0 the clock running: on to .do (+$82); else d0-d2/a0 kept
+    '0838 0000 BEF0 677A 48E7 E080',
+    // +$C the tests: each branch to .out (+$7E)
+    '4A38 CC63 676C 7050 C038 BEF0 6664 0C78 0002 C020 6E5C 0838 0000 BF00 6654',
+    '700C C038 BEF8 664C 0838 0007 BEF2 6644 0838 0007 BF06 663C 0838 0000 B3C5 6634',
+    '4A6B 0034 6F2E 4A6A 0034 6F28 7011 C02B 0063 6620 7011 C02A 0063 6618',
+    // +$66 the puck's assignment: pucknorm or puckunflip on to .count (+$8C)
+    '41F8 B362 3028 0036 1030 0038 0C00 0001 6714 0C00 0005 670E',
+    // +$7E .out, then +$82 .do, the three instructions
+    '4CDF 0107',
+    '3012 9053 322A 0014 4E75',
+    // +$8C .count: d1 = the checker, d2 = the one hit
+    '122B 0062 0201 0040 822B 0066 142A 0062 0202 0040 842A 0066',
+    // +$A4 the pair among the 8 entries: on to .again (+$F6)
+    '41F8 F75C 7007 4A28 0002 670A B210 6606 B428 0001 673C 5648 51C8 FFEC',
+    // +$C0 a new pair: the first free entry, or the next in turn
+    '41F8 F75C 7007 4A28 0002 6720 5648 51C8 FFF6',
+    '7000 1038 F774 41F8 F75C D0C0 5600 0C00 0018 6502 7000 11C0 F774',
+    // +$EC .put, then on to .out
+    '10C1 10C2 10BC 0001 6088',
+    // +$F6 .again: the entry freed, the fight started (.start, +$122) with every register kept; no fight (one of them
+    // has fought): the three instructions; a fight: out of CCStart
+    '4228 0002 4CDF 0107 48E7 FFFE 284B 2A4A 611A 4CDF 7FFF 082B 0000 0063 660A 3012 9053 322A 0014 4E75',
+    '588F 4E75',
+    // +$122 .start (a4 the checker, a5 the one hit): one fight a game's test if it is in, then the patch's own start
+    '0C79 4EB9 001E 03A4 6608 2079 001E 03A6 4E90',
+    '244C 264D 4EB9 001E 054E 4EF9 001E 03DE',
+    // +$144 .clear: $FFF75C-$FFF777
+    '42B8 F75C 42B8 F760 42B8 F764 42B8 F768 42B8 F76C 42B8 F770 42B8 F774 4E75',
+    // +$162 at the drop, +$16C at the period's start: cleared, then what was there
+    '61E0 08B8 0000 BEF0 4E75',
+    '61D6 4278 BB9A 4278 BB9C 4E75',
+  ].join(' '),
+)
+const LATE_SITES95 = [
+  { hook: LATE_HOOK95, entry: LATE_ENTRIES95.check },
+  { hook: LATE_DROP95, entry: LATE_ENTRIES95.drop },
+  { hook: LATE_PERIOD95, entry: LATE_ENTRIES95.period },
+]
+function lateBase95(rom: Uint8Array): number | null {
+  const base = hookTarget(rom, LATE_HOOK95)
+  return base !== null && matches(rom, base, LATE_CHECK_CODE95) ? base : null
+}
+const lateCheckFights95: Part<boolean> = {
+  detect(rom) {
+    if (!LATE_AROUND95.every((each) => matches(rom, each.at, each.bytes))) return undefined
+    const base = lateBase95(rom)
+    if (base === null) return LATE_SITES95.every(({ hook }) => matches(rom, hook.at, hook.original)) ? false : undefined
+    return LATE_SITES95.every(({ hook, entry }) => hookTarget(rom, hook) === base + entry) ? true : undefined
+  },
+  remove(rom) {
+    const base = lateBase95(rom)
+    if (base === null) return
+    for (const { hook, entry } of LATE_SITES95) if (hookTarget(rom, hook) === base + entry) rom.set(hook.original, hook.at)
+    erase(rom, base, LATE_CHECK_CODE95.length)
+  },
+  // After fighting, whose code it calls.
+  apply(work, value) {
+    if (!value) return
+    if (!fightIs(fightMode(work.rom))) throw new Error('Late checks start fights needs Fighting on.')
+    if (lateCheckFights95.detect(work.rom) !== false) throw new Error("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them.")
+    const base = placeCode(work, LATE_CHECK_CODE95)
+    for (const { hook, entry } of LATE_SITES95) writeHook(work.rom, hook, base + entry)
+  },
+}
+
 // ------------------------------------------------------ instigator penalties
 // As NHL 94's (hacks.ts, instigator), with the fighting patch: its willingness test ($1E04F4) gives a minor ($2A, Fight
 // Instigator) to the first teammate on the ice who can take it of the fighter who started it, once both are fighting:
-// tst.w (OptPen).w / beq.w out, then 1 time in 4 by the HV counter's low bits (andi.w #3,d0 / bne.w out). Its fights
-// start in play only, so there are not NHL 94's choices by the clock. Never: the beq.w becomes bra.w. In every fight:
-// the bne.w becomes two nops. fightMode skips the branches when they are these.
+// tst.w (OptPen).w / beq.w out, then 1 time in 4 by the HV counter's low bits (andi.w #3,d0 / bne.w out). Never: the
+// beq.w becomes bra.w. In every fight: the bne.w becomes two nops. The patch's own fights start in play only, so the
+// three by the clock are for late checks' fights (above): the tst.w and beq.w become a jsr and a nop to NHL 94's code,
+// which with no penalties goes out ($1E05BC), and by gmode's bit 0 (the clock stopped) out, back to the roll or past it
+// ($1E0574). fightMode skips the branches and the jsr when they are these.
+const INSTIGATOR_AT95 = 0x1e055e
+const INSTIGATOR_TEST95 = hex('4A78 CC5A 6700 0058')
 const INSTIGATOR_SITES95 = [
   { at: 0x1e0562, choice: 'never', original: hex('6700 0058'), hacked: hex('6000 0058') },
   { at: 0x1e0570, choice: 'always', original: hex('6600 004A'), hacked: hex('4E71 4E71') },
 ] as const
+const INSTIGATOR_CODES95 = {
+  late: hex('4A78 CC5A 670A 0838 0000 BEF0 6702 4E75 588F 4EF9 001E 05BC'),
+  lateAlways: hex('4A78 CC5A 6710 0838 0000 BEF0 6708 588F 4EF9 001E 0574 588F 4EF9 001E 05BC'),
+  lateAlwaysPlay: hex('4A78 CC5A 6710 0838 0000 BEF0 6710 588F 4EF9 001E 0574 588F 4EF9 001E 05BC 4E75'),
+}
+type InstigatorLate95 = keyof typeof INSTIGATOR_CODES95
+// Which after-the-whistle code is there and where, from its jsr.
+function instigatorAfter95(rom: Uint8Array): { choice: InstigatorLate95; base: number } | null {
+  const base = hookTarget(rom, { at: INSTIGATOR_AT95, original: INSTIGATOR_TEST95 })
+  if (base === null) return null
+  const choice = (Object.keys(INSTIGATOR_CODES95) as InstigatorLate95[]).find((each) => matches(rom, base, INSTIGATOR_CODES95[each]))
+  return choice ? { choice, base } : null
+}
 const instigator95: Part<Instigator95> = {
   detect(rom) {
     const fights = fightMode(rom)
     if (fights === null) return 'patch'
     if (fights === undefined) return undefined
+    const after = instigatorAfter95(rom)
     // Never first: its branch comes before the roll, so it is what a ROM with both does.
-    return INSTIGATOR_SITES95.find((site) => matches(rom, site.at, site.hacked))?.choice ?? 'patch'
+    const site = INSTIGATOR_SITES95.find((each) => matches(rom, each.at, each.hacked))
+    if (after) return site ? undefined : after.choice
+    return site?.choice ?? 'patch'
   },
+  // Before fighting's, whose code its jsr is in.
   remove(rom) {
     if (!fightIs(fightMode(rom))) return
+    const after = instigatorAfter95(rom)
+    if (after) {
+      rom.set(INSTIGATOR_TEST95, INSTIGATOR_AT95)
+      erase(rom, after.base, INSTIGATOR_CODES95[after.choice].length)
+    }
     for (const site of INSTIGATOR_SITES95) if (matches(rom, site.at, site.hacked)) rom.set(site.original, site.at)
   },
   // After fighting, whose code it changes.
   apply(work, value) {
     if (value === 'patch') return
     if (!fightIs(fightMode(work.rom))) throw new Error('Instigator penalties needs Fighting on.')
-    for (const site of INSTIGATOR_SITES95) if (site.choice === value) work.rom.set(site.hacked, site.at)
+    if (value === 'never' || value === 'always') {
+      for (const site of INSTIGATOR_SITES95) if (site.choice === value) work.rom.set(site.hacked, site.at)
+    } else {
+      hookTo(work, { at: INSTIGATOR_AT95, original: INSTIGATOR_TEST95 }, INSTIGATOR_CODES95[value])
+    }
   },
 }
 
@@ -2598,6 +2743,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     fightMomentum: fightMomentum95.detect(rom),
     fightsFour: fightsFour95().detect(rom),
     fightOnce: fightOnce95.detect(rom),
+    lateCheckFights: lateCheckFights95.detect(rom),
     instigator: instigator95.detect(rom),
     noIcing: noIcing95.detect(rom),
     hybridIcing: hybridIcing95().detect(rom),
@@ -2680,6 +2826,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if (want.fightMomentum && !want.fighting) throw new Nhl95HackError('Fight momentum needs Fighting on.')
   if (want.fightsFour && !want.fighting) throw new Nhl95HackError('Fights 4 on 4 needs Fighting on.')
   if (want.fightOnce && !want.fighting) throw new Nhl95HackError('One fight a game needs Fighting on.')
+  if (want.lateCheckFights && !want.fighting) throw new Nhl95HackError('Late checks start fights needs Fighting on.')
   if (want.instigator !== 'patch' && !want.fighting) throw new Nhl95HackError('Instigator penalties needs Fighting on.')
   // Without the body fix no puck ever reaches a skater's body, so there would be nothing to count.
   if (want.blockedShots && !want.bodyBlockFix) throw new Nhl95HackError('Blocked shots needs Skaters block the puck on: without it pucks pass through skaters.')
@@ -2687,7 +2834,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   const settingStep = <K extends Nhl95Hack>(hack: K): [Nhl95Hack, () => void, () => void] => [hack, () => setting95(hack).remove(work.rom), () => setting95(hack).apply(work, want[hack])]
   // Every known hack comes out, then those wanted go in, as for NHL 94.
   const steps: [Nhl95Hack, () => void, () => void][] = [
-    ['fighting', () => removeFight(work.rom), () => applyFight(work.rom, want.fighting, want.fightingOff ? 0 : want.fightingArcade ? 2 : 1)],
+    // Instigator penalties' code is found from its jsr in the fighting code, which goes with it.
+    ['fighting', () => (instigator95.remove(work.rom), removeFight(work.rom)), () => applyFight(work.rom, want.fighting, want.fightingOff ? 0 : want.fightingArcade ? 2 : 1)],
     ['fightingArcade', () => {}, () => {}],
     // Part of fighting's code, put in with it.
     ['fightingOff', () => {}, () => {}],
@@ -2737,6 +2885,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     ['fightMomentum', () => fightMomentum95.remove(work.rom), () => fightMomentum95.apply(work, want.fightMomentum)],
     ['fightsFour', () => fightsFour95().remove(work.rom), () => fightsFour95().apply(work, want.fightsFour)],
     ['fightOnce', () => fightOnce95.remove(work.rom), () => fightOnce95.apply(work, want.fightOnce)],
+    ['lateCheckFights', () => lateCheckFights95.remove(work.rom), () => lateCheckFights95.apply(work, want.lateCheckFights)],
     ['instigator', () => instigator95.remove(work.rom), () => instigator95.apply(work, want.instigator)],
     settingStep('noIcing'),
     settingStep('hybridIcing'),
@@ -2882,12 +3031,17 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
+  lateCheckFights:
+    'A player who checks the same opponent twice after a whistle starts a fight with them. Both get fighting majors. Not in overtime, shootouts or penalty shots, and never with a goalie or a player already given a penalty.',
   instigator: (c) =>
-    c.instigator === 'never'
-      ? 'No fight gives an instigator minor; the fighting majors are as before.'
-      : c.instigator === 'always'
-        ? 'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.'
-        : 'Some fights give an instigator minor, as in the fighting patch.',
+    ({
+      patch: 'Some fights give an instigator minor, as in the fighting patch.',
+      late: 'Some fights after the whistle give an instigator minor; fights in play never do.',
+      lateAlways: 'Every fight after the whistle gives an instigator minor; fights in play never do.',
+      lateAlwaysPlay: 'Every fight after the whistle gives an instigator minor, and some fights in play do.',
+      always: 'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.',
+      never: 'No fight gives an instigator minor; the fighting majors are as before.',
+    })[c.instigator],
   realTime: 'The clocks count real seconds, so a period lasts as long as it says.',
   penaltySeconds: (c) =>
     `Penalties last ${c.penaltySeconds < N.penaltySeconds ? 'less' : 'longer'} than they say: each penalty minute is ${c.penaltySeconds} seconds in the box, so ${penaltyLengths(c.penaltySeconds)}. The penalty minutes in the statistics are as before.`,
@@ -3028,7 +3182,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing',
     ],
   },
-  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator'] },
+  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator'] },
   { id: 'energy', title: 'Energy and injury risk', hacks: ['stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus', 'injuryCap'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },

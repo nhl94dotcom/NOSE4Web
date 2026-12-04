@@ -6,7 +6,8 @@ import { buildRom, openRom } from '../src/core/rom'
 import { nhl95Rules } from '../src/hackdraft'
 import { expectSameBytes } from './samebytes'
 
-// Instigator penalties in NHL '95, with the fighting patch: some fights as it rolls, every fight, or none.
+// Instigator penalties in NHL '95, with the fighting patch: some fights as it rolls, every fight, or none. The choices by
+// the clock are in nhl95latefights.test.ts.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
@@ -31,7 +32,7 @@ describe("instigator penalties in NHL '95", () => {
     expect(base.unknown).toEqual([])
     expect(base.choices.instigator).toBe('patch')
     expect(() => applyNhl95Hacks(rom, { instigator: 'always' })).toThrow(Nhl95HackError)
-    expect(() => applyNhl95Hacks(rom, { fighting: true, instigator: 'late' as 'always' })).toThrow(Nhl95HackError)
+    expect(() => applyNhl95Hacks(rom, { fighting: true, instigator: 'every' as 'always' })).toThrow(Nhl95HackError)
     const fights = applyNhl95Hacks(rom, { fighting: true })
     expect(hex(fights.bytes, 0x1e055e, PATCH.length / 2)).toBe(PATCH)
     // Where both branches go: the routine's rts.

@@ -55,7 +55,7 @@ const read = (name: string) => new Uint8Array(readFileSync(path(name)))
 const teamsOf = (project: RomProject) => project.teams.map((t) => ({ ...t, freeBytes: 0 }))
 // Every hack the ROM can take that go in together: not one of each pair that cannot both be on, nor fighting and
 // what hooks it, nor those with other code in their place or not offered on the build.
-const LEFT_OUT: SnesHack[] = ['showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries', 'seasonShootout', 'barrCoin', 'blockedShotsShown']
+const LEFT_OUT: SnesHack[] = ['showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'seasonShootout', 'barrCoin', 'blockedShotsShown']
 const allTogether = (state: SnesHackState) =>
   Object.fromEntries(SNES_HACKS.filter((hack) => !LEFT_OUT.includes(hack) && !state.unknown.includes(hack) && !state.notOffered?.[hack]).map((hack) => [hack, true])) as Partial<SnesHackChoices>
 
@@ -465,7 +465,7 @@ describe.skipIf(!existsSync(path(STOCK)))('an SNES ROM laid out differently from
     expect(project.teams.every((team) => team.palette.length === 0)).toBe(true)
     // The hacks are found by the code around them; those that need to know where the game's variables are cannot
     // be put in, as that is read from the colour loader changed here.
-    expect(detectSnesHacks(moved).unknown).toEqual(['defenceControl', 'noGoalPosts', 'faceoffFix', 'extraAttackerFix', 'bodychecks', 'bodychecksShown', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie', 'injuryBonus', 'fighting', 'threeOnThree', 'creaseIcing', 'hybridIcing', 'shootoutInjuries', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries', 'oneTimerFix', 'shotFix', 'giveaways', 'giveawaysShown', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'organResume', 'penaltyFreezeFix'])
+    expect(detectSnesHacks(moved).unknown).toEqual(['defenceControl', 'noGoalPosts', 'faceoffFix', 'extraAttackerFix', 'bodychecks', 'bodychecksShown', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie', 'injuryBonus', 'fighting', 'threeOnThree', 'creaseIcing', 'hybridIcing', 'shootoutInjuries', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'oneTimerFix', 'shotFix', 'giveaways', 'giveawaysShown', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'organResume', 'penaltyFreezeFix'])
     expect(() => applySnesHacks(project, { noGoalPosts: true })).toThrow(/other code/)
     expect(detectSnesHacks(applySnesHacks(project, { skipEaIntro: true }).bytes).choices.skipEaIntro).toBe(true)
     expectSameBytes(buildRom(project), moved)
