@@ -50,6 +50,7 @@ import { clockTime, fightTimeText, penaltyLengths, penaltyTimeText } from './pen
 import type { HackSheet } from './hacksheet'
 import { ROUND2_95 } from './menuteams'
 import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_LABELS_AT } from './nhl95fightdata'
+import { INTERMISSION_REPORT_CODE95 } from './nhl95intreportcode'
 import type { RomProject } from './rom'
 import { claimSpace95, fullRomReason } from './space'
 import { goalieCount, type Player, type Team } from './team'
@@ -106,6 +107,8 @@ export interface Nhl95HackChoices {
   timeOnIce: boolean
   giveaways: boolean
   blockedShots: boolean
+  // Facts of the game in the menu's box between periods (nhl95intreportcode.ts).
+  intermissionReport: boolean
   // Rules.
   realTime: boolean
   penaltySeconds: number
@@ -174,7 +177,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
-  'baseWeight', 'hotColdRange', 'clutchTime',
+  'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
   'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
 export const NO_NHL95_HACKS: Nhl95HackChoices = {
@@ -221,6 +224,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   timeOnIce: false,
   giveaways: false,
   blockedShots: false,
+  intermissionReport: false,
   realTime: false,
   penaltySeconds: 60,
   fightSeconds: 0,
@@ -332,6 +336,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   timeOnIce: 'Time on ice in Player Stats',
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
+  intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   penaltySeconds: 'Penalty time',
   fightSeconds: 'Fighting penalty time',
@@ -2674,6 +2679,25 @@ const lineNames95: Part<string> = {
   },
 }
 
+// ------------------------------------------------------ intermission report
+// NHL '95's own (nhl95intreportcode.ts): called from Pausemode, after jsr Pausemode_top, in place of the first of its
+// two move.l #$708,(pausetimeout).w. Offered where the instructions on both sides, the end of Intermission (which marks
+// the pause as one between periods) and the starts of the routines it calls are the game's.
+const REPORT_HOOK95: Hook = { at: 0x7e3d2, original: hex('21FC 0000 0708 DBB4') }
+const REPORT_AROUND95 = [
+  { at: 0x7e3c0, bytes: hex('6100 0308 2078 CAE2 43FA 00FE 4EB9 0007 E526') },
+  { at: 0x7e3da, bytes: hex('4EB9 0007 C6BE') },
+  { at: 0xa008, bytes: hex('08F8 0000 BF0E 4EB9 0007 E36C 08B8 0000 BF0E 4E75') },
+  { at: 0x7a6aa, bytes: hex('0838 0000 BF0E 6600') },
+  { at: 0x7c6be, bytes: hex('3F00 3038 AC58 B078') },
+  { at: 0x7c6e6, bytes: hex('3F38 BB7E 08F8 0002') },
+  { at: 0x7cb4e, bytes: hex('48E7 0180 3E2A 0028') },
+  { at: 0x7cee0, bytes: hex('48E7 8120 3E2A 0028') },
+  { at: 0x7e540, bytes: hex('4EB9 0007 C6D4 0006') },
+  { at: 0x7f020, bytes: hex('4EB9 0007 C6D4 0008') },
+]
+const intermissionReport95 = once(() => within(hookedFix(REPORT_HOOK95, hex(INTERMISSION_REPORT_CODE95), [], placeCode), REPORT_AROUND95))
+
 // The simple settings, each a part of its own.
 const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   threeStars: () => threeStars95,
@@ -2714,6 +2738,7 @@ const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   offPlaysSc1: offPlaysSc195,
   lineBoxSeconds: () => lineBoxSeconds95,
   lineNames: () => lineNames95,
+  intermissionReport: intermissionReport95,
 }
 const setting95 = <K extends Nhl95Hack>(hack: K): Part<Nhl95HackChoices[K]> => SETTINGS95[hack]!()
 
@@ -2775,6 +2800,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     timeOnIce: timeOnIce95.detect(rom),
     giveaways: giveaways95.detect(rom),
     blockedShots: blockedShots95.detect(rom),
+    intermissionReport: intermissionReport95().detect(rom),
     realTime: realTime95.detect(rom),
     penaltySeconds: penaltySeconds95.detect(rom),
     fightSeconds: fightSeconds95.detect(rom),
@@ -2981,6 +3007,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('lineBoxSeconds'),
     // After the NLC line, whose copy of the names it writes too.
     settingStep('lineNames'),
+    settingStep('intermissionReport'),
   ]
   const known = steps.filter(([hack]) => !unknown.includes(hack))
   try {
@@ -3085,6 +3112,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   giveaways: "Each player's giveaways and takeaways are counted and shown on Player Stats pages of their own, and Game Stats shows each team's as Give/Takeaways. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line.",
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
+  intermissionReport: 'Between periods, the menu box first shows a few facts about the game.',
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
@@ -3226,7 +3254,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['baseWeight', 'hotColdRange', 'clutchTime'] },
   {
     id: 'rules',

@@ -184,7 +184,7 @@ That licence does not cover:
   owners, and download a hack sheet that explains each of them in plain
   words; on NHL 94's (Genesis and SNES), also turn on every recommended fix at
   once, and copy the hacks of another ROM
-- An intermission report of stats between periods (NHL 94 Genesis and SNES)
+- An intermission report of stats between periods (all three games)
 - Lines in the game (NHL 94 Genesis and SNES, and NHL '95): the NLC line when
   no line is chosen, Sc1 when line changes are Off, and the line change box
   time; on the Genesis, line names; and on NHL 94 for the Genesis, holding A to
