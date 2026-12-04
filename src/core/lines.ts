@@ -20,7 +20,7 @@ export function emptyLineSlots(teams: Team[]): boolean[][] {
 // The skaters' positions on a line: two defence and three forwards. The
 // extra attacker is left out; the original game often repeats a player there.
 export const SKATER_LINE_SLOTS = [1, 2, 3, 4, 5]
-const EXTRA_ATTACKER = 6
+export const EXTRA_ATTACKER = 6
 const DEFENCE_LINE_SLOTS = [1, 2]
 
 // The positions of a line held by a player who is already in an earlier one.

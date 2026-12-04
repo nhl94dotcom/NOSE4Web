@@ -126,6 +126,53 @@ function storedDelay(rom: Uint8Array, site: number, delay: number, timestep: num
   throw new Error('ran too long')
 }
 
+// The collision code a jsl at `site` calls, run on `memory` (words by address) for the player at X: A and Z coming out.
+function collide(rom: Uint8Array, site: number, x: number, memory: Map<number, number>): { a: number; z: boolean } {
+  expect(rom[site]).toBe(0x22)
+  let pc = loRomOffset(rom[site + 3], rom[site + 1] | (rom[site + 2] << 8))
+  let [a, z, c] = [0, false, false]
+  const read = (address: number) => {
+    const value = memory.get(address)
+    if (value === undefined) throw new Error(`reads ${address.toString(16)}`)
+    z = value === 0
+    return value
+  }
+  const compare = (left: number, right: number) => {
+    z = left === right
+    c = left >= right
+  }
+  for (let steps = 0; steps < 80; steps++) {
+    const op = rom[pc]
+    const w = rom[pc + 1] | (rom[pc + 2] << 8)
+    const far = w | (rom[pc + 3] << 16)
+    const branch = (taken: boolean) => {
+      pc += 2
+      if (taken) pc += (rom[pc - 1] ^ 0x80) - 0x80
+    }
+    switch (op) {
+      case 0xad: a = read(w); pc += 3; break
+      case 0xbd: a = read(w + x); pc += 3; break
+      case 0x9d: memory.set(w + x, a); pc += 3; break
+      case 0xbf: a = read(far + x); pc += 4; break
+      case 0x9f: memory.set(far + x, a); pc += 4; break
+      case 0xa9: a = w; z = a === 0; pc += 3; break
+      case 0xc9: compare(a, w); pc += 3; break
+      case 0xe0: compare(x, w); pc += 3; break
+      case 0xdf: compare(a, memory.get(far + x) ?? 0x5555); pc += 4; break
+      case 0x89: z = (a & w) === 0; pc += 3; break
+      case 0x3a: a = (a - 1) & 0xffff; z = a === 0; pc += 1; break
+      case 0x4a: c = (a & 1) === 1; a >>= 1; z = a === 0; pc += 1; break
+      case 0xd0: branch(!z); break
+      case 0xf0: branch(z); break
+      case 0x90: branch(!c); break
+      case 0xb0: branch(c); break
+      case 0x6b: return { a, z }
+      default: throw new Error(`opcode ${op.toString(16)}`)
+    }
+  }
+  throw new Error('ran too long')
+}
+
 describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => {
   it.each(ROMS.filter((name) => !SA1.includes(name)))('are not offered on %s, which runs a step every other frame', (name) => {
     const rom = open(name)
@@ -193,8 +240,36 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
 
     // Collisions between players: none on odd steps at timestep 1 (A not 0, for the bne out), else the flags as before.
     const contact = find(before, 'bd8372890080d005e0180090016b')
-    expect(run(after, contact, 0, 1, 1)).toEqual({ a: 1, n: false })
-    for (const [timestep, frames] of [[1, 0], [1, 2], [2, 0], [2, 1], [3, 1]]) expect(run(after, contact, 0, timestep, frames)).toMatchObject({ a: 0x1234 })
+    // Two who touched go back to their places two frames before, kept on the odd step; or one step's, as the game has it.
+    const back = find(before, 'bd....c9....b00cbd....9d....bd....9d....6b') + 8
+    const word = (at: number) => before[at] | (before[at + 1] << 8)
+    const [oldX, nowX, oldY, nowY] = [1, 4, 7, 10].map((i) => word(back + i))
+    const gateAt = loRomOffset(after[contact + 3], after[contact + 1] | (after[contact + 2] << 8))
+    const [stepAt, framesAt] = [1, 9].map((i) => after[gateAt + i] | (after[gateAt + i + 1] << 8))
+    const play = (x: number, steps: [number, number][]) => {
+      const memory = new Map<number, number>([[0x7283 + x, 0x1234]])
+      steps.forEach(([timestep, frames], i) => {
+        for (const [address, value] of [[stepAt, timestep], [framesAt, frames]]) memory.set(address, value)
+        // Each step moves the player 10 across and 1 down from 100, 200.
+        memory.set(oldX + x, 100 + 10 * i).set(nowX + x, 110 + 10 * i).set(oldY + x, 200 + i).set(nowY + x, 201 + i)
+        const { a, z } = collide(after, contact, x, memory)
+        const skipped = timestep === 1 && frames % 2 === 1
+        expect([a, z]).toEqual(skipped ? [1, false] : [0x1234, true])
+        if (!skipped) collide(after, back, x, memory)
+      })
+      return [memory.get(nowX + x), memory.get(nowY + x)]
+    }
+    for (const x of [0, 10, 22]) {
+      expect(play(x, [[1, 7], [1, 8]])).toEqual([100, 200])
+      expect(play(x, [[1, 6], [1, 7], [1, 8]])).toEqual([110, 201])
+      // No skipped step just before, or the original's timestep: one step.
+      expect(play(x, [[1, 8]])).toEqual([100, 200])
+      expect(play(x, [[1, 5], [1, 8]])).toEqual([110, 201])
+      expect(play(x, [[1, 7], [2, 8]])).toEqual([110, 201])
+      expect(play(x, [[2, 7], [2, 8]])).toEqual([110, 201])
+    }
+    // The puck and the rest, past the 12 players: one step.
+    expect(play(24, [[1, 7], [1, 8]])).toEqual([110, 201])
 
     // The bytes changed in place.
     const at = (pattern: string, offset: number) => find(before, pattern) + offset
@@ -214,12 +289,32 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
 
-    // The versions before 4 December: player collisions as the game has them. On, as an earlier version, kept by other
-    // changes, updated to this one or taken out.
+    // The version of the morning of 4 December: no collisions on odd steps, but one step back. Then the versions before
+    // it: player collisions as the game has them. On, as an earlier version, kept by other changes, updated to this one
+    // or taken out.
     const older = reopen(on).bytes.slice()
     const hex = (at: number, n: number) => Buffer.from(older.subarray(at, at + n)).toString('hex')
     const target = (at: number) => loRomOffset(older[at + 3], older[at + 1] | (older[at + 2] << 8))
-    older.fill(0xff, target(contact), target(contact) + 25)
+    // Each piece of new code ends at its rtl, with the next right after it or free room.
+    const gateCode = target(contact)
+    const backCode = target(back)
+    expect(backCode).toBeGreaterThan(gateCode)
+    // The gate, its bne going as far as that version's .keep.
+    const gateStart = `${hex(gateCode, 7)}0a${hex(gateCode + 8, 4)}`
+    older.fill(0xff, gateCode, backCode)
+    expect(hex(backCode + 44, 13)).toBe(Buffer.from(before.subarray(back, back + 13)).toString('hex'))
+    older.fill(0xff, backCode, backCode + 57)
+    older.set(before.subarray(back, back + 12), back)
+    older.set(Buffer.from(gateStart + '9004' + 'a901006b' + 'bd83728900806b', 'hex'), gateCode)
+    const oneBack = reopen({ ...on, bytes: older.slice() })
+    const oneBackState = detectSnesHacks(oneBack.bytes)
+    expect(oneBackState.choices.sixtyFpsFixes).toBe(true)
+    expect(oneBackState.vaultVersions).toContain('sixtyFpsFixes')
+    expect(oneBackState.unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
+    expect(same(applySnesHacks(oneBack, ON), oneBack)).toBe(0)
+    expect(same(applySnesHacks(oneBack, ON, true), on)).toBe(0)
+    expect(same(applySnesHacks(oneBack, OFF), rom)).toBe(0)
+    older.fill(0xff, gateCode, gateCode + 25)
     older.set(Buffer.from('bd8372890080', 'hex'), contact)
     const apart = reopen({ ...on, bytes: older.slice() })
     const apartState = detectSnesHacks(apart.bytes)

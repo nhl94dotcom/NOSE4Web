@@ -31,7 +31,9 @@ import {
   BCHECK_TEXTS,
   INJURY_TEXTS,
   INSTIGATOR_TEXTS,
+  PUCK_TEXTS,
   REFEREE_TEXTS,
+  SEASON_TIES_TEXTS,
   hacksSupported,
   holdSeconds,
   NO_HACKS,
@@ -84,13 +86,6 @@ interface Props {
 // An energy amount as units and as a share of full energy.
 const energyShare = (units: number) =>
   units === 0 ? 'none taken' : `${units} units is ${Math.round((units / FULL_ENERGY) * 1000) / 10}% of full energy`
-
-const PUCK_TEXTS: Record<PuckColours, string> = {
-  rink: "The rink's, as the original game",
-  crowd: "The crowd's",
-  home: "The home team's",
-  away: "The visitors'",
-}
 
 // The options "Turn on the recommended fixes" sets (not those it sets back to the original, such as the legacy weight
 // fix); the three stars follow the ROM's line changes.
@@ -773,10 +768,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'seasonTies',
           <>
             <select aria-label={HACK_TITLES.seasonTies} className="wide" disabled={unknown('seasonTies')} value={wanted.seasonTies} onChange={(e) => set({ seasonTies: e.target.value as SeasonTies })}>
-              <option value="tie">End in a tie (as the original game)</option>
-              <option value="overtime">Overtime until a goal</option>
-              <option value="shootout">A shootout after one overtime</option>
-              <option value="shootoutNow">A shootout after period 3, no overtime</option>
+              {(Object.keys(SEASON_TIES_TEXTS) as SeasonTies[]).map((value) => (
+                <option key={value} value={value}>
+                  {SEASON_TIES_TEXTS[value]}
+                </option>
+              ))}
             </select>
             {shootoutOutdated(project.bytes) && putInCurrent}
           </>,
@@ -827,7 +823,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             season</b> to keep the playoffs 5 on 5, as the NHL does. The overtime's length is set as before. A team with
             three in the box plays two skaters, its C and LW, until one comes out, and the other team then has at most
             four; with the Short-handed lineup fix on it always has three. Worked out with the NHL94 Match Viewer
-            project. 3 on 3 tested in the game by the NHL94 Match Viewer project; 4 on 4 not yet tested in the game.
+            project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

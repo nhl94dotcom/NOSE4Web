@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NHL94 } from './core/games'
 import { MAX_ROSTER } from './core/roster'
 import { LEAD_WEIGHT, TOP_SCORE, WEIGHTS } from './core/seasonbuilder'
@@ -20,6 +21,7 @@ const CONTENTS: [string, string][] = [
   ['music', 'Change a song or the game music'],
   ['size', 'A league with fewer teams than the ROM'],
   ['before', 'Before a season starts: check and compare'],
+  ['give', 'Give the ROM to your league'],
   ['newseason', 'From one league season to the next'],
   ['save', 'Saving work, and picking it up later'],
   ['sheets', 'Rosters in a spreadsheet'],
@@ -132,7 +134,13 @@ function WeightTable({ group, goalie }: { group: 'F' | 'D' | 'G'; goalie: boolea
   )
 }
 
-export function GuidesPage() {
+// `openAt`: the walkthrough to start at (an id in CONTENTS), then `onOpened`.
+export function GuidesPage({ openAt = null, onOpened }: { openAt?: string | null; onOpened?: () => void }) {
+  useEffect(() => {
+    if (!openAt) return
+    document.getElementById(`guide-${openAt}`)?.scrollIntoView()
+    onOpened?.()
+  }, [openAt, onOpened])
   return (
     <main className="team help" data-no-tabs>
       <h2>Walkthroughs</h2>
@@ -160,9 +168,8 @@ export function GuidesPage() {
           Choose <b>Open ROM…</b> and pick the ROM (Genesis .bin, .smd, .md or .gen, SNES .smc or .sfc). Nothing is uploaded.
         </li>
         <li>
-          In the <b>Name</b> box at the top, type a name for the new ROM, such as <i>Season_12</i>. The download takes
-          this name. Leave it, and the download has the same name as the ROM you opened, which is easy to mix up with
-          it.
+          In the <b>File name</b> box at the top, type a name for the new ROM, such as <i>Season_12</i>. The download
+          takes this name. Leave it, and the download has the name of the ROM you opened with <i>_edited</i> added.
         </li>
         <li>
           Pick a team under <b>Teams</b>. On its page, change a player's name, number or ratings in the table. Ratings
@@ -216,7 +223,15 @@ export function GuidesPage() {
           Trade page shows how many) until you sign them with <b>Sign</b> on a team's page. Free agents are kept in this browser and in
           a project file, not in the ROM: see Saving work, below.
         </li>
-        <li>After any of these, fix the lines (below). If you don't, a line can keep a place for a player who has gone.</li>
+        <li>
+          The lines look after themselves: the best spare forward or defenceman takes each place of one who leaves. Look
+          over the team's <b>Lines</b> all the same, as a new star may belong on a better line. The Trade page names who
+          took which place.
+        </li>
+        <li>
+          A team can have 15 forwards at most. A forward who goes to a team with 15 plays defence there; the editor asks
+          first.
+        </li>
       </ul>
 
       <h3 id="guide-rookie">Add a new player from scratch</h3>
@@ -256,8 +271,8 @@ export function GuidesPage() {
           Every team at once: <b>Bulk changes</b>, then <b>Build every team's lines</b> or <b>Fix broken lines only</b>.
         </li>
         <li>
-          Skip it after trades and moves, and Check ROM lists each line with a place no valid player holds, as a
-          problem to fix before playing.
+          After trades and moves there is nothing broken to fix: spare players take the places of those who left. Use{' '}
+          <b>Build all lines</b> if you want the whole team set out again.
         </li>
         <li>
           On NHL 94, the Hacks page's <b>Edit Lines and controls</b> section has <b>Line names</b> (Genesis),{' '}
@@ -495,6 +510,37 @@ export function GuidesPage() {
         <b>Save as a spreadsheet</b> gives a CSV of the games, numbered, with the game day, home team and visitors.
       </p>
 
+      <h3 id="guide-give">Give the ROM to your league</h3>
+      <ol>
+        <li>
+          Open <b>Check ROM</b> and put right any problems. Then <b>Download ROM</b> and play a game on it yourself.
+        </li>
+        <li>
+          Give it a <b>File name</b> that says which it is, such as <i>Season_12</i>, and a new one whenever you change
+          it, such as <i>Season_12b</i>. Two people playing each other online need the very same ROM, and the name is
+          how they can tell.
+        </li>
+        <li>
+          Send the owners a patch: <b>Download patch</b> gives an .ips file with only your changes. Tell them which ROM
+          you opened, as the patch fits only that one. If that was last season's league ROM, they need last season's
+          league ROM. To make a patch for the original game instead, give the original ROM and your downloaded ROM to a
+          patch maker such as Floating IPS.
+        </li>
+        <li>
+          What each owner does: open an IPS patcher (Floating IPS, or one that runs on a web page), choose their ROM and
+          the .ips file, and save the result under the new name. Then open the new ROM in their emulator.
+        </li>
+        <li>
+          Start without the old save. Emulators keep a game's saved lines and records under the ROM's file name, so a
+          new name starts fresh. An old save goes by each team's and player's place, so it can put the wrong players on
+          the lines.
+        </li>
+        <li>
+          Tell them what is new: <b>Changes</b> has a report to download, and on <b>Hacks</b> you can copy the list of
+          hacks for Discord.
+        </li>
+      </ol>
+
       <h3 id="guide-newseason">From one league season to the next</h3>
       <ol>
         <li>Open last season's ROM (or its project file, on Project file).</li>
@@ -557,8 +603,8 @@ export function GuidesPage() {
       </p>
       <ol>
         <li>
-          <b>Open the ROM</b> and type a name in the <b>Name</b> box, such as <i>NHL_1987-88</i>. Skip the name, and
-          the download has the original ROM's name.
+          <b>Open the ROM</b> and type a name in the <b>File name</b> box, such as <i>NHL_1987-88</i>. Skip the name,
+          and the download has the original ROM's name with <i>_edited</i> added.
         </li>
         <li>
           Go to <b>Real NHL season</b> (under League administration) and choose <b>Season</b> 1987-88.

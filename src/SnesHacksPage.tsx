@@ -183,7 +183,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   seasonOvertime:
     'A regular-season game still tied after its overtime plays another overtime, and another, until someone scores, as a playoff game does, instead of ending in a tie. Each overtime is the regular season\'s 5:00; playoffs are as before. As on the Genesis, where the NHL94 Match Viewer project found it. Tested in the game by the NHL94 Match Viewer project.',
   threeOnThree:
-    "3 on 3, as today's NHL plays overtime: each team has its goalie and its current line's LW, C and RD. A penalty gives the other team a skater more: 4 on 3, or 5 on 3 for a second. When a penalty ends the teams play 4 on 4 until the next whistle, then 3 on 3 again. 4 on 4, as the NHL played it from 1999 to 2015: the LD plays too. A penalty makes it 4 on 3, or 5 on 3 for a second; one on each team makes it 3 on 3. With either, a team always has at least three skaters, the Return from the penalty box fix turns on, and the players come from whichever line is on, with line changes on or off. Choose in the regular season to keep playoff overtime 5 on 5, as the NHL does. Worked out by the NHL94 Match Viewer project. 3 on 3 tested in the game by the NHL94 Match Viewer project; 4 on 4 not yet tested in the game.",
+    "3 on 3, as today's NHL plays overtime: each team has its goalie and its current line's LW, C and RD. A penalty gives the other team a skater more: 4 on 3, or 5 on 3 for a second. When a penalty ends the teams play 4 on 4 until the next whistle, then 3 on 3 again. 4 on 4, as the NHL played it from 1999 to 2015: the LD plays too. A penalty makes it 4 on 3, or 5 on 3 for a second; one on each team makes it 3 on 3. With either, a team always has at least three skaters, the Return from the penalty box fix turns on, and the players come from whichever line is on, with line changes on or off. Choose in the regular season to keep playoff overtime 5 on 5, as the NHL does. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   seasonShootout:
     "A regular-season game still tied is settled by the game's own shootout, as in Shootout mode: after one 5:00 overtime, or straight after period 3 with no overtime. It opens on the shootout's menu (A or B on Start Shootout begins it), then five shooters a side, and one each after that until a team is ahead. The winners get one goal more on the scoreboard (a 1-1 game won in the shootout ends 2-1), but no player is credited with it, and the stats and scoring summary are as they were at the end of play. The Stars of the Game then show for 3 seconds, picked from the game's stats, not the shootout's. For a save state with the whole game's stats, wait for the winner's banner to go and the game-over screens to begin. Playoff games still play overtime until a goal. It cannot be on with Overtime until a goal in the regular season. The menu's Exit Shootout line is locked here, as it would throw the whole game away. (As in any game, with the computer playing both teams, any button but START ends the game.) Works in every build, and on McMarkis's 2 MB builds it keeps their own checks, posts and time on ice. On the 2 MB builds a shootout with the computer playing both teams freezes at its first round, as their own Shootout mode does; with a person on a team it plays normally, as in every league game. Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   injuries:
@@ -460,11 +460,6 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
       {GROUPS.map((group) => (
         <section key={group.id} id={`hacks-${group.id}`}>
           <h3>{group.title}</h3>
-          {[...new Set(group.hacks.filter((hack) => !SNES_PART_OF[hack]).map((hack) => state.notOffered?.[hack]).filter(Boolean))].map((why) => (
-            <p className="note" key={why}>
-              {why}
-            </p>
-          ))}
           {/* A part of another option shows on its own only where the ROM has it alone. */}
           {group.hacks.filter((hack) => !state.notOffered?.[hack] && (snesHackShown(hack, wanted) || snesHackShown(hack, state.choices))).map((hack) => {
             const unknown = state.unknown.includes(hack)
@@ -758,6 +753,20 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                 setError('')
               }}
             />
+          )}
+          {group.hacks.some((hack) => !SNES_PART_OF[hack] && state.notOffered?.[hack]) && (
+            <details className="more">
+              <summary>Not for this ROM</summary>
+              <ul className="note">
+                {group.hacks
+                  .filter((hack) => !SNES_PART_OF[hack] && state.notOffered?.[hack])
+                  .map((hack) => (
+                    <li key={hack}>
+                      <b>{SNES_HACK_TITLES[hack]}</b>: {state.notOffered![hack]}
+                    </li>
+                  ))}
+              </ul>
+            </details>
           )}
         </section>
       ))}

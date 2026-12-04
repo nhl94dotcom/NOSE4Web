@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readAscii, readU16, readU32 } from '../src/core/bytes'
 import { expandTeamSpace, nextExpansion } from '../src/core/expand'
+import { playerRole } from '../src/core/lines'
 import { buildRom, openRom } from '../src/core/rom'
 import { addPlayer, canAddPlayer, deletePlayer, MAX_ROSTER, movePlayer, setForwards, setGoalieNibble } from '../src/core/roster'
 import { goalieCount, teamSpace, type Team } from '../src/core/team'
@@ -39,9 +40,14 @@ describe.skipIf(!hasRom)('roster changes', () => {
     expect(next.players).toHaveLength(team.players.length - 1)
     expect(next.forwards).toBe(team.forwards - 1)
     expect(goalieCount(next) + next.forwards + next.defense).toBe(next.players.length)
-    const lastName = next.players[next.players.length - 1].name
-    const expected = lineNames(team).map((line) => line.map((n) => (n === deletedName ? lastName : n)))
-    expect(lineNames(next)).toEqual(expected)
+    // Everyone else keeps their places; the one who went has forwards not yet on the line in theirs.
+    lineNames(team).forEach((line, l) =>
+      line.forEach((name, slot) => {
+        if (name !== deletedName) return expect(lineNames(next)[l][slot]).toBe(name)
+        expect(playerRole(next, next.lines[l][slot])).toBe('forward')
+        expect(next.lines[l].filter((position) => position === next.lines[l][slot])).toHaveLength(1)
+      }),
+    )
 
     expect(deletePlayer(team, 0)).toBe(team) // goalies cannot be deleted
   })

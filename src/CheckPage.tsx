@@ -59,7 +59,7 @@ export function CheckPage({ project, findings, onGoToTeam, onChange }: Props) {
       <h2>Check ROM</h2>
       <p className="note">
         A look over everything in the editor for mistakes that are easy to make and hard to spot. It updates as you
-        work, and nothing here stops you downloading.
+        work. Only teams too large for the ROM stop a download.
       </p>
       <details className="rules" open={rulesOpen} onToggle={(e) => setRulesOpen(e.currentTarget.open)}>
         <summary>

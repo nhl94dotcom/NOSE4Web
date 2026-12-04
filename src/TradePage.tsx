@@ -4,7 +4,9 @@ import { hex } from './core/bytes'
 import { playerRole, teamSummaries } from './core/league'
 import { hasLeagueValue, leagueValue, LEAGUE_VALUE_TITLE, type Role } from './core/leaguevalue'
 import { overallRating } from './core/rating'
+import { gapsFilledText } from './core/linegaps'
 import type { RomProject } from './core/rom'
+import { forwardsNowDefence, MAX_FORWARDS } from './core/roster'
 import { overfullTeams, teamLabels, teamSpace } from './core/team'
 import { FREE_AGENTS, linePositionsLost, trade, tradeSummary, type TradeSide } from './core/trade'
 import { ColumnOrderButton } from './ColumnOrder'
@@ -99,8 +101,9 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
       problem = e instanceof Error ? e.message : String(e)
     }
   }
+  const defence = result ? forwardsNowDefence(project, result, labels, true) : ''
   const before = teamSummaries(project)
-  const after = result ? teamSummaries(result) : null
+  const after =result ? teamSummaries(result) : null
   const space = result ? teamSpace(result.teams, result.layout) : null
   const tooBig = result ? overfullTeams(result.teams, result.layout) : []
   const overBy = space && !result?.layout.slots && space.used > space.available ? space.used - space.available : 0
@@ -113,7 +116,13 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
       { ...live[0], picks: [] },
       { ...live[1], picks: [] },
     ])
-    setNotice(`Done. ${said} Undo takes it back.`)
+    const lines = live
+      .filter((side) => side.team !== FREE_AGENTS)
+      .map((side) => [labels[side.team], gapsFilledText(project.teams[side.team], result.teams[side.team], game)])
+      .filter(([, filled]) => filled !== '')
+      .map(([team, filled]) => ` New on the ${team} lines: ${filled}.`)
+    const nowDefence = forwardsNowDefence(project, result, labels, false)
+    setNotice(`Done. ${said}${lines.join('')}${nowDefence && ` ${nowDefence}`} Undo takes it back.`)
   }
 
   return (
@@ -121,12 +130,12 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
       <h2>Trade</h2>
       <p className="note">
         Choose two sides, select the players each gives up, and see what the trade would do before making it. Either
-        side can give nothing, which makes it a straight move. Skaters keep their role as forward or defenceman.
-        A goalie traded for a goalie takes their place; a team keeps 1 to 4 goalies. <b>Free agents</b> are players you are holding on no team: release a
+        side can give nothing, which makes it a straight move. Skaters keep their role as forward or defenceman, but a
+        team can have {MAX_FORWARDS} forwards at most: any more play defence. A goalie traded for a goalie takes their place; a team keeps 1 to 4 goalies. <b>Free agents</b> are players you are holding on no team: release a
         player to them, or sign one from them, by choosing Free agents as one side.
       </p>
       <h3>What it would do</h3>
-      {picked === 0 && <p className="note">{notice || 'Select the players each side gives up.'}</p>}
+      {picked === 0 && <p className="note">Select the players each side gives up.</p>}
       {problem && <p className="error">{problem}</p>}
       {result && after && (
         <>
@@ -163,16 +172,18 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
           </table>
           {live.map((side) => {
             const lost = linePositionsLost(project, side, live.find((s) => s !== side))
+            const filled = side.team === FREE_AGENTS ? '' : gapsFilledText(project.teams[side.team], result.teams[side.team], game)
             return (
               lost > 0 && (
                 <p key={side.team} className="note">
                   {labels[side.team]}: {lost === 1 ? '1 position' : `${lost} positions`} on the lines{' '}
-                  {lost === 1 ? 'is' : 'are'} held by players who would leave. Another player is put in each, so look
-                  over that team's lines afterwards.
+                  {lost === 1 ? 'is' : 'are'} held by players who would leave. The best spare player of the same kind takes
+                  each{filled && <>: {filled}</>}.
                 </p>
               )
             )
           })}
+          {defence && <p className="notice">{defence}</p>}
           {live.some((side) => side.team === FREE_AGENTS) && (
             <p className="note">
               Free agents are kept with your work in this browser and in a project file. They are not in the ROM.
@@ -306,7 +317,13 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
           )
         })}
       </div>
-      {/* While players are selected, what the trade does and its button stay in view at the bottom of the window. */}
+      {/* While players are selected, what the trade does and its button stay in view at the bottom of the window; then
+          what was done, in the same place. */}
+      {picked === 0 && notice && (
+        <div className="ticked-tools" role="status">
+          <p>{notice}</p>
+        </div>
+      )}
       {picked > 0 && (
         <div className="ticked-tools">
           {result ? (

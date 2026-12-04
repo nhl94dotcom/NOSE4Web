@@ -15,7 +15,7 @@ import { overallRating } from './core/rating'
 import { resetTeam, teamChanged } from './core/reset'
 import { buildPatch, buildRom, openRom, type RomProject } from './core/rom'
 import { withTeamOrder } from './core/teamorder'
-import { transferPlayers } from './core/roster'
+import { forwardsNowDefence, transferPlayers } from './core/roster'
 import { snesPreviewSprites } from './core/snes'
 import { hasSettings } from './core/settings'
 import { teamRatingsFor } from './core/teamratings'
@@ -151,6 +151,13 @@ export default function App() {
   const pageWorkText = leftOnPages.map((left) => `- ${left.text}`).join('\n')
   // Names the downloaded ROM and starts the name of every spreadsheet file.
   const [name, setName] = useState('')
+  // The name of the file opened, until another is typed or given by a download: a ROM is not saved under it, which would
+  // be easy to mix up with the original.
+  const [openedName, setOpenedName] = useState<string | null>(null)
+  // The file last downloaded, for the note on what to do with it.
+  const [downloaded, setDownloaded] = useState<{ file: string; patch: boolean; renamed: boolean } | null>(null)
+  // The walkthrough to open Walkthroughs at.
+  const [guide, setGuide] = useState<string | null>(null)
   const [selected, setSelected] = useState(0)
   // On a narrow window the list of teams and pages slides in over the page,
   // and the less used buttons at the top are folded away.
@@ -180,9 +187,9 @@ export default function App() {
   // Stores the work in progress shortly after each change.
   useEffect(() => {
     if (!project) return
-    const timer = setTimeout(() => void saveSession({ name, project, unsaved, savedAt: Date.now() }), SESSION_SAVE_DELAY_MS)
+    const timer = setTimeout(() => void saveSession({ name, openedName, project, unsaved, savedAt: Date.now() }), SESSION_SAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [project, name, unsaved])
+  }, [project, name, openedName, unsaved])
 
   // Browsers show their own wording for this; the page can only ask for the warning.
   useEffect(() => {
@@ -267,14 +274,16 @@ export default function App() {
     }
   }
 
-  function start(opened: RomProject, openedName: string, hasUnsavedWork: boolean) {
+  function start(opened: RomProject, workName: string, hasUnsavedWork: boolean, fileName: string | null) {
     setOpens((n) => n + 1)
     reset(opened)
     setHackDraft(null)
     setHeldMusic(null)
     setPageWork(NO_PAGE_WORK)
     setSaved(hasUnsavedWork ? null : opened)
-    setName(openedName)
+    setName(workName)
+    setOpenedName(fileName)
+    setDownloaded(null)
     setSelected(0)
     setError('')
   }
@@ -286,7 +295,8 @@ export default function App() {
     if (!unsaved && !liveDraft && heldMusic && !window.confirm(`The music "${heldMusic.title}" is loaded on the Music page but not put in yet. Open another ROM and lose it?`)) return
     if (!unsaved && !liveDraft && !heldMusic && leftOnPages.length > 0 && !window.confirm(`Some work is set up but not done:\n${pageWorkText}\n\nOpen another ROM and lose it?`)) return
     try {
-      start(openRom(new Uint8Array(await file.arrayBuffer())), file.name.replace(/\.(bin|smd|md|gen|smc|sfc)$/i, ''), false)
+      const fileName = file.name.replace(/\.(bin|smd|md|gen|smc|sfc)$/i, '')
+      start(openRom(new Uint8Array(await file.arrayBuffer())), fileName, false, fileName)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -296,11 +306,19 @@ export default function App() {
     change((p) => ({ ...p, teams: p.teams.map((t, i) => (i === index ? team : t)) }))
   }
 
+  // Asks first where a forward would have to play defence, the team having all the forwards it can.
+  function defenceAgreed(before: RomProject, after: RomProject): boolean {
+    const warning = forwardsNowDefence(before, after, teamLabels(before.teams, before.game), true)
+    return warning === '' || window.confirm(`${warning}\n\nGo on?`)
+  }
+
   // Returns a message if the move cannot be made.
   function movePlayers(from: number, indexes: number[], to: number): string {
     if (!project) return ''
     try {
-      change({ ...project, teams: transferPlayers(project.teams, from, indexes, to) })
+      const next = { ...project, teams: transferPlayers(project.teams, from, indexes, to, project.game) }
+      if (!defenceAgreed(project, next)) return 'Nobody was moved.'
+      change(next)
       return ''
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -311,7 +329,9 @@ export default function App() {
   function withFreeAgents(team: number, out: number[], agents: number[]): string {
     if (!project) return ''
     try {
-      change(trade(project, { team, picks: out }, { team: FREE_AGENTS, picks: agents }))
+      const next = trade(project, { team, picks: out }, { team: FREE_AGENTS, picks: agents })
+      if (!defenceAgreed(project, next)) return 'Nobody was signed.'
+      change(next)
       return ''
     } catch (e) {
       return e instanceof Error ? e.message : String(e)
@@ -353,8 +373,13 @@ export default function App() {
       setHackDraft(null)
     }
     try {
-      if (asPatch) download(buildPatch(out), `${name || 'rom'}.ips`, 'application/octet-stream')
-      else download(buildRom(out), `${name || 'rom'}.${out.game.platform === 'snes' ? 'smc' : 'bin'}`, 'application/octet-stream')
+      // A ROM still under the opened file's name gets one of its own. A patch does not: it is never taken for the ROM.
+      const renamed = !asPatch && name !== '' && name === openedName && !name.endsWith('_edited')
+      const fileName = renamed ? `${name}_edited` : name || 'rom'
+      const file = `${fileName}.${asPatch ? 'ips' : out.game.platform === 'snes' ? 'smc' : 'bin'}`
+      download(asPatch ? buildPatch(out) : buildRom(out), file, 'application/octet-stream')
+      if (renamed) setName(fileName)
+      setDownloaded({ file, patch: asPatch, renamed })
       setSaved(out)
       setError('')
     } catch (e) {
@@ -410,11 +435,13 @@ export default function App() {
         </p>
         {earlier && (
           <p>
-            <button onClick={() => start(earlier.project, earlier.name, earlier.unsaved)}>
+            <button onClick={() => start(earlier.project, earlier.name, earlier.unsaved, earlier.openedName ?? null)}>
               Continue editing {earlier.name}
             </button>{' '}
             <button
               onClick={() => {
+                const lost = earlier.unsaved ? 'It has changes not yet downloaded, and they will be gone for good.' : "You have the ROM you downloaded, but what a ROM does not hold (free agents, your league's rules) will be gone."
+                if (!window.confirm(`Discard your work on ${earlier.name}? ${lost}\n\nTo keep it, press Cancel, choose Continue editing, and download the ROM or save a project file.`)) return
                 void clearSession()
                 setEarlier(null)
               }}
@@ -576,7 +603,7 @@ export default function App() {
       case FEATURES:
         return <FeaturesPage />
       case GUIDES:
-        return <GuidesPage />
+        return <GuidesPage openAt={guide} onOpened={() => setGuide(null)} />
       case FAQ:
         return <FaqPage />
       default:
@@ -720,9 +747,16 @@ export default function App() {
         </button>
         <strong className="brand">NOSE4Web</strong>
         <span className="brand">{project.game.title}</span>
-        <label title="Names the downloaded ROM and starts the name of every spreadsheet file.">
-          Name{' '}
-          <input className="rom-name" value={name} onChange={(e) => setName(cleanFileName(e.target.value))} />
+        <label title="The name of the ROM you download, without its ending. The names of spreadsheet, picture and project files start with it too.">
+          File name{' '}
+          <input
+            className="rom-name"
+            value={name}
+            onChange={(e) => {
+              setName(cleanFileName(e.target.value))
+              setOpenedName(null)
+            }}
+          />
         </label>
         <button title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
           Undo
@@ -773,7 +807,25 @@ export default function App() {
         </button>
       </header>
       {error && <p className="error">{error}</p>}
-      {liveDraft && selected !== HACKS && <PendingNotice count={liveDraft.count} onGo={() => go(HACKS)} />}
+      {downloaded && (
+        <p className="notice pending-notice downloaded" role="status">
+          <b>Saved as {downloaded.file}</b>, where your browser puts downloads.{' '}
+          {downloaded.renamed && 'It still had the name of the file you opened, so _edited was added; change it under File name. '}
+          {downloaded.patch
+            ? 'A patch holds only your changes: others put it on the same ROM you opened.'
+            : 'To play it, open that file in an emulator, and start a new game rather than load an old save.'}{' '}
+          <button
+            onClick={() => {
+              setGuide('give')
+              go(GUIDES)
+            }}
+          >
+            Give it to your league
+          </button>{' '}
+          <button onClick={() => setDownloaded(null)}>Close</button>
+        </p>
+      )}
+      {liveDraft &&selected !== HACKS && <PendingNotice count={liveDraft.count} onGo={() => go(HACKS)} />}
       {heldMusic && selected !== MUSIC && <MusicPendingNotice title={heldMusic.title} onGo={() => go(MUSIC)} />}
       {leftOnPages.map((left) => {
         const page = WORK_PAGES[left.page]

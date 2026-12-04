@@ -148,7 +148,7 @@ const OT4_MORE = (
     on each team makes it 3 on 3. When a penalty ends the player comes back on, and the next stoppage sets the numbers
     again. A team with three in the box at once keeps two skaters, or three with the Short-handed lineup fix on. The Line
     Changes setting makes no difference. Only one of the 3 on 3 and 4 on 4 choices can be on. The same option as in NHL
-    94. Not yet tested in the game.
+    94. Tested in the game by the NHL94 Match Viewer project.
   </p>
 )
 

@@ -1,10 +1,13 @@
-import { withoutRepeats } from './lines'
+import type { GameConfig } from './games'
+import { fillGaps, type LineGap } from './linegaps'
+import { LINE_SLOTS } from './lines'
 import { goalieCount, type Player, type Team } from './team'
 
 // Limits NOSE enforces because of the game engine.
 export const MAX_ROSTER = 26
 export const MIN_ROSTER = 5
 const MAX_COUNT = 15
+export const MAX_FORWARDS = MAX_COUNT
 
 // Fits the forward and defence counts to the roster, keeping `forwards` if it can.
 export function withSkaterCounts(team: Team, forwards: number): Team {
@@ -51,27 +54,44 @@ export function canDeletePlayer(team: Team, index: number): boolean {
   return index >= goalieCount(team) && team.players.length > MIN_ROSTER
 }
 
-// Removes a skater. Line slots that used them fall to the last player on the
-// roster, or to another skater where the last player is on that line already, and later
-// players move up one position.
-export function deletePlayer(team: Team, index: number): Team {
-  if (!canDeletePlayer(team, index)) return team
-  const position = index + 1
-  const last = team.players.length - 1
-  const wasForward = index - goalieCount(team) < team.forwards
-  const next = {
-    ...team,
-    players: team.players.filter((_, i) => i !== index),
-    lines: mapLines(team, (v) => (v === position ? last : v > position && v <= last + 1 ? v - 1 : v)),
-  }
-  const counted = withSkaterCounts(next, team.forwards - (wasForward ? 1 : 0))
-  return {
-    ...counted,
-    lines: counted.lines.map((line, l) => {
-      const fallen = team.lines[l].flatMap((v, slot) => (v === position ? [slot] : []))
-      return fallen.length > 0 ? withoutRepeats(counted, line, fallen) : line
+// Removes a skater. Their places on the lines go to others (fillGaps), and
+// later players move up one position.
+export function deletePlayer(team: Team, index: number, game?: GameConfig): Team {
+  return canDeletePlayer(team, index) ? exchangeSkaters(team, [index], [], game) : team
+}
+
+// A roster after the skaters at `leaving` go and others come: forwards after the team's last forward, up to the most a
+// team can have, and everyone else at the end as defencemen. Lines keep pointing at the same people; the places of
+// those who go are filled once everyone has come (fillGaps). The caller keeps the roster's size within the limits.
+export function exchangeSkaters(team: Team, leaving: number[], arriving: { player: Player; forward: boolean }[], game?: GameConfig): Team {
+  if (leaving.length + arriving.length === 0) return team
+  const goalies = goalieCount(team)
+  const gone = new Set(leaving)
+  const stay = team.players.map((_, i) => i).filter((i) => !gone.has(i))
+  const front = stay.filter((i) => i < goalies + team.forwards)
+  const forwards = front.length - goalies
+  const asForwards = arriving.filter(({ forward }) => forward).slice(0, Math.max(0, MAX_FORWARDS - forwards))
+  const asDefence = arriving.filter((each) => !asForwards.includes(each))
+  const back = stay.slice(front.length)
+  const players = [
+    ...front.map((i) => team.players[i]),
+    ...asForwards.map(({ player }) => player),
+    ...back.map((i) => team.players[i]),
+    ...asDefence.map(({ player }) => player),
+  ]
+  // Each one's new position, by the old, both counted from 1.
+  const moved = new Map([...front.map((i, at) => [i + 1, at + 1] as const), ...back.map((i, at) => [i + 1, front.length + asForwards.length + at + 1] as const)])
+  const gaps: LineGap[] = []
+  const lines = team.lines.map((line, l) =>
+    line.map((position, slot) => {
+      if (!gone.has(position - 1)) return moved.get(position) ?? position
+      if (slot === 0 || slot >= LINE_SLOTS) return slot === 0 ? 1 : 0
+      gaps.push({ line: l, slot })
+      return 0
     }),
-  }
+  )
+  const next = withSkaterCounts({ ...team, players, lines }, forwards + asForwards.length)
+  return gaps.length > 0 ? { ...next, lines: fillGaps(next, gaps, game) } : next
 }
 
 // Puts a skater on a roster: after the last forward, or at the end as a
@@ -117,8 +137,8 @@ export function deleteGoalie(team: Team, index: number): Team {
 
 // Moves players from one team to another, as in a trade. Skaters keep their role as forward or defenceman, goalies
 // go after the other team's goalies, and both teams' lines are kept in step. Each team keeps 1 to MAX_GOALIES
-// goalies and MIN_ROSTER to MAX_ROSTER players.
-export function transferPlayers(teams: Team[], from: number, indexes: number[], to: number): Team[] {
+// goalies and MIN_ROSTER to MAX_ROSTER players. Forwards past MAX_FORWARDS play defence (forwardsNowDefence says who).
+export function transferPlayers(teams: Team[], from: number, indexes: number[], to: number, game?: GameConfig): Team[] {
   let source = teams[from]
   let target = teams[to]
   if (from === to) throw new Error('Choose a different team to move the players to.')
@@ -138,10 +158,30 @@ export function transferPlayers(teams: Team[], from: number, indexes: number[], 
 
   // Goalies go after the other team's goalies (insertGoalie); skaters keep their role.
   const ordered = [...indexes].sort((a, b) => a - b)
-  const moving = ordered.map((i) => ({ player: source.players[i], goalie: i < goalies, forward: i - goalies < source.forwards }))
-  for (const i of ordered.reverse()) source = i < goalies ? deleteGoalie(source, i) : deletePlayer(source, i)
-  for (const { player, goalie, forward } of moving) target = goalie ? insertGoalie(target, player) : insertSkater(target, player, forward)
+  const goaliesOut = ordered.filter((i) => i < goalies)
+  const skatersOut = ordered.filter((i) => i >= goalies)
+  const skaters = skatersOut.map((i) => ({ player: source.players[i], forward: i - goalies < source.forwards }))
+  for (const i of goaliesOut) target = insertGoalie(target, source.players[i])
+  for (const i of goaliesOut.slice().reverse()) source = deleteGoalie(source, i)
+  source = exchangeSkaters(source, skatersOut.map((i) => i - goaliesOut.length), [], game)
+  target = exchangeSkaters(target, [], skaters, game)
   return teams.map((team, i) => (i === from ? source : i === to ? target : team))
+}
+
+// Forwards who have changed teams and play defence on the new one, as it has all the forwards a team can: a line for
+// each team, or ''. `would`: before it is done.
+export function forwardsNowDefence(before: { teams: Team[]; freeAgents: { player: Player; role: string }[] }, after: { teams: Team[] }, names: string[], would: boolean): string {
+  const wasForward = new Set(before.freeAgents.filter((agent) => agent.role === 'F').map((agent) => agent.player))
+  for (const team of before.teams) for (const player of team.players.slice(goalieCount(team), goalieCount(team) + team.forwards)) wasForward.add(player)
+  return after.teams
+    .flatMap((team, t) => {
+      const had = new Set(before.teams[t].players)
+      const who = team.players.slice(goalieCount(team) + team.forwards).filter((player) => wasForward.has(player) && !had.has(player))
+      if (who.length === 0) return []
+      const list = who.length > 1 ? `${who.slice(0, -1).map((p) => p.name).join(', ')} and ${who[who.length - 1].name}` : who[0].name
+      return [`${names[t]} ${would ? 'would have' : 'has'} ${MAX_FORWARDS} forwards, the most a team can: ${list} ${would ? 'would play' : who.length > 1 ? 'play' : 'plays'} defence there.`]
+    })
+    .join(' ')
 }
 
 // Sets how many skaters, counted from the top, are forwards. The rest are defence.

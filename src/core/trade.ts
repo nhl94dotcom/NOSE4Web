@@ -3,7 +3,8 @@
 
 import { emptyLineSlots, LINE_SLOTS } from './lines'
 import type { RomProject } from './rom'
-import { deleteGoalie, deletePlayer, insertGoalie, insertSkater, MAX_GOALIES, MAX_ROSTER, MIN_ROSTER } from './roster'
+import type { GameConfig } from './games'
+import { deleteGoalie, exchangeSkaters, insertGoalie, MAX_GOALIES, MAX_ROSTER, MIN_ROSTER } from './roster'
 import { goalieCount, teamDisplayName, type Player, type Team } from './team'
 
 export type Role = 'G' | 'F' | 'D'
@@ -43,7 +44,7 @@ function leaving(project: RomProject, side: TradeSide): FreeAgent[] {
 // traded for goalies take each other's places on the roster, so their lines stay as they are. Any more goalies who
 // leave are taken off (their line slots fall to the first goalie), and any more who arrive go after the team's
 // goalies. A team keeps 1 to MAX_GOALIES goalies.
-function exchange(team: Team, out: FreeAgent[], incoming: FreeAgent[]): Team {
+function exchange(team: Team, out: FreeAgent[], incoming: FreeAgent[], game: GameConfig): Team {
   const name = teamDisplayName(team)
   const goaliesOut = out.filter((p) => p.role === 'G')
   const goaliesIn = incoming.filter((p) => p.role === 'G')
@@ -67,20 +68,13 @@ function exchange(team: Team, out: FreeAgent[], incoming: FreeAgent[]): Team {
   // The rest: arrivals first, so that a team never drops to no goalie on the way.
   for (const g of goaliesIn.slice(pairs)) next = insertGoalie(next, g.player)
   for (const g of goaliesOut.slice(pairs)) next = deleteGoalie(next, next.players.indexOf(g.player))
-  // One leaves or one arrives at a time, keeping the roster within its
-  // limits throughout, so that a full roster can still trade one for one.
-  const toLeave = skatersOut.map((p) => p.player)
-  const toArrive = skatersIn.slice()
-  while (toLeave.length > 0 || toArrive.length > 0) {
-    const canLeave = toLeave.length > 0 && next.players.length > MIN_ROSTER
-    if (canLeave && (toArrive.length === 0 || next.players.length >= MAX_ROSTER || toLeave.length >= toArrive.length)) {
-      next = deletePlayer(next, next.players.indexOf(toLeave.shift()!))
-    } else {
-      const arriving = toArrive.shift()!
-      next = insertSkater(next, arriving.player, arriving.role === 'F')
-    }
-  }
-  return next
+  // The skaters all at once, so that those who arrive can take the places of those who leave.
+  return exchangeSkaters(
+    next,
+    skatersOut.map((p) => next.players.indexOf(p.player)),
+    skatersIn.map((p) => ({ player: p.player, forward: p.role === 'F' })),
+    game,
+  )
 }
 
 // The project after the two sides exchange the players picked on each.
@@ -94,7 +88,7 @@ export function trade(project: RomProject, a: TradeSide, b: TradeSide): RomProje
   let freeAgents = project.freeAgents
   const apply = (side: TradeSide, out: FreeAgent[], incoming: FreeAgent[]) => {
     if (side.team === FREE_AGENTS) freeAgents = [...freeAgents.filter((agent) => !out.includes(agent)), ...incoming]
-    else teams[side.team] = exchange(teams[side.team], out, incoming)
+    else teams[side.team] = exchange(teams[side.team], out, incoming, project.game)
   }
   apply(a, fromA, fromB)
   apply(b, fromB, fromA)

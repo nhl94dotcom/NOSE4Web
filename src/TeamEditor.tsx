@@ -485,7 +485,7 @@ export function TeamEditor(props: Props) {
           ↓
         </button>
         {index >= goalies && (
-          <button title="Delete player" disabled={!canDeletePlayer(team, index)} onClick={() => changeRoster(deletePlayer(team, index))}>
+          <button title="Delete player" disabled={!canDeletePlayer(team, index)} onClick={() => changeRoster(deletePlayer(team, index, game))}>
             ✕
           </button>
         )}

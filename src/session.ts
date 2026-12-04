@@ -13,6 +13,8 @@ const KEY = 'current'
 
 export interface Session {
   name: string
+  // The opened ROM's own name, while a download would take it (App's openedName).
+  openedName?: string | null
   project: RomProject
   // Whether there were changes that had not been downloaded.
   unsaved: boolean

@@ -4735,6 +4735,11 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 //   adds at least 5 to impact, which drains by the frames gone by, and a hit's force (the speed between the two times
 //   their distance) came out higher caught a frame sooner, farther apart. Match Viewer, 70 computer games each, for equal
 //   playing time: falls 45.6 a game in the original, 58.2 with the parts above, 46.6 with this; checks 48.5, 56.5, 43.7.
+//   Two who touch are put back where they were a step before (checkcoll's .t3), which here is half as far, so they
+//   stayed in touch about twice as long (frames a game: skaters 8,219, 4,773 in the original; with a goalie 842, 368)
+//   and interference came 70% more often (1.35 a game, 0.79). So the skipped step keeps each player's place before it, and
+//   the next step puts them back there, 2 frames: 5,054 and 459 frames, interference 0.79 (24 computer games).
+//   Kept in BW-RAM at $40:5850-$5897 (12 players' x, y and the step they are from), past second fights' $40:5840-$5847.
 // Left as they are, after Match Viewer's tests (2026-11-30): a penalty shot's drift-back count (pspuckback; the original
 // game runs a penalty shot at timestep 1 throughout, so it ends at 48 frames there too); the computer's chase and
 // off-puck forwards' new spots (assnearest .8, asswingo, asscentero: their rolls sit behind the assignment timer temp1,
@@ -4768,6 +4773,7 @@ interface SixtyHook {
   original: Uint8Array
   pad: number
   code: Uint8Array
+  earlier?: boolean
 }
 // One site, found in either form: as the original game has it (`before`, `original`, `after`), or with the jsl.
 function sixtySite(rom: Uint8Array, before: string, original: string, after: string, pad: number): { at: number; hooked: boolean; target: number }[] {
@@ -4873,9 +4879,42 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   const pflags = bytesOf('BD', word(0x7283), '89 0080')
   const contact = sixtySite(rom, '', hexOf(pflags), 'd005e0180090016b', 2)
   if (contact.length !== 1) return null
-  const noContact = animHooked && !contact[0].hooked
+  // checkcoll's .t3, where two touched: lda SPA,x / cmp #SPAboardfront / bcs .rtl, then the player back to the last
+  // step's place, lda OldXpos,x / sta Xpos,x / lda OldYpos,x / sta Ypos,x, or the jsl to code that ends with them, / rtl.
+  const BACK = 'bd....9d....bd....9d....'
+  const back = sixtySite(rom, 'bd....c9....b00c', BACK, '6b', 8)
+  if (back.length !== 1) return null
+  // The skipped step's place kept, with the step's number, in BW-RAM; then, on the step after it, the player goes back there.
+  const [KEPT_X, KEPT_Y, KEPT_STEP] = [0x405850, 0x405868, 0x405880].map((address) => bytesOf(long(address)))
+  const contactCode = (from: Uint8Array) =>
+    asm65([
+      ...sixtyGate(env, 'keep'),
+      'E0 1800', { branch: BCS, to: 'skip' },
+      bytesOf(from.slice(0, 3), '9F', KEPT_X, from.slice(6, 9), '9F', KEPT_Y, 'AD', word(env.frames), '9F', KEPT_STEP),
+      { label: 'skip' }, 'A9 0100 6B',
+      { label: 'keep' }, pflags, '6B',
+    ])
+  const backCode = (from: Uint8Array) =>
+    asm65([
+      'E0 1800', { branch: BCS, to: 'one' },
+      bytesOf('AD', word(env.timestep), 'C9 0100'), { branch: BNE, to: 'one' },
+      bytesOf('AD', word(env.frames), '4A'), { branch: BCS, to: 'one' },
+      bytesOf('AD', word(env.frames), '3A DF', KEPT_STEP), { branch: BNE, to: 'one' },
+      bytesOf('BF', KEPT_X, from.slice(3, 6), 'BF', KEPT_Y, from.slice(9, 12), '6B'),
+      { label: 'one' }, from, '6B',
+    ])
+  const backLength = backCode(unused(12)).length
+  const backEnd = back[0].target + backLength - 1
+  if (back[0].hooked && (back[0].target < 0 || backEnd >= rom.length)) return null
+  const backFrom = back[0].hooked ? rom.slice(backEnd - 12, backEnd) : rom.slice(back[0].at, back[0].at + 12)
+  // The version of the morning of 4 December 2026: no collisions on odd steps, but the player put back one step only.
+  const contactFirst = asm65([...sixtyGate(env, 'keep'), 'A9 0100 6B', { label: 'keep' }, pflags, '6B'])
+  const oneBack = contact[0].hooked && !back[0].hooked && contact[0].target >= 0 && same(rom, contact[0].target, contactFirst)
+  const noContact = animHooked && !contact[0].hooked && !back[0].hooked
   if (noContact) places.push({ at: contact[0].at, original: pflags, hacked: pflags, earlier: true })
-  else hooks.push({ site: contact[0].at, original: pflags, pad: 2, code: asm65([...sixtyGate(env, 'keep'), 'A9 0100 6B', { label: 'keep' }, pflags, '6B']) })
+  else hooks.push({ site: contact[0].at, original: pflags, pad: 2, code: oneBack ? contactFirst : contactCode(backFrom), earlier: oneBack })
+  if (noContact || oneBack) places.push({ at: back[0].at, original: backFrom, hacked: backFrom, earlier: true })
+  else hooks.push({ site: back[0].at, original: backFrom, pad: 8, code: backCode(backFrom) })
 
   // The bytes changed in place.
   const drain = findDrain(rom)
@@ -4912,7 +4951,7 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
     if (at < 0 || at + hook.code.length > rom.length) return null
     places.push(
       { at: hook.site, original: hook.original, hacked: bytesOf('22', long(at), new Array(hook.pad).fill(0xea)) },
-      { at, original: unused(hook.code.length), hacked: hook.code, ...(old ? { earlier: true } : {}) },
+      { at, original: unused(hook.code.length), hacked: hook.code, ...(old || hook.earlier ? { earlier: true } : {}) },
     )
     next += hook.code.length
   }

@@ -231,7 +231,60 @@ the standard error.
 | Goals | 2.30 ± 0.16 | 2.54 ± 0.16 | 2.68 ± 0.15 |
 
 Falls are back at the original's level; checks come out about 10% under it. Penalties in all, breakaways and goals are
-within chance of the original. Interference is not (see Still open).
+within chance of the original. Interference is not: that takes the second half, below.
+
+**The step back (checkcoll `.t3`), later the same day:** when two players touch, `.t3` puts the player back where they
+were the step before (`OldXpos` / `OldYpos`). Here that is one frame's move, half the original's, so the two stayed in
+touch about twice as long, and goalies were interfered with more. So the skipped step keeps each player's place before
+it, and the next step puts them back there: two frames, as in the original.
+
+```asm
+checkplcoll:
+    ; gate, then on the skipped frame, for the 12 players (x below $18):
+    cpx.w #$0018
+    bcs .skip
+    lda.w OldXpos,x
+    sta.l keptX,x
+    lda.w OldYpos,x
+    sta.l keptY,x
+    lda.w gameframes
+    sta.l keptStep,x
+.skip:
+    lda.w #$0001        ; Z clear
+    rtl
+
+; checkcoll .t3, after the SPAboardfront test:
+    cpx.w #$0018
+    bcs .one
+    lda.w timestep
+    cmp.w #$0001
+    bne .one
+    lda.w gameframes
+    lsr a
+    bcs .one
+    lda.w gameframes
+    dec a
+    cmp.l keptStep,x    ; kept on the step just before?
+    bne .one
+    lda.l keptX,x
+    sta.w Xpos,x
+    lda.l keptY,x
+    sta.w Ypos,x
+    rtl
+.one:
+    ; ... OldXpos and OldYpos, as before
+```
+
+NOSE4Web keeps the three in BW-RAM at `$40:5850`, `$40:5868` and `$40:5880` (24 bytes each).
+
+**Measured by NOSE4Web** (computer games, for a full game; Match Viewer's own test is still to come):
+
+| A full game | Original | Skipped steps alone | With the step back |
+|---|---|---|---|
+| Frames with skaters in contact | 4,773 | 8,219 | 5,054 |
+| Frames in contact with a goalie | 368 | 842 | 459 |
+| Interference | 0.79 ± 0.09 | 1.35 ± 0.14 | 0.79 ± 0.18 |
+| Falls | 45.6 ± 0.9 | 46.6 ± 0.8 | 46.3 ± 1.1 |
 
 Skaters do not pass through each other more: in meetings set up with button presses, 2 of 3,569 did, against 2 of 3,263
 in the original; in 24 computer games, 6 against 2, which may be chance. Bursts, holds, hooks and checks after the
@@ -250,8 +303,7 @@ whistle still work, about as often as in the original.
 
 ## Still open
 
-- Goalie interference: about 70% more than in the original, with every fix in. Skaters also fall at a goalie more often
-  (7.3 a game, the original 5.0, fixes 1 to 9 alone 7.1). The two may have one cause, not looked for yet.
+- Falls at a goalie: 6.7 a game over 6 games with the step back, 5.2 in the original. Too few games to say.
 - Skating speed: `playeracc` leaves out a step's whole push past the top speed, and a step is half as much here, so
   skaters go about 2% faster. `playeracc` on even frames only, at `d7` 2, did not bring penalties or interference down
   in 70 games, so it is left out.

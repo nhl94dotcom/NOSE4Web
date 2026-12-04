@@ -61,7 +61,7 @@ export function NewSeasonPage({ project, opened, name, onChange, onNameChange }:
         </button>{' '}
         <span className="note">
           {notice ||
-            (season ? `This replaces the starting point of ${season.name}.` : 'The Name box at the top of the page changes to match. Your league rules carry over.')}
+            (season ? `This replaces the starting point of ${season.name}.` : 'The File name box at the top of the page changes to match. Your league rules carry over.')}
         </span>
       </p>
     </main>

@@ -131,6 +131,34 @@ describe('4 on 4 overtime', () => {
     }
   })
 
+  // A team's count off the ice in both overtimes' code: a fighter hurt (bit 12 of their word) counts while their time
+  // runs, with fights 4 on 4; a player hurt in play, whose word is $1000 alone, never.
+  it.skipIf(!existsSync(path('nhl94.bin')))('NHL 94: counts a fighter hurt in a fight until their time is up, with fights 4 on 4', () => {
+    const rom = open('nhl94.bin')
+    const [plain, counted] = ['0832000400666608', '34320066eb4a6708']
+    const times = (b: Uint8Array, code: string) => Buffer.from(b).toString('hex').split(code).length - 1
+    for (const skatersFix of [false, true])
+      for (const threeOnThree of ['season', 'all', 'season4', 'all4'] as const) {
+        const fights = { ...NO_HACKS, skatersFix, fighting: 'on' as const }
+        const without = applyHacks(rom, { ...fights, threeOnThree })
+        const all = { ...fights, threeOnThree, fightsFour: true }
+        const on = applyHacks(rom, all)
+        expect([times(rom.bytes, plain), times(rom.bytes, counted)]).toEqual([0, 0])
+        expect([times(without.bytes, plain), times(without.bytes, counted)]).toEqual([2, 0])
+        expect([times(on.bytes, plain), times(on.bytes, counted)]).toEqual([0, 2])
+        expect(detectHacks(on.bytes)).toEqual({ choices: all, unknown: [] })
+        // Either one later, and out again.
+        for (const first of [{ ...fights, fightsFour: true }, { ...fights, threeOnThree }]) expectSameBytes(applyHacks(applyHacks(rom, first), all).bytes, on.bytes)
+        expectSameBytes(applyHacks(on, { ...fights, threeOnThree }).bytes, without.bytes)
+        expectSameBytes(applyHacks(on, { ...NO_HACKS, skatersFix, threeOnThree }).bytes, applyHacks(rom, { ...NO_HACKS, skatersFix, threeOnThree }).bytes)
+        // A ROM made before: as another choice in, and put right by any change.
+        const before = on.bytes.slice()
+        for (let at = 0; at + 8 <= before.length; at += 2) if (hex(before, at, 8) === counted) before.set(Buffer.from(plain, 'hex'), at)
+        expect(detectHacks(before)).toEqual({ choices: all, unknown: [] })
+        expectSameBytes(applyHacks({ ...on, bytes: before }, all).bytes, on.bytes)
+      }
+  })
+
   it.each(here(['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])]))("NHL '95, %s: the same", (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices

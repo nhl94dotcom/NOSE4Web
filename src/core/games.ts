@@ -461,9 +461,9 @@ export const NHL95: GameConfig = {
   menuPlayModeTablePointer: 0x8671c,
   playoffLastAt: 0x87a14,
   notice:
-    "This ROM is NHL '95. The editor reads it the way NOSE did: rosters, lines, team names, colours and the game " +
-    "settings. The pictures, hacks and other additions made for NHL 94 are not offered for it. NHL '95 editing " +
-    'is new, so keep a copy of the file you opened.',
+    "This ROM is NHL '95. It has most of what NHL 94 has here: rosters, lines, names, colours, game settings, music, " +
+    'logos and other pictures, and a Hacks page of its own. The Features list shows what each game has. Keep a copy ' +
+    'of the file you opened.',
   playerAttributeKinds: [
     'weight', 'rating', 'rating', 'rating', 'rating', 'rating', 'rating',
     'handedFighting93', 'stickHandling95', 'rating', 'rating', 'rating', 'rating', 'rating',

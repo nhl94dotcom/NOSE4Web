@@ -5,6 +5,7 @@ import { copyPlayersOf } from './core/clipboard'
 import { findPlayers, isAllStarTeam, leagueAverages, leagueBalance, lineAverages, teamSummaries, type SummaryColumn, type TeamSummary } from './core/league'
 import { playerPhoto, playerPhotosSupported } from './core/playerphotos'
 import type { RomProject } from './core/rom'
+import { MAX_FORWARDS } from './core/roster'
 import { teamDisplayName, teamLabels } from './core/team'
 import { ScheduleSection } from './ScheduleSection'
 
@@ -209,11 +210,13 @@ export function LeaguePage({ project, onGoToTeam, onMovePlayers }: Props) {
                       value=""
                       onChange={(e) => {
                         const to = Number(e.target.value)
+                        const full = p.role === 'F' && project.teams[to].forwards >= MAX_FORWARDS
                         const problem = onMovePlayers(p.team, [p.index], to)
+                        const place = full ? 'defenceman, as it has all the forwards it can' : p.role === 'G' ? 'goalie' : p.role === 'F' ? 'forward' : 'defenceman'
                         setMoved(
                           problem
                             ? { text: problem, failed: true }
-                            : { text: `${p.player.name} moved from ${names[p.team]} to ${names[to]}, after its last ${p.role === 'G' ? 'goalie' : p.role === 'F' ? 'forward' : 'defenceman'}. Undo takes it back.`, failed: false },
+                            : { text: `${p.player.name} moved from ${names[p.team]} to ${names[to]}, after its last ${place}. Undo takes it back.`, failed: false },
                         )
                       }}
                     >

@@ -3512,9 +3512,22 @@ export const fourOnFour = (code: Uint8Array): Uint8Array => {
   return Uint8Array.from([...before, ...FOUR_BASE, ...after])
 }
 
-const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>, floor: boolean): [Hook, Uint8Array][] => {
+// With fights 4 on 4, a fighter hurt in the fight counts until their time has run out, as in InProgress_ap (FOUR_COUNT):
+// the count's btst #4,tmpdst(a2,d0.w) / bne.s becomes move.w tmpdst(a2,d0.w),d2 / lsl.w #5,d2 (the seconds alone) /
+// beq.s. Without it, a fighter hurt while a teammate was in the box left their team's opponents a skater short (Match
+// Viewer). NHL '95's fights hurt no one, and the SNES's hurt fighters have no such mark.
+const withHurt = (code: Uint8Array): Uint8Array => {
+  const out = code.slice()
+  for (let at = 0; at + 8 <= out.length; at += 2) if (is(out, at, bytes('0832 0004 0066 6608'))) out.set(bytes('3432 0066 EB4A 6708'), at)
+  return out
+}
+
+const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>, floor: boolean, hurt: boolean): [Hook, Uint8Array][] => {
   const season = choice === 'season' || choice === 'season4'
-  const count = (code: Uint8Array) => (choice === 'season4' || choice === 'all4' ? fourOnFour(code) : code)
+  const count = (three: Uint8Array) => {
+    const code = choice === 'season4' || choice === 'all4' ? fourOnFour(three) : three
+    return hurt ? withHurt(code) : code
+  }
   const parts: [Hook, Uint8Array][] = [
     ...OT3_PRIO_HOOKS.map((hook): [Hook, Uint8Array] => [hook, season ? OT3_PRIO_SEASON : OT3_PRIO_ALL]),
     [OT3_RECOUNT_HOOK, count(season ? OT3_RECOUNT_SEASON : OT3_RECOUNT_ALL)],
@@ -3525,8 +3538,10 @@ const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>, floor: boolean): [Hook,
   ]
   return floor ? parts.map(([from, code]): [Hook, Uint8Array] => [from, withFloor(code)]) : parts
 }
-const OT3_VARIANTS = (['season', 'all', 'season4', 'all4'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: OT3_PARTS(choice, floor) })))
-// Which 3 on 3 or 4 on 4 overtime is in, with or without the short-handed lineup fix's changes.
+const OT3_VARIANTS = (['season', 'all', 'season4', 'all4'] as const).flatMap((choice) =>
+  [false, true].flatMap((floor) => [false, true].map((hurt) => ({ choice, floor, parts: OT3_PARTS(choice, floor, hurt) }))),
+)
+// Which 3 on 3 or 4 on 4 overtime is in, with or without the short-handed lineup fix's changes and the hurt fighters'.
 function ot3State(rom: Uint8Array): { choice: Exclude<ThreeOnThree, 'off'>; floor: boolean } | undefined {
   return OT3_VARIANTS.find(({ parts }) => parts.every(([from, code]) => hooked(rom, from, code) !== null))
 }
@@ -3545,10 +3560,10 @@ const threeOnThree = {
       }
     }
   },
-  // `floor`: with the short-handed lineup fix on.
-  apply(work: Work, value: ThreeOnThree, floor: boolean): void {
+  // `floor`: with the short-handed lineup fix on; `hurt`: with fights 4 on 4.
+  apply(work: Work, value: ThreeOnThree, floor: boolean, hurt: boolean): void {
     if (value === 'off') return
-    for (const [from, code] of OT3_PARTS(value, floor)) hook(work, from, code)
+    for (const [from, code] of OT3_PARTS(value, floor, hurt)) hook(work, from, code)
   },
 }
 
@@ -5158,7 +5173,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['noIcing', () => noIcing.remove(work.rom), () => noIcing.apply(work, wanted.noIcing)],
     ['hybridIcing', () => hybridIcing.remove(work.rom), () => hybridIcing.apply(work, wanted.hybridIcing)],
     ['delayedCalls', () => delayedCalls.remove(work.rom), () => delayedCalls.apply(work, wanted.delayedCalls)],
-    ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix)],
+    ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix, wanted.fightsFour && wanted.fighting !== 'none')],
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
@@ -5683,6 +5698,18 @@ export const INJURY_TEXTS: Record<Injuries, string> = {
   game: 'Every injury for the game',
   longFall: 'A long fall instead: down about 5 seconds',
 }
+export const SEASON_TIES_TEXTS: Record<SeasonTies, string> = {
+  tie: 'End in a tie (as the original game)',
+  overtime: 'Overtime until a goal',
+  shootout: 'A shootout after one overtime',
+  shootoutNow: 'A shootout after period 3, no overtime',
+}
+export const PUCK_TEXTS: Record<PuckColours, string> = {
+  rink: "The rink's, as the original game",
+  crowd: "The crowd's",
+  home: "The home team's",
+  away: "The visitors'",
+}
 const lower = (text: string) => text[0].toLowerCase() + text.slice(1)
 export const STAR_TEXTS: Record<ThreeStars, string> = {
   original: "the original game's",
@@ -5707,6 +5734,10 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'fightInjuries') return lower(FIGHT_INJURY_TEXTS[choices.fightInjuries])
   if (key === 'threeOnThree') return lower(THREE_ON_THREE_TEXTS[choices.threeOnThree])
   if (key === 'fighting') return lower(FIGHT_TEXTS[choices.fighting])
+  if (key === 'seasonTies') return lower(SEASON_TIES_TEXTS[choices.seasonTies])
+  if (key === 'puckColours' || key === 'netColours') return lower(PUCK_TEXTS[choices[key as 'puckColours' | 'netColours']])
+  if (key === 'lineNames') return choices.lineNames.split('|').join(', ')
+  if (key === 'cardLineTitle') return `"${choices.cardLineTitle}"`
   if (key === 'baseWeight') return `${choices.baseWeight} pounds`
   if (key === 'goalieHold') return choices.goalieHold === 0 ? 'no whistle' : `${holdSeconds(choices.goalieHold)} seconds`
   if (key === 'diveHold') return `${holdSeconds(choices.diveHold)} seconds`

@@ -62,7 +62,7 @@ export function HelpPage() {
         </li>
       </ol>
       <p>
-        The file you opened is never altered. Each download is a new file, named after the <b>Name</b> box at the top
+        The file you opened is never altered. Each download is a new file, named after the <b>File name</b> box at the top
         of the page. Keep your original ROM somewhere safe all the same.
       </p>
       <p>
@@ -76,7 +76,7 @@ export function HelpPage() {
       </p>
       <p>
         Your work is also kept in this browser, on this computer, a moment after each change. If the tab is closed or
-        refreshed, the welcome screen offers <b>Continue editing</b> to pick it up again, or <b>Discard it</b>. Only
+        refreshed, the welcome screen offers <b>Continue editing</b> to pick it up again, or <b>Discard it</b> (it asks first). Only
         the most recent ROM is kept, the undo history is not, and none of it leaves your computer.
       </p>
       <p>
@@ -219,7 +219,11 @@ export function HelpPage() {
           ROM. The patch only fits that exact starting ROM.
         </li>
       </ul>
-      <p>Both use the Name box for the file name.</p>
+      <p>
+        Both use the <b>File name</b> box at the top. Where it still has the name of the file you opened, the ROM gets{' '}
+        <i>_edited</i> added, so that the two are not mixed up. After a download a note says what the file is called and
+        leads to the walkthrough on giving it to your league.
+      </p>
       <p>
         Before it downloads, the editor asks if something would be left out. Music loaded on the Music page but not
         put in, or other work set up on a page but not done: OK downloads without it, and Cancel stops so you can
@@ -391,8 +395,8 @@ export function HelpPage() {
           across the forward and defence boundary, or between the two tables, changes what they are.
         </li>
         <li>
-          <b>✕</b> deletes a skater. Any line that used them gets the last player on the roster instead, or another
-          skater if that player is already on the line, so check the lines afterwards. A team cannot go below {MIN_ROSTER} players, and goalies cannot be deleted directly.
+          <b>✕</b> deletes a skater. Their places on the lines go to the best spare forward or defenceman, so look over
+          the lines afterwards. A team cannot go below {MIN_ROSTER} players, and goalies cannot be deleted directly.
         </li>
       </ul>
       <p>
@@ -2006,7 +2010,7 @@ export function HelpPage() {
           <b>Find a player</b> searches all rosters as you type. Part of a name is enough, and several words can be
           in any order. Click a team in the results to go to it, or choose a team under <b>Move to</b> to move a
           skater there, as on the team pages: they go after its last forward or defenceman, and both teams' lines are
-          kept in step. Goalies move by copying and pasting on the team pages.
+          kept in step. A forward can only play defence on a team that has 15 forwards, so the editor asks first. Goalies move by copying and pasting on the team pages.
         </li>
         <li>
           <b>How the teams compare</b> is a table of overall ratings, as the game shows them, averaged for each
@@ -2060,7 +2064,10 @@ export function HelpPage() {
         sides sit one above the other.
       </p>
       <ul>
-        <li>Skaters keep their role: a forward arrives among the other team's forwards, a defenceman at the end.</li>
+        <li>
+          Skaters keep their role: a forward arrives among the other team's forwards, a defenceman at the end. A team
+          can have 15 forwards at most: any more play defence, and the page says who before you make the trade.
+        </li>
         <li>
           A goalie traded for a goalie takes the other's spot on the roster, so the lines stay as they were. A goalie
           can also go for a skater, or on their own: one who arrives goes after the team's goalies, and where one who
@@ -2070,8 +2077,9 @@ export function HelpPage() {
           A team has to keep at least 5 players and can hold 26. Two full rosters can still trade one for one.
         </li>
         <li>
-          Where a player who leaves was on their team's lines, another player is put in their place and the page says
-          how many positions that touched, so you can look the lines over.
+          Where a player who leaves was on their team's lines, the best spare player of the same kind takes their place:
+          one on no other line that takes turns with it, then the highest overall. That can be the player who arrives.
+          The page names who takes which place, so you can look the lines over.
         </li>
         <li>One Undo takes back one trade.</li>
       </ul>
@@ -2350,7 +2358,7 @@ export function HelpPage() {
       </p>
       <ul>
         <li>
-          <b>An Excel workbook</b>: one .xlsx file named after the <b>Name</b> at the top of the page, with a sheet for
+          <b>An Excel workbook</b>: one .xlsx file named after the <b>File name</b> at the top of the page, with a sheet for
           each table. <b>Export My_League.xlsx</b> (the button shows your Name) saves it, and <b>Import a
           workbook…</b> reads it back. Keep the sheet names as they are. Sheets with other names, such as your own
           notes, are ignored.
@@ -2416,7 +2424,7 @@ export function HelpPage() {
           instead, written like <i>#12</i> for a roster position.
         </li>
         <li>Columns the editor does not know, such as your own notes, are ignored. So are Team name, Overall and League value.</li>
-        <li>Importing a set changes the Name box to that set's name.</li>
+        <li>Importing a set changes the File name box to that set's name.</li>
         <li>
           <b>League website players file</b>, at the bottom of the page, saves every player in the format the league
           website asks for when a new league is set up. It is for the website only: it does not import back.
@@ -2431,7 +2439,7 @@ export function HelpPage() {
       <p>
         <b>Picture files</b> handles every team's logos, banners and player photos at once, as the spreadsheet
         files do the rest.
-        <b> Export all pictures</b> saves them as PNG files in one zip, named with the Name box at the top.
+        <b> Export all pictures</b> saves them as PNG files in one zip, named with the File name box at the top.
         <b> Import pictures</b> takes a zip, or any number of PNG files, and replaces the pictures they are for. The
         zip also has a screens folder: the title screen, the main menu background, the Stanley Cup screen&apos;s background
         and cup, the rinks and the side-on scoreboard,
@@ -2487,7 +2495,7 @@ export function HelpPage() {
         MIDI files, your free agents, and where you moved teams. Work the editor keeps only in the ROM itself (player
         photos, score logos, and on the SNES banner and photo colours) goes in as a patch of the
         finished ROM, made only for the copy of the ROM you opened. <b>Save project file</b> on the Project file page downloads it,
-        named with the Name box at the top.
+        named with the File name box at the top.
       </p>
       <p>Use one to:</p>
       <ul>
@@ -2626,7 +2634,7 @@ export function HelpPage() {
         instead of team by team. It lists who changed teams, who is new, who is no longer in the ROM, and every
         player whose overall rating changed, biggest change first. <b>Download report</b> saves the summary and the
         detail as a plain text file, and <b>Copy report</b> puts the same text on the clipboard to paste into a
-        message or a post. The report is titled with the other ROM's file name and the Name box at the top.
+        message or a post. The report is titled with the other ROM's file name and the File name box at the top.
       </p>
       <p>
         Because players are matched by name, a renamed player reads as one leaving and another arriving in the
@@ -2854,8 +2862,7 @@ export function HelpPage() {
             <li>
               <b>3 on 3 or 4 on 4 overtime</b>: as on the Genesis, in the regular season or every overtime; a team always
               has at least three skaters. For the original game, league ROMs built on it, and McMarkis's 32-team and
-              SA-1 builds. 3 on 3 tested in the game by the NHL94 Match Viewer project on the original game and the SA-1
-              build; 4 on 4 not yet tested in the game.
+              SA-1 builds. Tested in the game by the NHL94 Match Viewer project on the original game and the SA-1 build.
             </li>
             <li>
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight

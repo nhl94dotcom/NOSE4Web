@@ -365,10 +365,22 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(nameOf(rows(page, 'Skaters').nth(9))).toHaveValue('# 12')
 
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
-    expect(download.suggestedFilename()).toBe('nhl94.bin')
+    // Not under the opened file's name, and a note says what it is called and what to do with it.
+    expect(download.suggestedFilename()).toBe('nhl94_edited.bin')
+    await expect(page.locator('input.rom-name')).toHaveValue('nhl94_edited')
+    const note = page.locator('.downloaded')
+    await expect(note).toContainText('Saved as nhl94_edited.bin')
+    await expect(note).toContainText('_edited was added')
     const saved = readFileSync(await download.path())
     expect(saved.length).toBe(1048576)
     await expect(page.getByText('Not downloaded yet')).toBeHidden()
+    await note.getByRole('button', { name: 'Give it to your league' }).click()
+    await expect(page.locator('#guide-give')).toBeInViewport()
+    // The same name again, now that it is its own.
+    expect((await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).suggestedFilename()).toBe('nhl94_edited.bin')
+    await expect(note).not.toContainText('_edited was added')
+    await note.getByRole('button', { name: 'Close' }).click()
+    await expect(note).toHaveCount(0)
 
     await romPicker(page).setInputFiles({ name: 'edited.bin', mimeType: 'application/octet-stream', buffer: saved })
     await expect(page.locator('input.rom-name')).toHaveValue('edited')
@@ -2080,7 +2092,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText(/^In-game banner (brought in\.|left alone:)/)).toBeVisible()
     await page.screenshot({ path: 'test-results/shots/import.png', fullPage: true })
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
-    expect(download.suggestedFilename()).toBe('nhl94.bin')
+    expect(download.suggestedFilename()).toBe('nhl94_edited.bin')
   })
 
   test('brings logos and colours in for every team at once, matched by name', async ({ page }) => {
@@ -2118,7 +2130,7 @@ test.describe('with the NHL 94 ROM', () => {
     await team(page, 'Pittsburgh Penguins').click()
     await expect(nameOf(rows(page, 'Goalies').first())).toHaveValue('Tom Barrasso')
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
-    expect(download.suggestedFilename()).toBe('nhl94.bin')
+    expect(download.suggestedFilename()).toBe('nhl94_edited.bin')
 
     // Undo takes it all back; another season places its teams by franchise too.
     await page.getByRole('button', { name: 'Undo' }).click()
@@ -2425,7 +2437,7 @@ test.describe('with the NHL 94 ROM', () => {
     for (const goalie of goalies) await main.getByLabel(`${goalie} leaves Boston Bruins`).uncheck()
 
     await main.getByRole('button', { name: 'Make this trade' }).click()
-    await expect(main.getByText(/^Done\./)).toBeVisible()
+    await expect(main.getByText(/^Done\. .* New on the Boston Bruins lines: .+ at .+ Undo takes it back\.$/)).toBeVisible()
     await team(page, 'Anaheim Mighty Ducks').click()
     await expect(page.locator(`input.name[value="${bruin}"]`)).toHaveCount(1)
     await expect(page.locator(`input.name[value="${duck}"]`)).toHaveCount(0)
@@ -3165,6 +3177,21 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(rows(page, 'Skaters').first().locator('input.num').first()).toHaveValue('88')
     await expect(page.locator('input.rom-name')).toHaveValue('My_League')
     await expect(page.getByText('Not downloaded yet')).toBeVisible()
+
+    // Discarding it asks first.
+    await page.reload()
+    page.removeAllListeners('dialog')
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.message()
+      void dialog.dismiss()
+    })
+    await page.getByRole('button', { name: 'Discard it' }).click()
+    expect(asked).toContain('Discard your work on My_League?')
+    await expect(page.getByRole('button', { name: 'Continue editing My_League' })).toBeVisible()
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'Discard it' }).click()
+    await expect(page.getByRole('button', { name: 'Continue editing My_League' })).toHaveCount(0)
   })
 })
 
