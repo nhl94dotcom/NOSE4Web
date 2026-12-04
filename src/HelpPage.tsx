@@ -1536,7 +1536,7 @@ export function HelpPage() {
           4 on 4 until the two come out of the box. A player hurt in the fight is out for the game either way. With this
           on, when their time ends, a substitute comes out of the box for them on the Genesis, and on the SNES they play
           one last shift themselves. (No one is hurt in NHL '95's fights.) With this on, a power-play goal also lets out
-          the player with the least time left. Not yet tested in the game.
+          the player with the least time left. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fight momentum</b> (all three games, needs fighting on): the team whose player wins a fight gets +2
@@ -3042,7 +3042,7 @@ export function HelpPage() {
           94's banner lettering is not offered for NHL '95. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it but Fights 4 on 4 is tested in the
+          <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it is tested in the
           game by the NHL94 Match Viewer project. It has no <b>Turn on the recommended fixes</b> button. It has:
           <ul>
             <li>
