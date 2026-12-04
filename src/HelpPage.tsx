@@ -1556,8 +1556,8 @@ export function HelpPage() {
         <li>
           <b>Instigator penalties</b> (NHL 94 Genesis, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
-          or some during play), or none. Tested in the game by the NHL94 Match Viewer project, except every fight after
-          the whistle with some during play, which is not yet tested in the game.
+          or some during play), or none. "Some" is about 1 fight in 4. Tested in the game by the NHL94 Match Viewer
+          project.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 Genesis, needs fighting on): how often the loser of a fight is hurt: as in the

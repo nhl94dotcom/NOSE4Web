@@ -3127,7 +3127,7 @@ const lateCheckFights: Part<boolean> = {
 // ------------------------------------------------------ instigator penalties
 // With chaos's fighting, ChkFightValue gives a fight's instigator a minor
 // (PenInst, $2A) to a teammate of a3, about 1 time in 4 by the HV counter's
-// low bits (Match Viewer measured 10% of ordinary fights, 21% of late ones):
+// low bits (Match Viewer measured 24% of 300 fights in play):
 // once both fight bits are set it tests tst.w (OptPen).w / beq.w rtss (no
 // penalties, no instigator; FIGHT_INSTIGATOR_AT - 4, $2004DA), then rolls.
 // - Never: the beq.w (FIGHT_INSTIGATOR_AT, $2004DE) becomes bra.w.

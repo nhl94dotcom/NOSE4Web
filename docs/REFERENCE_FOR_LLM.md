@@ -938,9 +938,13 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   teammate who could take it; GLHL fights in a stoppage 6 of 6; none in 266 fights in play or 72 with Penalties Off; all
   717 stoppages resumed. The first eligible teammate in record order takes it. Each late fight takes three players off,
   so teams run short sooner: at restarts a team had 1 skater 17 times and 2 skaters 14 times in 222 (retail, 70 fights).
-- **Always after the whistle, sometimes during play** (`lateAlwaysPlay`, 2026-12-03; not yet tested in the game): the
+- **Always after the whistle, sometimes during play** (`lateAlwaysPlay`, 2026-12-03): the
   same hook, 32 bytes (`4A78 <OptPen> 6710 0838 0000 C2EA 6710 588F 4EF9 002004F0 588F 4EF9 0020013E 4E75`): as
   `lateAlways` with the clock stopped or Penalties Off, but with the clock running it returns to the patch's roll.
+  Tested in the game by Match Viewer (472FE547, 17 computer games): 37 of 39 late fights gave one, the other 2 had no
+  teammate who could take it; fights in play 41 of 148 (28%), 31 of 152 (20%) with the change undone, a gap within
+  chance, and 0 of 57 with `lateAlways` (AC490AA1); none with Penalties Off; both majors in every fight that could be
+  checked; play resumed after every stoppage. The penalty summary is full at 59 entries.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed
@@ -949,7 +953,8 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   on, puckfaceoff/puckfaceoff2, sfhor); fighters never knocked down by CCStart's second call. The puck stays on
   pucknorm only about 162 frames after an ordinary whistle (338 on the GLHL build), so the second check must come
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
-  (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones; `noInstigator` gave none.
+  (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones here, but 72 of 300
+  ordinary ones (24%) in the larger count of `lateAlwaysPlay`, so about 1 in 4; `noInstigator` gave none.
 
 ### Fight injuries (`fightInjuries`) (NHL 94 Genesis with fighting; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02)
 
