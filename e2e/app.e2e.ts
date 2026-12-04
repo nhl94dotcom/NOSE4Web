@@ -3586,6 +3586,7 @@ test.describe('with the SNES game', () => {
       'B button while checking or bursting fix: off to on.',
       'L and R defenceman pick while busy fix: off to on.',
       'Return from the penalty box fix: off to on.',
+      'Penalty freeze fix: off to on.',
     ])
     await main.getByRole('button', { name: 'Apply', exact: true }).click()
     await main.getByRole('button', { name: "Copy this ROM's hacks for Discord" }).click()
@@ -3597,7 +3598,7 @@ test.describe('with the SNES game', () => {
     expect(snesTexts.join('\n')).toMatch(/- \*\*Second-assist bug fix\*\*: .*\n(.*\n)*- \*\*Regained-puck assist fix\*\*: /)
     await main.getByLabel('explain each hack').uncheck()
     await expect(main.getByLabel("This ROM's hacks for Discord")).toHaveValue(
-      '**Hacks in NHL94**\n- **Power play and penalty kill fix**\n- **Comeback bonus fix**\n- **Penalty shot fixes**\n- **Extra attacker fix**\n- **Computer forwards\' awareness fix**\n- **One-timer that never fires fix**\n- **Shot that never fires fix**\n- **B button while checking or bursting fix**\n- **L and R defenceman pick while busy fix**\n- **Return from the penalty box fix**\n- **Second-assist bug fix**\n- **Count stick deflections as shots**\n- **Bodycheck counts for each player**\n- **Bodychecks in Player Stats**\n- **Regained-puck assist fix**\n- **Defence control on**\n- **No icing within the crease**\n- **Goalie poke check reaches the ice**\n- **Skip the EA intro**\n- **Skip the flying pucks intro**',
+      '**Hacks in NHL94**\n- **Power play and penalty kill fix**\n- **Comeback bonus fix**\n- **Penalty shot fixes**\n- **Extra attacker fix**\n- **Computer forwards\' awareness fix**\n- **One-timer that never fires fix**\n- **Shot that never fires fix**\n- **B button while checking or bursting fix**\n- **L and R defenceman pick while busy fix**\n- **Return from the penalty box fix**\n- **Second-assist bug fix**\n- **Count stick deflections as shots**\n- **Bodycheck counts for each player**\n- **Bodychecks in Player Stats**\n- **Regained-puck assist fix**\n- **Defence control on**\n- **No icing within the crease**\n- **Goalie poke check reaches the ice**\n- **Skip the EA intro**\n- **Skip the flying pucks intro**\n- **Penalty freeze fix**',
     )
     const sheet = readFileSync(await (await downloadFrom(page, main.getByRole('button', { name: 'Download hack sheet' }))).path(), 'utf8')
     expect(sheet).toContain("NHL '94 for the SNES.")

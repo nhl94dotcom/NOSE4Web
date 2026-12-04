@@ -1813,7 +1813,7 @@ export function HelpPage() {
           McMarkis, whose builds from 2 December 2026 have it already.
         </li>
         <li>
-          <b>Penalty freeze fix</b> (SNES): a goal at the very moment a fight starts could stop the game for good, with
+          <b>Penalty freeze fix</b> (SNES, recommended): a goal at the very moment a fight starts could stop the game for good, with
           the players skating on and the clock never running again. So could a goal with penalties waiting on both
           teams, though very rarely. With this on, play goes on. Found by the NHL94 Match Viewer project; not yet tested
           in the game.
@@ -2859,8 +2859,8 @@ export function HelpPage() {
               momentum, one fight a game, hybrid icing and no icing, the injured sitting out the shootout, a
               three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
-              settings, the open net shot fix, the return from the penalty box fix (recommended), posts counted for the
-              right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
+              settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
+              (recommended), posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
               options (the NLC line, line changes Off playing Sc1, the
               line change box time and line names).
             </li>
