@@ -104,7 +104,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES fight options', () => {
 
 // The code of "in every fight" in NOSE4Web's fights, run: X and a2 have just started a fight.
 const [PFLAGS, POSITION, PFTEAM, SPA, FIGHTAGG, PENBUF, OPTPEN] = [0x1283, 0x0f43, 0x1503, 0x11a3, 0x1463, 0x15de, 0x34c4]
-const [LEFT, RIGHT] = [0xf310, 0xf27a]
+// The shoulder checks, and the right hip check, which the patch's own test has for the right shoulder check.
+const [LEFT, RIGHT, HIP] = [0xf27a, 0xf2ac, 0xf310]
 interface Scene { x: number; a2: number; mem: Map<number, number> }
 function runCode(rom: Uint8Array, at: number, { x: x0, a2, mem }: Scene) {
   const get = (address: number) => mem.get(address) ?? 0
@@ -204,6 +205,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))("an instigator in every one of N
       expect(run(scene(4, 0x10, { [SPA + 0x10]: spa }))).toEqual(minor(0x0e))
       expect(run(scene(4, 0x10, { [SPA + 4]: spa, [FIGHTAGG + 0x10]: 0x000e }))).toEqual(minor(2))
     }
+    // A hip check is no shoulder check: the more willing.
+    expect(run(scene(4, 0x10, { [SPA + 0x10]: HIP }))).toEqual(minor(2))
     // Not the fighter, the goalie, one gone or one with a penalty.
     expect(run(scene(2, 0x10))).toEqual(minor(4))
     expect(run(scene(4, 0x10, { [PFLAGS + 2]: 0x4000, [POSITION + 6]: 0xffff }))).toEqual(minor(8))

@@ -1559,13 +1559,12 @@ export function HelpPage() {
         <li>
           <b>Instigator penalties</b> (NHL 94 on both systems, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
-          or some during play), or none. "Some" is about 1 fight in 4. Tested in the game by the NHL94 Match Viewer
-          project. On the SNES the choices are as in the fighting patch, every fight, or never (not yet tested in the
-          game).
+          or some during play), or none. "Some" is about 1 fight in 4. On the SNES the choices are as in the fighting
+          patch, every fight, or never. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 on both systems, needs fighting on): how often the loser of a fight is hurt: as
-          in the fighting patch, half or a quarter as often, or never. On the SNES, not yet tested in the game.
+          in the fighting patch, half or a quarter as often, or never. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fighting</b> (Genesis): chaos's fighting patch, version 1.01, which brings NHLPA 93's fights into the
@@ -1786,8 +1785,7 @@ export function HelpPage() {
           In the original Genesis game it cannot; the SNES game never had this bug.
         </li>
         <li>
-          <b>B-checks with penalties off</b>: they trip as with penalties on (on the SNES too, not yet tested in the
-          game there).
+          <b>B-checks with penalties off</b>: they trip as with penalties on, on both systems.
         </li>
         <li>
           <b>Goalie control delay</b>: how long B is held before you take the goalie.

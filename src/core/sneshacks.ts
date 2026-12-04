@@ -1858,6 +1858,8 @@ function fightOncePlaces(rom: Uint8Array): Placed[] | null {
 //   in a shoulder check (lda SPA,x / cmp / beq .chk / cmp / bne .rts). Never: the lda becomes bra .rts. In every fight:
 //   the lda and cmp become jsl / bra .rts, to code that does as SetInstigator with no roll: not with penalties off, nor
 //   with an instigator in PenBuf already (the second fighter's turn, when both are willing). checkfight keeps $89-$C4.
+// The shoulder checks are $F27A (left) and $F2AC (right). The patch's own test is for $F27A and $F310, the right hip
+// check (Match Viewer), and is left as it is: hardly any fight starts in a check, as it locks the player throwing it.
 const INSTIGATOR_OWN = ['bda311c910f3', 'f005c97af2d044a5a54886']
 const INSTIGATOR_NEVER = '804fa3c910f3'
 const instigatorCode = () =>
@@ -1877,7 +1879,7 @@ const instigatorCode = () =>
     { label: 'give' },
     'A303 AA A491',
     ...['BD', 'B9'].flatMap((load) => [
-      `${load} A311 C9 10F3`,
+      `${load} A311 C9 ACF2`,
       { branch: BEQ, to: load === 'BD' ? 'found' : 'other' },
       'C9 7AF2',
       { branch: BEQ, to: load === 'BD' ? 'found' : 'other' },
