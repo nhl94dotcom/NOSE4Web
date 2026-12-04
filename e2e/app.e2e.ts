@@ -1973,9 +1973,24 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(found.first()).toContainText('Los Angeles Kings')
     // A skater found can be moved to another team from here.
     await expect(found.first().getByLabel('Move Wayne Gretzky to')).toBeVisible()
+    // Edmonton has 15 forwards, the most a team can: it asks first, and Cancel moves nobody.
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.message()
+      void dialog.dismiss()
+    })
     await found.first().getByLabel('Move Wayne Gretzky to').selectOption({ label: 'Edmonton Oilers' })
-    await expect(page.getByText('Wayne Gretzky moved from Los Angeles Kings to Edmonton Oilers, after its last forward. Undo takes it back.')).toBeVisible()
+    await expect(page.getByText('Nobody was moved.')).toBeVisible()
+    expect(asked).toContain('Edmonton Oilers would have 15 forwards, the most a team can: Wayne Gretzky would play defence there.')
+    await expect(found.first()).toContainText('Los Angeles Kings')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await found.first().getByLabel('Move Wayne Gretzky to').selectOption({ label: 'Edmonton Oilers' })
+    await expect(page.getByText('Wayne Gretzky moved from Los Angeles Kings to Edmonton Oilers, after its last defenceman, as it has all the forwards it can. Undo takes it back.')).toBeVisible()
     await expect(found.first()).toContainText('Edmonton Oilers')
+    await page.getByRole('button', { name: 'Undo' }).click()
+    // Anaheim has room, so nothing is asked.
+    await found.first().getByLabel('Move Wayne Gretzky to').selectOption({ label: 'Anaheim Mighty Ducks' })
+    await expect(page.getByText('Wayne Gretzky moved from Los Angeles Kings to Anaheim Mighty Ducks, after its last forward. Undo takes it back.')).toBeVisible()
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(found.first()).toContainText('Los Angeles Kings')
 
@@ -2703,6 +2718,8 @@ test.describe('with the NHL 94 ROM', () => {
     // Signed by another team, from that team's own page.
     await team(page, 'Boston Bruins').click()
     await expect(page.getByLabel('Free agent to sign').locator('option')).toHaveText([new RegExp(`^F ${released} \\(\\d+\\)$`)])
+    // Boston has 15 forwards, the most a team can: it asks first.
+    page.once('dialog', (dialog) => void dialog.accept())
     await page.getByRole('button', { name: 'Sign', exact: true }).click()
     await expect(page.getByText(`Signed ${released}.`)).toBeVisible()
     await expect(page.locator(`input.name[value="${released}"]`)).toHaveCount(1)

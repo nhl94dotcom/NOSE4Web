@@ -708,7 +708,8 @@ overtime counts skip a player whose word has bit 12 (`btst #4,tmpdst(a2,d0.w) / 
 fighter serves their time, so with a teammate in the box too the other team was a skater short (3 on 3, not 4 on 3). With
 `fightsFour` on, the test in both counts is `move.w tmpdst(a2,d0.w),d2 / lsl.w #5,d2 / beq` (`3432 0066 EB4A 6708` for
 `0832 0004 0066 6608`; `withHurt`): the player counts until the seconds have run out. `ot3State` knows both forms, and a ROM
-made before is put right by the next hack change. Waiting for MV's test (9E112E09, 3 on 3 0665D5E5). Not needed on NHL '95
+made before is put right by the next hack change. MV-confirmed the same day (9E112E09, 3 on 3 0665D5E5): 435 overtime faceoffs, 81 with a hurt
+fighter's time running, none with the wrong number of skaters; a word of `$1000` alone and a player hurt in play do not count. Not needed on NHL '95
 (its fights hurt no one) or the SNES (hurt fighters have no such mark).
 
 **4 on 4 overtime** (added 2026-12-04, all three games; MV-confirmed in the game the same day on all three, but for the hurt
