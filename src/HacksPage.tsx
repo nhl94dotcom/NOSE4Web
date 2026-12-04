@@ -956,7 +956,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             teams twice, side by side: on the Game settings page, under Playoff draws, <b>Fill the draws for round 2</b>{' '}
             does that from the league's teams, at random, so every team is in at least one draw. The game calls the first
             round the Quarterfinals. The playoff tree's earlier page shows each team twice in round 1, with no scores.
-            Playoffs already under way are as before. Worked out with the NHL94 Match Viewer project. Tested in the game by
+            Finish any playoffs under way first: once the draws are changed, they carry on with other teams. Worked out with the NHL94 Match Viewer project. Tested in the game by
             the NHL94 Match Viewer project.
           </>,
         )}

@@ -275,6 +275,18 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line, and the closed box and the faceoff window show “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on a power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it offers from Sc1, and picking a line leaves NLC. Made for the 1 MB game, McMarkis's 2 MB build and the SA-1 builds (and ROMs built on them, such as the 32-team and World Cup ones). As on the Genesis, Match Viewer's SNES patch. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   offPlaysSc1:
     "With line changes Off, the game plays each team's NLC line all game. With this on it plays Sc1 instead, so NLC is free for The NLC line when no line is chosen. Line changes On and Auto are as before. Edit Lines still calls the first line Best Line with Off. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
+  shootoutSc1:
+    "The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The Shootout's shooter screen can still change the list. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis. Not yet tested in the game.",
+  playoffsRound2: (
+    <>
+      New playoffs start in round 2, with 8 teams, for a league too small for 16. Each playoff draw then needs its 8
+      teams twice, side by side: on the Game settings page, under Playoff draws, <b>Fill the draws for round 2</b> does
+      that from the league's teams, at random, so every team is in at least one draw. The game calls the first round the
+      Quarterfinals. The playoff tree's earlier page shows each team twice in round 1, with no scores. Passwords work as
+      before, but finish any playoffs under way first: once the draws are changed, an old password brings back other
+      teams. Works in every build. As on the Genesis. Not yet tested in the game.
+    </>
+  ),
   lineBoxSeconds:
     "How long the line change box before a faceoff stays open, in real seconds, the same for both teams. In the original SNES game the home team gets 5 seconds and the visitors 6, and the faceoff waits for both boxes. When the box runs out the team gets the box's first line, and picking a line still closes it at once. 0 is off, as the original game. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   choppyIce:

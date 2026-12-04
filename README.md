@@ -189,8 +189,8 @@ That licence does not cover:
   no line is chosen, Sc1 when line changes are Off, and the line change box
   time; on the Genesis, line names; and on NHL 94 for the Genesis, holding A to
   change lines and keep the puck
-- On NHL 94 for the Genesis: shootout shooters from Sc1, and playoffs that
-  start in round 2
+- On all three games: shootout shooters from Sc1, and playoffs that start in
+  round 2, for a small league
 - On the SNES SA-1 builds, fixes for timing that differs from the original
   game, and for the computer's goalie standing still on pucks moving right
 - Playoff draws, on-screen rule messages, period, overtime and shootout

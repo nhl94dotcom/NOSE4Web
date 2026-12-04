@@ -48,6 +48,7 @@ import {
 } from './hacks'
 import { clockTime, fightTimeText, penaltyLengths, penaltyTimeText } from './penaltytime'
 import type { HackSheet } from './hacksheet'
+import { ROUND2_95 } from './menuteams'
 import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_LABELS_AT } from './nhl95fightdata'
 import type { RomProject } from './rom'
 import { claimSpace95, fullRomReason } from './space'
@@ -121,6 +122,8 @@ export interface Nhl95HackChoices {
   injuries: Injuries
   referees: Referees
   shootoutInjuries: boolean
+  shootoutSc1: boolean
+  playoffsRound2: boolean
   fourthPeriodOvertime: number
   // Energy and injury risk.
   stamina: boolean
@@ -168,7 +171,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
-  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
+  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime',
@@ -232,6 +235,8 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   injuries: 'original',
   referees: 'original',
   shootoutInjuries: false,
+  shootoutSc1: false,
+  playoffsRound2: false,
   fourthPeriodOvertime: 0,
   stamina: false,
   energyDrain: 33,
@@ -341,6 +346,8 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   injuries: 'Injuries',
   referees: 'Referee strictness',
   shootoutInjuries: 'The injured sit out the shootout',
+  shootoutSc1: 'Shootout shooters from Sc1',
+  playoffsRound2: 'Playoffs start in round 2',
   fourthPeriodOvertime: 'Extra period length with its own overtime',
   stamina: 'Unlimited stamina',
   energyDrain: 'Energy lost on the ice',
@@ -1961,6 +1968,22 @@ const SHOOTOUT_INJURY_CODE95 = hex(
 )
 const shootoutInjuries95 = once(() => hookedFix(SHOOTOUT_INJURY_HOOK95, SHOOTOUT_INJURY_CODE95, [], placeCode))
 
+// Shootout shooters from Sc1, as in NHL 94 (hacks.ts, shootoutSc1). InitShooters fills each team's list from the lines
+// in save RAM (SRLines, $82 bytes a team on the bus, a byte to a word, kept up with trades): movea.l #SaveRAM+2*SRLines,
+// a1, then the first line's 6, the goalie and NLC. $10 more is the second line, Sc1. The game's own Edit Lines keeps its
+// lines elsewhere. Shootout mode and the season shootouts both fill their lists here.
+const shootoutSc1_95 = within(switchPart(0x9dab0, hex('227C 0020 7C28'), hex('227C 0020 7C38')), [
+  { at: 0x9daaa, bytes: hex('207C FFFF D1A0') },
+  { at: 0x9dab6, bytes: hex('C0FC 0082 D3C0 303C 0005 3219 0241 00FF 5341 3101 51C8 FFF4 4E75') },
+])
+// Playoffs start in round 2, as in NHL 94 (hacks.ts, playoffsRound2): NewPO sets gamelevel to 1, not 0, in the room of
+// its clr.w and the next move.w (menuteams.ts has the bytes). All that follows goes by gamelevel, as in NHL 94. A
+// season's own playoffs have their pairs and round in save RAM and never come through NewPO.
+const playoffsRound2_95 = within(switchPart(ROUND2_95.at, Uint8Array.from(ROUND2_95.off), Uint8Array.from(ROUND2_95.on)), [
+  { at: ROUND2_95.at - 8, bytes: hex('31C1 CAAC 31C0 CAA6') },
+  { at: ROUND2_95.at + 10, bytes: hex('0C78 0002 CC4C 6700 001C 4278 CAA8') },
+])
+
 // The extra period length: ResetClock's tst.w (OptPlayMode).w / bne.w .set ($7D4AE), before move.w #600,d0 (the
 // overtime). Exhibition playoffs, and a season's playoff games (GameFlags bit 3 with SeasonDay+1 bit 5), keep theirs,
 // as in the original. The Per. Length row's count goes from 3 to 4 in Game Setup's choices ($85EAD), Season Setup's
@@ -2665,6 +2688,8 @@ const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   injuries: () => injuries95,
   referees: () => referees95,
   shootoutInjuries: shootoutInjuries95,
+  shootoutSc1: () => shootoutSc1_95,
+  playoffsRound2: () => playoffsRound2_95,
   fourthPeriodOvertime: () => fourthPeriodOvertime95,
   stamina: () => stamina95,
   energyDrain: () => energyDrain95,
@@ -2764,6 +2789,8 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     injuries: injuries95.detect(rom),
     referees: referees95.detect(rom),
     shootoutInjuries: shootoutInjuries95().detect(rom),
+    shootoutSc1: shootoutSc1_95.detect(rom),
+    playoffsRound2: playoffsRound2_95.detect(rom),
     fourthPeriodOvertime: fourthPeriodOvertime95.detect(rom),
     stamina: stamina95.detect(rom),
     energyDrain: energyDrain95.detect(rom),
@@ -2908,6 +2935,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('injuries'),
     settingStep('referees'),
     settingStep('shootoutInjuries'),
+    settingStep('shootoutSc1'),
+    settingStep('playoffsRound2'),
     // After fighting, whose copy of the Game Setup choices it sets too.
     settingStep('fourthPeriodOvertime'),
     settingStep('stamina'),
@@ -3089,6 +3118,8 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
       ? `The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryLenient' ? 'about half' : 'about three quarters'} as often.`
       : `The referee is stricter: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryStrict' ? 'about twice' : 'about one and a half times'} as often.`,
   shootoutInjuries: 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt: the next on the list shoots.',
+  shootoutSc1: "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
+  playoffsRound2: "New playoffs start in round 2, with 8 teams. A season's own playoffs are as before.",
   fourthPeriodOvertime: (c) =>
     `Game Setup offers an extra period length, and a regular-season game played at it has ${clockTime(c.fourthPeriodOvertime)} of overtime; the other lengths and the playoffs keep theirs.`,
   stamina: 'With line changes on, players on the ice never tire, so lines change only when you want them to.',
@@ -3202,7 +3233,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
     title: 'Rules',
     hacks: [
       'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'fourthPeriodOvertime',
-      'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing',
+      'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2',
     ],
   },
   { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator'] },
