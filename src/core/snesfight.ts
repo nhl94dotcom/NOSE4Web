@@ -55,6 +55,8 @@ const ONCE_SITES: [string, number, number][] = [
   ['ad....c91b00d0016b', 0, 6],
   ['bd....890004d0034c....9c....a0', 11, 6],
   ['9f......caca10..8f......af......6b', 8, 4],
+  // checkfight's ora sfhormode / ora shootoutmode, which the penalty freeze fix hooks.
+  ['2910000d....0d....0d....d008ad', 6, 6],
 ]
 const onceIn = (block: Uint8Array) =>
   ONCE_SITES.flatMap(([pattern, offset, length]) => {

@@ -122,6 +122,7 @@ export type SnesHack =
   | 'puckFrictionFix'
   | 'sixtyFpsFixes'
   | 'sa1GoalieFix'
+  | 'penaltyFreezeFix'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -422,6 +423,7 @@ export const SNES_HACKS: SnesHack[] = [
   'puckFrictionFix',
   'sixtyFpsFixes',
   'sa1GoalieFix',
+  'penaltyFreezeFix',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -510,6 +512,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   puckFrictionFix: 'Puck friction fix (SA-1)',
   sixtyFpsFixes: 'SA-1 timing fixes',
   sa1GoalieFix: 'Computer goalie save fix (SA-1)',
+  penaltyFreezeFix: 'Penalty freeze fix',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -4781,6 +4784,80 @@ function sa1GoaliePlaces(rom: Uint8Array): Placed[] | null {
   return withFarCode(rom, found[0].at + 3, stores, 0, bytesOf(stores, '8A 18 6B'))
 }
 
+// -------------------------------------------------- the penalty scene's freeze
+// Found by Match Viewer in the World Cup league's ROM (2026-12-03): a goal in the same step as a fight's start, and the
+// game never went on. A goal marks the scored-on team's penalties not yet served in PenBuf as void ($34,
+// PenGoalStuff). InProgress takes PenBuf's last entry each time; with a penalty of the scoring team, then a void, then
+// the goal, the void is last once the goal is done, and it is taken as a player not yet off the ice (object 0), for as
+// long as a player is there. The original game's own, possible there too with a penalty waiting on each team, but a
+// fight calls one on each at once. The Genesis games have no voids.
+// - InProgress's tay / lda position,y, for an entry already called, becomes jsl to code that gives a negative number
+//   for a void, so the bmi after it clears it, as for a player gone.
+// - A goal counts for a fight's two penalties only in the step it starts, as Stop4Pen stops the clock in the next.
+//   Then the goal's celebration also took over a fighter, who never fought. The puck has its new place for the step
+//   when the fight check runs, and Goal comes after it. So the check's two ora (sfhormode, shootoutmode or
+//   PenShotActive) before its bne out become jsl / nops to code that does them, then goes out too with the puck at a
+//   net (x within 32 of the middle, y 244 to 283 from centre; the net is at 268). The hit stays a hit. Only where the
+//   ROM has the fights: NOSE4Web's, which the hack comes out for while they change, or McMarkis's builds' own.
+const FREEZE_VOID = ['a7(..)eb29ff000a85(..)', '30034c....a900008789']
+// The fight check's start: McMarkis's builds' (ldy a2 / cpx / bcs / cpy / bcs / lda sfhormode), then NOSE4Web's fights'.
+const FREEZE_FIGHTS = ['a491e01800b0..c01800b0..ad....', '2910000d....']
+function penaltyFreezePlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const position = word(0x0f43 + s)
+  const voids = ['a8b9' + hexOf(Uint8Array.from(position)), '22......'].flatMap((here) => findCodeAll(rom, FREEZE_VOID[0] + here + FREEZE_VOID[1]))
+  if (voids.length !== 1) return null
+  const voidSite = voids[0].at + 9
+  const [a0, d1] = voids[0].groups
+  const voidCode = asm65([
+    bytesOf('A7', a0, '29 FF00 C9 3400'),
+    { branch: BEQ, to: 'void' },
+    bytesOf('A5', d1, 'A8 B9', position, '6B'),
+    { label: 'void' },
+    'A9 FFFF 6B',
+  ])
+  const fights = FREEZE_FIGHTS.flatMap((before) =>
+    ['0d....0d....d0', '22......eaead0'].flatMap((here) => findCodeAll(rom, before + here).map(({ at }) => at + before.length / 2)),
+  )
+  if (fights.length > 1) return null
+  const isIn = rom[voidSite] === 0x22
+  const original = bytesOf('A8 B9', position)
+  const guard = (modes: Uint8Array) =>
+    asm65([
+      modes,
+      { branch: BNE, to: 'out' },
+      bytesOf('AD', word(0x0d71 + s)),
+      { branch: BPL, to: 'x' },
+      '49 FFFF 1A',
+      { label: 'x' },
+      'C9 2000',
+      { branch: BCS, to: 'away' },
+      bytesOf('AD', word(0x0dd3 + s)),
+      { branch: BPL, to: 'y' },
+      '49 FFFF 1A',
+      { label: 'y' },
+      '38 E9 F400 C9 2800',
+      { branch: BCS, to: 'away' },
+      'A9 0100',
+      { label: 'out' },
+      '6B',
+      { label: 'away' },
+      'A9 0000 6B',
+    ])
+  const length = voidCode.length + (fights.length ? guard(new Uint8Array(6)).length : 0)
+  const room = farRoom(rom, voidSite, original, length)
+  if (room < 0 || room + length > rom.length) return null
+  const places: Placed[] = [{ at: voidSite, original, hacked: bytesOf('22', long(room)) }]
+  if (!fights.length) return [...places, { at: room, original: unused(length), hacked: voidCode }]
+  const modes = isIn ? rom.slice(room + voidCode.length, room + voidCode.length + 6) : rom.slice(fights[0], fights[0] + 6)
+  return [
+    ...places,
+    { at: fights[0], original: modes, hacked: bytesOf('22', long(room + voidCode.length), 'EAEA') },
+    { at: room, original: unused(length), hacked: bytesOf(voidCode, guard(modes)) },
+  ]
+}
+
 // --------------------------------------------------------------- clutch time
 // As on the Genesis (hacks.ts, clutchTime): in the last 2:00 of the third
 // period with the score within a goal, everyone on the ice plays half a rating
@@ -5579,6 +5656,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   puckFrictionFix: (rom) => puckFrictionFixPlaces(rom),
   sixtyFpsFixes: (rom) => sixtyFpsPlaces(rom),
   sa1GoalieFix: (rom) => sa1GoaliePlaces(rom),
+  penaltyFreezeFix: (rom) => penaltyFreezePlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -6771,7 +6849,8 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   const bonus = amounts.fighting !== undefined && amounts.fighting !== SNES_AMOUNT_OFF.fighting ? amounts.fighting : undefined
   const fightChanges = fightWanted !== undefined && (fightWanted !== choices.fighting || fightUpgrade || (fightWanted && bonus !== undefined && bonus !== had?.fighting))
   if (fightChanges && unknown.includes('fighting')) throw new SnesHackError(`${SNES_HACK_TITLES.fighting} cannot be changed: ${snesFightBlocked(project.bytes) ?? 'this ROM has other code in its place.'}`)
-  const hookers = FIGHT_HOOKERS.filter((hack) => (choices[hack] || wanted[hack]) && !unknown.includes(hack))
+  // The penalty freeze fix has a place in the fights only where they are in, so it comes out and goes back too.
+  const hookers = [...FIGHT_HOOKERS, 'penaltyFreezeFix' as const].filter((hack) => (choices[hack] || wanted[hack]) && !unknown.includes(hack))
   if (fightChanges && inPlace && hookers.length > 0) {
     const allOff = (hacks: SnesHack[]) => Object.fromEntries(hacks.map((hack) => [hack, false])) as Partial<SnesHackChoices>
     const on = hookers.filter((hack) => choices[hack])
@@ -6883,7 +6962,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.
