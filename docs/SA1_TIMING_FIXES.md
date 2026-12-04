@@ -11,6 +11,8 @@ the bytes around it. A ROM that already has a fix in its source keeps it: NOSE4W
 **Update, 2 December 2026:** McMarkis has put his own versions in the SA-1 source. NOSE4Web now does the carried puck (8)
 his way, and leaves a ROM with his fixes as it is. The steals (5) are the one place the two differ.
 
+**Update, 4 December 2026:** collisions between players (10) are new, and not in McMarkis's source yet.
+
 ## The cause
 
 The original game runs one game step every 2 frames most of the time (`timestep` = 2), and code that moves things
@@ -192,6 +194,42 @@ and Yvel), so he stops twice as fast.
 
 **Fix:** `gate` before the halving; on a skipped frame, return without halving.
 
+### 10. Collisions between players (checkplcoll, added 4 December 2026)
+
+**Problem:** more falls, checks and penalties than in the original. Two causes: each step of contact adds at least 5 to
+`impact`, which drains by the frames gone by, so contact builds up faster; and a hit's force (`.t2x`: the speed between
+the two times the distance between them) comes out higher when it is caught a frame sooner, farther apart. Raising
+`impact` more slowly alone put the penalties right but not the falls (61 a game).
+
+**Fix:** `gate` at the start of `checkplcoll`; on a skipped frame, return at once. Wall and puck collisions stay as they
+are.
+
+```asm
+checkplcoll:
+    lda.w timestep
+    cmp.w #$0001
+    bne .keep
+    lda.w gameframes
+    lsr a
+    bcc .keep
+    rtl                 ; odd frame at timestep 1
+.keep:
+    lda.w pflags,x
+    ; ... as before
+```
+
+**Measured** (NOSE4Web, whole computer games with Match Viewer's script; ± is the standard error; Match Viewer has still
+to test the finished option):
+
+| A game | Original, 70 games | Fixes 1 to 9, 70 games | With this, 70 games | The game loop held to a step every 2 frames, 24 games |
+|---|---|---|---|---|
+| Falls | 44.7 | 64.1 | 49.2 ± 1.0 | 50.3 ± 1.7 |
+| Checks counted | 47.6 | 62.2 | 46.3 ± 0.9 | 49.1 ± 1.9 |
+| Penalties | 2.73 | 3.90 | 3.03 ± 0.22 | 3.04 ± 0.41 |
+| Interference | 0.77 | 1.64 | 1.17 ± 0.15 | 0.79 ± 0.16 |
+| Cross-checking | 0.31 | 0.69 | 0.30 ± 0.08 | 0.29 ± 0.11 |
+| Breakaways | 2.66 | 3.49 | 3.51 ± 0.22 | 2.38 ± 0.23 |
+
 ## Checked and left as they are
 
 - **Shot power.** Match Viewer logged `doshot` on every build: the same arithmetic (a forehand, Shot Power 12, full
@@ -199,16 +237,17 @@ and Yvel), so he stops twice as fast.
 - **Penalty shot drift-back** (`pspuckback`): the original runs penalty shots at timestep 1 throughout.
 - **The computer's chase and new spots** (`assnearest .8`, `asswingo`, `asscentero`): their rolls sit behind the
   assignment timer `temp1`, counted down by `d7`, so already in real time. Halving them halved the chases.
-- **Hits** (`checkplcoll .8`'s force in long contact, and `checkint`, `checkcheck`, `checkfight` on contact): a hit's first
-  touch can last a single frame here and must count.
 - **A turn's first step** (`noturn0`): at most a frame.
 - **The one-timer request** (`asspassrec`, 50% a step): no real difference.
 - **The replay's length, the camera, the crowd and the third-period song**: they do not change play.
 
 ## Still open
 
-- Breakaways and penalties: with the timing and goalie fixes both in, 70 games each gave more of both than the
-  original game (breakaways 3.99 a game against 2.69, penalties 3.71 against 2.74). The cause is not known.
+- Breakaways: about 3.5 a game against the original's 2.7, with every fix in. The step rate is the cause (2.38 with the
+  game loop held to a step every 2 frames), but not the collisions. Part of it may be skating speed: `playeracc` leaves
+  out a step's whole push past the top speed, and a step is half as much here, so skaters go about 2% faster. With
+  `playeracc` on even frames only, at `d7` 2, 70 games had 3.03 ± 0.20 breakaways, but penalties went back up to 3.50 and
+  interference to 1.56, so it is left out.
 
 ## Where to look in NOSE4Web
 

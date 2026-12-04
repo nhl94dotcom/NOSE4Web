@@ -1807,8 +1807,8 @@ export function HelpPage() {
         <li>
           <b>SA-1 timing fixes</b> (SNES): the SA-1 builds (McMarkis's 60 FPS ROMs, and those made from them) run the game twice as often as the original, so some
           things happen twice as fast. With this on, the puck's slowing, animations, the computer's checks and
-          steals, the whistle for a stopped loose puck and energy run at the original's pace. The faceoff swing
-          keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
+          steals, the whistle for a stopped loose puck and energy run at the original's pace. Players also bump as
+          often and as hard as in the original, so there are fewer falls and penalties. The faceoff swing keeps the SA-1's timing. McMarkis's newest builds have their own fixes for this, so it is not offered there.
         </li>
         <li>
           <b>Computer goalie save fix (SA-1)</b> (SNES, recommended): on the SA-1 builds, a goalie the computer plays often stands

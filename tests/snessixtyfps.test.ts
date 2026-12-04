@@ -191,8 +191,13 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     expect(run(after, stop, 0, 1, 2)).not.toBe('left')
     expect(run(after, stop, 0, 2, 1)).not.toBe('left')
 
+    // Collisions between players: none on odd steps at timestep 1 (A not 0, for the bne out), else the flags as before.
+    const contact = find(before, 'bd8372890080d005e0180090016b')
+    expect(run(after, contact, 0, 1, 1)).toEqual({ a: 1, n: false })
+    for (const [timestep, frames] of [[1, 0], [1, 2], [2, 0], [2, 1], [3, 1]]) expect(run(after, contact, 0, timestep, frames)).toMatchObject({ a: 0x1234 })
+
     // The bytes changed in place.
-    const at = (pattern: string, offset: number) => find(before, pattern) + offset
+    const at =(pattern: string, offset: number) => find(before, pattern) + offset
     expect(after[at('a5..22......c9040090..a5..22......c90400b0..', 18)]).toBe(0x00)
     expect(after[at('9c....9c....a978008d....a900008f......', 7)]).toBe(0xf0)
     expect(after[at('a900008f......a978008d....', 8)]).toBe(0xf0)
@@ -209,11 +214,23 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
 
     expect(same(applySnesHacks(reopen(on), OFF), rom)).toBe(0)
 
-    // The versions before 2 December: 1/8 + 1/128 of the carried puck's gap a frame. On, as an earlier version, updated
-    // to this one or taken out.
+    // The versions before 4 December: player collisions as the game has them. On, as an earlier version, kept by other
+    // changes, updated to this one or taken out.
     const older = reopen(on).bytes.slice()
     const hex = (at: number, n: number) => Buffer.from(older.subarray(at, at + n)).toString('hex')
     const target = (at: number) => loRomOffset(older[at + 3], older[at + 1] | (older[at + 2] << 8))
+    older.fill(0xff, target(contact), target(contact) + 25)
+    older.set(Buffer.from('bd8372890080', 'hex'), contact)
+    const apart = reopen({ ...on, bytes: older.slice() })
+    const apartState = detectSnesHacks(apart.bytes)
+    expect(apartState.choices.sixtyFpsFixes).toBe(true)
+    expect(apartState.vaultVersions).toContain('sixtyFpsFixes')
+    expect(apartState.unknown).toEqual(detectSnesHacks(rom.bytes).unknown)
+    expect(same(applySnesHacks(apart, ON), apart)).toBe(0)
+    expect(same(applySnesHacks(apart, ON, true), on)).toBe(0)
+    expect(same(applySnesHacks(apart, OFF), rom)).toBe(0)
+
+    // The versions before 2 December: 1/8 + 1/128 of the carried puck's gap a frame too.
     const ts = hex(target(steal) + 2, 2)
     const oldClose = `48ad${ts}c90100d02568${'c900806a'.repeat(3)}48${'c900806a'.repeat(4)}1863018301686b` + '684a4a890020f0030900c06b'
     let spare = Buffer.from(older).indexOf(Buffer.alloc(400, 0xff)) + 100

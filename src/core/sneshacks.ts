@@ -4580,7 +4580,7 @@ function frictionSite(rom: Uint8Array): { site: number; frames: number; ownGate:
   return { site: found[0].at, frames: frames[0].groups[0], ownGate: found[0].ownGate }
 }
 const ownSa1Timing = (rom: Uint8Array) => shift(rom) === 0x6000 && (frictionSite(rom)?.ownGate ?? 0) > 0
-const OWN_SA1_TIMING = "This build has McMarkis's own SA-1 timing fixes, so NOSE4Web's are not needed."
+const OWN_SA1_TIMING = "This build has McMarkis's own SA-1 timing fixes, so NOSE4Web's cannot go in."
 // The puck friction the ROM has: 9 (the original game's) where the hack is out.
 function frictionNow(rom: Uint8Array): number | null {
   const found = frictionSite(rom)
@@ -4715,15 +4715,18 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 //   / beq / ora #$C000): at timestep 1, none of it on odd steps, as McMarkis does (the first versions took 1/8 + 1/128 a
 //   frame, which in whole pixels left up to 7 on one side, where a quarter leaves 3).
 // - A goalie you control without the puck (StopNA: halves his speed a step): at timestep 1 on odd steps it leaves.
+// - Collisions between players (checkplcoll, added 2026-12-04): at timestep 1, none on odd steps. Every step of contact
+//   adds at least 5 to impact, which drains by the frames gone by, and a hit's force (the speed between the two times
+//   their distance) came out higher caught a frame sooner, farther apart. 70 computer games each: falls 44.7 a game in the
+//   original, 64.1 with the parts above, 49.2 with this; checks 47.6, 62.2, 46.3; penalties 2.73, 3.90, 3.03.
 // Left as they are, after Match Viewer's tests (2026-11-30): a penalty shot's drift-back count (pspuckback; the original
 // game runs a penalty shot at timestep 1 throughout, so it ends at 48 frames there too); the computer's chase and
 // off-puck forwards' new spots (assnearest .8, asswingo, asscentero: their rolls sit behind the assignment timer temp1,
 // counted down by d7 and reloaded from aioff / aidef, so already in real time; halving them halved the chases);
 // a full-power shot's speed (Match Viewer measured it slower with the first version: not from the windup's length,
 // as ShotMode's passspeed grows a frame at a time in every build, but a factor on doshot's speed, still to be found).
-// Also left: the force of hits in long contact and the rolls made on contact (checkplcoll .8 and its checkint,
-// checkcheck, checkfight), as a hit's first touch can last a single frame here and must count; a full turn's first
-// step (noturn0), at most a frame; the one-timer request (asspassrec, 50% a step, no real difference); and the replay's
+// Also left: skating speed (playeracc on even steps only, with 2 frames' push, gave 3.03 breakaways a game against 3.51
+// without it and 2.66 in the original, but more interference again); a full turn's first step (noturn0), at most a frame; the one-timer request (asspassrec, 50% a step, no real difference); and the replay's
 // length, the camera, the crowd and the third-period song, which do not change play. Only on the SA-1 builds.
 const NOT_SA1_TIMING = 'Only for the SA-1 builds, whose game runs a step every frame: on the others the game already keeps the original timing.'
 interface SixtyEnv {
@@ -4848,6 +4851,15 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   const xvel = stopna[0].hooked ? rom.slice(stopTarget + 22, stopTarget + 24) : rom.slice(stopna[0].at + 1, stopna[0].at + 3)
   if (stopna[0].hooked && !(stopTarget >= 0 && same(rom, stopTarget, stopCode(xvel)))) return null
   hooks.push({ site: stopna[0].at, original: bytesOf('BD', xvel, 'C9 0080'), pad: 2, code: stopCode(xvel) })
+
+  // Collisions between players: checkplcoll's start, lda pflags,x / bit #$8000 / bne .rtl / cpx #$18 / bcc / rtl. On a
+  // skipped step the code comes back with Z clear, for the bne. NOSE4Web's versions before 4 December 2026 are without it.
+  const pflags = bytesOf('BD', word(0x7283), '89 0080')
+  const contact = sixtySite(rom, '', hexOf(pflags), 'd005e0180090016b', 2)
+  if (contact.length !== 1) return null
+  const noContact = animHooked && !contact[0].hooked
+  if (noContact) places.push({ at: contact[0].at, original: pflags, hacked: pflags, earlier: true })
+  else hooks.push({ site: contact[0].at, original: pflags, pad: 2, code: asm65([...sixtyGate(env, 'keep'), 'A9 0100 6B', { label: 'keep' }, pflags, '6B']) })
 
   // The bytes changed in place.
   const drain = findDrain(rom)

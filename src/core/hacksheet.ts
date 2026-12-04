@@ -356,7 +356,7 @@ const SNES: Record<SnesHack, string> = {
   sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, where it often stood still and made no save.",
   penaltyFreezeFix: 'A goal scored at the same moment as a fight starts, or with penalties waiting on both teams, no longer freezes the game.',
   sixtyFpsFixes:
-    "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast.",
+    "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast, and there are fewer falls and penalties.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
