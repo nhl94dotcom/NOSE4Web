@@ -196,10 +196,10 @@ and Yvel), so he stops twice as fast.
 
 ### 10. Collisions between players (checkplcoll, added 4 December 2026)
 
-**Problem:** more falls, checks and penalties than in the original. Two causes: each step of contact adds at least 5 to
+**Problem:** more falls and checks than in the original. Two causes: each step of contact adds at least 5 to
 `impact`, which drains by the frames gone by, so contact builds up faster; and a hit's force (`.t2x`: the speed between
 the two times the distance between them) comes out higher when it is caught a frame sooner, farther apart. Raising
-`impact` more slowly alone put the penalties right but not the falls (61 a game).
+`impact` more slowly alone left the falls nearly as high.
 
 **Fix:** `gate` at the start of `checkplcoll`; on a skipped frame, return at once. Wall and puck collisions stay as they
 are.
@@ -218,17 +218,24 @@ checkplcoll:
     ; ... as before
 ```
 
-**Measured** (NOSE4Web, whole computer games with Match Viewer's script; ± is the standard error; Match Viewer has still
-to test the finished option):
+**Measured by Match Viewer:** 70 whole computer games a build, for equal playing time (three full 5-minute periods); ± is
+the standard error.
 
-| A game | Original, 70 games | Fixes 1 to 9, 70 games | With this, 70 games | The game loop held to a step every 2 frames, 24 games |
-|---|---|---|---|---|
-| Falls | 44.7 | 64.1 | 49.2 ± 1.0 | 50.3 ± 1.7 |
-| Checks counted | 47.6 | 62.2 | 46.3 ± 0.9 | 49.1 ± 1.9 |
-| Penalties | 2.73 | 3.90 | 3.03 ± 0.22 | 3.04 ± 0.41 |
-| Interference | 0.77 | 1.64 | 1.17 ± 0.15 | 0.79 ± 0.16 |
-| Cross-checking | 0.31 | 0.69 | 0.30 ± 0.08 | 0.29 ± 0.11 |
-| Breakaways | 2.66 | 3.49 | 3.51 ± 0.22 | 2.38 ± 0.23 |
+| A full game | Original | Fixes 1 to 9 | With this |
+|---|---|---|---|
+| Falls | 45.6 ± 0.9 | 58.2 ± 0.8 | 46.6 ± 0.8 |
+| Checks counted | 48.5 ± 1.0 | 56.5 ± 0.8 | 43.7 ± 0.8 |
+| Penalties | 2.78 ± 0.18 | 3.54 ± 0.22 | 3.24 ± 0.22 |
+| Interference | 0.79 ± 0.09 | 1.49 ± 0.15 | 1.35 ± 0.14 |
+| Breakaways | 2.71 ± 0.22 | 3.16 ± 0.22 | 3.08 ± 0.21 |
+| Goals | 2.30 ± 0.16 | 2.54 ± 0.16 | 2.68 ± 0.15 |
+
+Falls are back at the original's level; checks come out about 10% under it. Penalties in all, breakaways and goals are
+within chance of the original. Interference is not (see Still open).
+
+Skaters do not pass through each other more: in meetings set up with button presses, 2 of 3,569 did, against 2 of 3,263
+in the original; in 24 computer games, 6 against 2, which may be chance. Bursts, holds, hooks and checks after the
+whistle still work, about as often as in the original.
 
 ## Checked and left as they are
 
@@ -243,11 +250,11 @@ to test the finished option):
 
 ## Still open
 
-- Breakaways: about 3.5 a game against the original's 2.7, with every fix in. The step rate is the cause (2.38 with the
-  game loop held to a step every 2 frames), but not the collisions. Part of it may be skating speed: `playeracc` leaves
-  out a step's whole push past the top speed, and a step is half as much here, so skaters go about 2% faster. With
-  `playeracc` on even frames only, at `d7` 2, 70 games had 3.03 ± 0.20 breakaways, but penalties went back up to 3.50 and
-  interference to 1.56, so it is left out.
+- Goalie interference: about 70% more than in the original, with every fix in. Skaters also fall at a goalie more often
+  (7.3 a game, the original 5.0, fixes 1 to 9 alone 7.1). The two may have one cause, not looked for yet.
+- Skating speed: `playeracc` leaves out a step's whole push past the top speed, and a step is half as much here, so
+  skaters go about 2% faster. `playeracc` on even frames only, at `d7` 2, did not bring penalties or interference down
+  in 70 games, so it is left out.
 
 ## Where to look in NOSE4Web
 
