@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { snesScoreLogoOfAnySize } from './core/anysizelogos'
 import { SNES_COLORS } from './core/color'
 import type { RomProject } from './core/rom'
 import {
@@ -8,7 +9,6 @@ import {
   SCORE_LOGO,
   SCORE_LOGO_ROWS,
   SCORE_RING,
-  scoreLogoFromImage,
   snesScoreLogo,
   withoutSnesScoreLogo,
   withSnesScoreLogo,
@@ -55,9 +55,9 @@ export function SnesScoreLogoEditor({ project, team, onChange }: Props) {
   async function importLogo(file: File) {
     try {
       const image = await readImage(file)
-      const made = scoreLogoFromImage(image.rgba, image.width, image.height, (logo ?? blankScoreLogo()).palette)
+      const made = snesScoreLogoOfAnySize(image, (logo ?? blankScoreLogo()).palette)
       const merged = made.colorsFound > OWN.length ? ` The image had ${made.colorsFound} colours besides the black and the ring; a score logo has ${OWN.length}, so the rest were matched to the nearest.` : ''
-      act(() => withSnesScoreLogo(project, team, made.picture, made.palette), `Score logo replaced.${merged}`)
+      act(() => withSnesScoreLogo(project, team, made.picture, made.palette), `Score logo replaced.${merged} ${made.note}`.trim())
     } catch (e) {
       setNotice(e instanceof Error ? e.message : `${file.name} could not be read as an image.`)
       setFailed(true)

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { snesCentreIceOfAnySize, snesLogoOfAnySize } from './core/anysizelogos'
 import { backgroundNote, withSeeThroughBackground } from './core/background'
 import { colorRgb, SNES_COLORS } from './core/color'
 import { pictureToImage, type Picture } from './core/graphics'
@@ -15,7 +16,6 @@ import {
   snesCentreIceSharedWith,
   snesLogo,
   snesLogoColoursSharedWith,
-  snesLogoFromImage,
   snesLogoTable,
   snesLogoTiles,
   snesPicturesSupported,
@@ -103,12 +103,14 @@ export function SnesPicturesEditor({ project, team, onChange }: Props) {
       const hint = backgroundNote(image, clear?.colour ?? null)
       if (clear) image = clear.image
       if (kind === 'logo') {
-        const made = snesLogoFromImage(image.rgba, image.width, image.height)
+        const made = snesLogoOfAnySize(image)
         const merged = made.colorsFound > 15 ? ` The image had ${made.colorsFound} colours; the logo can have 15, so the rest were matched to the nearest.` : ''
-        apply({ ...edits, logos: { ...edits.logos, [team]: { picture: made.picture, palette: made.palette } } }, `Logo replaced.${merged}`, hint)
+        apply({ ...edits, logos: { ...edits.logos, [team]: { picture: made.picture, palette: made.palette } } }, `Logo replaced.${merged} ${made.note}`.trim(), hint)
       } else {
-        const { centreIce, replaced } = withCentreIce(team, image.rgba, image.width, image.height)
-        apply({ ...edits, centreIce }, `Centre ice logo replaced${replaced.length > 1 ? ` for ${names(replaced)}` : ''}.`, hint)
+        const like = snesCentreIce(project.bytes, teams, edits, team, project.rinkPalette)
+        const made = snesCentreIceOfAnySize(image, like, snesCentreIceMostSquares(project.bytes, teams))
+        const { centreIce, replaced } = withCentreIce(team, made.picture)
+        apply({ ...edits, centreIce }, `Centre ice logo replaced${replaced.length > 1 ? ` for ${names(replaced)}` : ''}. ${made.note}`.trim(), hint)
       }
       if (clear) setCleared({ file, kind, team })
     } catch (e) {
@@ -117,10 +119,8 @@ export function SnesPicturesEditor({ project, team, onChange }: Props) {
     }
   }
 
-  // The centre ice logos with `to`'s made from an image, matched to the
-  // colours `to`'s is drawn in, and the teams that share it given it too.
-  function withCentreIce(to: number, rgba: Uint8Array | Uint8ClampedArray, width: number, height: number) {
-    const picture = snesCentreIceFromImage(rgba, width, height, snesCentreIce(project.bytes, teams, edits, to, project.rinkPalette))
+  // The centre ice logos with `to`'s replaced, and the teams that share it given it too.
+  function withCentreIce(to: number, picture: Picture) {
     const replaced = [to, ...snesCentreIceSharedWith(project.bytes, teams, to)]
     const centreIce = { ...edits.centreIce }
     for (const other of replaced) centreIce[other] = picture
@@ -135,7 +135,8 @@ export function SnesPicturesEditor({ project, team, onChange }: Props) {
         apply({ ...edits, logos: { ...edits.logos, [to]: { picture: logo.picture, palette: logo.palette } } }, `Logo copied to ${names([to])}.`)
       } else {
         const rgba = pictureToImage(ice.picture, ice.palette, SNES_COLORS)
-        const { centreIce, replaced } = withCentreIce(to, rgba, ice.picture.width, ice.picture.height)
+        const like = snesCentreIce(project.bytes, teams, edits, to, project.rinkPalette)
+        const { centreIce, replaced } = withCentreIce(to, snesCentreIceFromImage(rgba, ice.picture.width, ice.picture.height, like))
         apply({ ...edits, centreIce }, `Centre ice logo copied to ${names(replaced)}.`)
       }
     } catch (e) {
@@ -191,8 +192,9 @@ export function SnesPicturesEditor({ project, team, onChange }: Props) {
     <section>
       <h2>Logos</h2>
       <p className="note">
-        Export a logo, change it in any image editor, and import it again at the same size ({LOGO_SIZE} by {LOGO_SIZE}{' '}
-        for the team logo). See-through areas stay see-through.
+        Import a logo of any size, such as one from the web: it is shrunk to fit. Or export one, change it in any image
+        editor, and import it again; at the same size ({LOGO_SIZE} by {LOGO_SIZE} for the team logo) every pixel stays as you
+        drew it. See-through areas stay see-through.
       </p>
       {notice && (
         <p className={failed ? 'error' : 'note'}>

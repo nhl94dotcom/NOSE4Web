@@ -58,6 +58,20 @@ export function FaqPage() {
           game's ranges under <b>Show attributes as</b> if you prefer what the player cards say.
         </dd>
 
+        <dt>It says 0 bytes free. Is something wrong with my ROM?</dt>
+        <dd>
+          No. The original game has no room left for longer names or more players, and that is all the figure counts.
+          Ratings, numbers, lines, colours and pictures don't need it. Use the <b>roster space</b> button beside it only
+          when you want longer names or more players.
+        </dd>
+
+        <dt>I renamed a team and its banners still show the old city.</dt>
+        <dd>
+          On the Genesis the banners are pictures. On NHL 94, the note under the team's names has a button that puts the
+          new location on them. On NHL '95, change them under <b>Logos and banners</b>. The SNES game's banner follows the
+          location by itself. Logos are pictures on every game: import your own, of any size.
+        </dd>
+
         <dt>Why can't I add a player, or make a name longer?</dt>
         <dd>
           A team holds at most {MAX_ROSTER} players, so the <b>Add forward</b>, <b>Add defenceman</b> and{' '}

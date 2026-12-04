@@ -10,6 +10,7 @@ import { checkProject } from './core/check'
 import { expandTeamSpace, nextExpansion } from './core/expand'
 import { isGenesis94, SUPPORTED_GAMES } from './core/games'
 import { playoffsRound2Offered } from './core/menuteams'
+import { findPlayers } from './core/league'
 import { emptyLineSlots } from './core/lines'
 import { overallRating } from './core/rating'
 import { resetTeam, teamChanged } from './core/reset'
@@ -69,6 +70,9 @@ import { applyHackDraft, changesText, draftLeft, itOrThem, type HackDraft } from
 import { NO_PAGE_WORK, workLeft, type BulkKept, type ImportKept, type PageWork, type TradeKept } from './pagedrafts'
 import { MusicPendingNotice, PendingNotice, WorkPendingNotice } from './PendingChanges'
 import './App.css'
+import { GoToPlace, showOnPage, type Place } from './places'
+import { RenamedNote } from './RenamedNote'
+import { SearchBox } from './SearchBox'
 import { useCollapsibleSections } from './useCollapsibleSections'
 import { useSectionTabs } from './useSectionTabs'
 
@@ -156,8 +160,6 @@ export default function App() {
   const [openedName, setOpenedName] = useState<string | null>(null)
   // The file last downloaded, for the note on what to do with it.
   const [downloaded, setDownloaded] = useState<{ file: string; patch: boolean; renamed: boolean } | null>(null)
-  // The walkthrough to open Walkthroughs at.
-  const [guide, setGuide] = useState<string | null>(null)
   const [selected, setSelected] = useState(0)
   // On a narrow window the list of teams and pages slides in over the page,
   // and the less used buttons at the top are folded away.
@@ -511,6 +513,7 @@ export default function App() {
             teamNames={teamNames}
             onChange={(settings) => change({ ...current, settings })}
             round2Offered={playoffsRound2Offered(current.bytes, current.game)}
+            hacksOffered={showHacks}
             screenText={<ScoutingSection settings={current.settings} original={opened.settings} onChange={(settings) => change({ ...current, settings })} />}
           >
             {(isGenesis94(current.game) || current.game.platform === 'snes') && <AnnouncerSection project={current} onChange={change} />}
@@ -603,7 +606,7 @@ export default function App() {
       case FEATURES:
         return <FeaturesPage />
       case GUIDES:
-        return <GuidesPage openAt={guide} onOpened={() => setGuide(null)} />
+        return <GuidesPage />
       case FAQ:
         return <FaqPage />
       default:
@@ -633,6 +636,12 @@ export default function App() {
             rosterSort={rosterSort}
             onRosterSortChange={setRosterSort}
             otherTeams={teamNames.map((teamName, index) => ({ teamName, index })).filter((t) => t.index !== selected)}
+            findElsewhere={(text) =>
+              findPlayers(current, text)
+                .filter((found) => found.team !== selected)
+                .map((found) => ({ team: found.team, teamName: teamNames[found.team], index: found.index, name: found.player.name }))
+            }
+            renamed={<RenamedNote project={current} opened={opened} team={selected} onChange={change} />}
             onMovePlayers={(indexes, to) => movePlayers(selected, indexes, to)}
             freeAgents={current.freeAgents.map((agent) => ({
               name: agent.player.name,
@@ -738,8 +747,20 @@ export default function App() {
     [REAL_SEASON]: 'Real NHL season',
   }
   const pageName = selected >= 0 ? teamNames[selected] : PAGE_NAMES[selected]
+  const showPictures = project.graphicsSupported || snesPictureKinds(project).length > 0 || anyPhotos(project)
+  // The pages this ROM has, by name, for the search box.
+  const hidden = [...(showSettings ? [] : [SETTINGS]), ...(showMusic ? [] : [MUSIC]), ...(showHacks ? [] : [HACKS]), ...(showRink ? [] : [RINK]), ...(showPictures ? [] : [PICTURES])]
+  const searchPages = Object.entries(PAGE_NAMES).filter(([id]) => !hidden.includes(Number(id))).map(([, pageTitle]) => pageTitle)
+  // 'Team' is the page of the team last looked at.
+  const goTo = (place: Place) => {
+    const id = typeof place.page === 'number' ? place.page : place.page === 'Team' ? shownTeam : Number(Object.keys(PAGE_NAMES).find((key) => PAGE_NAMES[Number(key)] === place.page) ?? selected)
+    go(id)
+    if (place.find) showOnPage(place.find)
+    else document.querySelector('.body > main')?.scrollTo(0, 0)
+  }
 
   return (
+    <GoToPlace value={goTo}>
     <div className="app">
       <header className={moreOpen ? 'more-open' : ''}>
         <button className="nav-toggle" aria-expanded={navOpen} title="Show the teams and pages" onClick={() => setNavOpen(!navOpen)}>
@@ -765,11 +786,14 @@ export default function App() {
           Redo
         </button>
         {unsaved && <span className="note">Not downloaded yet</span>}
-        <span className={left < 0 ? 'space over' : 'space'}>
+        <span
+          className={left < 0 ? 'space over' : 'space'}
+          title="The room left in the ROM for longer names and more players. The original games have none to spare, and that is fine: ratings, lines, colours and swaps take no more. A button here makes room where the editor can."
+        >
           {space.team === undefined
             ? left < 0
-              ? `${-left} bytes over the limit`
-              : `${left} bytes free`
+              ? `Rosters: ${-left} bytes over the limit`
+              : `Rosters: ${left} bytes free${left === 0 && (expansion?.step === 'introText' || expansion?.step === 'moveTeams') ? ', as in the original game' : ''}`
             : left < 0
               ? `${teamNames[space.team]} is ${-left} bytes too large`
               : `At least ${left} bytes free for each team`}
@@ -782,10 +806,10 @@ export default function App() {
             className="extra"
             title={
               expansion.step === 'moveTeams'
-                ? "Makes room for longer rosters by moving the teams to unused space in the ROM, as the WN95HL's ROMs have them."
+                ? "Only needed for longer names or more players. Makes the room by moving the teams to unused space in the ROM, as the WN95HL's ROMs have them."
                 : expansion.step === 'introText'
-                ? 'Makes room for longer rosters by moving some opening screen text elsewhere in the ROM.'
-                : 'Makes more room for longer rosters by moving the playoff tables to the end of the ROM.'
+                ? 'Only needed for longer names or more players. Makes the room by moving some opening screen text elsewhere in the ROM.'
+                : 'Only needed for longer names or more players. Makes more room by moving the playoff tables to the end of the ROM.'
             }
             onClick={() => change(expandTeamSpace(project))}
           >
@@ -814,14 +838,7 @@ export default function App() {
           {downloaded.patch
             ? 'A patch holds only your changes: others put it on the same ROM you opened.'
             : 'To play it, open that file in an emulator, and start a new game rather than load an old save.'}{' '}
-          <button
-            onClick={() => {
-              setGuide('give')
-              go(GUIDES)
-            }}
-          >
-            Give it to your league
-          </button>{' '}
+          <button onClick={() => goTo({ page: 'Walkthroughs', find: ['#guide-give'] })}>Give it to your league</button>{' '}
           <button onClick={() => setDownloaded(null)}>Close</button>
         </p>
       )}
@@ -834,6 +851,13 @@ export default function App() {
       <div className="body">
         {navOpen && <div className="backdrop" onClick={() => setNavOpen(false)} />}
         <nav className={navOpen ? 'open' : ''}>
+          <SearchBox project={project} pages={searchPages} />
+          {/* At the top, where a newcomer sees them: at the end of the list they were off the bottom of a small screen. */}
+          <div className="nav-help">
+            {entry(HELP, 'Help')}
+            {entry(GUIDES, 'Walkthroughs')}
+            {entry(FAQ, 'FAQ')}
+          </div>
           {/* The game first: its teams (chosen on their page, from one list), settings, hacks and rink; then the rest by
               what it is for. */}
           <div className="group">Game</div>
@@ -853,21 +877,19 @@ export default function App() {
           {entry(NEW_SEASON, 'New season')}
           <div className="group">Files</div>
           {entry(CSV, 'Spreadsheet files')}
-          {(project.graphicsSupported || snesPictureKinds(project).length > 0 || anyPhotos(project)) && entry(PICTURES, 'Picture files')}
+          {showPictures && entry(PICTURES, 'Picture files')}
           {entry(PROJECT, 'Project file')}
           <div className="group">Review</div>
           {entry(CHECK, problems > 0 ? `Check ROM (${problems})` : 'Check ROM')}
           {entry(CHANGES, changes > 0 ? `Changes (${changes})` : 'Changes')}
           {entry(COMPARE, 'Compare ROMs')}
           {entry(FEATURES, 'Features list')}
-          {entry(GUIDES, 'Walkthroughs')}
-          {entry(FAQ, 'FAQ')}
-          {entry(HELP, 'Help')}
         </nav>
         <PageErrorBoundary key={`${selected}:${opens}`}>
           <Suspense fallback={loading}>{page(project, inOrder, original)}</Suspense>
         </PageErrorBoundary>
       </div>
     </div>
+    </GoToPlace>
   )
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { genesisScoreLogoOfAnySize } from './core/anysizelogos'
 import {
   awayFromHome,
   canAddGenesisScoreLogos,
@@ -6,7 +7,6 @@ import {
   GENESIS_SCORE_LOGO_ROWS,
   genesisScoreLogo,
   genesisScoreLogoFromCentreIce,
-  genesisScoreLogoFromImage,
   hasGenesisScoreLogos,
   SCORE_BACKGROUND,
   withGenesisScoreLogo,
@@ -61,8 +61,8 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
   async function importLogo(file: File) {
     try {
       const image = await readImage(file)
-      const made = genesisScoreLogoFromImage(image.rgba, image.width, image.height, palette)
-      act(() => withGenesisScoreLogo(project, team, made), 'Score logo replaced, in the home colours and, for road games, the away colours.')
+      const made = genesisScoreLogoOfAnySize(image, palette)
+      act(() => withGenesisScoreLogo(project, team, made.logo), `Score logo replaced, in the home colours and, for road games, the away colours. ${made.note}`.trim())
     } catch (e) {
       setNotice(e instanceof Error ? e.message : `${file.name} could not be read as an image.`)
       setFailed(true)

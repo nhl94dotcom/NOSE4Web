@@ -29,7 +29,7 @@ const team = (page: Page, name: string) => ({
   },
 })
 // The other pages' entries in the nav.
-const pageEntries = (page: Page) => page.locator('nav > button')
+const pageEntries = (page: Page) => page.locator('nav > button, nav .nav-help button')
 const entry = (page: Page, name: string | RegExp) => page.locator('nav').getByRole('button', { name })
 const rows = (page: Page, table: 'Goalies' | 'Skaters') =>
   page.locator('section').filter({ has: page.getByRole('heading', { name: table, exact: true }) }).locator('tbody tr')
@@ -260,6 +260,69 @@ test.describe('with the NHL 94 ROM', () => {
     await page.locator('nav').getByRole('button', { name: 'Teams', exact: true }).click()
     await expect(teamList(page)).toHaveValue('27')
     await page.screenshot({ path: 'test-results/shots/team.png', fullPage: true })
+  })
+
+  test('searches pages, hacks, players and Help, and goes to what is found', async ({ page }) => {
+    await openRom(page)
+    const box = page.getByLabel('Search pages, hacks, players and help')
+    const results = page.locator('.search-results button')
+    const shown = page.locator('main .place-shown')
+
+    await box.fill('4 on 4 overtime')
+    await expect(results.first()).toContainText('3 on 3 or 4 on 4 overtime')
+    await box.press('Enter')
+    await expect(shown).toHaveAttribute('id', 'hack-threeOnThree')
+    await expect(shown).toBeVisible()
+
+    await box.fill('gretzky')
+    await results.filter({ hasText: 'Los Angeles Kings' }).click()
+    await expect(teamList(page).locator('option:checked')).toHaveText('Los Angeles Kings')
+    await expect(shown.locator('input.name')).toHaveValue('Wayne Gretzky')
+
+    await box.fill('0 bytes free')
+    await results.filter({ hasText: 'Is something wrong with my ROM?' }).first().click()
+    await expect(page.locator('main h2').first()).toContainText('FAQ')
+    await expect(shown).toBeInViewport()
+
+    await box.fill('zamboni')
+    await expect(page.locator('.search-results')).toBeVisible()
+    await expect(results).toHaveCount(0)
+    await box.press('Escape')
+    await expect(page.locator('.search-results')).toBeHidden()
+  })
+
+  test("finds a player on another team from a team's roster", async ({ page }) => {
+    await openRom(page)
+    await page.getByLabel('Find', { exact: true }).fill('patrick roy')
+    await expect(page.getByText('None here with “patrick roy” in their name.')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Patrick Roy, Montreal Canadiens' }).click()
+    await expect(teamList(page).locator('option:checked')).toHaveText('Montreal Canadiens')
+    await expect(page.locator('main .place-shown input.name')).toHaveValue('Patrick Roy')
+  })
+
+  test('says which pictures show the old team after a new name, and letters the banners', async ({ page }) => {
+    await openRom(page)
+    const note = page.locator('p.notice').filter({ hasText: 'still show' })
+    await expect(note).toHaveCount(0)
+    await page.getByLabel('Location', { exact: true }).fill('Quebec')
+    await expect(note).toContainText("This team's banners and logos are pictures, so they still show Anaheim.")
+    await note.getByRole('button', { name: 'Put Quebec on the banners' }).click()
+    await expect(note).toContainText('The banners now say QUEBEC.')
+    await expect(note).toContainText("This team's logos are pictures")
+    await note.getByRole('button', { name: 'Go to the logos' }).click()
+    await expect(page.locator('main .place-shown')).toHaveText('Logos and banners')
+    // The name put back: nothing to say about the logos.
+    await page.getByLabel('Location', { exact: true }).fill('Anaheim')
+    await expect(note).toHaveCount(0)
+  })
+
+  test("goes between overtime's length and what happens in a tie", async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Game settings').click()
+    await page.getByRole('button', { name: 'Choose what happens in a tie' }).click()
+    await expect(page.locator('main .place-shown')).toHaveAttribute('id', 'hack-seasonTies')
+    await page.getByRole('button', { name: "Set overtime's length" }).click()
+    await expect(page.locator('main .place-shown')).toHaveText('Clock')
   })
 
   test('makes up attributes for selected players, by archetype and level or at random', async ({ page }) => {
@@ -876,7 +939,10 @@ test.describe('with the NHL 94 ROM', () => {
 
     // The wrong size is refused, with the size that is needed.
     await pictures.nth(2).locator('input[type=file]').setInputFiles(await plain(48, 48))
-    await expect(section.getByText('This picture has to be 88 by 16.')).toBeVisible()
+    await expect(section.getByText('This picture has to be 88 by 16, or bigger in the same shape.')).toBeVisible()
+    // A logo of any size is shrunk to fit.
+    await pictures.nth(1).locator('input[type=file]').setInputFiles(await plain(300, 200))
+    await expect(section.getByText('The image was 300 by 200, so it was shrunk to fit 48 by 48.')).toBeVisible()
 
     // The replacements are in the downloaded ROM.
     const rom = readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())

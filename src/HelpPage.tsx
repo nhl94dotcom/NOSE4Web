@@ -42,12 +42,17 @@ export function HelpPage() {
           Click <b>Open ROM…</b> and choose your ROM file. It is read by this browser tab only. Nothing is uploaded.
         </li>
         <li>
-          Pick a page from the list on the left. It is in groups: <b>Game</b> (Teams, Game settings, Music, Hacks and
-          Rink colours), <b>League administration</b> (the League page, Trade, Bulk changes, Import a team, Real NHL
-          season and New season), <b>Files</b> (spreadsheets, pictures and project files) and <b>Review</b>. The
-          Review group has Check ROM, Changes and Compare ROMs, then the Features list (everything the editor can do in
-          one list), Walkthroughs (common jobs step by step, such as making a ROM of a real NHL season), the FAQ
-          (short answers to common questions) and Help.
+          Pick a page from the list on the left. At its top are Help, Walkthroughs (common jobs step by step, such as
+          making a ROM of a real NHL season) and the FAQ (short answers to common questions). The rest is in groups:{' '}
+          <b>Game</b> (Teams, Game settings, Music, Hacks and Rink colours), <b>League administration</b> (the League
+          page, Trade, Bulk changes, Import a team, Real NHL season and New season), <b>Files</b> (spreadsheets, pictures
+          and project files) and <b>Review</b> (Check ROM, Changes, Compare ROMs and the Features list, everything the
+          editor can do in one list).
+        </li>
+        <li>
+          Or type what you are looking for in <b>Search</b>, above the list: a page or a part of one, a hack, a team, a
+          player, or a question for Help. Click a result to go to it. With the keyboard, the arrow keys go through the
+          results and <kbd>Enter</kbd> takes the first.
         </li>
         <li>
           <b>Teams</b> opens a team's page. Choose the team from the list at the top of the page; ◀ and ▶ beside it go to
@@ -126,8 +131,9 @@ export function HelpPage() {
       <h3 id="help-space">Space in the ROM</h3>
       <p>
         All the teams' names and players share one fixed amount of room in the ROM. The figure at the top of the
-        page, such as <i>120 bytes free</i>, is how much of it is left. If it reads <i>bytes over the limit</i>, you
-        cannot download until you free some room.
+        page, such as <i>Rosters: 120 bytes free</i>, is how much of it is left. 0 is normal for the original game and
+        nothing is wrong with the ROM: ratings, numbers, lines, colours and pictures don't need this room. If it reads{' '}
+        <i>bytes over the limit</i>, you cannot download until you free some room.
       </p>
       <ul>
         <li>Each letter of a player or team name takes one byte (a name with an odd number of letters takes one extra).</li>
@@ -260,7 +266,9 @@ export function HelpPage() {
       <ul>
         <li>
           <b>Location, Initials, Name, Stadium</b>: the four pieces of text the game shows for a team. Only letters,
-          digits and common punctuation can be used, since that is all the game's font contains.
+          digits and common punctuation can be used, since that is all the game's font contains. The team's logos, and on
+          the Genesis its banners, are pictures, so a new name doesn't change them: a note under the names says so, goes
+          to them, and on NHL 94 for the Genesis can put the new location on the banners for you.
         </li>
         <li>
           <b>Forwards</b> and <b>Goalies (1 for each)</b>: the game decides who plays where by roster order, not by each
@@ -421,7 +429,7 @@ export function HelpPage() {
         <b>Show in order of</b> lists the players by first name, last name, jersey number, overall rating or league value, and <b>Find</b> shows
         only those whose name contains what you type. Both change only what you see. The roster itself stays in the
         order the game uses, and the move buttons are switched off until you return to roster order with nothing in
-        Find.
+        Find. Players of that name on other teams are listed too: click one to go to them.
       </p>
 
       <p>
@@ -752,15 +760,20 @@ export function HelpPage() {
         <li>
           Click <b>Export PNG</b> to save the picture as it is now.
         </li>
-        <li>Change it in any image editor, keeping its size in pixels. Work zoomed in; these are small pictures.</li>
+        <li>Change it in any image editor. Work zoomed in; these are small pictures.</li>
         <li>
           Click <b>Import…</b> and choose your file.
         </li>
       </ol>
       <ul>
         <li>
-          The size must match exactly: 48 by 32 for the centre ice logo, 48 by 48 for the menu logo, and 88 by 16 for
-          each banner.
+          A <b>logo</b> can be any size, such as one from the web: the see-through room around it is cut off, it is shrunk
+          to fit, keeping its shape, and its colours are brought down to what the logo can have. Simple logos with few
+          colours come out best; touch it up with <b>Draw…</b>. At the picture's own size (48 by 32 for the centre ice logo,
+          48 by 48 for the menu logo) every pixel stays as you drew it.
+        </li>
+        <li>
+          A <b>banner</b> has to be 88 by 16, or bigger in the same shape (twice as wide and twice as high, say).
         </li>
         <li>See-through parts of your image stay see-through, showing the ice or the menu behind.</li>
         <li>
@@ -930,7 +943,8 @@ export function HelpPage() {
         <li>
           <b>Clock</b>: the period lengths in seconds, with the text the menu shows for each, and the overtime and
           shootout lengths. The most a clock can hold is {MAX_SECONDS} seconds. Changing the seconds does not rewrite
-          the menu text, so change both. On the SNES, <b>Computer pulls its goalie</b> sets how many goals behind, and how
+          the menu text, so change both. What happens when a game is still tied is on the Hacks page, under Rules; a button
+          on each goes to the other. On the SNES, <b>Computer pulls its goalie</b> sets how many goals behind, and how
           late in the third period, the computer does it.
         </li>
         <li>
@@ -2921,8 +2935,8 @@ export function HelpPage() {
         <li>
           <b>Score logos:</b> McMarkis's 32-team builds show a small logo for each team in the score box during
           play, where the original game prints the team's three letters. Where a ROM has them, the team page has a{' '}
-          <b>Score logo</b> section: export it, import one (24 pixels wide and 16 high, or 13, the logo without the
-          gap under it), or draw it, in the box's black, its white ring and 10 colours of its own taken from the
+          <b>Score logo</b> section: export it, import one (of any size, shrunk to fit; as drawn at 24 pixels wide and 16
+          high, or 13, the logo without the gap under it), or draw it, in the box's black, its white ring and 10 colours of its own taken from the
           image. Each team's buttons act on that team only: <b>Show Boston's letters instead</b> (with the team's own
           name) has it show its letters, as the original game does, while every other team keeps its logo; then{' '}
           <b>Give Boston a score logo</b> makes it one again from its team logo. The original game has no score

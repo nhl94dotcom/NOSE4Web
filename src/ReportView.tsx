@@ -63,7 +63,7 @@ export function ReportView({ report, beforeName, afterName, fileName }: Props) {
         )}
         {moved === 0 && <p>No player moved, arrived, left or changed overall rating.</p>}
       </section>
-      <h3>Everything, team by team</h3>
+      {report.details.length > 0 && <h3>Everything, team by team</h3>}
       {report.details.map((section) => (
         <section key={section.heading}>
           <h3>{section.heading}</h3>

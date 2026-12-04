@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { NHL94 } from './core/games'
 import { MAX_ROSTER } from './core/roster'
 import { LEAD_WEIGHT, TOP_SCORE, WEIGHTS } from './core/seasonbuilder'
@@ -134,13 +133,7 @@ function WeightTable({ group, goalie }: { group: 'F' | 'D' | 'G'; goalie: boolea
   )
 }
 
-// `openAt`: the walkthrough to start at (an id in CONTENTS), then `onOpened`.
-export function GuidesPage({ openAt = null, onOpened }: { openAt?: string | null; onOpened?: () => void }) {
-  useEffect(() => {
-    if (!openAt) return
-    document.getElementById(`guide-${openAt}`)?.scrollIntoView()
-    onOpened?.()
-  }, [openAt, onOpened])
+export function GuidesPage() {
   return (
     <main className="team help" data-no-tabs>
       <h2>Walkthroughs</h2>
@@ -299,7 +292,12 @@ export function GuidesPage({ openAt = null, onOpened }: { openAt?: string | null
       <ul>
         <li>
           On a team's page: <b>Location</b>, <b>Initials</b>, <b>Name</b> and <b>Stadium</b>; the <b>Colours</b> for
-          home and away; and <b>Logos and banners</b>, to draw or to import a picture file.
+          home and away; and <b>Logos and banners</b>, to draw or to import a picture file. A logo can be any size, such
+          as one from the web: it is shrunk to fit.
+        </li>
+        <li>
+          After a new <b>Location</b> or <b>Name</b>, a note under them says which pictures still show the old team. On NHL
+          94 for the Genesis its button puts the new location on the banners.
         </li>
         <li>
           Many teams at once: <b>Import a team</b> brings names, rosters, colours, logos and banners from another ROM,

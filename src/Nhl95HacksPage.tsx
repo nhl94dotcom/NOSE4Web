@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { layOnNhl95, nhl95Rules, type HackDraft } from './hackdraft'
 import { PendingBar } from './PendingChanges'
 import { HackShortcuts } from './HackShortcuts'
+import { HacksIntro, OvertimeLengthLink } from './HacksIntro'
 import { NumberBox } from './NumberBox'
 import { WEIGHT_BASES } from './core/attributes'
 import { baseWeightForYear, HITS_ONLY, holdSeconds, RECOMMENDED_HIT_ENERGY, RECOMMENDED_HOLD_ENERGY, RECOMMENDED_INJURY_BONUS, RECOMMENDED_INJURY_CAP } from './core/hacks'
@@ -746,6 +747,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
         {button(`Use the recommended ${RECOMMENDED_HIT_ENERGY}`, { hitEnergy: RECOMMENDED_HIT_ENERGY })} {button('Energy from hits only', HITS_ONLY)}
       </p>
     ),
+    seasonOvertime: <OvertimeLengthLink />,
     // An earlier version of a hack: on, and put in again as the current one.
     threeStars: nhl95ThreeStarsOutdated(project.bytes) && putInCurrent,
     giveaways: nhl95GiveawaysOutdated(project.bytes) && putInCurrent,
@@ -843,17 +845,13 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
   return (
     <main className="team help">
       <h2>Hacks</h2>
-      <p className="notice">
-        <b>How this page works:</b> choose the hacks you want, then press <b>Apply</b> at the bottom of the page.
-        Nothing in the ROM changes until you do, and Undo takes it all back. You can look at other pages before you
-        apply: your choices are kept, a bar along the bottom of this page and a reminder on the others show they are
-        waiting, and a download offers to apply them first.
-      </p>
+      <HacksIntro recommended={false}>
       <p className="note">
         Fixes, settings and new options for NHL '95, most of them from the NHL94 Match Viewer project. Many are NHL
         94's, brought over where NHL '95 works the same way; NHL 94's other hacks don't fit NHL '95 and are not offered
         here. Each option shows what this ROM has now. Play a game on a hacked ROM before your league does.
       </p>
+      </HacksIntro>
       <HackShortcuts
         onRecommended={null}
         discordText={() => nhl95HacksForDiscord(project.bytes, name)}
@@ -866,7 +864,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
           <h3>{section.title}</h3>
           {/* The Fighting setting at power-on is one choice of three, kept as two options (Off, Arcade Mode). */}
           {section.hacks.filter((hack) => hack !== 'fightingArcade').map((hack) => (
-            <div className="hack" key={hack}>
+            <div className="hack" id={`hack-${hack}`} key={hack}>
               <label>
                 <b>{hack === 'fightingOff' ? FIGHT_START : NHL95_HACK_TITLES[hack]}</b> {control(hack)}
               </label>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react'
 import { snesBannerNameProblem } from './core/snesblockpicture'
 import { readClipboard, writeClipboard } from './clipboard'
 import { rosterAverage, shownRatingMost } from './core/shownrating'
@@ -40,6 +40,7 @@ import { ResetButton } from './ResetButton'
 import { useNarrow } from './useNarrow'
 import { NumberField } from './NumberField'
 import { ColumnOrderButton } from './ColumnOrder'
+import { GoToPlace } from './places'
 import type { RosterCardLayout } from './rosterCard'
 import { RosterCardPanel } from './RosterCardPanel'
 import { useAttributeOrder } from './useColumnOrder'
@@ -79,6 +80,10 @@ interface Props {
   rosterSort: RosterSort
   onRosterSortChange: (sort: RosterSort) => void
   otherTeams: { teamName: string; index: number }[]
+  // Players on the other teams with this in their name.
+  findElsewhere?: (text: string) => { team: number; teamName: string; index: number; name: string }[]
+  // Shown under the team's names: what still shows the old one after a change of name.
+  renamed?: ReactNode
   // Moves players to another team. Returns a message if it cannot be done.
   onMovePlayers: (indexes: number[], to: number) => string
   // Players held on no team, to sign from, and how many there are to release to.
@@ -112,6 +117,9 @@ const ROSTER_SORTS: { value: RosterSort; label: string }[] = [
   { value: 'value', label: 'League value, best first' },
 ]
 
+// The most players of other teams Find lists.
+const MOST_ELSEWHERE = 8
+
 export function TeamEditor(props: Props) {
   const { game, team, onChange, attributeView, onAttributeViewChange, quickKeys, onQuickKeysChange } = props
   const rawAttributes = attributeView === 'stored'
@@ -128,6 +136,9 @@ export function TeamEditor(props: Props) {
   const ticked = allTicked.filter((index) => index < team.players.length)
   const [notice, setNotice] = useState('')
   const [nameFilter, setNameFilter] = useState('')
+  const goTo = useContext(GoToPlace)
+  // Players of that name on other teams, from two letters on (one letter is in nearly every name).
+  const elsewhere = nameFilter.trim().length >= 2 ? (props.findElsewhere?.(nameFilter) ?? []) : []
   // On a narrow window, the players whose cards are open for editing.
   const narrow = useNarrow()
   const [openCards, setOpenCards] = useState<number[]>([])
@@ -493,6 +504,15 @@ export function TeamEditor(props: Props) {
     )
 
     // On a narrow window each player is a card: a line to read, opened to edit.
+    if (shown.length === 0 && wanted !== '') {
+      return (
+        <section data-tab="Roster">
+          <h2>{title}</h2>
+          <p className="note">None here with “{nameFilter.trim()}” in their name.</p>
+        </section>
+      )
+    }
+
     if (narrow) {
       return (
         <section data-tab="Roster">
@@ -501,7 +521,7 @@ export function TeamEditor(props: Props) {
             {shown.map((index) => {
               const open = openCards.includes(index)
               return (
-                <div key={index} className={open ? 'card open' : 'card'}>
+                <div key={index} id={`roster-${index}`} className={open ? 'card open' : 'card'}>
                   <div className="card-head">
                     {tickBox(index)}
                     <span className="card-place">
@@ -569,7 +589,7 @@ export function TeamEditor(props: Props) {
             </thead>
             <tbody>
               {shown.map((index) => (
-                <tr key={index}>
+                <tr key={index} id={`roster-${index}`}>
                   <td>{tickBox(index)}</td>
                   <td>{index + 1}</td>
                   <td>{position(index)}</td>
@@ -645,6 +665,7 @@ export function TeamEditor(props: Props) {
             </span>
           )}
         </div>
+        {props.renamed}
         <div className="fields">
           <label title="How many skaters, counted down from the first player after the goalies, are forwards. The rest are defencemen.">
             Forwards
@@ -735,6 +756,19 @@ export function TeamEditor(props: Props) {
           )}{' '}
           {!plainView && <span className="note">This changes only what is shown, not the roster.</span>}
         </p>
+        {elsewhere.length > 0 && (
+          <p>
+            On other teams:{' '}
+            {elsewhere.slice(0, MOST_ELSEWHERE).map((found) => (
+              <Fragment key={`${found.team}-${found.index}`}>
+                <button onClick={() => goTo({ page: found.team, find: [`#roster-${found.index}`] })}>
+                  {found.name}, {found.teamName}
+                </button>{' '}
+              </Fragment>
+            ))}
+            {elsewhere.length > MOST_ELSEWHERE && <span className="note">and {elsewhere.length - MOST_ELSEWHERE} more. Type more of the name.</span>}
+          </p>
+        )}
         <ColumnOrderButton game={game} />
       </div>
       {roster('Goalies', true, 0, goalies)}

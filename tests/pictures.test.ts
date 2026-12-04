@@ -204,7 +204,7 @@ describe.skipIf(!hasRom)('picture files', () => {
     const result = importPictureSet(project, [
       { name: '02_Boston_Bruins_menu_logo.png', ...logo },
       { name: '02_again_menu_logo.png', ...logo },
-      { name: '03_Buffalo_menu_logo.png', ...blank(40, 40, [0, 0, 0]) },
+      { name: '03_Buffalo_menu_banner.png', ...blank(40, 40, [0, 0, 0]) },
       { name: '31_Nobody_menu_logo.png', ...logo },
       { name: '04_Calgary_visitor_banner.png', ...blank(88, 16, [0, 0, 0]) },
       { name: 'holiday.png', ...logo },
@@ -212,7 +212,7 @@ describe.skipIf(!hasRom)('picture files', () => {
     expect(result.replaced).toEqual(['Boston Bruins: Menu logo'])
     expect(result.problems).toHaveLength(5)
     expect(result.problems[0]).toContain('more than one file for this picture')
-    expect(result.problems[1]).toContain('The image is 40 by 40 pixels. This picture has to be 48 by 48.')
+    expect(result.problems[1]).toContain('The image is 40 by 40 pixels. This picture has to be 88 by 16, or bigger in the same shape.')
     expect(result.problems[2]).toContain('this ROM has no team 31')
     expect(result.problems[3]).toContain('no separate banner for the visiting team')
     expect(result.problems[4]).toContain('does not say which team and picture it is')

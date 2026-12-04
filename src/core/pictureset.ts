@@ -27,8 +27,14 @@ import {
   type GraphicsEdits,
   type Picture,
 } from './graphics'
+import { colorRgb, nearestColorWord } from './color'
+import { fitBanner, fitLogo, fittedNote, withFewerColours } from './fitpicture'
 import type { RomProject } from './rom'
 import { teamDisplayName } from './team'
+
+// The menu logo's two fixed colours, and a colour as the Genesis shows it.
+const WHITE_AND_BLACK = [[255, 255, 255], [0, 0, 0]]
+const genesisRgb = (rgb: number[]) => [...colorRgb(nearestColorWord('#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('')))]
 
 export type PictureKind = 'rinkLogo' | 'menuLogo' | 'menuBanner' | 'visitorBanner' | 'gameBanner' | 'pauseBanner'
 
@@ -131,20 +137,25 @@ export function withPictureFromImage(
   image: ImageData,
 ): { graphics: GraphicsEdits; note: string } {
   const { picture: old, palette } = currentPicture(project, team, kind)
-  if (image.width !== old.width || image.height !== old.height) {
-    throw new Error(`The image is ${image.width} by ${image.height} pixels. This picture has to be ${old.width} by ${old.height}.`)
-  }
+  const sized = fittedNote(image, old.width, old.height)
   const bannerKind = BANNER_KINDS[kind]
   if (bannerKind) {
+    const fitted = fitBanner(image, old.width, old.height)
+    if (!fitted) {
+      throw new Error(`The image is ${image.width} by ${image.height} pixels. This picture has to be ${old.width} by ${old.height}, or bigger in the same shape.`)
+    }
     const colors = bannerKind === 'menu' || bannerKind === 'visitor' ? menuBannerColors(project) : ALL_COLORS
-    const picture = pictureFromImage(image.rgba, old.width, old.height, palette, colors, old)
-    return { graphics: withBanner(project, bannerKind, team, picture), note: '' }
+    const picture = pictureFromImage(fitted.rgba, old.width, old.height, palette, colors, old)
+    return { graphics: withBanner(project, bannerKind, team, picture), note: sized }
   }
+  // A logo of any size is made to fit (fitpicture.ts).
+  const fitted = fitLogo(image, old.width, old.height)
   if (kind === 'rinkLogo') {
-    const picture = pictureFromImage(image.rgba, old.width, old.height, palette, ALL_COLORS, old)
-    return { graphics: withRinkLogo(project, team, picture), note: 'Matched to the home colours.' }
+    const picture = pictureFromImage(fitted.rgba, old.width, old.height, palette, ALL_COLORS, old)
+    return { graphics: withRinkLogo(project, team, picture), note: `${sized} Matched to the home colours.`.trim() }
   }
-  const logo = menuLogoFromImage(image.rgba, old.width, old.height, menuLogoStart(project, team))
+  const fewer = sized ? withFewerColours(fitted, LOGO_COLORS, WHITE_AND_BLACK, genesisRgb) : fitted
+  const logo = menuLogoFromImage(fewer.rgba, old.width, old.height, menuLogoStart(project, team))
   return {
     graphics: {
       ...project.graphics,
@@ -154,7 +165,7 @@ export function withPictureFromImage(
     note:
       logo.colorsFound > LOGO_COLORS
         ? `Besides white and black the image had ${logo.colorsFound} colours, and a logo can hold ${LOGO_COLORS}; the least used were merged into the nearest.`
-        : '',
+        : sized,
   }
 }
 

@@ -9,8 +9,31 @@ export interface LoadedImage {
   height: number
 }
 
+// An SVG, as many logos on the web are, has no size in pixels of its own: drawn this big the longer way.
+const SVG_SIZE = 512
+
+async function readSvg(file: Blob): Promise<LoadedImage> {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const [w, h] = [image.naturalWidth || SVG_SIZE, image.naturalHeight || SVG_SIZE]
+    const scale = SVG_SIZE / Math.max(w, h)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(w * scale))
+    canvas.height = Math.max(1, Math.round(h * scale))
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return { rgba: context.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
 // Reads an image file into raw pixels, four bytes each.
 export async function readImage(file: Blob): Promise<LoadedImage> {
+  if (file.type === 'image/svg+xml') return readSvg(file)
   const bitmap = await createImageBitmap(file)
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width

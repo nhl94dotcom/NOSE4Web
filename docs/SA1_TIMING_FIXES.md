@@ -312,7 +312,9 @@ whistle still work, about as often as in the original.
 
 ## Still open
 
-- Checks counted: 7% fewer than in the original, with every fix in.
+- Checks counted: 7% fewer than in the original, with every fix in (10% fewer before the step back).
+- Match Viewer played the step back on the 1 MB original build only, not on the World Cup build or others: check there
+  that nothing else writes `$40:5850`-`$40:5897`.
 - Skating speed: `playeracc` leaves out a step's whole push past the top speed, and a step is half as much here, so
   skaters go about 2% faster. `playeracc` on even frames only, at `d7` 2, did not bring penalties or interference down
   in 70 games, so it is left out.

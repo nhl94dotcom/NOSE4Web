@@ -43,6 +43,7 @@ export function FeaturesPage() {
       <ul>
         <li>Opens {SUPPORTED_GAMES.join(', ')}, and league ROMs built on them.</li>
         <li>Runs in the browser. The ROM is read on your computer and never uploaded.</li>
+        <li>Search for a page, a hack, a team, a player or an answer in Help, and go straight to it.</li>
         <li>Undo and Redo for every change.</li>
         <li>Keeps your work in the browser, to carry on later where you left off.</li>
         <li>Downloads the edited ROM, or an IPS patch of your changes.</li>
@@ -71,7 +72,10 @@ export function FeaturesPage() {
         <li>A roster card: the roster as a picture to post.</li>
         <li>Lines: edit all eight, build them from the players' ratings, fix broken ones, and copy and paste them.</li>
         <li>Home and away colours, with previews of the players, and copying colours to another team.</li>
-        <li>Logos and banners: export, import and draw them, centre ice logos included.</li>
+        <li>
+          Logos and banners: export, import and draw them, centre ice logos included. A logo of any size is shrunk to fit.
+        </li>
+        <li>Banners lettered with a team's new location (NHL 94 for the Genesis).</li>
         <li>Score logos: a small team logo beside each score during play.</li>
         <li>Player photos: replace, draw and import them.</li>
         <li>Each team's organ songs.</li>

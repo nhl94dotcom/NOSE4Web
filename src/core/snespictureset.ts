@@ -3,18 +3,18 @@
 // with score box logos its score logo, named so an import knows where each
 // goes. The files are the ones the team page exports one at a time.
 
+import { snesCentreIceOfAnySize, snesLogoOfAnySize, snesScoreLogoOfAnySize } from './anysizelogos'
 import { SNES_COLORS } from './color'
 import { pictureToImage, type Picture } from './graphics'
 import type { ImageData, PictureSetOptions, PictureSetResult } from './pictureset'
 import type { RomProject } from './rom'
-import { scoreLogoFromImage, snesScoreLogo, snesScoreLogosSupported, withSnesScoreLogo } from './snesscorelogos'
+import { snesScoreLogo, snesScoreLogosSupported, withSnesScoreLogo } from './snesscorelogos'
 import {
   NO_SNES_PICTURE_EDITS,
   snesCentreIce,
-  snesCentreIceFromImage,
+  snesCentreIceMostSquares,
   snesCentreIceSharedWith,
   snesLogo,
-  snesLogoFromImage,
   snesPicturesSupported,
   writeSnesPictures,
   type SnesPictureEdits,
@@ -86,18 +86,19 @@ function withImage(project: RomProject, team: number, kind: SnesPictureKind, ima
   const teams = project.teams.length
   const now = edits(project)
   if (kind === 'logo') {
-    const made = snesLogoFromImage(image.rgba, image.width, image.height)
+    const made = snesLogoOfAnySize(image)
     return { ...project, snesPictures: { ...now, logos: { ...now.logos, [team]: { picture: made.picture, palette: made.palette } } } }
   }
   if (kind === 'centreIce') {
-    const picture = snesCentreIceFromImage(image.rgba, image.width, image.height, snesCentreIce(project.bytes, teams, now, team, project.rinkPalette))
+    const like = snesCentreIce(project.bytes, teams, now, team, project.rinkPalette)
+    const { picture } = snesCentreIceOfAnySize(image, like, snesCentreIceMostSquares(project.bytes, teams))
     const centreIce = { ...now.centreIce }
     for (const other of sharedWith(project, team, kind)) centreIce[other] = picture
     return { ...project, snesPictures: { ...now, centreIce } }
   }
   const current = snesScoreLogo(project, team)
   if (!current) throw new Error('This team shows its letters in the score box. Give it a score logo on its page first.')
-  const made = scoreLogoFromImage(image.rgba, image.width, image.height, current.palette)
+  const made = snesScoreLogoOfAnySize(image, current.palette)
   return withSnesScoreLogo(project, team, made.picture, made.palette)
 }
 

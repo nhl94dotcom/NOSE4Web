@@ -72,6 +72,79 @@ nav button.active {
   color: #fff;
 }
 
+.nav-help {
+  display: flex;
+}
+
+.nav-help button {
+  flex: 1 1 auto;
+  padding: 0.35rem 0.4rem;
+  text-align: center;
+}
+
+/* The search box at the top of the list on the left (SearchBox.tsx). Its results lie over the page. */
+.search {
+  padding: 0.6rem 0.75rem 0.3rem;
+}
+
+.search input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.search-results {
+  position: fixed;
+  left: 0.75rem;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(34rem, calc(100vw - 1.5rem));
+  overflow-y: auto;
+  padding-bottom: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+
+.search-results > p {
+  margin: 0.5rem 0.9rem;
+}
+
+.search-results button {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.9rem;
+}
+
+.search-results button:hover,
+.search-results button:focus {
+  background: color-mix(in srgb, var(--accent) 14%, var(--page));
+}
+
+.search-results .snippet {
+  display: block;
+}
+
+/* What was gone to from the search box or another page, for a moment (places.ts). */
+main .place-shown {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* A player's row: cell by cell, as the name's own cell, which stays put when the table scrolls, hides the row's outline. */
+main tr.place-shown {
+  outline: none;
+}
+
+main tr.place-shown > td {
+  box-shadow: inset 0 3px var(--accent), inset 0 -3px var(--accent);
+}
+
+main .place-shown,
+main[data-tabbed] * {
+  scroll-margin-top: 5.5rem;
+}
+
 .team {
   flex: 1;
   /* Lets the page be narrower than its widest table, which then scrolls. */
@@ -1022,7 +1095,8 @@ main > [data-tab-hidden] {
 /* Choices on a Hacks page not applied yet (PendingChanges.tsx): along the bottom of the window. */
 .pending-bar {
   position: sticky;
-  bottom: 0;
+  /* Down to the window's edge, over the room left at the page's end (.team's padding). */
+  bottom: -2rem;
   z-index: 5;
   margin: 1rem 0 0;
   padding: 0.6rem 1rem;
@@ -1044,7 +1118,7 @@ main > [data-tab-hidden] {
 /* The Roster tab: what can be done with the players ticked, shown while some are. */
 .ticked-tools {
   position: sticky;
-  bottom: 0;
+  bottom: -2rem;
   z-index: 4;
   background: var(--page);
   border-top: 3px solid var(--accent);

@@ -253,9 +253,10 @@ export function GraphicsEditor({ project, team, onChange, onShowRink }: Props) {
     <section>
       <h2>Logos and banners</h2>
       <p className="note">
-        Export a picture, change it in any image editor, and import it again at the same size. Colours are matched to
-        the nearest the picture is allowed to use, and see-through areas stay see-through. To move every team's
-        pictures at once, use Picture files in the list on the left.
+        Import a logo of any size, such as one from the web: it is shrunk to fit. Or export a picture, change it in any
+        image editor, and import it again; at the same size every pixel stays as you drew it. Colours are matched to the
+        nearest the picture is allowed to use, and see-through areas stay see-through. To move every team's pictures at
+        once, use Picture files in the list on the left.
       </p>
       {notice && (
         <p className={failed ? 'error' : 'note'}>

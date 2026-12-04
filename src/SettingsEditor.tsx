@@ -8,6 +8,7 @@ import { isAllStarTeam } from './core/league'
 import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, menuTeamsOf, round2Draws } from './core/menuteams'
 import { MAX_SECONDS, menuOptions, type FixedText, type Settings } from './core/settings'
 import { resetSettingsPart, settingsPartChanged } from './core/reset'
+import { TiedGamesLink } from './HacksIntro'
 import { ResetButton } from './ResetButton'
 import { NumberField } from './NumberField'
 
@@ -28,13 +29,15 @@ interface Props {
   onChange: (settings: Settings) => void
   // Whether "Playoffs start in round 2" can go into this ROM (NHL 94 Genesis, NewPO as the original has it).
   round2Offered?: boolean
+  // Whether this ROM has a Hacks page, to point to for what happens in a tied game.
+  hacksOffered?: boolean
   // Sections that start the screen text, before the credits and rule messages (the matchup text).
   screenText?: ReactNode
   // More sections for the page, at its end: the pictures, the music and Move teams.
   children?: ReactNode
 }
 
-export function SettingsEditor({ game, settings, original, teamNames, onChange, round2Offered = false, screenText, children }: Props) {
+export function SettingsEditor({ game, settings, original, teamNames, onChange, round2Offered = false, hacksOffered = false, screenText, children }: Props) {
   // Playoff draws ticked for copying and pasting.
   const [ticked, setTicked] = useState<number[]>([])
   const [notice, setNotice] = useState('')
@@ -256,6 +259,7 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
             The menu text does not update itself when you change the seconds.
             {game.platform === 'snes' && ' The SNES game plays overtime this long in the regular season; in the playoffs an overtime period is as long as the others.'}
           </p>
+          {hacksOffered && <TiedGamesLink />}
           {settings.cpuPullGoalie && (
             <>
               <h3>Computer pulls its goalie</h3>

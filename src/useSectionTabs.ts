@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { REVEAL } from './places'
 
 // A page with several sections shows them one at a time, chosen by a row of tabs at its top (a new member found the
 // long pages, everything at once, too much). A tab is named by its section's heading, or by data-tab where several
@@ -132,15 +133,22 @@ export function useSectionTabs(pageKey: string): void {
     const onClick = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null
       const target = link && document.getElementById(link.getAttribute('href')!.slice(1))
-      const section = target?.closest('[data-tab-hidden]')
+      if (target) open(target)
+    }
+    const open = (target: Element) => {
+      const section = target.closest('[data-tab-hidden]')
       if (section) choose(tabOf(section))
     }
+    // So does going to a place from the search box or another page (places.ts).
+    const onReveal = (event: Event) => open((event as CustomEvent<Element>).detail)
     const observer = new MutationObserver(apply)
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
     apply()
     document.addEventListener('click', onClick, true)
+    document.addEventListener(REVEAL, onReveal)
     return () => {
       observer.disconnect()
+      document.removeEventListener(REVEAL, onReveal)
       document.removeEventListener('click', onClick, true)
       removeBar()
     }

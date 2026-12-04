@@ -68,6 +68,7 @@ import type { RomProject } from './core/rom'
 import { CopyHacksButton } from './CopyHacksButton'
 import { NumberBox } from './NumberBox'
 import { HackShortcuts } from './HackShortcuts'
+import { HacksIntro, OvertimeLengthLink, RECOMMENDED_TITLE } from './HacksIntro'
 import { layOnNhl94, nhl94Rules, type HackDraft } from './hackdraft'
 import { PendingBar } from './PendingChanges'
 import { genesisHackSheet, genesisHackSummary, hackSheetDiscord, hackSheetHtml, pictureItems, withPictures } from './core/hacksheet'
@@ -227,10 +228,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
     </>
   )
   const hack = (key: keyof HackChoices, control: ReactNode, about: ReactNode, beside?: ReactNode) => (
-    <div className="hack">
+    <div className="hack" id={`hack-${key}`}>
       <label>
         <b>{HACK_TITLES[key]}</b>
-        {RECOMMENDED_KEYS.has(key) && <span className="tag">Recommended</span>} {control}
+        {RECOMMENDED_KEYS.has(key) && <span className="tag" title={RECOMMENDED_TITLE}>Recommended</span>} {control}
       </label>
       {beside}
       <p className="summary">
@@ -285,12 +286,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   return (
     <main className="team help">
       <h2>Hacks</h2>
-      <p className="notice">
-        <b>How this page works:</b> choose the hacks you want, then press <b>Apply</b> at the very bottom of the page.
-        Nothing in the ROM changes until you do. The list just above Apply shows exactly what will change, and Undo
-        takes it all back. You can look at other pages before you apply: your choices are kept, a bar along the bottom
-        of this page and a reminder on the others show they are waiting, and a download offers to apply them first.
-      </p>
+      <HacksIntro recommended>
       <p className="note">
         Changes to the game itself: bug fixes, extra statistics, finer ratings, rules, and how it plays. They come
         from smozoma's program{' '}
@@ -303,6 +299,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         Skating are the game's own numbers, in its own units, so change them a little at a time and try the result in
         a game. Play a hacked ROM yourself before a league plays on it.
       </p>
+      </HacksIntro>
       <HackShortcuts
         onRecommended={
           !sameHacks(withRecommendedFixes(wanted, state.unknown, menuLineChanges(project.settings.menu)), wanted) &&
@@ -788,6 +785,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             goal, as they did, and Shootout mode is as it was. Worked out by the NHL94 Match Viewer project. Tested in
             the game by the NHL94 Match Viewer project.
           </>,
+          <OvertimeLengthLink />,
         )}
         {hack(
           'nhlShootout',

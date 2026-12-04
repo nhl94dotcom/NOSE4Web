@@ -9,6 +9,7 @@ import { PendingBar } from './PendingChanges'
 import type { RomProject } from './core/rom'
 import { CopyHacksButton } from './CopyHacksButton'
 import { HackShortcuts } from './HackShortcuts'
+import { HacksIntro, OvertimeLengthLink, RECOMMENDED_TITLE } from './HacksIntro'
 import { hackSheetDiscord, hackSheetHtml, pictureItems, snesHackSheet, snesHackSummary, withPictures } from './core/hacksheet'
 import { NumberField } from './NumberField'
 import { NumberBox } from './NumberBox'
@@ -345,7 +346,7 @@ const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
 const GROUPS = SNES_HACK_GROUPS
 
 // On each option "Turn on the recommended fixes" sets.
-const tag = (hack: SnesHack) => RECOMMENDED_SNES_FIXES.includes(hack) && <span className="tag">Recommended</span>
+const tag = (hack: SnesHack) => RECOMMENDED_SNES_FIXES.includes(hack) && <span className="tag" title={RECOMMENDED_TITLE}>Recommended</span>
 
 // Why a hack cannot be changed in this ROM. A hack made for the original game's layout is not offered in a build whose
 // code is elsewhere (McMarkis's SA-1 and 32-team builds), which is not "something else in its place"; those builds
@@ -427,12 +428,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
   return (
     <main className="team help">
       <h2>Hacks</h2>
-      <p className="notice">
-        <b>How this page works:</b> choose the hacks you want, then press <b>Apply</b> at the very bottom of the page.
-        Nothing in the ROM changes until you do. The list under the Apply button shows exactly what will change, and Undo
-        takes it all back. You can look at other pages before you apply: your choices are kept, a bar along the bottom
-        of this page and a reminder on the others show they are waiting, and a download offers to apply them first.
-      </p>
+      <HacksIntro recommended>
       <p className="note">
         Changes to the SNES game itself. They come from the community's patches for the game,{' '}
         <a href="https://github.com/Mhopkinsinc/NHL94SNESVault" target="_blank" rel="noreferrer">
@@ -442,6 +438,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
         game; each hack's note says whose it is. The choices show what this ROM has now. Try a hacked ROM in a game
         before a league plays on it.
       </p>
+      </HacksIntro>
       <HackShortcuts
         onRecommended={
           !sameChoices(withRecommendedSnesFixes(wanted, state.unknown, notOfferedHacks), wanted) &&
@@ -464,7 +461,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
           {group.hacks.filter((hack) => !state.notOffered?.[hack] && (snesHackShown(hack, wanted) || snesHackShown(hack, state.choices))).map((hack) => {
             const unknown = state.unknown.includes(hack)
             return (
-              <div className="hack" key={hack}>
+              <div className="hack" id={`hack-${hack}`} key={hack}>
                 {hack === 'threeStars' ? (
                   <label>
                     <b>{SNES_HACK_TITLES[hack]}</b>
@@ -633,6 +630,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                   </select>
                 </label>
                 )}
+                {hack === 'seasonOvertime' && <OvertimeLengthLink />}
                 <p className="summary">
                   {snesHackSummary(hack)}
                   {unknown && <b> {notHere(hack)}</b>}

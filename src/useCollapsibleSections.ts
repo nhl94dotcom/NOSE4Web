@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { REVEAL } from './places'
 
 // Every page's sections fold: a click (or Enter or Space) on a section's heading, its first child, hides or shows
 // the rest of it. Which are folded is kept per heading text in this browser, so a section stays as it was left.
@@ -65,12 +66,20 @@ export function useCollapsibleSections(): void {
         toggle(heading)
       }
     }
-    const observer = new MutationObserver(apply)
+    // Going to a place in a folded section (places.ts) unfolds it.
+    const onReveal = (event: Event) => {
+      const section = (event as CustomEvent<Element>).detail.closest('[data-folded]')
+      const heading = section?.querySelector(':scope > h2:first-child, :scope > h3:first-child')
+      if (heading) toggle(heading)
+    }
+    const observer =new MutationObserver(apply)
     observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-tabbed'] })
     apply()
     document.addEventListener('click', onClick)
     document.addEventListener('keydown', onKey)
+    document.addEventListener(REVEAL, onReveal)
     return () => {
+      document.removeEventListener(REVEAL, onReveal)
       observer.disconnect()
       document.removeEventListener('click', onClick)
       document.removeEventListener('keydown', onKey)
