@@ -270,7 +270,7 @@ export function GuidesPage() {
         <li>
           On NHL 94, the Hacks page's <b>Edit Lines and controls</b> section has <b>Line names</b> (Genesis),{' '}
           <b>The NLC line when no line is chosen</b>, <b>Line changes Off plays Sc1</b> and{' '}
-          <b>Line change box time</b>. On NHL 94 for the Genesis, <b>Shootout shooters from Sc1</b> is under Rules.
+          <b>Line change box time</b>. <b>Shootout shooters from Sc1</b> (all three games) is under Rules.
         </li>
       </ul>
 
@@ -476,7 +476,7 @@ export function GuidesPage() {
           Still on Game settings, under <b>Playoff draws</b>, choose <b>Fill the draws with the league's teams</b>. It
           makes new draws from the teams in the menu (not the All-Star teams), each team in at least one. It is offered when the league has at
           least as many teams as a draw holds (16 in the original game). Skip it, and a playoff can draw teams from
-          outside the league. For playoffs that start in round 2 (NHL 94 Genesis), turn on{' '}
+          outside the league. For playoffs that start in round 2, with 8 teams, turn on{' '}
           <b>Playoffs start in round 2</b> on the Hacks page and choose <b>Fill the draws for round 2</b> instead.
         </li>
         <li>Open Check ROM.</li>

@@ -314,6 +314,7 @@ export function checkProject(project: RomProject): Finding[] {
   // With playoffs from round 2 each draw holds its 8 teams twice, side by side: round 1's pairs, never played.
   const round2 = playoffsFromRound2(project.bytes, project.game)
   const repeats = (draw: number[]) => new Set(draw).size < draw.length && !(round2 && isRound2Draw(draw))
+  const fill = round2 ? '"Fill the draws for round 2"' : '"Fill the draws with the league\'s teams"'
 
   if (project.freeAgents.length > 0) {
     findings.push({
@@ -341,7 +342,7 @@ export function checkProject(project: RomProject): Finding[] {
       findings.push({
         level: 'problem',
         where: 'Playoff draws',
-        message: `Starting new playoffs with ${missing.map((team) => names[team]).join(', ')} freezes the game: ${one ? 'it is' : 'they are'} in none of the playoff draws${last !== null && missing.some((team) => team > last) ? ` (a team after ${names[last]} starts them as ${names[last]})` : ''}. Put ${one ? 'it' : 'them'} in a draw, or use "Fill the draws with the league's teams" on the Game settings page.`,
+        message: `Starting new playoffs with ${missing.map((team) => names[team]).join(', ')} freezes the game: ${one ? 'it is' : 'they are'} in none of the playoff draws${last !== null && missing.some((team) => team > last) ? ` (a team after ${names[last]} starts them as ${names[last]})` : ''}. Put ${one ? 'it' : 'them'} in a draw, or use ${fill} on the Game settings page.`,
       })
     }
   }
@@ -363,7 +364,7 @@ export function checkProject(project: RomProject): Finding[] {
       findings.push({
         level: 'note',
         where: 'Playoff draws',
-        message: `${plural(outside.length, 'draw')} ${outside.length === 1 ? 'has' : 'have'} teams the menu does not offer, who would play in those playoffs: ${outside.length === settings.playoffDraws.length ? 'every draw' : `draw ${outside.join(', ')}`}. "Fill the draws with the league's teams" on the Game settings page fixes this.`,
+        message: `${plural(outside.length, 'draw')} ${outside.length === 1 ? 'has' : 'have'} teams the menu does not offer, who would play in those playoffs: ${outside.length === settings.playoffDraws.length ? 'every draw' : `draw ${outside.join(', ')}`}. ${fill} on the Game settings page fixes this.`,
       })
     }
   }
@@ -387,6 +388,16 @@ export function checkProject(project: RomProject): Finding[] {
         message: forRound2
           ? `${twice.length === 1 ? `Draw ${twice[0]} is` : `Draws ${twice.join(', ')} are`} laid out for playoffs from round 2 (each team twice, side by side), but "Playoffs start in round 2" is off on the Hacks page, so round 1 would pit each team against itself. Turn it on, or fill the draws again.`
           : `A team is in ${twice.length === 1 ? 'draw' : 'draws'} ${twice.join(', ')} twice, which the game was not made for: such playoffs can pit a team against itself. Choose another team for one of the places.`,
+      })
+    }
+    // The other way round: from round 2, the draw's places that are not in pairs leave half its teams out of the playoffs.
+    const full = round2 ? settings.playoffDraws.flatMap((draw, d) => (!isRound2Draw(draw) && !twice.includes(d + 1) ? [d + 1] : [])) : []
+    if (full.length > 0) {
+      const every = full.length === settings.playoffDraws.length
+      findings.push({
+        level: 'problem',
+        where: 'Playoff draws',
+        message: `"Playoffs start in round 2" is on, but ${every ? 'the draws are' : full.length === 1 ? `draw ${full[0]} is` : `draws ${full.join(', ')} are`} not laid out for it (8 teams, each twice side by side), so a team can be out before its first game. Use "Fill the draws for round 2" on the Game settings page, or turn the option off.`,
       })
     }
   }

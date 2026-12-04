@@ -59,6 +59,8 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   injuries: 'How often hits injure, and how long an injury lasts.',
   referees: 'How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.',
   shootoutInjuries: 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt.',
+  shootoutSc1: "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
+  playoffsRound2: 'New playoffs start in round 2, with 8 teams, for a league too small for 16.',
   fourthPeriodOvertime: 'Adds a period length to Game Setup whose regular-season games get their own overtime, such as 99 minutes.',
   stamina: 'With line changes on, players on the ice do not tire.',
   energyDrain: 'With line changes on, how fast skaters tire on the ice.',
@@ -132,7 +134,7 @@ const FROM_94 = `The same fix as in NHL 94; it works on the WN95HL's ROMs too. $
 const SETTING_TESTED = `The same option as in NHL 94; it works on the WN95HL's ROMs too. ${TESTED}`
 const UNTESTED = "The same option as in NHL 94; it works on the WN95HL's ROMs too. Not yet tested in the game."
 // Those not played yet.
-const NOT_YET: Nhl95Hack[] = []
+const NOT_YET: Nhl95Hack[] = ['shootoutSc1', 'playoffsRound2']
 
 const OT3_MORE = (
   <p className="note">
@@ -546,6 +548,25 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With one of the shootouts for tied regular-season games on (above): a skater injured for the game, by a hit or in a
       fight, takes no attempt, and the next healthy player on the team's shootout list shoots in their place. If all five are
       out, the listed players shoot as before. Without a season shootout it does nothing; Shootout mode is as it was.
+    </>
+  ),
+  shootoutSc1: () => (
+    <>
+      The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it comes
+      from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is Sc1 as set on a
+      team's page, kept up with the game's own trades, not lines changed in the game's own Edit Lines. The Shootout's
+      shooter screen can still change the list.
+    </>
+  ),
+  playoffsRound2: () => (
+    <>
+      New playoffs from the main menu start in round 2, with 8 teams, for a league too small for 16. Each playoff draw then
+      needs its 8 teams twice, side by side: on the Game settings page, under Playoff draws, <b>Fill the draws for round
+      2</b> does that from every team but the All-Stars, at random, so every team is in at least one draw. If your league
+      has fewer teams than the ROM, change the draws by hand; Check ROM says what is missing. The game calls the first
+      round the Quarterfinals. The playoff tree's earlier page shows each team twice in round 1, with no scores. Finish any
+      playoffs under way first: once the draws are changed, they carry on with other teams. The playoffs at the end of a
+      season are as before.
     </>
   ),
   fourthPeriodOvertime: (c) => (

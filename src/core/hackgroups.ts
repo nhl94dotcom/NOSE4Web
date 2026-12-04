@@ -55,7 +55,7 @@ export const SNES_HACK_GROUPS: HackGroup<SnesHack>[] = [
     hacks: [
       'seasonOvertime', 'seasonShootout', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime',
       'penaltyTime', 'realTime', 'thirtySecondPeriods', 'oneMinutePenalties', 'referees', 'bCheckPenaltiesOff', 'noInterference', 'noPenaltyShots',
-      'noIcing', 'creaseIcing', 'hybridIcing', 'noGoalPosts',
+      'noIcing', 'creaseIcing', 'hybridIcing', 'noGoalPosts', 'shootoutSc1', 'playoffsRound2',
     ],
   },
   { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightTime', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries'] },

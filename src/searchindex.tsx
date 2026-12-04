@@ -66,7 +66,7 @@ export const PAGE_SECTIONS: { page: string; words: string; sections: Section[]; 
     sections: [
       ['Main menu starting choices', 'default options play mode teams in the menu period length penalties line changes fewer teams'],
       ['Clock', 'period length minutes overtime seconds shootout time'],
-      ['Playoff draws', 'playoffs bracket matchups seeds'],
+      ['Playoff draws', 'playoffs bracket matchups seeds round 2 eight 8 teams small league'],
       ['Computer pulls its goalie', 'pulled goalie empty net', snes],
       ["Ron Barr's matchup screen text", 'scouting report announcer', (p) => p.settings.scouting != null],
       ['Rule messages', 'penalty names text referee minutes'],

@@ -626,8 +626,8 @@ export function HelpPage() {
       <p>
         In NHL 94 (Genesis and SNES), <b>Line change box time</b> (Hacks page) sets how long the line change box stays open before a faceoff. The
         Hacks page can also rename the lines the game prints (Sc1, PP1 and so on) under <b>Line names</b>, up to 3
-        letters each. On NHL 94 Genesis, NLC also gives the shootout its starting shooters; <b>Shootout shooters
-        from Sc1</b> switches that to Sc1.
+        letters each. In all three games, NLC also gives the shootout its starting shooters; <b>Shootout shooters
+        from Sc1</b> (Hacks page) switches that to Sc1.
       </p>
       <p>
         Each line's <b>Rating</b> is the average overall of its five skaters; point at it to see the forwards and the
@@ -1007,9 +1007,10 @@ export function HelpPage() {
           <b>Playoff draws</b>: the game picks one of these at random when a new playoff starts. Each lists 16 teams
           in seeding order. A warning appears if a team is in one draw twice. <b>Fill the draws with the league's
           teams</b> makes new draws from the teams the menu offers (leaving out All-Star teams), each of them in at
-          least one draw. It shows whenever there are enough league teams, at least 16. On NHL 94 Genesis, with{' '}
-          <b>Playoffs start in round 2</b> (Hacks page), <b>Fill the draws for round 2</b> puts 8 of the league's
-          teams in each draw, each twice side by side, every team in at least one draw. New playoffs
+          least one draw. It shows whenever there are enough league teams, at least 16. For{' '}
+          <b>Playoffs start in round 2</b> (Hacks page, all three games), <b>Fill the draws for round 2</b> puts 8 of the
+          league's teams in each draw, each twice side by side, every team in at least one draw. Finish any playoffs under
+          way before changing the draws: they carry on with the new draws' teams. New playoffs
           freeze the game when started with a team that no draw has, so <b>Check ROM</b> says so.
         </li>
         <li>
@@ -1815,13 +1816,14 @@ export function HelpPage() {
           this already, with Select.
         </li>
         <li>
-          <b>Shootout shooters from Sc1</b> (NHL 94 Genesis): the shootout's starting shooters come from each team's
-          Sc1 line, not NLC.
+          <b>Shootout shooters from Sc1</b> (all three games): the shootout's starting shooters come from each team's
+          Sc1 line, not NLC. Not yet tested in the game on the SNES and NHL '95.
         </li>
         <li>
-          <b>Playoffs start in round 2</b> (NHL 94 Genesis): new playoffs start with 8 teams, for a league too small
+          <b>Playoffs start in round 2</b> (all three games): new playoffs start with 8 teams, for a league too small
           for 16. <b>Fill the draws for round 2</b>, under Playoff draws on the Game settings page, makes the draws
-          for it.
+          for it. On NHL '95 the playoffs at the end of a season are as before. Not yet tested in the game on the SNES
+          and NHL '95.
         </li>
         <li>
           <b>SA-1 timing fixes</b> (SNES): the SA-1 builds (McMarkis's 60 FPS ROMs, and those made from them) run the game twice as often as the original, so some
@@ -2561,7 +2563,8 @@ export function HelpPage() {
       </p>
       <p>
         Draws made by <b>Fill the draws for round 2</b> hold each team twice on purpose. Check ROM objects to them
-        only if <b>Playoffs start in round 2</b> is off on the Hacks page.
+        only if <b>Playoffs start in round 2</b> is off on the Hacks page. With it on, Check ROM objects to any other
+        draws.
       </p>
 
       <p>
@@ -2881,7 +2884,7 @@ export function HelpPage() {
             <li>
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight
               momentum, one fight a game, instigator penalties, fight injuries, B-checks with penalties off, hybrid
-              icing and no icing, the injured sitting out the shootout, a three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
+              icing and no icing, the injured sitting out the shootout, shootout shooters from Sc1, a three-round shootout, playoffs from round 2, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
               (recommended), posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
@@ -3067,7 +3070,7 @@ export function HelpPage() {
         </li>
         <li>
           <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it is tested in the
-          game by the NHL94 Match Viewer project. It has no <b>Turn on the recommended fixes</b> button. It has:
+          game by the NHL94 Match Viewer project, except those whose notes say not yet. It has no <b>Turn on the recommended fixes</b> button. It has:
           <ul>
             <li>
               Fixes: NHL 94's fixes where NHL '95 has the same code: the three assist fixes, the Aggression, power
@@ -3089,7 +3092,8 @@ export function HelpPage() {
             <li>
               Rules: NHL 94's overtime and shootout options: <b>overtime until a goal</b>, a <b>shootout</b> for tied
               regular-season games (after overtime or after period 3), the <b>NHL shootout</b> (three rounds, then
-              sudden death) and <b>3 on 3 or 4 on 4 overtime</b>. Also the real-time clock, penalty time, no icing and hybrid
+              sudden death), <b>3 on 3 or 4 on 4 overtime</b>, <b>shootout shooters from Sc1</b> and{' '}
+              <b>playoffs from round 2</b>. Also the real-time clock, penalty time, no icing and hybrid
               icing, calls during a delayed penalty, B-checks with penalties off, the extra period length with its own
               overtime, and <b>Referee strictness</b>, NHL 94's five levels, from very lenient (about half the calls)
               to very strict (about twice).

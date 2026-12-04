@@ -103,8 +103,8 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
     onChange({ ...settings, playoffDraws: leagueDraws(leagueTeams, settings.playoffDraws.length, slots) })
     setNotice(`Every draw now has only the first ${leagueTeams.length} teams.`)
   }
-  // NHL 94 Genesis with "Playoffs start in round 2": 8 teams a draw, each twice side by side.
-  const canFillRound2 = round2Offered && isGenesis94(game) && slots === 16 && leagueTeams.length >= 8
+  // For "Playoffs start in round 2" (all three games): 8 teams a draw, each twice side by side.
+  const canFillRound2 = round2Offered && slots === 16 && leagueTeams.length >= 8
   function fillRound2Draws() {
     onChange({ ...settings, playoffDraws: round2Draws(leagueTeams, settings.playoffDraws.length) })
     setNotice(`Every draw now has 8 of the first ${leagueTeams.length} teams, for playoffs from round 2. Turn on "Playoffs start in round 2" on the Hacks page.`)

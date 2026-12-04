@@ -362,6 +362,8 @@ const SNES: Record<SnesHack, string> = {
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as "NLC".',
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  shootoutSc1: "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
+  playoffsRound2: 'New playoffs start in round 2, with 8 teams.',
 }
 
 // The goalie settings on the sheet, with their amounts.

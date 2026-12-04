@@ -229,17 +229,42 @@ function writeOthers(rom: Uint8Array, game: GameConfig, places: Place[], offered
   }
 }
 
-// NHL 94 Genesis with "Playoffs start in round 2" (hacks.ts, playoffsRound2): NewPO's move.l #$00070001,($CEEA).w / nop.
-const ROUND2_AT = 0x17d52
-const ROUND2_ON = [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xce, 0xea, 0x4e, 0x71]
-const ROUND2_OFF = [0x42, 0x78, 0xce, 0xec, 0x31, 0xfc, 0x00, 0x07, 0xce, 0xea]
-const genesis94 = (game: GameConfig) => game.platform === 'genesis' && game.edition !== 95
+// "Playoffs start in round 2" (playoffsRound2 in hacks.ts, nhl95hacks.ts and sneshacks.ts), and whether it is in: the
+// place in NewPO that sets the first round, with the original's bytes and the option's.
+export interface Round2Place {
+  at: number
+  off: number[]
+  on: number[]
+}
+// The Genesis games: move.l #$00070001,(bosgames).w / nop for clr.w (gamelevel).w / move.w #7,(bosgames).w.
+const ROUND2_94: Round2Place = {
+  at: 0x17d52,
+  off: [0x42, 0x78, 0xce, 0xec, 0x31, 0xfc, 0x00, 0x07, 0xce, 0xea],
+  on: [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xce, 0xea, 0x4e, 0x71],
+}
+export const ROUND2_95: Round2Place = {
+  at: 0x87a30,
+  off: [0x42, 0x78, 0xca, 0xaa, 0x31, 0xfc, 0x00, 0x07, 0xca, 0xa8],
+  on: [0x21, 0xfc, 0x00, 0x07, 0x00, 0x01, 0xca, 0xa8, 0x4e, 0x71],
+}
+// The SNES: lda d0 / sta.l postarts / lda #round / sta.l playoffRoundIdx / lda #7 / sta bosgames / lda.l OptPlayMode /
+// cmp #2 / beq. The round is 0, or 1 with the option.
+const S_ROUND2 = 'a5..8f......a9..008f......a907008d....af......c90200f0'
+const S_ROUND2_AT = 7
+export function snesRound2Place(rom: Uint8Array): Round2Place | null {
+  const at = only(rom, S_ROUND2, false)
+  return at === null ? null : { at: at + S_ROUND2_AT, off: [0], on: [1] }
+}
+const round2Place = (rom: Uint8Array, game: GameConfig) => (game.platform === 'snes' ? snesRound2Place(rom) : game.edition === 95 ? ROUND2_95 : ROUND2_94)
+const bytesAt = (rom: Uint8Array, at: number, bytes: number[]) => bytes.every((byte, i) => rom[at + i] === byte)
 export function playoffsFromRound2(rom: Uint8Array, game: GameConfig): boolean {
-  return genesis94(game) && ROUND2_ON.every((byte, i) => rom[ROUND2_AT + i] === byte)
+  const place = round2Place(rom, game)
+  return place !== null && bytesAt(rom, place.at, place.on)
 }
 // Whether the option can go into this ROM: NewPO as the original game has it, or with the option in.
 export function playoffsRound2Offered(rom: Uint8Array, game: GameConfig): boolean {
-  return playoffsFromRound2(rom, game) || (genesis94(game) && ROUND2_OFF.every((byte, i) => rom[ROUND2_AT + i] === byte))
+  const place = round2Place(rom, game)
+  return place !== null && (bytesAt(rom, place.at, place.off) || bytesAt(rom, place.at, place.on))
 }
 
 // A draw laid out for playoffs from round 2: 16 places, 8 different teams, each twice side by side.

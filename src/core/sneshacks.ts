@@ -5,6 +5,7 @@ import { FIGHT_INJURY_TEXTS, holdSeconds, REFEREE_TEXTS } from './hacks'
 import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, searchingOften, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
 import { SNES_FIGHT_BONUS_RANGE, SNES_FIGHT_SHARED_SITE, snesFightBlocked, snesFightCountJump, snesFightState, withoutSnesFight, withSnesFight } from './snesfight'
 import { findSnesPairing, setSnesPairing } from './snesfightpairing'
+import { snesRound2Place } from './menuteams'
 import { snesPeriodCountPlace } from './snesmenu'
 import {
   SNES_INTREPORT_2MB,
@@ -129,6 +130,8 @@ export type SnesHack =
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'shootoutSc1'
+  | 'playoffsRound2'
 
 interface Site {
   // The game's address.
@@ -433,6 +436,8 @@ export const SNES_HACKS: SnesHack[] = [
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
+  'shootoutSc1',
+  'playoffsRound2',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -525,6 +530,8 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  shootoutSc1: 'Shootout shooters from Sc1',
+  playoffsRound2: 'Playoffs start in round 2',
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -4282,6 +4289,29 @@ function offPlaysSc1Places(rom: Uint8Array): Placed[] | null {
   return [{ at: found[0].at + 4, original: hexBytes('d0'), hacked: hexBytes('80') }]
 }
 
+// Shootout shooters from Sc1, as on the Genesis (hacks.ts, shootoutSc1). homeshooters and awayshooters (the goalie and
+// the skaters, a byte each) are filled only by InitShooters, called only by PlayShootout (Shootout mode, and NOSE4Web's
+// season shootout), from the team's record in ROM: lda #bank / sta a1+2 / lda tmdata,y / sta a1 / ldy #$0C / clc / adc
+// [a1],y / sta a1, then 8 bytes. The word at +$0C is where the record's lines start (line 1, NLC); the one at +6 is
+// where line 2, Sc1, does, as LoadTeamLines reads it. So ldy #$0C becomes ldy #6. The three-round shootout and The
+// injured sit out read the lists, not the lines.
+const SHOOTOUT_LIST = 'a4..a9..0085..b9....85..a0..001877..85..a9070085..e220a7..87'
+const SHOOTOUT_LIST_LINE = 13
+function shootoutSc1Places(rom: Uint8Array): Placed[] | null {
+  const found = findCodeAll(rom, SHOOTOUT_LIST)
+  return found.length === 1 ? [{ at: found[0].at + SHOOTOUT_LIST_LINE, original: hexBytes('0c'), hacked: hexBytes('06') }] : null
+}
+
+// Playoffs start in round 2, as on the Genesis (hacks.ts, playoffsRound2): NewPO's lda #0 / sta.l playoffRoundIdx
+// becomes lda #1. MakeTree, GetShifter, FigureJoy, ResolveGames, the password, the playoff screen, InitScores and the
+// ticker all go by playoffRoundIdx, as on the Genesis, and need the same draws, each of 8 teams twice side by side
+// (menuteams.ts). NewPO takes the first of Team 1's two places, and whichever bit of WinBits is read, the pair's team
+// goes on. Opening2 sets the round back to 0, so nothing is left for a regular-season game.
+function playoffsRound2Places(rom: Uint8Array): Placed[] | null {
+  const place = snesRound2Place(rom)
+  return place && [{ at: place.at, original: Uint8Array.from(place.off), hacked: Uint8Array.from(place.on) }]
+}
+
 // The NLC line when no line is chosen, as on the Genesis (hacks.ts, nlcDefault), Match Viewer's SNES patch
 // (2026-11-30, played on the three builds): with line changes On, a pad team's faceoff line change box that times out
 // at even strength (tmap equal) puts the team's NLC line on (the team record's line 1, at its offset word +$0C, which
@@ -5859,6 +5889,8 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
+  shootoutSc1: (rom) => shootoutSc1Places(rom),
+  playoffsRound2: (rom) => playoffsRound2Places(rom),
   clutchTime: (rom) => clutchTimePlaces(rom),
   fightTime: (rom, _source, amount) => fightTimePlaces(rom, amount),
   fightsFour: (rom) => fightsFourPlaces(rom),
@@ -7173,7 +7205,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.
