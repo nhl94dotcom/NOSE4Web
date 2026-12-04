@@ -1258,7 +1258,7 @@ export function HelpPage() {
       <p>
         Other work set up but not finished is kept the same way: a MIDI file loaded for the game music but not put
         in, players selected on <b>Trade</b> but the trade not made, a change set up on <b>Bulk changes</b> but not
-        applied, and a team chosen on <b>Import a team</b> but not imported. Other pages remind you of it, and a
+        applied, and a team chosen on <b>Import a team</b> but not imported. A thin bar on the other pages lists what is waiting, and a
         download asks whether to go ahead without it.
       </p>
       <p>
@@ -2117,7 +2117,7 @@ export function HelpPage() {
 
       <h3 id="help-bulk">Bulk changes</h3>
       <p>
-        <b>Bulk changes</b> alters one attribute for many players at once: raise or lower it by a number of steps,
+        <b>Bulk changes</b>, on its <b>Attributes</b> tab, alters one attribute for many players at once: raise or lower it by a number of steps,
         set it, cap it, or give it a floor. Choose skaters, forwards, defencemen or goalies, on every team or one,
         and optionally only players within a range of overall rating.
       </p>
@@ -2141,7 +2141,7 @@ export function HelpPage() {
         are not offered.
       </p>
 
-      <p>The same page also has four changes for every team at once:</p>
+      <p>The page's other tabs change every team at once:</p>
       <ul>
         <li>
           <b>Overall shown</b> sets each team's shown overall to its roster's average.

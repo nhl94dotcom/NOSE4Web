@@ -33,10 +33,10 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
 
   // Listed in the order the tables show the columns in.
   const order = useAttributeOrder(project.game, group === 'goalies' ? 'goalies' : 'skaters')
-  const { attributes, chosen, values, ownBase, usable, steps, bases, change } = bulkSetup(project, form, order)
-  // The attribute chosen is kept by its index, so that it is the same one whatever the order.
-  useEffect(() => onKeep({ form: { ...form, attribute: chosen.index }, touched }), [form, touched, chosen.index, onKeep])
-  const effects = previewBulk(project, change)
+  const { picked, attributes, chosen, values, ownBase, usable, steps, bases, change } = bulkSetup(project, form, order)
+  useEffect(() => onKeep({ form, touched }), [form, touched, onKeep])
+  // Nobody until an attribute is chosen: the page must not open ready to change everyone.
+  const effects = picked ? previewBulk(project, change) : []
   const names = teamLabels(project.teams, project.game)
   const text = (value: number) => values.find((v) => v.value === value)?.text ?? String(value)
 
@@ -56,9 +56,13 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
     <main className="team help">
       <h2>Bulk changes</h2>
       <p className="note">
-        Changes many players, or every team, at once: one attribute for many players here, and below it each
-        team's shown overall, one Home and Away pair for every team, every team's lines, and the order of the teams. Nothing happens until you press Apply, and the list below
-        shows exactly who would change. Values stop at the ends of the attribute's range.
+        Changes many players, or every team, at once. One Undo takes a change back.
+      </p>
+      <section data-tab="Attributes">
+      <h2>One attribute for many players</h2>
+      <p className="note">
+        Choose who and what. The list then shows exactly who would change, and nothing happens until you press Apply.
+        Values stop at the ends of the attribute's range.
       </p>
       <div className="fields">
         <label>
@@ -84,7 +88,8 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
         </label>
         <label>
           Attribute
-          <select className="wide" aria-label="Attribute to change" value={chosen.index} onChange={(e) => edit({ attribute: Number(e.target.value) })}>
+          <select className="wide" aria-label="Attribute to change" value={picked ? chosen.index : -1} onChange={(e) => edit({ attribute: Number(e.target.value) })}>
+            {!picked && <option value={-1}>Choose an attribute…</option>}
             {attributes.map((a) => (
               <option key={a.index} value={a.index}>
                 {a.name}
@@ -93,6 +98,7 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
           </select>
         </label>
       </div>
+      {picked && (<>
       <div className="fields">
         <label>
           Change
@@ -200,8 +206,10 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
           The first {PREVIEW_LIMIT} are shown; all {effects.length} would change.
         </p>
       )}
+      </>)}
+      </section>
       {shownTeams.length > 0 && (
-        <>
+        <section>
           <h2>Overall shown</h2>
           <p className="note">
             The team rating the game shows on the matchup screens and the player cards is a stored number, so it does
@@ -218,7 +226,7 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
                 : `${shownChanges.length === 1 ? '1 team changes' : `${shownChanges.length} teams change`}: ${shownChanges.map(({ t, to }) => `${labels[t]} ${project.teams[t].shownOverall} to ${to}`).join(', ')}.`}
             </span>
           </p>
-        </>
+        </section>
       )}
       <HomeAway project={project} names={labels} onChange={onChange} />
       <LineBuilder project={project} names={labels} onChange={onChange} />

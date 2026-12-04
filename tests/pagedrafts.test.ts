@@ -21,7 +21,9 @@ describe('work kept on Bulk changes, Trade and Import a team', () => {
 
   it.skipIf(!hasRom)('Bulk changes: counts only once the form is changed, and not once applied', () => {
     const project = setup()
-    const form = { ...BULK_START, team: BOSTON }
+    // No attribute chosen yet: nothing to apply.
+    expect(workLeft(project, { ...NO_PAGE_WORK, bulk: { form: { ...BULK_START, team: BOSTON }, touched: true } })).toEqual([])
+    const form = { ...BULK_START, team: BOSTON, attribute: bulkSetup(project, BULK_START).attributes[0].index }
     expect(workLeft(project, { ...NO_PAGE_WORK, bulk: { form, touched: false } })).toEqual([])
     const [left] = workLeft(project, { ...NO_PAGE_WORK, bulk: { form, touched: true } })
     expect(left.page).toBe('bulk')
@@ -47,9 +49,11 @@ describe('work kept on Bulk changes, Trade and Import a team', () => {
     expect(workLeft(changed, { ...NO_PAGE_WORK, trade: kept })).toEqual([])
   })
 
-  it.skipIf(!hasRom)('Import a team: counts once another ROM is opened, until the import is made', () => {
+  it.skipIf(!hasRom)('Import a team: counts once a team is chosen from another ROM, until the import is made', () => {
     const project = setup()
-    const importTeam = { fileName: 'other.bin', other: project, from: BOSTON, to: ANAHEIM, parts: ALL_PARTS, dirty: true }
+    const importTeam = { fileName: 'other.bin', other: project, from: BOSTON, to: ANAHEIM, parts: ALL_PARTS, dirty: true, chosen: true }
+    // Only opened, with nothing chosen: no reminder.
+    expect(workLeft(project, { ...NO_PAGE_WORK, importTeam: { ...importTeam, chosen: false } })).toEqual([])
     const [left] = workLeft(project, { ...NO_PAGE_WORK, importTeam })
     expect(left.page).toBe('importTeam')
     expect(left.text).toMatch(/^Import a team has .+ from other\.bin chosen to replace .+, but not imported\.$/)

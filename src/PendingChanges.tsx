@@ -15,34 +15,24 @@ export function PendingBar({ count, onApply, onSetBack }: { count: number; onApp
   )
 }
 
-// On every other page while a draft is kept.
-export function PendingNotice({ count, onGo }: { count: number; onGo: () => void }) {
-  return (
-    <p className="notice pending-notice" role="status">
-      <b>The Hacks page has {changesText(count)} not applied yet.</b> Your choices are kept while you look at other
-      pages. They go into the ROM when you press Apply there, and a download asks about them first.{' '}
-      <button onClick={onGo}>Go to Hacks</button>
-    </p>
-  )
+export interface PendingItem {
+  // What is waiting, in a sentence, and the page it waits on.
+  text: string
+  place: string
+  onGo: () => void
 }
 
-// On every other page while a MIDI file read on the Music page waits to be put in.
-export function MusicPendingNotice({ title, onGo }: { title: string; onGo: () => void }) {
+// On every other page while something set up on one is not done: the Hacks page's choices, a MIDI file read on the
+// Music page, or work on Bulk changes, Trade or Import a team (pagedrafts.ts). All in one thin bar.
+export function PendingNotice({ items }: { items: PendingItem[] }) {
+  if (items.length === 0) return null
   return (
-    <p className="notice pending-notice" role="status">
-      <b>The music "{title}" is loaded on the Music page but not put in yet.</b> It is kept while you look at other
-      pages. It goes into the ROM when you press Put it in there, and a download asks about it first.{' '}
-      <button onClick={onGo}>Go to Music</button>
-    </p>
-  )
-}
-
-// On every other page while work set up on Bulk changes, Trade or Import a team is not done (pagedrafts.ts).
-export function WorkPendingNotice({ text, button, place, onGo }: { text: string; button: string; place: string; onGo: () => void }) {
-  return (
-    <p className="notice pending-notice" role="status">
-      <b>{text}</b> It is kept while you look at other pages. Nothing changes until you press {button} there, and a
-      download asks about it first. <button onClick={onGo}>Go to {place}</button>
+    <p className="notice pending-notice" role="status" title="Kept while you look at other pages. A download asks about it first.">
+      {items.map((item) => (
+        <span key={item.place}>
+          {item.text} <button onClick={item.onGo}>Go to {item.place}</button>
+        </span>
+      ))}
     </p>
   )
 }

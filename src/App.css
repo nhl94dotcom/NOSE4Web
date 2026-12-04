@@ -1111,8 +1111,18 @@ main > [data-tab-hidden] {
 
 /* The same, on the other pages: under the header. */
 .pending-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.5rem;
   max-width: none;
-  margin: 0.5rem 1rem;
+  margin: 0.3rem 1rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.pending-notice button {
+  padding: 0.1rem 0.5rem;
+  font-size: inherit;
 }
 
 /* The Roster tab: what can be done with the players ticked, shown while some are. */

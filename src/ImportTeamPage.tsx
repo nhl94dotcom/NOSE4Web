@@ -33,8 +33,13 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
   const [from, setFrom] = useState(kept?.from ?? 0)
   const [to, setTo] = useState(kept && kept.to < project.teams.length ? kept.to : 0)
   const [parts, setParts] = useState(kept?.parts ?? ALL_PARTS)
-  // Opened or changed since the last import, which is what the reminder on other pages goes by.
+  // Opened or changed since the last import, which keeps it; a choice made too, which other pages remind of.
   const [dirty, setDirty] = useState(kept?.dirty ?? false)
+  const [chosen, setChosen] = useState(kept?.chosen ?? false)
+  const choose = () => {
+    setDirty(true)
+    setChosen(true)
+  }
   const [error, setError] = useState('')
   const [notes, setNotes] = useState<string[]>([])
   // Every team at once: the teams left out of the ones matched by name, what comes, and what it brought.
@@ -45,8 +50,8 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
   // While teams are being brought in: how many are done, of how many.
   const [working, setWorking] = useState<[number, number] | null>(null)
   useEffect(
-    () => onKeep(other ? { fileName: other.fileName, other: other.project, from, to, parts, dirty } : null),
-    [other, from, to, parts, dirty, onKeep],
+    () => onKeep(other ? { fileName: other.fileName, other: other.project, from, to, parts, dirty, chosen } : null),
+    [other, from, to, parts, dirty, chosen, onKeep],
   )
 
   async function open(file: File | undefined) {
@@ -55,6 +60,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
       setOther({ fileName: file.name, project: openRom(new Uint8Array(await file.arrayBuffer())) })
       setFrom(0)
       setDirty(true)
+      setChosen(false)
       setError('')
       setNotes([])
       setSkipped(new Set())
@@ -71,6 +77,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
       const result = importTeam(project, other.project, from, to, parts)
       onChange(result.project)
       setDirty(false)
+      setChosen(false)
       setNotes(result.notes)
       setError('')
     } catch (e) {
@@ -232,7 +239,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
                 onChange={(e) => {
                   const next = Number(e.target.value)
                   setFrom(next)
-                  setDirty(true)
+                  choose()
                   // The team of the same name here is the likely one to replace;
                   // failing that, the one in the same place.
                   const named = ours.indexOf(theirs[next])
@@ -251,7 +258,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
               To replace
               <select className="wide" aria-label="Team to replace" value={to} onChange={(e) => {
                   setTo(Number(e.target.value))
-                  setDirty(true)
+                  choose()
                 }}>
                 {ours.map((name, i) => (
                   <option key={i} value={i}>
@@ -269,7 +276,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
                   checked={parts[part.key] ?? false}
                   onChange={(e) => {
                     setParts({ ...parts, [part.key]: e.target.checked })
-                    setDirty(true)
+                    choose()
                   }}
                 />{' '}
                 {project.game.platform === 'snes' ? (part.snes ?? part.label) : part.label}

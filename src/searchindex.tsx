@@ -113,7 +113,7 @@ export const PAGE_SECTIONS: { page: string; words: string; sections: Section[]; 
     ],
   },
   { page: 'Trade', words: 'swap exchange free agents sign release waivers', sections: [] },
-  { page: 'Bulk changes', words: 'every player all teams at once mass edit', sections: [['Overall shown', 'team rating matchup screen', (p) => p.teams.some((team) => team.shownOverall !== undefined)], ['Lines for every team', 'all lines best lines'], ['Home and away', 'home ice advantage']] },
+  { page: 'Bulk changes', words: 'every player all teams at once mass edit', sections: [['One attribute for many players', 'raise lower cap ratings weight base era'], ['Move teams', 'order of the teams swap', not95], ['Overall shown', 'team rating matchup screen', (p) => p.teams.some((team) => team.shownOverall !== undefined)], ['Lines for every team', 'all lines best lines'], ['Home and away', 'home ice advantage']] },
   { page: 'Import a team', words: 'copy from another rom bring in every team at once all rosters whole league', sections: [] },
   { page: 'Real NHL season', words: 'historical year real rosters players ratings 1967 2024', sections: [] },
   { page: 'New season', words: 'start next season rollover name', sections: [] },

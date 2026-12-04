@@ -1046,11 +1046,14 @@ test.describe('with the NHL 94 ROM', () => {
     const notice = page.locator('.pending-notice')
     await expect(notice).toHaveCount(1)
     await expect(notice).toContainText('Trade has 1 player selected, but the trade is not made.')
-    // A Bulk changes form left as it starts is not work; one changed is.
+    // A Bulk changes form left as it starts is not work; one changed is. Until an attribute is chosen nobody would change.
+    await expect(main.getByRole('button', { name: /^Apply to/ })).toHaveCount(0)
     await main.getByLabel('Attribute to change').selectOption({ label: 'Speed' })
     await entry(page, 'Help').click()
-    await expect(notice).toHaveCount(2)
-    await expect(notice.filter({ hasText: /Bulk changes has a change set up for \d+ players, but not applied\./ })).toHaveCount(1)
+    // Both in the one bar.
+    await expect(notice).toHaveCount(1)
+    await expect(notice).toContainText('Trade has 1 player selected, but the trade is not made.')
+    await expect(notice).toContainText(/Bulk changes has a change set up for \d+ players, but not applied\./)
     // A download asks first: Cancel downloads nothing.
     let asked = ''
     page.once('dialog', (dialog) => {
@@ -2959,7 +2962,8 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(nlc.locator('select').nth(1)).not.toHaveValue('3') // numbered 1 in the file, but not named
 
     await entry(page, 'Bulk changes').click()
-    await expect(main.getByLabel('Kind of change').locator('option', { hasText: 'Convert from another era' })).toHaveCount(1) // weight is first
+    await main.getByLabel('Attribute to change').selectOption({ label: 'Weight' })
+    await expect(main.getByLabel('Kind of change').locator('option', { hasText: 'Convert from another era' })).toHaveCount(1)
     await main.getByLabel('Kind of change').selectOption({ label: "Convert from another era's weights" })
     await main.getByLabel('Base weight the players were set for').selectOption('148')
     await main.getByLabel('Teams to change').selectOption({ label: 'Boston Bruins' })

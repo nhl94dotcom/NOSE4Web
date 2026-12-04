@@ -68,7 +68,7 @@ import { TeamEditor, type RosterSort } from './TeamEditor'
 import { TradePage } from './TradePage'
 import { applyHackDraft, changesText, draftLeft, itOrThem, type HackDraft } from './hackdraft'
 import { NO_PAGE_WORK, workLeft, type BulkKept, type ImportKept, type PageWork, type TradeKept } from './pagedrafts'
-import { MusicPendingNotice, PendingNotice, WorkPendingNotice } from './PendingChanges'
+import { PendingNotice } from './PendingChanges'
 import './App.css'
 import { GoToPlace, showOnPage, type Place } from './places'
 import { RenamedNote } from './RenamedNote'
@@ -842,12 +842,15 @@ export default function App() {
           <button onClick={() => setDownloaded(null)}>Close</button>
         </p>
       )}
-      {liveDraft &&selected !== HACKS && <PendingNotice count={liveDraft.count} onGo={() => go(HACKS)} />}
-      {heldMusic && selected !== MUSIC && <MusicPendingNotice title={heldMusic.title} onGo={() => go(MUSIC)} />}
-      {leftOnPages.map((left) => {
-        const page = WORK_PAGES[left.page]
-        return page === selected ? null : <WorkPendingNotice key={left.page} text={left.text} button={left.button} place={PAGE_NAMES[page]} onGo={() => go(page)} />
-      })}
+      <PendingNotice
+        items={[
+          ...(liveDraft ? [{ page: HACKS, text: `The Hacks page has ${changesText(liveDraft.count)} not applied yet.` }] : []),
+          ...(heldMusic ? [{ page: MUSIC, text: `The music "${heldMusic.title}" is loaded on the Music page but not put in yet.` }] : []),
+          ...leftOnPages.map((left) => ({ page: WORK_PAGES[left.page], text: left.text })),
+        ]
+          .filter(({ page }) => page !== selected)
+          .map(({ page, text }) => ({ text, place: PAGE_NAMES[page], onGo: () => go(page) }))}
+      />
       <div className="body">
         {navOpen && <div className="backdrop" onClick={() => setNavOpen(false)} />}
         <nav className={navOpen ? 'open' : ''}>

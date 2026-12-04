@@ -10,7 +10,7 @@ import { FREE_AGENTS, type TradeSide } from './core/trade'
 export interface BulkForm {
   group: BulkGroup
   team: number | null
-  // The attribute's index, or -1 for the first in the list.
+  // The attribute's index, or -1 while none is chosen, when nothing would change.
   attribute: number
   action: BulkAction
   amount: number
@@ -38,8 +38,10 @@ export interface ImportKept {
   from: number
   to: number
   parts: ImportParts
-  // Opened or changed since the last import.
+  // Opened or changed since the last import: kept.
   dirty: boolean
+  // A team, or what to bring, chosen since the ROM was opened or the last import: work to remind of. A ROM only opened is not.
+  chosen: boolean
 }
 
 export interface PageWork {
@@ -56,8 +58,9 @@ export const people = (count: number) => (count === 1 ? '1 player' : `${count} p
 // The change a Bulk changes form makes. `order` lists the attributes as the tables show them.
 export function bulkSetup(project: RomProject, form: BulkForm, order: number[] = []) {
   const attributes = bulkAttributes(project.game, form.group).sort((a, b) => order.indexOf(a.index) - order.indexOf(b.index))
-  // Goalies and skaters have different attributes, so the choice may not carry over.
-  const chosen = attributes.find((a) => a.index === form.attribute) ?? attributes[0]
+  // Goalies and skaters have different attributes, so the choice may not carry over: none is chosen then.
+  const found = attributes.find((a) => a.index === form.attribute)
+  const chosen = found ?? attributes[0]
   const values = bulkValues(chosen.kind)
   // Weights can also be moved from the base another ROM was set up with.
   const ownBase = weightBase(chosen.kind)
@@ -78,7 +81,7 @@ export function bulkSetup(project: RomProject, form: BulkForm, order: number[] =
     overallAtLeast: optionalNumber(form.atLeast),
     overallAtMost: optionalNumber(form.atMost),
   }
-  return { attributes, chosen, values, ownBase, usable, steps, bases, change }
+  return { picked: found !== undefined, attributes, chosen, values, ownBase, usable, steps, bases, change }
 }
 
 const playerName = (project: RomProject, team: number, index: number): string | undefined =>
@@ -107,26 +110,24 @@ export interface WorkLeft {
   // The page's place in the list of pages, from App.
   page: 'bulk' | 'trade' | 'importTeam'
   text: string
-  // The button there that does it.
-  button: string
 }
 
 // What is set up but not done, on the ROM as it is now.
 export function workLeft(project: RomProject, work: PageWork): WorkLeft[] {
   const left: WorkLeft[] = []
-  if (work.bulk?.touched) {
+  if (work.bulk?.touched && bulkSetup(project, work.bulk.form).picked) {
     const count = previewBulk(project, bulkSetup(project, work.bulk.form).change).length
-    if (count > 0) left.push({ page: 'bulk', text: `Bulk changes has a change set up for ${people(count)}, but not applied.`, button: 'Apply' })
+    if (count > 0) left.push({ page: 'bulk', text: `Bulk changes has a change set up for ${people(count)}, but not applied.` })
   }
   if (work.trade) {
     const picked = keptSides(project, work.trade).reduce((sum, side) => sum + side.picks.length, 0)
-    if (picked > 0) left.push({ page: 'trade', text: `Trade has ${people(picked)} selected, but the trade is not made.`, button: 'Make this trade' })
+    if (picked > 0) left.push({ page: 'trade', text: `Trade has ${people(picked)} selected, but the trade is not made.` })
   }
   const kept = work.importTeam
-  if (kept?.dirty && Object.values(kept.parts).some(Boolean)) {
+  if (kept?.dirty && kept.chosen && Object.values(kept.parts).some(Boolean)) {
     const theirs = teamLabels(kept.other.teams, kept.other.game)[kept.from]
     const ours = teamLabels(project.teams, project.game)[kept.to]
-    if (theirs && ours) left.push({ page: 'importTeam', text: `Import a team has ${theirs} from ${kept.fileName} chosen to replace ${ours}, but not imported.`, button: 'Import' })
+    if (theirs && ours) left.push({ page: 'importTeam', text: `Import a team has ${theirs} from ${kept.fileName} chosen to replace ${ours}, but not imported.` })
   }
   return left
 }
