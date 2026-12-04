@@ -268,7 +268,7 @@ export function GuidesPage() {
           <b>Build all lines</b> if you want the whole team set out again.
         </li>
         <li>
-          On NHL 94, the Hacks page's <b>Edit Lines and controls</b> section has <b>Line names</b> (Genesis),{' '}
+          The Hacks page's <b>Edit Lines and controls</b> section has <b>Line names</b> (Genesis),{' '}
           <b>The NLC line when no line is chosen</b>, <b>Line changes Off plays Sc1</b> and{' '}
           <b>Line change box time</b>. On NHL 94 for the Genesis, <b>Shootout shooters from Sc1</b> is under Rules.
         </li>

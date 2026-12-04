@@ -20,7 +20,12 @@ import {
   hooked,
   hookedFix,
   INJURY_TEXTS,
+  isLineEntry,
+  LINELIST_SIZE,
+  lineNamesError,
+  lineNamesOf,
   NHL_SHOOTOUT_CODE,
+  NLC_NAME,
   numberPart,
   PASS_CODE,
   readSite,
@@ -143,6 +148,12 @@ export interface Nhl95HackChoices {
   baseWeight: number
   hotColdRange: number
   clutchTime: boolean
+  // Lines.
+  nlcDefault: boolean
+  offPlaysSc1: boolean
+  lineBoxSeconds: number
+  // The line names the game prints (Sc1 to PK2, then NLC), '|' between: lineNamesOf.
+  lineNames: string
 }
 export type Instigator95 = 'patch' | 'always' | 'never'
 export type Nhl95Hack = keyof Nhl95HackChoices
@@ -152,7 +163,8 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 // before the extra period length, which sets its count in fighting's copy of
 // the Game Setup choices; giveaways and blocked shots before the time on ice,
 // whose Player Stats page their pages take in; fight momentum after fighting,
-// whose code its winner hook goes into.
+// whose code its winner hook goes into; the line names after the NLC line,
+// whose copy of them they are written to as well.
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
@@ -160,6 +172,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime',
+  'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
 export const NO_NHL95_HACKS: Nhl95HackChoices = {
   fighting: false,
@@ -243,6 +256,10 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   baseWeight: 140,
   hotColdRange: 9,
   clutchTime: false,
+  nlcDefault: false,
+  offPlaysSc1: false,
+  lineBoxSeconds: 0,
+  lineNames: 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC',
 }
 // The numbers, each from the least to the most it can be: NHL 94's ranges. The base weight is one of WEIGHT_BASES.
 export type Nhl95NumberHack = Exclude<{ [K in Nhl95Hack]: Nhl95HackChoices[K] extends number ? K : never }[Nhl95Hack], 'baseWeight'>
@@ -347,6 +364,10 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   baseWeight: 'Base weight',
   hotColdRange: 'Hot and cold range',
   clutchTime: 'Clutch time',
+  nlcDefault: 'The NLC line when no line is chosen',
+  offPlaysSc1: 'Line changes Off plays Sc1',
+  lineBoxSeconds: 'Line change box time',
+  lineNames: 'Line names',
 }
 
 const hex =(text: string) => Uint8Array.from(text.replace(/\s/g, '').match(/../g)!.map((pair) => parseInt(pair, 16)))
@@ -2497,6 +2518,139 @@ const clutchTime95: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------------------ lines
+// NHL 94's options for lines (hacks.ts, with what each does), where NHL '95 has the same routines (lines95.asm,
+// faceoff95.asm). The same bytes in the original game and the WN95HL's ROMs. Not NHL 94's Hold A to change lines: NHL
+// '95's doinput already opens the box without the dump (LineHoldTimer, then jmp SetLCmode with sflags5 bit 3 clear, at
+// $84328-$8435A), and LineHoldFlag keeps letting go of A from picking a line.
+
+// StartFaceoffLineChange's move.w #$258,temp1(a2) (home) and move.w #$168,temp2(a2) (visitors).
+const LINE_BOX95 = { home: 0x885fa, away: 0x885ea }
+const lineBoxTimes95 = (home: number, away: number) => [
+  { at: LINE_BOX95.home, bytes: hex(`357C ${word(home)} 0040`) },
+  { at: LINE_BOX95.away, bytes: hex(`357C ${word(away)} 0042`) },
+]
+const lineBoxSeconds95: Part<number> = {
+  detect(rom) {
+    const has = (home: number, away: number) => lineBoxTimes95(home, away).every((place) => matches(rom, place.at, place.bytes))
+    if (has(0x258, 0x168)) return 0
+    const seconds = readU16(rom, LINE_BOX95.home + 2) / 60
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= 10 && has(seconds * 60, seconds * 60) ? seconds : undefined
+  },
+  remove: (rom) => lineBoxTimes95(0x258, 0x168).forEach((place) => rom.set(place.bytes, place.at)),
+  apply: (work, value) => void (value > 0 && lineBoxTimes95(value * 60, value * 60).forEach((place) => work.rom.set(place.bytes, place.at))),
+}
+
+// Line changes Off plays Sc1. SetOriginalLines ($8A622) has NHL '95's lines from the save RAM or the team data: with
+// line changes Off it copies line 1 (NLC) and lines 3-8 (two longs, addq.w #8,a0, twelve longs at $8A672). The addq
+// first, in the same room, copies lines 2-8, Sc1 first, as with On. On has its own copy below it, and Auto is On by then
+// (SetupStart). Off still reads where it did: On reads the save RAM's lines in a Regular Game too, where Off does not.
+const offPlaysSc195 = once(() =>
+  within(switchPart(0x8a672, hex('22D8 22D8 5048'), hex('5048 22D8 22D8')), [
+    { at: 0x8a66a, bytes: hex('D0E8 0006 43EA 016C') },
+    { at: 0x8a678, bytes: hex('303C 000B 22D8 51C8 FFFC 4E75') },
+  ]),
+)
+
+// The NLC line when no line is chosen, as NHL 94's: a team on NLC has tmflags (+$30) bit 5 set, which nothing else uses
+// (bits 0-4 are the game's; clearTeamStats clears the structs for each game), and tmline 0. NHL '95 takes its lines from
+// the save RAM when that is good, with a season's trades worked into all eight of a team's lines, so its NLC line has to
+// come from there too: SetOriginalLines, which reads the team's eight lines and copies lines 2-8 to tmlines with line
+// changes On ($8A6BE, a0 = line 1), keeps line 1 at NLC_LINES95, 8 bytes a team, home first: just under the organ's
+// $FFF800, in the RAM Match Viewer found unused. clearTeamStats (StartGame) calls it through setteams before every game,
+// and the line editor's "Set Original Lines" calls it again with the same lines.
+const NLC_LINES95 = 0xf7f0
+// a1 = team a2's NLC line.
+const NLC_LINE95 = `43F8 ${word(NLC_LINES95)} B4FC C288 6702 5049`
+const NLC_PARTS95 = [
+  // SetOriginalLines: moveq #13,d0 / addq.w #8,a0 / lea tmlines(a2),a1, the addq done by the two longs kept.
+  hookedFix({ at: 0x8a6be, original: hex('700D 5048 43EA 016C') }, hex(`${NLC_LINE95} 22D8 22D8 700D 43EA 016C 4E75`), [], placeCode),
+  // UpdateFaceoffLineChangeTimer's clr.w d2 / bsr.w lcfound: at even strength, then tmline 0, the flag and setpersonel.
+  hookedFix(
+    { at: 0x886a0, original: hex('4242 6100 1C26') },
+    hex('4242 302A 0024 B4FC C288 6606 B078 C612 6004 B078 C2AC 6616 4EB9 0008 A2CA 426A 0016 08EA 0005 0030 4EF9 0008 36CC 4EF9 0008 A2CA'),
+    [],
+    placeCode,
+  ),
+  // lcfound's move.w d0,tmline(a2) / jsr setpersonel: a line picked clears the flag.
+  hookedFix({ at: 0x8a2f2, original: hex('3540 0016 4EB9 0008 36CC') }, hex('3540 0016 08AA 0005 0030 4EF9 0008 36CC'), [], placeCode),
+  // SetPlList's line.
+  hookedFix({ at: 0x837a0, original: hex('43EA 016C 302A 0016 E740 D2C0') }, hex(`43EA 016C 302A 0016 6616 082A 0005 0030 670E ${NLC_LINE95} 4E75 E740 D2C0 4E75`), [], placeCode),
+  // getlinee: line 7 is NLC, for the closed box's energy bar.
+  hookedFix({ at: 0x8a386, original: hex('43EA 016C E740 D2C0') }, hex(`0C40 0007 670A 43EA 016C E740 D2C0 4E75 ${NLC_LINE95} 4E75`), [], placeCode),
+  // SetLCmode2's closed box: line 7 for a flagged team. The bne.w .up moves past the jsr, to $8A118 as before.
+  hookedFix(
+    { at: 0x8a0e0, original: hex('B86A 002E 6600') },
+    hex('B86A 002E 6612 302A 0016 660A 082A 0005 0030 6702 7007 B040 4E75'),
+    [{ at: 0x8a0e6, original: hex('0032 302A 0016'), hacked: hex('6600 0030 4E71') }],
+    placeCode,
+  ),
+  // DrawFaceoffWindow's two lines.
+  hookedFix({ at: 0x88ec6, original: hex('3038 C29E 3238 C604') }, hex('3038 C29E 660A 0838 0005 C2B8 6702 7007 3238 C604 660A 0838 0005 C61E 6702 7207 4E75'), [], placeCode),
+]
+const NLC_AROUND95 = [
+  { at: 0x8a6ba, bytes: hex('D0E8 0006') }, // adda.w LineSets(a0),a0
+  { at: 0x8a6c6, bytes: hex('22D8 51C8 FFFC 4E75') },
+  { at: 0x8a2ca, bytes: hex('3002 3542 002E') }, // lcfound
+  { at: 0x836cc, bytes: hex('48E7 FCF8') }, // setpersonel
+]
+
+// linelist, 7 names of 6 bytes with SetLCmode right after it, and its readers' movea.l operands: the faceoff window's two
+// and the line change box's, which read the copy with NLC's name too; the line editor's ($955E0) stays.
+const LINELIST95 = 0x8a02c
+const LINELIST_USES95 = [0x88ee8, 0x88efa, 0x8a104]
+const LINELIST_EDITOR95 = 0x955e0
+const linelistHere95 = (rom: Uint8Array) => Array.from({ length: 7 }, (_, k) => isLineEntry(rom, LINELIST95 + k * 6)).every(Boolean) && readU32(rom, LINELIST_EDITOR95) === LINELIST95
+// The copy with NLC's name, if the readers all read one.
+function nlcListIn95(rom: Uint8Array): number | null {
+  const at = readU32(rom, LINELIST_USES95[0])
+  if (!LINELIST_USES95.every((use) => readU32(rom, use) === at) || at === LINELIST95 || at + LINELIST_SIZE + NLC_NAME.length > rom.length) return null
+  return isLineEntry(rom, at + LINELIST_SIZE) && matches(rom, at, rom.subarray(LINELIST95, LINELIST95 + LINELIST_SIZE)) ? at : null
+}
+const nlcDefault95: Part<boolean> = {
+  detect(rom) {
+    if (!linelistHere95(rom) || !NLC_AROUND95.every((each) => matches(rom, each.at, each.bytes))) return undefined
+    const states = NLC_PARTS95.map((part) => part.detect(rom))
+    if (states.every((state) => state === false) && LINELIST_USES95.every((use) => readU32(rom, use) === LINELIST95)) return false
+    return states.every((state) => state === true) && nlcListIn95(rom) !== null ? true : undefined
+  },
+  remove(rom) {
+    if (nlcDefault95.detect(rom) !== true) return
+    erase(rom, nlcListIn95(rom)!, LINELIST_SIZE + NLC_NAME.length)
+    for (const use of LINELIST_USES95) writeU32(rom, use, LINELIST95)
+    NLC_PARTS95.forEach((part) => part.remove(rom))
+  },
+  apply(work, value) {
+    if (!value) return
+    NLC_PARTS95.forEach((part) => part.apply(work, true))
+    const list = placeCode(work, new Uint8Array([...work.rom.subarray(LINELIST95, LINELIST95 + LINELIST_SIZE), ...NLC_NAME]))
+    for (const use of LINELIST_USES95) writeU32(work.rom, use, list)
+  },
+}
+
+// Line names: linelist's seven rewritten in place, and with the NLC line on its copy's eight. NHL '95's small fonts (in
+// the game and in its line editor) draw the same characters as NHL 94's.
+const lineNames95: Part<string> = {
+  detect(rom) {
+    if (!linelistHere95(rom)) return undefined
+    const read = (at: number) => String.fromCharCode(rom[at + 2], rom[at + 3], rom[at + 4]).trimEnd()
+    const nlc = nlcListIn95(rom)
+    if (nlc === null && !LINELIST_USES95.every((use) => readU32(rom, use) === LINELIST95)) return undefined
+    return [...Array.from({ length: 7 }, (_, k) => read(LINELIST95 + k * 6)), nlc === null ? 'NLC' : read(nlc + LINELIST_SIZE)].join('|')
+  },
+  remove: (rom) => lineNames95.apply({ rom }, NO_NHL95_HACKS.lineNames),
+  apply(work, value) {
+    const names = lineNamesOf(value)
+    const nlc = nlcListIn95(work.rom)
+    const put = (at: number, name: string) => work.rom.set(ascii(name.padEnd(3, ' ')), at + 2)
+    names.slice(0, 7).forEach((name, k) => {
+      put(LINELIST95 + k * 6, name)
+      if (nlc !== null) put(nlc + k * 6, name)
+    })
+    if (nlc !== null) put(nlc + LINELIST_SIZE, names[7])
+  },
+}
+
 // The simple settings, each a part of its own.
 const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   threeStars: () => threeStars95,
@@ -2531,6 +2685,10 @@ const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   baseWeight: () => baseWeight95,
   hotColdRange: () => hotColdRange95,
   clutchTime: () => clutchTime95,
+  nlcDefault: () => nlcDefault95,
+  offPlaysSc1: offPlaysSc195,
+  lineBoxSeconds: () => lineBoxSeconds95,
+  lineNames: () => lineNames95,
 }
 const setting95 = <K extends Nhl95Hack>(hack: K): Part<Nhl95HackChoices[K]> => SETTINGS95[hack]!()
 
@@ -2629,6 +2787,10 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     baseWeight: baseWeight95.detect(rom),
     hotColdRange: hotColdRange95.detect(rom),
     clutchTime: clutchTime95.detect(rom),
+    nlcDefault: nlcDefault95.detect(rom),
+    offPlaysSc1: offPlaysSc195().detect(rom),
+    lineBoxSeconds: lineBoxSeconds95.detect(rom),
+    lineNames: lineNames95.detect(rom),
   }
   return {
     choices: Object.fromEntries(NHL95_HACKS.map((hack) => [hack, found[hack] ?? NO_NHL95_HACKS[hack]])) as unknown as Nhl95HackChoices,
@@ -2641,6 +2803,7 @@ export class Nhl95HackError extends Error {}
 // Why a value cannot be set, if it cannot: a number out of its range, or not one of a setting's choices.
 export function nhl95BadValue(hack: Nhl95Hack, value: unknown): string | null {
   if (hack === 'baseWeight') return typeof value === 'number' && WEIGHT_BASES.includes(value) ? null : 'A base weight has to be an even number from 102 to 152.'
+  if (hack === 'lineNames') return lineNamesError(value)
   if (hack in NHL95_HACK_RANGES) {
     const [least, most] = NHL95_HACK_RANGES[hack as Nhl95NumberHack]
     return typeof value === 'number' && Number.isInteger(value) && value >= least && value <= most ? null : `${NHL95_HACK_TITLES[hack]} has to be a whole number from ${least} to ${most}.`
@@ -2784,6 +2947,11 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('baseWeight'),
     settingStep('hotColdRange'),
     settingStep('clutchTime'),
+    settingStep('nlcDefault'),
+    settingStep('offPlaysSc1'),
+    settingStep('lineBoxSeconds'),
+    // After the NLC line, whose copy of the names it writes too.
+    settingStep('lineNames'),
   ]
   const known = steps.filter(([hack]) => !unknown.includes(hack))
   try {
@@ -2840,6 +3008,9 @@ export function nhl95HackValueText<K extends Nhl95Hack>(hack: K, choices: Nhl95H
   if (hack === 'penaltySeconds') return penaltyTimeText(choices.penaltySeconds)
   if (hack === 'fightSeconds') return fightTimeText(choices.fightSeconds)
   if (hack === 'baseWeight') return `${choices.baseWeight} pounds`
+  if (hack === 'lineNames') return lineNamesOf(choices.lineNames).join(', ')
+  if (hack === 'lineBoxSeconds')
+    return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} second${choices.lineBoxSeconds === 1 ? '' : 's'}`
   if (typeof value === 'number') return String(value)
   return value === true || value === 'on' ? 'on' : 'off'
 }
@@ -2872,6 +3043,12 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
       : `Hot and cold swing a player's ratings less than in the original game: values from -${c.hotColdRange} to ${c.hotColdRange - 1}, where the original has -9 to 8.`,
   clutchTime: 'In the last 2:00 of a close third period (the score within a goal), everyone on the ice plays half a rating point better.',
   anyPosition: 'Edit Lines lists every skater for every position, so a defenceman can play forward or a forward defence.',
+  nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',
+  offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  lineBoxSeconds: (c) =>
+    `The line change box before a faceoff stays open ${c.lineBoxSeconds} second${c.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`,
+  lineNames: (c) =>
+    `The game names the lines ${lineNamesOf(c.lineNames).slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${lineNamesOf(c.lineNames)[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
   threeStars: (c) =>
     `The three stars are chosen by a fuller formula: goals, assists, shots and checks for skaters, and goals against, shots faced and shutouts for goalies, made for line changes ${c.threeStars === 'linesOn' ? 'on' : 'off'}.`,
   bodychecks: "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
@@ -3032,7 +3209,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
   { id: 'energy', title: 'Energy and injury risk', hacks: ['stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus', 'injuryCap'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },
-  { id: 'lines', title: 'Edit Lines and controls', hacks: ['anyPosition'] },
+  { id: 'lines', title: 'Edit Lines and controls', hacks: ['anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['organResume'] },
 ]
 
@@ -3045,8 +3222,9 @@ export function nhl95HacksForDiscord(rom: Uint8Array, name: string): string {
   const lines = NHL95_HACKS.filter(changed(state)).map((hack) => {
     const value = state.choices[hack]
     if (value === true || value === 'on') return `- **${NHL95_HACK_TITLES[hack]}**`
-    // The original speed burst depends on how tired the player is, so there is no one number to give for it.
-    if (typeof value === 'number' && hack !== 'speedBurst' && hack !== 'penaltySeconds') {
+    // The original speed burst depends on how tired the player is, and its line change box on the team, so there is no
+    // one number to give for them.
+    if (typeof value === 'number' && hack !== 'speedBurst' && hack !== 'penaltySeconds' && hack !== 'lineBoxSeconds') {
       return `- **${NHL95_HACK_TITLES[hack]}**: ${nhl95HackValueText(hack, state.choices)} (the original game has ${nhl95HackValueText(hack, NO_NHL95_HACKS)})`
     }
     return `- **${NHL95_HACK_TITLES[hack]}**: ${nhl95HackValueText(hack, state.choices)}`

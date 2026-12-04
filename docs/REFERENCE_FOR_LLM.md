@@ -1281,6 +1281,7 @@ Freed room in the middle is tagged `NOSEFREE` + start address (`releaseSpace`).
 | `$FFF700`-`$FFF73F` | knockdown counts for the injury risk: a byte a player, 32 a team (cleared each game: 64 bytes) | tested | comment above `COUNT_OF_A2_95`, `GAME_CODE95`; section 11 |
 | `$FFF750`-`$FFF753` | fight momentum: the winner's team bit (byte `$FFF750`, `$00` / `$40`), the timer word `$FFF752` (game seconds left) | MV-tested 2026-11-20 | comment above `FIGHT95_WINNER_AT`; section 11 |
 | `$FFF754`-`$FFF75B` | one fight a game: a bit a roster place, home `$FFF754`-`$FFF757`, visitors `$FFF758`-`$FFF75B` (cleared each game) | MV-tested | comment above `FIGHT95_ONCE_TEST_AT`; section 9 |
+| `$FFF7F0`-`$FFF7FF` | the NLC line when no line is chosen: each team's NLC line, 8 bytes, home first (written by SetOriginalLines at each game's start) | awaiting Match Viewer | comment above `NLC_LINES95`; section 11 |
 | `$FFF800`-`$FFF815` | organ after a pause: kept song slot (22 bytes) | tested | comment above `ORGAN_SAVE_HOOK` |
 | `$FFDC84`-`$FFFC03` | the whole range Match Viewer found unused (retail and W18) that these sit in | | same comments |
 
@@ -1288,9 +1289,9 @@ NOSE4Web's NHL '95 code also reads (does not own) game RAM such as gmode `$BEF0`
 GameFlags `$BF08`, gsp `$C020`, team structs `$C288` / `$C5EE`, OptPlayMode `$CC4C`, and the sound driver's
 slot arrays from SndSeqPtr `$FFFDFE` to SndSeqState `$FFFE7E` (section 9, organ).
 
-### All of it now tested
+### All but the NLC line's tested
 
-Every RAM range above is used by an option that is now tested in the game by the NHL94 Match Viewer project:
+Every RAM range above but `$FFF7F0`-`$FFF7FF` is used by an option that is now tested in the game by the NHL94 Match Viewer project:
 NHL 94's settings and Any skater at any position are documented in section 11 (`Nhl95HacksPage.tsx`: every setting
 outside `NOT_YET` ends with `SETTING_TESTED`). Any skater at any position uses no RAM. Clutch time (section 11,
 Ratings) only reads game RAM and writes the players' working ratings.
@@ -1354,6 +1355,9 @@ position, so a defenceman can play forward or a forward defence.").
 | `speedBurst` | 0 = the original game's | 0-95 | 0 |
 | `turnRate` | | 1-999 | 150 |
 | `puckFriction` | | 1-12 | 7 |
+| `nlcDefault`, `offPlaysSc1` | on/off | | off |
+| `lineBoxSeconds` | seconds; 0 = off | 0-10 | 0 (10 home, 6 visitors) |
+| `lineNames` | eight names joined by a vertical bar, 1-3 characters each | | Sc1, Sc2, Chk, PP1, PP2, PK1, PK2, NLC |
 
 The `energyDrain` minimum: "Below 16, a player's endurance bonus ... can outweigh the loss: his energy climbs past full
 until a fast skater's speed wraps round to the slowest (Match Viewer, in the game ...)" (`HACK_RANGES` comment).
@@ -1540,6 +1544,42 @@ saved at forward loads as himself" (comment above `SWITCHES.anyPosition`): **no 
 6 bytes. `anyPosition(project)` (`src/core/anyposition.ts`) tells the team page's lines that any skater may go
 anywhere.
 
+### Where it lives: NHL 94's line options (`nlcDefault`, `offPlaysSc1`, `lineBoxSeconds`, `lineNames`; added 2026-12-04, awaiting Match Viewer)
+
+NHL '95 has NHL 94's lines, NLC, line change box and faceoff window, at the same addresses in retail, W18 and W18p.
+Team structs `$C288` (home) / `$C5EE` (visitors): tmline `+$16`, tmap `+$24`, tmflags `+$30`, tmlines `+$16C`.
+OptLine `$CC5C` (0 On, 1 Off; Auto is 0 with sflags7 bit 4).
+
+**Where the lines come from (not as NHL 94):** SetOriginalLines (`$8A622`) reads the team's eight lines from save RAM
+(SRLines, `$3E14 + team * $41`, made from the ROM when the save is made, with a season's trades worked in) when the save
+is good, else the team data. On copies lines 2-8 to tmlines (`.copy2` `$8A6BE`), Off and Auto line 1 and lines 3-8 (`.copy`
+`$8A66E`). With Off in a Regular Game (sflags11 bit 6) it takes the team data always; with On it has no such test, so a
+ROM with new lines and an old save file plays the old ones (from reading the code).
+
+| Option | Place | Original | Hacked |
+|---|---|---|---|
+| `offPlaysSc1` | `$8A672`, `.copy`'s first line | `22D8 22D8 5048` | `5048 22D8 22D8` (skips NLC, not Sc1; the source of the lines stays). SetupStart makes Auto 0 before a game, so it plays On's copy, as on NHL 94 |
+| `lineBoxSeconds` 1-10 | StartFaceoffLineChange `$885EA` visitors, `$885FA` home | `357C 0168 0042`, `357C 0258 0040` (frames: 6 s, 10 s) | seconds x 60 in both; 0 is the original pair |
+| `lineNames` | linelist `$8A02C` (7 x `0006` + 3 characters + `00`; SetLCmode follows at `$8A056`) | Sc1 to PK2 | the names, and all eight in `nlcDefault`'s copy. The game's and the line editor's small fonts (`$139E02`, `$1383C6`) have the characters NHL 94's have |
+| `nlcDefault` | `$8A6BE` `700D 5048 43EA 016C` | | jsr: keeps line 1 at `$FFF7F0` (home) or `$FFF7F8`, then as before |
+| | `$886A0` `4242 6100 1C26` (box time-out) | | jsr: at even strength (tmaps equal) lcfound row A, tmline 0, tmflags bit 5, setpersonel; else lcfound |
+| | `$8A2F2` `3540 0016 4EB9 0008 36CC` (lcfound) | | jsr: tmline, bit 5 cleared, setpersonel |
+| | `$837A0` `43EA 016C 302A 0016 E740 D2C0` (SetPlList) | | jsr: the kept NLC line with tmline 0 and bit 5 |
+| | `$8A386` `43EA 016C E740 D2C0` (getlinee) | | jsr: line 7 is NLC, for the energy bar |
+| | `$8A0E0` `B86A 002E 6600 0032 302A 0016` (the closed box) | | jsr and `6600 0030 4E71`: line 7 for a team on NLC |
+| | `$88EC6` `3038 C29E 3238 C604` (DrawFaceoffWindow) | | jsr: the two names' lines, 7 for NLC |
+| | operands `$88EE8`, `$88EFA`, `$8A104` | linelist | a copy with an eighth name, NLC; the line editor's (`$955E0`) stays |
+
+As on NHL 94, tmflags bit 5 is free (the game uses bits 0-4) and tmline stays 0, so the box, the computer and the penalty
+code see Sc1. **Hold A to change lines (`holdALines`) is not needed:** doinput (`$84328`-`$8435F`) counts LineHoldTimer
+down from 15 while A is held and then does `jmp SetLCmode` without the dump (sflags5 bit 3), which only letting go early
+gives.
+
+Checked by running the ROMs' own routines in a 68000 emulator (Unicorn) on retail, W18 and W18p, W18 with fighting too:
+the lines copied (On and Off, save good or not, Regular Game or not), time-outs at even strength, on a power play and
+penalty kill, at 4 on 4, lines picked after NLC, the players on the ice, the names and energy drawn, the box's frames, and
+the original's hold of A. Not yet played. `tests/nhl95lines.test.ts`.
+
 ### Applying and removing
 
 `applyNhl95Hacks` (4.7): every setting has a step after section 9's (`settingStep`: the part's `remove`, then its
@@ -1661,8 +1701,8 @@ W18.bin: clutch +3 at the 2:00 tick on all 12 players, awareness only at a rebui
 tick skips awareness too, as NHL 94's), about +2 on NHL '95's five re-boosted ratings at a rebuild; hot/cold range 4
 gives -4..3 and 0 all zeros; base weight 144 shows +4 lb, plays frame for frame as the original). The clock hook and
 the AttributeCalc jump shift play slightly (NHL '95 steps by vertical blanks since its last step), with no slowdown.
-`NOT_YET` in `Nhl95HacksPage.tsx` is for settings not yet played, and is empty now; a new one goes there, and in the
-test's `notYet` list. Every other setting ends with `SETTING_TESTED` ("The same option as in NHL 94; it works on the WN95HL's ROMs too. Tested in the game by the
+`NOT_YET` in `Nhl95HacksPage.tsx` is for settings not yet played (now the four line options above, 2026-12-04); a new one
+goes there, and in the test's `notYet` list. Every other setting ends with `SETTING_TESTED` ("The same option as in NHL 94; it works on the WN95HL's ROMs too. Tested in the game by the
 NHL94 Match Viewer project."), and `anyPosition`'s note ends with it too. The test "shows every option ... each
 setting's note ending as tested" checks it. `delayedCalls` with both places: "Match Viewer's retest passed" (commit
 aebaeb9).
@@ -3123,6 +3163,7 @@ line; check there.
 | Penalty minutes and checks on the player cards (`cardStats`), and the line title there (`cardLineTitle`) (NHL 94 Genesis; added 2026-12-02 at a league's request). PrintGoalsAssists' last jsr printsmall (`$FAD78`) becomes jsr to code that prints two more rows as the game prints Assists: PIM from the team structure's + `$102` and Checks from + `$11C`, a byte a player (GetCardTeam `$FAF50`, AppendNumber `$F998E`). With Bodycheck statistics `$102` holds the checks given and penalty minutes are not kept: one row, Checks from `$102`. The title is PrintStartingLine's 13 letters at `$FA97A` ("Starting Line"), over the ROM's first line, NLC | `hacks.ts` (`cardStats`, `cardLineTitle`), `HacksPage.tsx`, `tests/hacks.test.ts` | Yes | Yes (MV, 2F029024, 33B9C8A7, CD0B1DCE: 678 digits read, all right, and the same as Player Stats; `$11C` is checks given, or with Bodycheck statistics `$102` given and `$11C` taken. Saved states leave out save memory: opening Player Cards from one in a fresh emulator stops with ADDRESS ERROR, in the original too) |
 | The NLC line when no line is chosen (`nlcDefault`, NHL 94 Genesis; added 2026-11-30 at a league's request, MV's patch the same day; MV-confirmed in the game 2026-11-30, F184D092: a full game with pad 1 at home, time-outs at even strength gave NLC (and kept it), on a PP or PK gave PP1 or PK1 and cleared the flag, A after NLC gave the real Sc1 and B Sc2, NLC carried into periods 2 and 3, the closed box read "A NLC" with an energy bar and the faceoff names "Sc1 NLC"; pad 2 on the visitors and the bar's value not checked): with line changes On, a user who lets the faceoff line change box run out at even strength (the two teams' tmap equal) gets the team's NLC line (team data line 1, left out of tmlines with lines On: CopyTeamLines) and the faceoff screen prints "NLC". A team on NLC has tmflags (+$30; $C6FE home, $CA62 visitors) bit 5 set (bits 0-4 the game's; the structs are cleared each game) with tmline 0 (Sc1's slot), so getlchoice, CompLine and the penalty code see Sc1; the flag counts only while tmline is 0. Hooks (jsr + nops; code in free room): `$F69C` (`clr.w d2 / bsr.w lcfound`; even strength: lcfound row A, then tmline 0, the flag and `jmp setpersonel` `$15788`; otherwise `jmp lcfound` `$BB06`; d2 is cleared BEFORE the compare, as clr.w sets Z: MV's draft had it after), `$BB2C` (lcfound's `move.w d0,tmline(a2) / jsr setpersonel`, clearing the flag where a line is set, not at lcfound's start, which returns early for a row with no line), `$1584C` (SetPlList's line: tmdata `$1E(a2)` + the team data's LineSets word at +6 for a flagged team on tmline 0), `$12EB8` (getlinee: line 7 is the NLC line, for the closed box's energy bar), `$B974` (SetLCmode2's closed row: 7 for a flagged team; its bne.w moved to `$B97A` `6600 002C`, still to `$B9A8`; `$B980` is a branch target), `$FBD0` (puckfaceoff2's two names). linelist (`$191A6`, 7 strings of 6 bytes; the position names follow, so it cannot grow) copied to free room with `0006 4E4C 4300` as the 8th, the movea.l operands at `$B996`, `$FBF0`, `$FC00` pointed at it (the line editor's `$860E` stays). On a PP/PK a time-out presses row A as before. NLC carries over an intermission (SetupTeamForIntermission sets tmline 0 at even strength; MV offered a hook at `$1306C` to drop it, not used); the next box decides. The in-game Edit Lines cannot change NLC | `hacks.ts` (`nlcDefault`, `NLC_HOOKS`), `HacksPage.tsx`, `tests/hacks.test.ts` | Yes | Yes (MV) |
 | Line change box time (`lineBoxSeconds`, NHL 94 Genesis; added 2026-11-30 at a league's request, MV's reading; MV-confirmed in the game 2026-11-30, A41167BC and 6EF29943 at 4 s: 41 of 46 untouched boxes timed out at 240 frames, home and visitors, with and without the NLC time-out; the other 5, after penalties, at 213 frames, as retail's first count after a penalty takes 27-28 frames at once (retail 333 for 360); B pressed 60 frames in closed the box on that frame, 34 boxes): StartFaceoffLineChange stores frames in the puck object's temp1 / temp2, `move.w #$258,$40(a2)` (home, immediate `$F604`, 10 s) and `move.w #$168,$42(a2)` (visitors, `$F5F4`, 6 s); UpdateFaceoffLineChangeTimer subtracts the frames gone by and at zero, box still open, takes row A (`clr.w d2 / bsr lcfound`, or NLC with `nlcDefault`). Nothing else reads them (box drawing, energy bar, SetFaceoffComputerLine don't); a team without a pad gets -1 (no timer). MV measured 600 frames (10 s real, 25 game seconds). The setting 1-10 writes N x 60 into both; 0 is the original pair. NHLPA '93 (`$C1A0` / `$C190`) and NHL '95 have the same 10 s / 6 s | `hacks.ts` (`lineBoxSeconds`), `HacksPage.tsx`, `tests/hacks.test.ts` | Yes | Yes (MV) |
+| NHL '95 line options (`nlcDefault`, `offPlaysSc1`, `lineBoxSeconds`, `lineNames`; added 2026-12-04): NHL 94's four, for retail, W18 and W18p; the places are in section 11. `holdALines` is not offered: NHL '95 already opens the box from a held A and keeps the puck | `nhl95hacks.ts` (`NLC_PARTS95` and the parts by it), `Nhl95HacksPage.tsx`, `tests/nhl95lines.test.ts` | Yes | Awaiting Match Viewer |
 | SNES line change box time (`lineBoxSeconds`, an SNES amount; added 2026-11-30 at the user's request, ported from the Genesis): puckfaceoff (abdulahmad NHL94SNES `puckfaceoff.asm`) gives a pad's team its box timer as `lda #$0168 / sta temp2,y / txa / lsr / sta temp4,y / bra` (visitors) then `lda #$0258 / sta temp1,y / txa / lsr / sta temp3,y` (home), counted down by d7; at zero, box open, `stz d2 / jsl lcfound` takes the first row; the faceoff waits for both. Found by `LINE_BOX_SITE` (`a9....99....8a4a99....80..a9....99....8a4a99`), once in every build checked: NHL94.smc / Classic / 2on2 `$FB4F7` and `$FB504`, nhl94snes_2026 `$FB51D`, SA-1 and nhl94_2026 builds and the 1996 World Cup `$FB597`, SA1_60fps_league `$FB5AB`, SDL16 `$FB6F7` (temp1 `$1003` in LoROM, `$7003` in SA-1); NHLPA '93 has the same code at `$264E`. The home timer runs twice as fast: pucknorm_move, called by puckfaceoff every frame, counts down the same word (the puck's temp1) for its every-5-frames wait, so the original home box lasts 300 frames (5 s real) and the visitors' 360 (6 s). 1-10 writes N x 120 to home and N x 60 to visitors; 0 is the original pair. MV-confirmed in the game 2026-11-30: N x 60 on both gave home 120 frames and visitors 240 at 4 s; `$01E0` home timed out at 239-245 frames (retail and SA-1); the faceoff follows (the game's own 180-307-frame wait), a pick closes the box the next frame (34 of 34), penalty faceoffs ~28 frames shorter as in the originals | `sneshacks.ts` (`lineBoxPlaces`), `SnesHacksPage.tsx`, `tests/sneslinebox.test.ts` | Yes | Yes (MV) |
 | SNES NLC line when no line is chosen (`nlcDefault`, an SNES hack; added 2026-11-30 at the user's request, Match Viewer's SNES patch, which MV played on its own builds: every even-strength time-out turned NLC on, a PP time-out gave PP1 and cleared it, B over NLC gave Sc2 / PP2, the closed box shows "Y NLC" with its bar and the faceoff window "Sc1 NLC"): as the Genesis's. With line changes On, LoadTeamLines copies lines 2-8 and leaves NLC (line 1, the team record's offset word +$0C) out. The flag can't be a tmflags bit (puckfaceoff2 writes $0004 over all of tmflags at each faceoff), so it is a word a team in free RAM: `$7E:EFF0-$EFF3` (LoROM), `$40:A000-$A003` (SA-1), never written by the originals in whole games (MV); no NOSE4Web hack uses them (the intermission report has `$7E:EF00-$EF6B`, the shootout `$7E:F0F0` up, SA-1 `$40:4800-$5FFF`). Hooks (tmline stays 0): puckfaceoff's time-out `jsl lcfound` -> TimeOut (even strength: row A, then line 0, the flag, setpersonel); lcfound's `sta tmline,y / lda #$FFFF` (clears the flag); SetPlList's `lda tmline,y / asl x3 / sta d0 / adc a1 / sta a1` (with the flag, the NLC line); getlinee's `lda d0 / asl x3 / adc a1 / sta a1` (line 7 = NLC, the energy bar); SetLCmode2's closed row `lda tmline,y / sta d0` and puckfaceoff2's `inc printx / dec printy` (show line 7); LoadTeamLines' `lda.l OptLine` (clears the flag at game start); linelist's three readers re-pointed to a copy with an 8th name. $133 bytes of code, generated in TypeScript (`nlcCode`) from MV's nlc_snes_source.asm and per-build data (`NLC_BUILDS`: retail $9F:B5C1 / $9F:E02E / $9F:D5BD / $9F:DF3A / $9F:D392 / $9F:ADF9 / $9B:9377, reads $9F:AE02 / $AE20 / $D3C0, list $80:D6BE; 2 MB and SA-1 likewise), placed in unused room in bank $9B, $80 or $BF; matches MV's three assembled test builds byte for byte at MV's places ($9B:FC00, $BF:F000). A build is known by the original (or hacked) bytes at every hook; the team records' bank (SetPlList) is read from the team table. Offered on the 1 MB game and its edits (Classic, organ, 2-on-2, pond hockey, SDL16), the 2 MB build, the SA-1 builds (32-team, World Cup); not on SA1_60fps_league (its list and readers are elsewhere) | `sneshacks.ts` (`nlcPlaces`, `NLC_BUILDS`, `nlcCode`), `SnesHacksPage.tsx`, `tests/sneslines.test.ts` | Yes | Yes (MV, 2026-11-30: NOSE4Web's builds 0C70507C / EBF83BD2 / B5189DA3, code at $9B:FECD equal to MV's own assembly there; even-strength time-outs gave NLC (1969/1970, 1718/1719, 220/221 samples), PP and PK time-outs PP1 / PK1 with the flag cleared, B over NLC Sc2 / PP2) |
 | SNES line changes Off plays Sc1 (`offPlaysSc1`, an SNES hack; added 2026-11-30, MV's reading and test builds): LoadTeamLines' `lda.l OptLine / bne` -> `bra` (`D0 33` -> `80 33`; file $D937B retail, $D938E 2 MB, $D92C9 SA-1), so Off copies lines 2-8 as On does. Found by `afc634....33` (or, with the NLC line in, its jsl there to code starting `phx / ldx a2 / lda #0 / sta.l`), once in every SNES ROM here. MV: retail and SA-1 played Sc1 with Off; the 2 MB build's NLC equals Sc1 for all 32 teams, so no difference until one changes; with Off, Edit Lines still labels line 0 "Best Line" | `sneshacks.ts` (`offPlaysSc1Places`), `SnesHacksPage.tsx`, `tests/sneslines.test.ts` | Yes | Yes (MV, 2026-11-30, NOSE4Web's builds: with Off, line 0 Sc1 for both teams and Sc1 on the ice; with NLC in, LoadTeamLines reads `22 C8 FF 9B 80 33`, the jsl still clearing the flag) |

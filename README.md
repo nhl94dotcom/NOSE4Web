@@ -185,9 +185,10 @@ That licence does not cover:
   words; on NHL 94's (Genesis and SNES), also turn on every recommended fix at
   once, and copy the hacks of another ROM
 - An intermission report of stats between periods (NHL 94 Genesis and SNES)
-- Lines in the game (NHL 94 Genesis and SNES): the NLC line when no line is
-  chosen, Sc1 when line changes are Off, and the line change box time; on the
-  Genesis, holding A to change lines and keep the puck; and line names
+- Lines in the game (NHL 94 Genesis and SNES, and NHL '95): the NLC line when
+  no line is chosen, Sc1 when line changes are Off, and the line change box
+  time; on the Genesis, line names; and on NHL 94 for the Genesis, holding A to
+  change lines and keep the puck
 - On NHL 94 for the Genesis: shootout shooters from Sc1, and playoffs that
   start in round 2
 - On the SNES SA-1 builds, fixes for timing that differs from the original

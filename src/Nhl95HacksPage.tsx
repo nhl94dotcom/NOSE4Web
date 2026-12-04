@@ -5,7 +5,7 @@ import { HackShortcuts } from './HackShortcuts'
 import { HacksIntro, OvertimeLengthLink } from './HacksIntro'
 import { NumberBox } from './NumberBox'
 import { WEIGHT_BASES } from './core/attributes'
-import { baseWeightForYear, HITS_ONLY, holdSeconds, RECOMMENDED_HIT_ENERGY, RECOMMENDED_HOLD_ENERGY, RECOMMENDED_INJURY_BONUS, RECOMMENDED_INJURY_CAP } from './core/hacks'
+import { baseWeightForYear, HITS_ONLY, holdSeconds, lineNamesOf, RECOMMENDED_HIT_ENERGY, RECOMMENDED_HOLD_ENERGY, RECOMMENDED_INJURY_BONUS, RECOMMENDED_INJURY_CAP } from './core/hacks'
 import { hackSheetDiscord, hackSheetHtml } from './core/hacksheet'
 import {
   applyNhl95Hacks,
@@ -120,6 +120,10 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   baseWeight: 'The weight in pounds a weight rating of 0 stands for (only what the screens show).',
   hotColdRange: "How far hot and cold can move a player's ratings.",
   clutchTime: 'In the last 2:00 of a close third period, everyone on the ice plays half a rating point better.',
+  nlcDefault: 'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',
+  offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
+  lineNames: 'The names the game prints for the lines in the line change box, the faceoff window and its Edit Lines.',
 }
 
 const FIGHT_START = 'Fighting setting at power-on'
@@ -132,7 +136,7 @@ const FROM_94 = `The same fix as in NHL 94; it works on the WN95HL's ROMs too. $
 const SETTING_TESTED = `The same option as in NHL 94; it works on the WN95HL's ROMs too. ${TESTED}`
 const UNTESTED = "The same option as in NHL 94; it works on the WN95HL's ROMs too. Not yet tested in the game."
 // Those not played yet.
-const NOT_YET: Nhl95Hack[] = []
+const NOT_YET: Nhl95Hack[] = ['nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames']
 
 const OT3_MORE = (
   <p className="note">
@@ -668,6 +672,38 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       there. The 2:00 is the same at any period length.
     </>
   ),
+  nlcDefault: () => (
+    <>
+      With line changes On, a user who lets the line change box run out before a faceoff gets the team's NLC line, and
+      the faceoff screen shows “NLC” for it. Edit the NLC line on a team's page, under Lines. Only at even strength: on
+      a power play or penalty kill the line stays as the game picks it. From NLC, the line change box offers what it
+      offers from Sc1, and picking a line leaves NLC. NLC stays on through an intermission. NLC can't be changed in the
+      game's own Edit Lines. With line changes On, NHL '95 plays the lines in its save file, NLC too, so start a new
+      save file after changing lines in NOSE4Web.
+    </>
+  ),
+  offPlaysSc1: () => (
+    <>
+      With line changes Off, the game plays each team's NLC line all game. With this on it plays Sc1 instead, so NLC is
+      free for <b>The NLC line when no line is chosen</b>. The game's own Edit Lines then edits and saves Sc1 with line
+      changes Off, as it does with them On. Line changes On and Auto are as before.
+    </>
+  ),
+  lineBoxSeconds: () => (
+    <>
+      How long the line change box before a faceoff stays open, in real seconds, for both teams. When it runs out the
+      team gets the box's first line, or NLC at even strength with <b>The NLC line when no line is chosen</b>. 0 is off,
+      as the original game: 10 seconds for the home team and 6 for the visitors. Picking a line still closes the box at
+      once.
+    </>
+  ),
+  lineNames: () => (
+    <>
+      The names the game prints for the lines, in the line change box, the faceoff window and its own Edit Lines: Sc1,
+      Sc2, Chk, PP1, PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b>. Up to 3 letters, digits,
+      spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces.
+    </>
+  ),
 }
 
 // The words a number is shown with.
@@ -677,6 +713,7 @@ const UNITS: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices) => string>> = {
   penaltySeconds: () => 'seconds in the box for each penalty minute',
   fightSeconds: (c) => `seconds in the box for each fighter (${c.fightSeconds === 0 ? 'off' : clockTime(c.fightSeconds)})`,
   fourthPeriodOvertime: (c) => `seconds of overtime (${c.fourthPeriodOvertime === 0 ? 'off' : clockTime(c.fourthPeriodOvertime)})`,
+  lineBoxSeconds: (c) => `seconds for the line change box (${c.lineBoxSeconds === 0 ? 'off: 10 home, 6 visitors' : 'both teams'})`,
 }
 
 const isNumber = (hack: Nhl95Hack): hack is Nhl95NumberHack => hack in NHL95_HACK_RANGES
@@ -779,6 +816,24 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
             </option>
           ))}
         </select>
+      )
+    }
+    if (hack === 'lineNames') {
+      const names = lineNamesOf(wanted.lineNames)
+      return (
+        <span className="line-names">
+          {names.map((value, k) => (
+            <input
+              key={k}
+              aria-label={`Line name ${k + 1} (${lineNamesOf(N.lineNames)[k]})`}
+              size={3}
+              maxLength={3}
+              disabled={unknown('lineNames') || (k === 7 && !wanted.nlcDefault)}
+              value={value}
+              onChange={(e) => set({ lineNames: names.map((each, at) => (at === k ? e.target.value : each)).join('|') })}
+            />
+          ))}
+        </span>
       )
     }
     if (isNumber(hack)) {

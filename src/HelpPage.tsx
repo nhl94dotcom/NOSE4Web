@@ -624,7 +624,7 @@ export function HelpPage() {
         </li>
       </ul>
       <p>
-        In NHL 94 (Genesis and SNES), <b>Line change box time</b> (Hacks page) sets how long the line change box stays open before a faceoff. The
+        <b>Line change box time</b> (Hacks page) sets how long the line change box stays open before a faceoff. The
         Hacks page can also rename the lines the game prints (Sc1, PP1 and so on) under <b>Line names</b>, up to 3
         letters each. On NHL 94 Genesis, NLC also gives the shootout its starting shooters; <b>Shootout shooters
         from Sc1</b> switches that to Sc1.
@@ -1812,7 +1812,7 @@ export function HelpPage() {
         <li>
           <b>Hold A to change lines and keep the puck</b> (NHL 94 Genesis): with line changes On, holding A opens the
           line change box without dumping the puck, as in NHLPA &apos;93. A tap of A still dumps it. The SNES game does
-          this already, with Select.
+          this already, with Select, and NHL '95 with A.
         </li>
         <li>
           <b>Shootout shooters from Sc1</b> (NHL 94 Genesis): the shootout's starting shooters come from each team's
@@ -3067,7 +3067,7 @@ export function HelpPage() {
         </li>
         <li>
           <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it is tested in the
-          game by the NHL94 Match Viewer project. It has no <b>Turn on the recommended fixes</b> button. It has:
+          game by the NHL94 Match Viewer project, except those whose notes say <i>Not yet tested in the game</i>. It has no <b>Turn on the recommended fixes</b> button. It has:
           <ul>
             <li>
               Fixes: NHL 94's fixes where NHL '95 has the same code: the three assist fixes, the Aggression, power
@@ -3119,7 +3119,10 @@ export function HelpPage() {
               differently.
             </li>
             <li>
-              Edit Lines and sound: any skater at any position, and organ music after a pause.
+              Edit Lines and sound: any skater at any position, organ music after a pause, and NHL 94's line options:{' '}
+              <b>The NLC line when no line is chosen</b>, <b>Line changes Off plays Sc1</b>, <b>Line change box time</b>{' '}
+              and <b>Line names</b>. NHL 94's Hold A to change lines is not needed: holding A in NHL '95 already opens the
+              line change box and keeps the puck.
             </li>
           </ul>
         </li>
