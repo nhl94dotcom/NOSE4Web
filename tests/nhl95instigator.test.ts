@@ -59,9 +59,21 @@ describe("instigator penalties in NHL '95", () => {
     const never = applyNhl95Hacks(always, { instigator: 'never' })
     expectSameBytes(never.bytes, applyNhl95Hacks(fights, { instigator: 'never' }).bytes)
     expect(nhl95HackStateChanges(detectNhl95Hacks(always.bytes), detectNhl95Hacks(never.bytes))).toEqual(['Instigator penalties: in every fight to never.'])
-    // Both at once is no choice of NOSE4Web's: left alone.
+    // Both at once, which NOSE4Web never writes, plays as never.
     const odd = always.bytes.slice()
     odd[0x1e0562] = 0x60
-    expect(detectNhl95Hacks(odd).unknown).toEqual(['instigator'])
+    expect(detectNhl95Hacks(odd)).toEqual(detectNhl95Hacks(never.bytes))
+  })
+
+  it.each(roms)("go into %s with the patch as it came, which gets Match Viewer's fix too", (name) => {
+    const fixed = applyNhl95Hacks(open(name), { fighting: true })
+    // The period length in d1, as the patch's own file has it, where the fix uses d2.
+    const bytes = fixed.bytes.slice()
+    bytes[0x1e04d2] = 0x32
+    for (const at of [0x1e04d7, 0x1e04e1, 0x1e04eb]) bytes[at] = 0x41
+    const theirs = { ...fixed, bytes }
+    expect(detectNhl95Hacks(bytes)).toEqual(detectNhl95Hacks(fixed.bytes))
+    expectSameBytes(applyNhl95Hacks(theirs, { fighting: true }).bytes, fixed.bytes)
+    for (const instigator of ['always', 'never'] as const) expectSameBytes(applyNhl95Hacks(theirs, { instigator }).bytes, applyNhl95Hacks(fixed, { instigator }).bytes)
   })
 })

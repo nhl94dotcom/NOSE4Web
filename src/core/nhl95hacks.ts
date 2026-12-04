@@ -1410,8 +1410,8 @@ const instigator95: Part<Instigator95> = {
     const fights = fightMode(rom)
     if (fights === null) return 'patch'
     if (fights === undefined) return undefined
-    const changed = INSTIGATOR_SITES95.filter((site) => matches(rom, site.at, site.hacked))
-    return changed.length > 1 ? undefined : (changed[0]?.choice ?? 'patch')
+    // Never first: its branch comes before the roll, so it is what a ROM with both does.
+    return INSTIGATOR_SITES95.find((site) => matches(rom, site.at, site.hacked))?.choice ?? 'patch'
   },
   remove(rom) {
     if (!fightIs(fightMode(rom))) return
@@ -2868,7 +2868,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
     c.instigator === 'never'
       ? 'No fight gives an instigator minor; the fighting majors are as before.'
       : c.instigator === 'always'
-        ? 'Every fight gives an instigator minor to the team of the player who started it, served by a teammate.'
+        ? 'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.'
         : 'Some fights give an instigator minor, as in the fighting patch.',
   realTime: 'The clocks count real seconds, so a period lasts as long as it says.',
   penaltySeconds: (c) =>

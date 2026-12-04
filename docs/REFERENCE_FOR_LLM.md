@@ -250,7 +250,9 @@ routine use `d2`, which neither caller has live (`FIGHT_FIX`, `nhl95hacks.ts`):
   fix (`applyNhl95Hacks` pushes `fighting` into the change list).
 - Otherwise the block must equal the fixed code except the start word; the start word must be 0, 1 or 2. The 6
   bytes at `$1E0980` (the knockout's `move.w #$FFFF,$44(a3)`, `FIGHT95_WINNER_AT`) are skipped too when they are
-  fight momentum's jsr to its code (`momentumWinnerHooked`; section 11).
+  fight momentum's jsr to its code (`momentumWinnerHooked`; section 11), and so are one fight a game's two jsrs
+  (`onceHookedPlaces95`) and the branches at `$1E0562` and `$1E0570` when instigator penalties has changed them
+  (`INSTIGATOR_SITES95`).
 
 ### Interactions
 

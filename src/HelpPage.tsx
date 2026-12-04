@@ -3079,8 +3079,9 @@ export function HelpPage() {
               at. Players fight by their Fighting rating (in Handed/Fighting): 71 or more to start a fight, 14 or more
               to fight back. The WN95HL's Season 18 ROM rates no one, so a league there raises some. With fighting
               on: fighting penalty time; <b>Fights 4 on 4</b>; <b>fight momentum</b> (the team whose player wins a fight gets +2 Agility
-              and +2 Speed for its skaters for 90 seconds of play); and <b>one fight a game</b> (a player who has
-              fought cannot fight again that game).
+              and +2 Speed for its skaters for 90 seconds of play); <b>one fight a game</b> (a player who has
+              fought cannot fight again that game); and <b>instigator penalties</b> (as in the fighting patch, in every
+              fight, or never).
             </li>
             <li>
               Energy and injuries: injuries, the injured sitting out the shootout, and NHL 94's energy settings,

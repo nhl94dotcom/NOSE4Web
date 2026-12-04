@@ -197,7 +197,7 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     for (const [timestep, frames] of [[1, 0], [1, 2], [2, 0], [2, 1], [3, 1]]) expect(run(after, contact, 0, timestep, frames)).toMatchObject({ a: 0x1234 })
 
     // The bytes changed in place.
-    const at =(pattern: string, offset: number) => find(before, pattern) + offset
+    const at = (pattern: string, offset: number) => find(before, pattern) + offset
     expect(after[at('a5..22......c9040090..a5..22......c90400b0..', 18)]).toBe(0x00)
     expect(after[at('9c....9c....a978008d....a900008f......', 7)]).toBe(0xf0)
     expect(after[at('a900008f......a978008d....', 8)]).toBe(0xf0)

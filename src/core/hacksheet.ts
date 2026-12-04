@@ -338,7 +338,7 @@ const SNES: Record<SnesHack, string> = {
   instigator: "Which fights give an extra minor to the team of the player who started it.",
   fightInjuries: 'How often the loser of a fight is hurt and out for the game.',
   bCheckPenaltiesOff: 'A B-check trips with penalties off as it does with them on.',
-  penaltyTime: 'Each penalty minute keeps a player in the box for a set number of seconds, for leagues that play shorter periods; the statistics still show theusual minutes.',
+  penaltyTime: 'Each penalty minute keeps a player in the box for a set number of seconds, for leagues that play shorter periods; the statistics still show the usual minutes.',
   goaliePoke: "A goalie's poke check (X) straight up or down the ice now reaches the puck on the ice and knocks it loose, as one to the side already does.",
   energySpeed: 'With line changes on, a tired skater slows all the way to the slowest speed there is as their energy runs out, as on the Genesis, where the original SNES game keeps more than half their speed.',
   injuryBonus: 'Each knockdown a skater takes (up to five, the hit itself included) makes an injury a little more likely, and half wears off at each intermission; only the few hits that can injure in the original game are affected.',
