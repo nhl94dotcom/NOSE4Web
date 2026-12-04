@@ -1815,8 +1815,8 @@ export function HelpPage() {
         <li>
           <b>Penalty freeze fix</b> (SNES, recommended): a goal at the very moment a fight starts could stop the game for good, with
           the players skating on and the clock never running again. So could a goal with penalties waiting on both
-          teams, though very rarely. With this on, play goes on. Found by the NHL94 Match Viewer project; not yet tested
-          in the game.
+          teams, though very rarely. With this on, play goes on. Found and tested in the game by the NHL94 Match Viewer
+          project.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only
