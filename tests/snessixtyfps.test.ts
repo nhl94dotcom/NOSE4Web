@@ -257,6 +257,10 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
         expect([a, z]).toEqual(skipped ? [1, false] : [0x1234, true])
         if (!skipped) collide(after, back, x, memory)
       })
+      // What is kept goes to BW-RAM, and only to its own words there.
+      const kept = [...memory.keys()].filter((address) => address > 0xffff)
+      const skips = x < 24 && steps.some(([timestep, frames]) => timestep === 1 && frames % 2 === 1)
+      expect(kept).toEqual(skips ? [0x405850 + x, 0x405868 + x, 0x405880 + x] : [])
       return [memory.get(nowX + x), memory.get(nowY + x)]
     }
     for (const x of [0, 10, 22]) {

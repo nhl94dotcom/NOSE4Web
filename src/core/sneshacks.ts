@@ -4885,7 +4885,8 @@ function sixtyFpsPlaces(rom: Uint8Array): Placed[] | null {
   const back = sixtySite(rom, 'bd....c9....b00c', BACK, '6b', 8)
   if (back.length !== 1) return null
   // The skipped step's place kept, with the step's number, in BW-RAM; then, on the step after it, the player goes back there.
-  const [KEPT_X, KEPT_Y, KEPT_STEP] = [0x405850, 0x405868, 0x405880].map((address) => bytesOf(long(address)))
+  // ($40:5850, $40:5868 and $40:5880, as they stand: long() is for places in the ROM.)
+  const [KEPT_X, KEPT_Y, KEPT_STEP] = ['505840', '685840', '805840']
   const contactCode = (from: Uint8Array) =>
     asm65([
       ...sixtyGate(env, 'keep'),
