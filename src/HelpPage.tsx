@@ -1293,7 +1293,10 @@ export function HelpPage() {
               play: the computer forwards' awareness fix, the goalie poke check reaching the ice, no icing within the
               crease and, on the SA-1 builds, the computer goalie save fix;
             </li>
-            <li>penalties: the penalty shot, extra attacker and return from the penalty box fixes;</li>
+            <li>
+              penalties: the penalty shot, extra attacker, return from the penalty box and penalty freeze fixes, and
+              B-checks with penalties off tripping as with penalties on;
+            </li>
             <li>skipping both intros.</li>
           </ul>
         </li>
