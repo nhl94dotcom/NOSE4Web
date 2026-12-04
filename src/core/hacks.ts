@@ -193,7 +193,7 @@ export interface HackChoices {
   hybridIcing: boolean
   // Penalties called on the other team while one is pending (known bug 12).
   delayedCalls: boolean
-  // Overtime 3 on 3 (LW, C, RD), with a skater more for a power play.
+  // Overtime 3 on 3 (LW, C, RD) or 4 on 4 (LD too), with a skater more for a power play.
   threeOnThree: ThreeOnThree
   // B-checks with penalties off: 'asPenaltiesOn' plays them as with penalties
   // on; 'forum' is the forum's version, which changes the computer's with them on.
@@ -3380,11 +3380,19 @@ const delayedCalls: Part<boolean> = {
 //   left, and outside overtime, the original's loop as it was.
 // Only when not a shootout (gmode2 bit 0); 'season' only in the regular
 // season (OptPlayMode 0), as the NHL's playoffs play 5 on 5.
-export type ThreeOnThree = 'off' | 'season' | 'all'
+// 4 on 4 ('season4', 'all4'), as the NHL's overtime was from 1999 to 2015, is
+// the same code but for the count (fourOnFour): with no one's penalty to count
+// each team is given 5, not 4, the next in the order its LD. With a penalty
+// the numbers are 3 on 3's, which are the NHL's for 4 on 4 too: 4 on 3 for
+// one, 5 on 3 for two, 3 on 3 for one each; and releasepl's player back from
+// the box makes a 4 on 3 4 on 4.
+export type ThreeOnThree = 'off' | 'season' | 'all' | 'season4' | 'all4'
 export const THREE_ON_THREE_TEXTS: Record<ThreeOnThree, string> = {
   off: 'Off: 5 on 5, as the original game',
-  season: 'In the regular season',
-  all: 'In every overtime, playoffs included',
+  season: '3 on 3 in the regular season',
+  all: '3 on 3 in every overtime, playoffs included',
+  season4: '4 on 4 in the regular season',
+  all4: '4 on 4 in every overtime, playoffs included',
 }
 const OT3_PRIO_HOOKS: Hook[] = [0x12a00, 0x12ec4, 0x1583c].map((at) => ({ at, original: bytes('207C 0001 9286') }))
 const OT3_RECOUNT_HOOK: Hook = { at: 0x123a2, original: bytes('347C C6CE 6100 0036 D4FC 0364 6100 002E') }
@@ -3476,21 +3484,50 @@ const skatersFix: Part<boolean> = {
   },
 }
 
+// The count (recount or start) of 4 on 4 overtime, from 3 on 3's. After its second bsr to the counting loop one team's
+// penalties are in d3 and the other's in d1; ten bytes more set d6 to what a team has before the other's extra ones:
+//   moveq #4,d6 / move.w d3,d0 / or.w d1,d0 / bne.s .on / moveq #5,d6 / .on
+// and the two addq.w #4,d2 become add.w d6,d2. Every word branch before those bytes goes past them, so is ten farther;
+// d6 is saved with d2-d5. NHL '95 has the same code there (nhl95hacks.ts).
+const FOUR_BASE = bytes('7C04 3003 8041 6602 7C05')
+export const fourOnFour = (code: Uint8Array): Uint8Array => {
+  // move.w d3,d2 / sub.w d1,d2: the first team's own sum.
+  let at = 0
+  while (!is(code, at, bytes('3403 9441'))) at += 2
+  const before = code.slice(0, at)
+  const after = code.slice(at)
+  for (let i = 0; i < at; i += 2) {
+    if (is(before, i, bytes('48E7 3C00'))) before.set(bytes('48E7 3E00'), i)
+    // bsr.w, bne.w or beq.w, then how far.
+    if (![0x6100, 0x6600, 0x6700].includes((before[i] << 8) | before[i + 1])) continue
+    const by = ((before[i + 2] << 8) | before[i + 3]) + FOUR_BASE.length
+    before.set([by >> 8, by & 0xff], i + 2)
+    i += 2
+  }
+  for (let i = 0; i + 4 <= after.length; i += 2) {
+    // moveq #0,d2 / addq.w #4,d2, and the registers back.
+    if (is(after, i, bytes('7400 5842'))) after.set(bytes('D446'), i + 2)
+    if (is(after, i, bytes('4CDF 003C'))) after.set(bytes('4CDF 007C'), i)
+  }
+  return Uint8Array.from([...before, ...FOUR_BASE, ...after])
+}
+
 const OT3_PARTS = (choice: Exclude<ThreeOnThree, 'off'>, floor: boolean): [Hook, Uint8Array][] => {
-  const season = choice === 'season'
+  const season = choice === 'season' || choice === 'season4'
+  const count = (code: Uint8Array) => (choice === 'season4' || choice === 'all4' ? fourOnFour(code) : code)
   const parts: [Hook, Uint8Array][] = [
     ...OT3_PRIO_HOOKS.map((hook): [Hook, Uint8Array] => [hook, season ? OT3_PRIO_SEASON : OT3_PRIO_ALL]),
-    [OT3_RECOUNT_HOOK, season ? OT3_RECOUNT_SEASON : OT3_RECOUNT_ALL],
-    [OT3_START_HOOK, season ? OT3_START_SEASON : OT3_START_ALL],
+    [OT3_RECOUNT_HOOK, count(season ? OT3_RECOUNT_SEASON : OT3_RECOUNT_ALL)],
+    [OT3_START_HOOK, count(season ? OT3_START_SEASON : OT3_START_ALL)],
     [OT3_FACEOFF_HOOK, season ? OT3_FACEOFF_SEASON : OT3_FACEOFF_ALL],
     [OT3_BOX_HOOK, season ? OT3_BOX_SEASON : OT3_BOX_ALL],
     [OT3_PERS_HOOK, season ? OT3_PERS_SEASON : OT3_PERS_ALL],
   ]
   return floor ? parts.map(([from, code]): [Hook, Uint8Array] => [from, withFloor(code)]) : parts
 }
-const OT3_VARIANTS = (['season', 'all'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: OT3_PARTS(choice, floor) })))
-// Which 3 on 3 overtime is in, with or without the short-handed lineup fix's changes.
-function ot3State(rom: Uint8Array): { choice: 'season' | 'all'; floor: boolean } | undefined {
+const OT3_VARIANTS = (['season', 'all', 'season4', 'all4'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: OT3_PARTS(choice, floor) })))
+// Which 3 on 3 or 4 on 4 overtime is in, with or without the short-handed lineup fix's changes.
+function ot3State(rom: Uint8Array): { choice: Exclude<ThreeOnThree, 'off'>; floor: boolean } | undefined {
   return OT3_VARIANTS.find(({ parts }) => parts.every(([from, code]) => hooked(rom, from, code) !== null))
 }
 const threeOnThree = {
@@ -5454,7 +5491,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
   delayedCalls: 'Calls during a delayed penalty',
-  threeOnThree: '3 on 3 overtime',
+  threeOnThree: '3 on 3 or 4 on 4 overtime',
   bCheckPenaltiesOff: 'B-checks with penalties off',
   goalieDelay: 'Goalie control delay',
   fewerSkaterLines: 'Edit Lines for fewer skaters',

@@ -81,6 +81,8 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   fighting: 'Players can fight. Adds a Fighting setting to Game Setup: Off, On, or On - Arcade Mode.',
   threeOnThree: 'Overtime is 3 on 3, as in the NHL; a penalty makes it 4 on 3. Playoff games stay 5 on 5.',
   threeOnThreeAll: 'Every overtime is 3 on 3, playoffs included; a penalty makes it 4 on 3.',
+  fourOnFour: 'Overtime is 4 on 4, as in the NHL from 1999 to 2015; a penalty makes it 4 on 3. Playoff games stay 5 on 5.',
+  fourOnFourAll: 'Every overtime is 4 on 4, playoffs included; a penalty makes it 4 on 3.',
   fightingOff: 'What the Fighting setting on Game Setup is set to when the game is switched on. Players can still change it.',
   fightingArcade: '',
   organResume: 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
@@ -136,8 +138,17 @@ const OT3_MORE = (
     Each team plays its goalie, centre, left wing and right defenceman. A penalty gives the other team an extra
     skater (4 on 3, or 5 on 3 with two); when it ends the teams play 4 on 4 until the next stoppage, then 3 on 3
     again. A team with three in the box at once keeps two skaters, or three with the Short-handed lineup fix on. A penalty
-    from the third period carries into overtime, and the Line Changes setting makes no difference. Only one of the two
-    3 on 3 choices can be on. {TESTED}
+    from the third period carries into overtime, and the Line Changes setting makes no difference. Only one of the 3 on 3
+    and 4 on 4 choices can be on. {TESTED}
+  </p>
+)
+const OT4_MORE = (
+  <p className="note">
+    Each team plays its goalie, centre, left wing and both defencemen. A penalty makes it 4 on 3, or 5 on 3 with two; one
+    on each team makes it 3 on 3. When a penalty ends the player comes back on, and the next stoppage sets the numbers
+    again. A team with three in the box at once keeps two skaters, or three with the Short-handed lineup fix on. The Line
+    Changes setting makes no difference. Only one of the 3 on 3 and 4 on 4 choices can be on. The same option as in NHL
+    94. Not yet tested in the game.
   </p>
 )
 
@@ -236,6 +247,8 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
   ),
   threeOnThree: OT3_MORE,
   threeOnThreeAll: OT3_MORE,
+  fourOnFour: OT4_MORE,
+  fourOnFourAll: OT4_MORE,
   fightingOff: (
     <p className="note">
       The fighting patch starts the game with Fighting set to On. A league can choose Off instead, so a game has no

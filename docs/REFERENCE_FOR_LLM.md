@@ -599,7 +599,7 @@ Viewer project."; banners "Tested in the game by the NHL94 Match Viewer project.
   third-period penalty carries into overtime; Line Changes makes no difference.
 
 (`Nhl95HacksPage.tsx` `MORE`, `OT3_MORE`; `NHL95_HACK_TEXTS`.) Only one of the three tie options may be on, and only
-one 3 on 3 choice (`applyNhl95Hacks` throws).
+one 3 on 3 or 4 on 4 choice (`applyNhl95Hacks` throws).
 
 ### Origin and credit
 
@@ -702,6 +702,16 @@ NHL '95 values used: sflags7 `$BF02`, gmode2 `$BF00`, team structs `$C288` (+`$3
 tmpdst `$68`, box list `$9C`, InProgress_ap `$89514`, priolist `$83E16` (comment above `OT3_PRIO_HOOKS`). Detection
 (`ot3State`): all 8 off = off; all 8 equal to the season (or all) code = that choice; else unknown. The test checks
 each hook is `4EB9` + NOPs and how each target begins.
+
+**4 on 4 overtime** (added 2026-12-04, all three games; not yet tested in the game): the same code but for the count in
+the whistle's and the opening faceoff's hooks. With no penalty to count each team's tmap is 5, not 4 (G, C, LW, RD and the
+next in the order, LD); with one, the numbers are 3 on 3's, which are the NHL's for 4 on 4 too: tmap 4 and 5 for one
+penalty (4 on 3), 4 and 6 for two (5 on 3), 4 and 4 for one each. releasepl's player back from the box makes a 4 on 3 4
+on 4. NHL 94 `threeOnThree` 'season4' / 'all4' and NHL '95 `fourOnFour` / `fourOnFourAll` make the code from 3 on 3's
+(`fourOnFour(code)` in `hacks.ts`: ten bytes after the second bsr set d6 to 4, or 5 with no penalties; `add.w d6,d2` for
+the two `addq.w #4,d2`; word branches before them ten farther; d6 saved). SNES `threeOnThree` amounts 3 (regular season)
+and 4 (every overtime): `ot3Body`'s `four` keeps the base in d1. `withFloor` applies to it as to 3 on 3. Tests:
+`tests/fouronfour.test.ts`.
 
 **The two-skater case**: with three of a team in the box it plays goalie, C and LW (two skaters); the page says "the
 game can't take any more off", and NHL 94's notes give the cause (6 sort objects per team; each boxed player keeps
@@ -2854,8 +2864,9 @@ play-tested the ROMs (2026-11-22/23: 52 computer games).
   year: before 2005 a tie after one overtime (Genesis `seasonTies` 'tie', SNES `seasonOvertime` and `seasonShootout`
   off, NHL '95 its three tie choices off); from 2005 a shootout after one overtime plus `nhlShootout`; from 2015
   `threeOnThree` in the regular season only (Genesis 'season', SNES amount 1, '95 `threeOnThree`, not
-  `threeOnThreeAll`). Before 2005 `nhlShootout` is left alone (it also plays Shootout mode). The games always play an
-  overtime and have no 4 on 4, so pre-1983-84 and 1999-2015 are as near as they go. Overtime length is not touched.
+  `threeOnThreeAll`), and from 1999 to 2014 4 on 4 ('season4', 3, '95 `fourOnFour`). Before 2005 `nhlShootout` is left
+  alone (it also plays Shootout mode). The games always play an overtime, so pre-1983-84 is as near as they go. Overtime
+  length is not touched.
   `eraDraft` makes a Hacks-page draft (`base`/`wanted`, SNES `amounts`) put in with `applyHackDraft`; choices whose
   code the ROM has changed (`unknown`, SNES `notOffered`) are left out and named.
 

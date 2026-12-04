@@ -1624,8 +1624,8 @@ export function HelpPage() {
         <li>
           <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the
           Short-handed lineup fix): with three or more of a team's players in the box, a player can come out when the team already has
-          six on the ice, and often takes the place of a net. With the fix they go to the bench. 3 on 3 overtime always
-          turns it on.
+          six on the ice, and often takes the place of a net. With the fix they go to the bench. 3 on 3 or 4 on 4
+          overtime always turns it on.
         </li>
         <li>
           <b>Pulled-goalie sniping fix</b> (in with the fixes, NHL 94 Genesis and NHL '95; an option, a matter of taste, since some
@@ -1776,9 +1776,10 @@ export function HelpPage() {
           anyway).
         </li>
         <li>
-          <b>3 on 3 overtime</b>: each team's goalie and its line's LW, C and RD play overtime, in the regular season
-          or in every overtime. A penalty gives the other team an extra skater (4 on 3, 5 on 3). When it ends the
-          teams play 4 on 4 until the next whistle, as in the NHL (on the SNES too).
+          <b>3 on 3 or 4 on 4 overtime</b> (all three games), in the regular season or in every overtime. 3 on 3, as
+          today's NHL plays: each team's goalie and its line's LW, C and RD. A penalty gives the other team an extra
+          skater (4 on 3, 5 on 3). When it ends the teams play 4 on 4 until the next whistle. 4 on 4, as the NHL played
+          from 1999 to 2015: the LD too. A penalty makes it 4 on 3.
         </li>
         <li>
           <b>Calls during a delayed penalty</b>: while one team has a penalty coming, the other can be called too.
@@ -2266,9 +2267,9 @@ export function HelpPage() {
         <li>
           <b>That season's rules:</b> sets the Hacks page's rules for tied regular-season games to that season's. To
           2003-04 a game still tied after overtime ends in a tie; from 2005-06 it goes to a three-round shootout after
-          one overtime, and from 2015-16 that overtime is 3 on 3. The games always play an overtime and have no 4 on 4,
-          so before 1983-84 there is still an overtime, and 1999-2000 to 2014-15 play theirs 5 on 5. The playoffs play
-          overtime until a goal, as they always have. The overtime's length stays as Game settings has it.
+          one overtime. That overtime is 4 on 4 from 1999-2000 and 3 on 3 from 2015-16. The games always play an
+          overtime, so before 1983-84 there is still one. The playoffs play overtime until a goal, 5 on 5, as they always
+          have. The overtime's length stays as Game settings has it.
         </li>
         <li>
           <b>Offer only these teams in the menu:</b> after bringing them in, moves the season's teams to the top of the
@@ -2675,7 +2676,7 @@ export function HelpPage() {
         on. That is how those hacks behave, not something the editor causes or can fix. Only the first line, NLC,
         is used in them. Their penalties do not work properly: in a 3 on 3 ROM a first penalty gives no one a power
         play, and a second leaves the team with two skaters (found by the NHL94 Match Viewer project). The Genesis
-        option <b>3 on 3 overtime</b> works differently, and its penalties work as the NHL's. Roster edits to these
+        option <b>3 on 3 or 4 on 4 overtime</b> works differently, and its penalties work as the NHL's. Roster edits to these
         ROMs have been checked in the game. A team's page has a notice at the top when the ROM is one of these.
       </p>
       <p>
@@ -2851,11 +2852,10 @@ export function HelpPage() {
               Tested in the game by the NHL94 Match Viewer project.
             </li>
             <li>
-              <b>3 on 3 overtime</b>: as on the Genesis, each team's goalie and its line's LW, C and RD play overtime,
-              in the regular season or every overtime; a penalty gives the other team an extra skater, and a team always
-              has at least three. For the original game, league ROMs built on it, and McMarkis's
-              32-team and SA-1 builds. Tested in the game by the NHL94 Match Viewer project on the original game and the
-              SA-1 build.
+              <b>3 on 3 or 4 on 4 overtime</b>: as on the Genesis, in the regular season or every overtime; a team always
+              has at least three skaters. For the original game, league ROMs built on it, and McMarkis's 32-team and
+              SA-1 builds. 3 on 3 tested in the game by the NHL94 Match Viewer project on the original game and the SA-1
+              build; 4 on 4 not yet tested in the game.
             </li>
             <li>
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight
@@ -3068,7 +3068,7 @@ export function HelpPage() {
             <li>
               Rules: NHL 94's overtime and shootout options: <b>overtime until a goal</b>, a <b>shootout</b> for tied
               regular-season games (after overtime or after period 3), the <b>NHL shootout</b> (three rounds, then
-              sudden death) and <b>3 on 3 overtime</b>. Also the real-time clock, penalty time, no icing and hybrid
+              sudden death) and <b>3 on 3 or 4 on 4 overtime</b>. Also the real-time clock, penalty time, no icing and hybrid
               icing, calls during a delayed penalty, B-checks with penalties off, the extra period length with its own
               overtime, and <b>Referee strictness</b>, NHL 94's five levels, from very lenient (about half the calls)
               to very strict (about twice).

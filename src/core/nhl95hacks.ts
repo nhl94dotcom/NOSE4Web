@@ -29,6 +29,7 @@ import {
   SKATERS_LOOP,
   SKATERS_RELEASE_CODE,
   switchPart,
+  fourOnFour,
   withFloor,
   writeHook,
   writeSite,
@@ -72,6 +73,8 @@ export interface Nhl95HackChoices {
   nhlShootout: boolean
   threeOnThree: boolean
   threeOnThreeAll: boolean
+  fourOnFour: boolean
+  fourOnFourAll: boolean
   runawayFix: boolean
   goaliePullFix: boolean
   snipingFix: boolean
@@ -151,7 +154,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 // whose Player Stats page their pages take in; fight momentum after fighting,
 // whose code its winner hook goes into.
 export const NHL95_HACKS: Nhl95Hack[] = [
-  'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
+  'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
@@ -176,6 +179,8 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   nhlShootout: false,
   threeOnThree: false,
   threeOnThreeAll: false,
+  fourOnFour: false,
+  fourOnFourAll: false,
   runawayFix: false,
   goaliePullFix: false,
   snipingFix: false,
@@ -279,6 +284,8 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   nhlShootout: 'The NHL shootout: three rounds, then sudden death',
   threeOnThree: '3 on 3 overtime, outside the playoffs',
   threeOnThreeAll: '3 on 3 overtime, playoffs included',
+  fourOnFour: '4 on 4 overtime, outside the playoffs',
+  fourOnFourAll: '4 on 4 overtime, playoffs included',
   runawayFix: 'Runaway speed fix',
   goaliePullFix: 'Computer goalie pull fix',
   snipingFix: 'Pulled-goalie sniping fix',
@@ -846,21 +853,23 @@ const OT3_FACEOFF_SEASON = hex('0838 0001 BF02 6722 0838 0000 BF00 661A 4A78 CC4
 const OT3_BOX_SEASON = hex('0838 0001 BF02 6738 0838 0000 BF00 6630 4A78 CC4C 662A 0838 0003 BF08 6708 0838 0005 D1A7 661A 41EB 009C 4242 1418 6B0C 0833 0006 2068 66F4 7401 4E75 4242 4E75 0C6B 0006 0024 4E75')
 const OT3_PERS_SEASON = hex('0838 0001 BF02 675E 0838 0000 BF00 6656 4A78 CC4C 6650 0838 0003 BF08 6708 0838 0005 D1A7 6640 48E7 C040 91C8 7005 224B D2FC 0080 4A29 0061 6A18 7200 1229 0066 6B08 D241 4A72 1068 6E08 2049 4A69 0034 6A0E 51C8 FFDC 2008 6606 4CDF 0203 6006 4CDF 0203 4E75 D6FC 0080 4A2B 0061 5BCB FFF6 6A00 0004 304B 4A6B 0034 5ACB FFE8 4E75')
 
-type Ot3 = 'off' | 'season' | 'all'
+// 4 on 4 ('season4', 'all4') is the same but for the count, as on NHL 94 (fourOnFour).
+type Ot3 = 'off' | 'season' | 'all' | 'season4' | 'all4'
 // `floor`: with the short-handed lineup fix's changes (below).
 const makeOt3Parts = (choice: Exclude<Ot3, 'off'>, floor: boolean) => {
-  const all = choice === 'all'
-  const part = (hook: { at: number; original: Uint8Array }, code: Uint8Array) => hookedFix(hook, floor ? withFloor(code) : code, [], placeCode)
+  const all = choice === 'all' || choice === 'all4'
+  const count = (code: Uint8Array) => (choice === 'season4' || choice === 'all4' ? fourOnFour(code) : code)
+  const part =(hook: { at: number; original: Uint8Array }, code: Uint8Array) => hookedFix(hook, floor ? withFloor(code) : code, [], placeCode)
   return [
     ...OT3_PRIO_HOOKS.map((hook) => part(hook, all ? OT3_PRIO_ALL : OT3_PRIO_SEASON)),
-    part(OT3_RECOUNT_HOOK, all ? OT3_RECOUNT_ALL : OT3_RECOUNT_SEASON),
-    part(OT3_START_HOOK, all ? OT3_START_ALL : OT3_START_SEASON),
+    part(OT3_RECOUNT_HOOK, count(all ? OT3_RECOUNT_ALL : OT3_RECOUNT_SEASON)),
+    part(OT3_START_HOOK, count(all ? OT3_START_ALL : OT3_START_SEASON)),
     part(OT3_FACEOFF_HOOK, all ? OT3_FACEOFF_ALL : OT3_FACEOFF_SEASON),
     part(OT3_BOX_HOOK, all ? OT3_BOX_ALL : OT3_BOX_SEASON),
     part(OT3_PERS_HOOK, all ? OT3_PERS_ALL : OT3_PERS_SEASON),
   ]
 }
-const ot3Variants = once(() => (['season', 'all'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: makeOt3Parts(choice, floor) }))))
+const ot3Variants = once(() => (['season', 'all', 'season4', 'all4'] as const).flatMap((choice) => [false, true].map((floor) => ({ choice, floor, parts: makeOt3Parts(choice, floor) }))))
 const ot3In = (rom: Uint8Array) => ot3Variants().find(({ parts }) => parts.every((part) => part.detect(rom) === true))
 
 function ot3State(rom: Uint8Array): Ot3 | undefined {
@@ -2557,6 +2566,8 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     nhlShootout: nhlSoState(rom),
     threeOnThree: ot3 === undefined ? undefined : ot3 === 'season',
     threeOnThreeAll: ot3 === undefined ? undefined : ot3 === 'all',
+    fourOnFour: ot3 === undefined ? undefined : ot3 === 'season4',
+    fourOnFourAll: ot3 === undefined ? undefined : ot3 === 'all4',
     runawayFix: runawayState(rom),
     goaliePullFix: switchState(rom, 'goaliePullFix'),
     snipingFix: switchState(rom, 'snipingFix'),
@@ -2662,7 +2673,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if ([want.seasonOvertime, want.seasonShootout, want.seasonShootoutNow].filter(Boolean).length > 1) {
     throw new Nhl95HackError('Only one of overtime until a goal and the two shootouts can be on: each settles a tied game its own way.')
   }
-  if (want.threeOnThree && want.threeOnThreeAll) throw new Nhl95HackError('Only one of the two 3 on 3 overtime choices can be on.')
+  if ([want.threeOnThree, want.threeOnThreeAll, want.fourOnFour, want.fourOnFourAll].filter(Boolean).length > 1)
+    throw new Nhl95HackError('Only one of the 3 on 3 and 4 on 4 overtime choices can be on.')
   if ((want.fightingOff || want.fightingArcade) && !want.fighting) throw new Nhl95HackError('The Fighting setting at power-on needs Fighting on.')
   if (want.fightingOff && want.fightingArcade) throw new Nhl95HackError('The Fighting setting at power-on is one of Off, On and On - Arcade Mode.')
   if (want.fightMomentum && !want.fighting) throw new Nhl95HackError('Fight momentum needs Fighting on.')
@@ -2695,9 +2707,15 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
       () => applyTies(work, want.seasonShootoutNow ? 'shootoutNow' : want.seasonShootout ? 'shootout' : want.seasonOvertime ? 'overtime' : 'tie'),
     ],
     ['nhlShootout', () => nhlSo().remove(work.rom), () => nhlSo().apply(work, want.nhlShootout)],
-    // The two 3 on 3 choices share their places, so they are one step.
-    ['threeOnThree', () => removeOt3(work.rom), () => applyOt3(work, want.threeOnThreeAll ? 'all' : want.threeOnThree ? 'season' : 'off', want.skatersFix)],
+    // The 3 on 3 and 4 on 4 choices share their places, so they are one step.
+    [
+      'threeOnThree',
+      () => removeOt3(work.rom),
+      () => applyOt3(work, want.threeOnThreeAll ? 'all' : want.threeOnThree ? 'season' : want.fourOnFourAll ? 'all4' : want.fourOnFour ? 'season4' : 'off', want.skatersFix),
+    ],
     ['threeOnThreeAll', () => {}, () => {}],
+    ['fourOnFour', () => {}, () => {}],
+    ['fourOnFourAll', () => {}, () => {}],
     ['skatersFix', () => removeSkaters(work.rom), () => applySkaters(work, want.skatersFix)],
     ['runawayFix', () => runawayParts().forEach((part) => part.remove(work.rom)), () => runawayParts().forEach((part) => part.apply(work, want.runawayFix))],
     ['penaltyShotFixes', () => psFixes().remove(work.rom), () => psFixes().apply(work, want.penaltyShotFixes)],
@@ -2953,6 +2971,10 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
     'A penalty shot ended by an odd whistle is no longer taken all over again, and a puck shot over the glass just before a penalty shot no longer floats through the net and boards.',
   threeOnThree:
     'Overtime is played 3 on 3, as in the NHL: each team plays its goalie, centre, left wing and right defenceman. A penalty gives the other team a skater more (4 on 3), and when it ends the teams play 4 on 4 to the next stoppage. Playoff games stay 5 on 5.',
+  fourOnFour:
+    'Overtime is played 4 on 4, as in the NHL from 1999 to 2015: each team plays its goalie, centre, left wing and both defencemen. A penalty makes it 4 on 3, and when it ends the teams play 4 on 4 again. Playoff games stay 5 on 5.',
+  fourOnFourAll:
+    'Every overtime, playoffs included, is played 4 on 4: each team plays its goalie, centre, left wing and both defencemen. A penalty makes it 4 on 3, and when it ends the teams play 4 on 4 again.',
   threeOnThreeAll:
     'Every overtime, playoffs included, is played 3 on 3: each team plays its goalie, centre, left wing and right defenceman. A penalty gives the other team a skater more (4 on 3), and when it ends the teams play 4 on 4 to the next stoppage.',
   fightingOff: 'The Game Setup screen starts with Fighting set to Off; players can still choose On or On - Arcade Mode.',
@@ -3002,7 +3024,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
     id: 'rules',
     title: 'Rules',
     hacks: [
-      'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'threeOnThreeAll', 'fourthPeriodOvertime',
+      'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'fourthPeriodOvertime',
       'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing',
     ],
   },

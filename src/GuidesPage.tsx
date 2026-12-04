@@ -592,7 +592,8 @@ export function GuidesPage() {
         <li>
           Under <b>That season's rules</b>, choose <b>Set the rules to 1987-88's</b>. In 1987-88 a tied game played an
           overtime and then ended in a tie. The original game already plays it that way, so on it the button says{' '}
-          <i>Nothing to change</i>. A season from 2005-06 on gets the shootout, and from 2015-16 on, 3 on 3 overtime.
+          <i>Nothing to change</i>. A season from 1999-2000 on gets 4 on 4 overtime, from 2005-06
+          on the shootout too, and from 2015-16 on, 3 on 3 overtime.
           Skip it for one of those seasons, and tied games end as the ROM has them: in the original game, in a tie,
           with no shootout.
         </li>

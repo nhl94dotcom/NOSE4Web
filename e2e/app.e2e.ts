@@ -2158,7 +2158,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText("The rules are now 2015-16's.")).toBeVisible()
     await entry(page, 'Hacks').click()
     await expect(main.getByLabel('Tied regular-season games')).toHaveValue('shootout')
-    await expect(main.getByLabel('3 on 3 overtime')).toHaveValue('season')
+    await expect(main.getByLabel('3 on 3 or 4 on 4 overtime')).toHaveValue('season')
   })
 
   test('writes a change report for the league', async ({ page }) => {

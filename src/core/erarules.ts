@@ -12,7 +12,8 @@ import { detectSnesHacks, SNES_AMOUNT_OFF, SNES_HACK_TITLES, withSnesHackChoice,
 //   2015-16 on: 5:00 of overtime, 3 on 3, then a three-round shootout
 export interface EraRules {
   shootout: boolean
-  threeOnThree: boolean
+  // A side in overtime.
+  skaters: 5 | 4 | 3
   // What the NHL played, and where the game plays it otherwise.
   texts: string[]
 }
@@ -23,25 +24,13 @@ export function eraRules(seasonId: string): EraRules {
   if (year < 1983)
     return {
       shootout: false,
-      threeOnThree: false,
+      skaters: 5,
       texts: [`In ${season} a tied regular-season game ended in a tie, with no overtime. The game always plays an overtime first, so here a game still tied after it ends in a tie.`],
     }
-  if (year < 1999) return { shootout: false, threeOnThree: false, texts: [`In ${season} a tied regular-season game played an overtime, 5 on 5, and then ended in a tie.`] }
-  if (year < 2005)
-    return {
-      shootout: false,
-      threeOnThree: false,
-      texts: [`In ${season} a tied regular-season game played an overtime, 4 on 4, and then ended in a tie. The game has no 4 on 4 overtime, so here it is 5 on 5.`],
-    }
-  if (year < 2015)
-    return {
-      shootout: true,
-      threeOnThree: false,
-      texts: [
-        `In ${season} a tied regular-season game played an overtime, 4 on 4, and then a three-round shootout. The game has no 4 on 4 overtime, so here it is 5 on 5.`,
-      ],
-    }
-  return { shootout: true, threeOnThree: true, texts: [`In ${season} a tied regular-season game played an overtime, 3 on 3, and then a three-round shootout.`] }
+  if (year < 1999) return { shootout: false, skaters: 5, texts: [`In ${season} a tied regular-season game played an overtime, 5 on 5, and then ended in a tie.`] }
+  if (year < 2005) return { shootout: false, skaters: 4, texts: [`In ${season} a tied regular-season game played an overtime, 4 on 4, and then ended in a tie.`] }
+  if (year < 2015) return { shootout: true, skaters: 4, texts: [`In ${season} a tied regular-season game played an overtime, 4 on 4, and then a three-round shootout.`] }
+  return { shootout: true, skaters: 3, texts: [`In ${season} a tied regular-season game played an overtime, 3 on 3, and then a three-round shootout.`] }
 }
 
 // The Hacks page choices that play a season's rules, as a draft of the page's (base: the ROM's choices now; wanted:
@@ -66,8 +55,10 @@ export function eraDraft(project: RomProject, rules: EraRules): EraDraft | null 
       seasonOvertime: false,
       seasonShootout: rules.shootout,
       seasonShootoutNow: false,
-      threeOnThree: rules.threeOnThree,
+      threeOnThree: rules.skaters === 3,
       threeOnThreeAll: false,
+      fourOnFour: rules.skaters === 4,
+      fourOnFourAll: false,
       ...(rules.shootout ? { nhlShootout: true } : {}),
     }
     const skipped = (Object.keys(want) as (keyof Nhl95HackChoices)[]).filter((k) => unknown.includes(k as never))
@@ -91,7 +82,7 @@ export function eraDraft(project: RomProject, rules: EraRules): EraDraft | null 
     }
     set('seasonOvertime', false)
     set('seasonShootout', rules.shootout, 1)
-    set('threeOnThree', rules.threeOnThree, 1)
+    set('threeOnThree', rules.skaters < 5, rules.skaters === 4 ? 3 : 1)
     if (rules.shootout) set('nhlShootout', true)
     // An amount is off where its choice is (withSnesHackChoice may have turned one off with another).
     for (const hack of ['seasonShootout', 'threeOnThree'] as const) if (!next[hack]) nextAmounts[hack] = SNES_AMOUNT_OFF[hack]
@@ -105,7 +96,7 @@ export function eraDraft(project: RomProject, rules: EraRules): EraDraft | null 
   const { choices, unknown } = detectHacks(project.bytes)
   const want: Partial<HackChoices> = {
     seasonTies: rules.shootout ? 'shootout' : 'tie',
-    threeOnThree: rules.threeOnThree ? 'season' : 'off',
+    threeOnThree: rules.skaters === 3 ? 'season' : rules.skaters === 4 ? 'season4' : 'off',
     ...(rules.shootout ? { nhlShootout: true } : {}),
   }
   const skipped = (Object.keys(want) as (keyof HackChoices)[]).filter((k) => unknown.includes(k as never))

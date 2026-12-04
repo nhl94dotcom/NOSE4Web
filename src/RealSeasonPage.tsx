@@ -349,8 +349,8 @@ export function RealSeasonPage({ project, onChange }: Props) {
               <p className="note">
                 This sets the Hacks page's rules to match:{' '}
                 {era.shootout
-                  ? `a shootout after one overtime, the three-round shootout, and ${era.threeOnThree ? '3 on 3 overtime in the regular season' : 'overtime 5 on 5'}.`
-                  : 'a tied game ends in a tie after one overtime, played 5 on 5.'}{' '}
+                  ? `a shootout after one overtime, the three-round shootout, and ${era.skaters} on ${era.skaters} overtime in the regular season.`
+                  : `a tied game ends in a tie after one overtime, played ${era.skaters} on ${era.skaters}.`}{' '}
                 The playoffs play overtime until a goal, 5 on 5, as they did then. The overtime's length stays as Game
                 settings has it. Undo takes it back.
               </p>

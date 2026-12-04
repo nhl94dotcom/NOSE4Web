@@ -105,7 +105,7 @@ export function FaqPage() {
         <dt>Can a tied game go to a shootout, or more overtime?</dt>
         <dd>
           Yes, on all three games. On the Hacks page, under Rules, a tied regular-season game can play overtime until a
-          goal, or go to a shootout, with 3 on 3 overtime if you like. The lengths of the periods and overtime are under{' '}
+          goal, or go to a shootout, with 3 on 3 or 4 on 4 overtime if you like. The lengths of the periods and overtime are under{' '}
           <b>Clock</b> on Game settings.
         </dd>
 

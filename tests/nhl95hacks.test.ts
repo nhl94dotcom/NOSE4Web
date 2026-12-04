@@ -169,7 +169,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expectSameBytes(applyNhl95Hacks(on, { rocketFix: false }).bytes, rom.bytes)
     // With every other NHL '95 hack, in and out.
     // Every hack on, but only one way of settling a tie (they exclude each other).
-    const allOn = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, hack !== 'seasonShootout' && hack !== 'seasonShootoutNow' && hack !== 'threeOnThreeAll' && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
+    const allOn = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, hack !== 'seasonShootout' && hack !== 'seasonShootoutNow' && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
     const every = applyNhl95Hacks(rom, allOn)
     expect(detectNhl95Hacks(buildRom(every)).choices).toEqual(allOn)
     expectSameBytes(applyNhl95Hacks(every, { ...base }).bytes, rom.bytes)
@@ -288,7 +288,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(detectNhl95Hacks(swapped.bytes).choices).toEqual({ ...base, seasonShootoutNow: true })
     expectSameBytes(applyNhl95Hacks(swapped, { seasonShootoutNow: false }).bytes, rom.bytes)
     // With every other NHL '95 hack, through a rebuild.
-    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
+    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
     const all = applyNhl95Hacks(rom, { ...every, seasonShootout: true })
     expect(detectNhl95Hacks(buildRom(all)).choices).toEqual({ ...every, seasonShootout: true })
     expectSameBytes(applyNhl95Hacks(all, { ...base }).bytes, rom.bytes)
@@ -378,7 +378,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(() => applyNhl95Hacks(on, { fightingOff: true, fightingArcade: true })).toThrow(Nhl95HackError)
     expect(() => applyNhl95Hacks(rom, { fightingArcade: true })).toThrow(Nhl95HackError)
     // With every other NHL '95 hack, their code placed after its own, through a rebuild.
-    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
+    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
     const all = applyNhl95Hacks(rom, every)
     expect(detectNhl95Hacks(buildRom(all)).choices).toEqual(every)
     expectSameBytes(applyNhl95Hacks(all, { ...base }).bytes, rom.bytes)
@@ -680,7 +680,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
   it.each(names)('puts every NHL 95 option into %s together, each read back, and takes them all out', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
-    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootout', 'threeOnThree']
+    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootout', 'threeOnThree', 'fourOnFour', 'fourOnFourAll']
     // Every switch on but the few that exclude another, and every setting away from the original game's.
     const all = {
       ...Object.fromEntries(SWITCHES.map((hack) => [hack, !left.includes(hack)])),

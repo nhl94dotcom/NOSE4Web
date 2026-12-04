@@ -393,7 +393,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     const places = (b: Uint8Array) => PLACES.map(([at, bytes]) => hex(b, at, bytes.length / 2))
     expect(places(rom.bytes)).toEqual(PLACES.map(([, bytes]) => bytes))
     // No other option changes them.
-    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootoutNow', 'threeOnThreeAll', 'giveaways']
+    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootoutNow', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'giveaways']
     const others = applyNhl95Hacks(rom, Object.fromEntries(NHL95_HACKS.filter((hack) => typeof NO_NHL95_HACKS[hack] === 'boolean').map((hack) => [hack, !left.includes(hack)])))
     expect(places(others.bytes)).toEqual(PLACES.map(([, bytes]) => bytes))
     const gt = applyNhl95Hacks(rom, { giveaways: true })
@@ -457,7 +457,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
   it.each(names)('puts every setting into %s at once with every other NHL 95 option, each read back and each out on its own', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
-    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootoutNow', 'threeOnThreeAll']
+    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootoutNow', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll']
     const switches = Object.fromEntries(NHL95_HACKS.filter((hack) => typeof NO_NHL95_HACKS[hack] === 'boolean').map((hack) => [hack, !left.includes(hack)]))
     const settings: Partial<Nhl95HackChoices> = {
       threeStars: 'linesOn',

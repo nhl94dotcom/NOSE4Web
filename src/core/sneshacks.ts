@@ -476,7 +476,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   injuries: 'Injuries',
   referees: 'Referee strictness',
   seasonShootout: 'A shootout for tied regular-season games',
-  threeOnThree: '3 on 3 overtime',
+  threeOnThree: '3 on 3 or 4 on 4 overtime',
   creaseIcing: 'No icing within the crease',
   hybridIcing: 'Hybrid icing',
   shootoutInjuries: 'The injured sit out the shootout',
@@ -710,7 +710,7 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
     case 'seasonShootout':
       return SNES_SHOOTOUT_TEXTS[value]?.toLowerCase() ?? String(value)
     case 'threeOnThree':
-      return ['off', 'in the regular season', 'in every overtime'][value] ?? String(value)
+      return ['off', '3 on 3 in the regular season', '3 on 3 in every overtime', '4 on 4 in the regular season', '4 on 4 in every overtime'][value] ?? String(value)
     case 'penaltyTime':
       return penaltyTimeText(value)
     case 'fightTime':
@@ -757,7 +757,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 2], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 2], fightInjuries: [0, 3] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 2], fightInjuries: [0, 3] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -877,7 +877,15 @@ const SHOOTOUT_STARS_FRAMES = 180
 // - GetLowestPen's power-play team at full strength test (lda tmap,y /
 //   cmp #6, then beq) becomes jsr / nops: in overtime Z is set when that team
 //   has no one in its box list but for coincidental penalties.
-const OT3_TEXTS = ['Off: 5 on 5, as the original game', 'In the regular season', 'In every overtime, playoffs included']
+// 4 on 4 (amounts 3 and 4) is the same but for the count: with no penalty to count each team is given 5, not 4 (its LD
+// too), and with one the numbers are 3 on 3's, which are the NHL's for 4 on 4 as well (hacks.ts).
+const OT3_TEXTS = [
+  'Off: 5 on 5, as the original game',
+  '3 on 3 in the regular season',
+  '3 on 3 in every overtime, playoffs included',
+  '4 on 4 in the regular season',
+  '4 on 4 in every overtime, playoffs included',
+]
 export const SNES_THREE_ON_THREE_TEXTS = OT3_TEXTS
 
 // Machine code from hex, labels, 8-bit branches (opcode and label), per and brl (label).
@@ -965,17 +973,25 @@ const ot3Count = (env: Ot3Env, base: number, tag: string): Asm65 => [
 // Both teams' players on the ice in overtime; X kept, a2 left at 2 as InProgress_coin leaves it.
 // NOSE4Web's earlier version (before 2 December 2026) took each team's boxed players from the 6 (sec / sbc), where this
 // one has nops: the same length, so either is found and replaced in place.
-const ot3Body = (env: Ot3Env, earlier: boolean): Asm65 => [
+interface Ot3Kind {
+  earlier: boolean
+  four: boolean
+}
+// clc / adc: what a team has before the other's extra penalties. 4 on 4 keeps it in d1, its boxed players no longer used.
+const ot3Base = (env: Ot3Env, four: boolean) => (four ? bytesOf('18 65', env.d1) : bytesOf('18 69 0400'))
+const ot3Body = (env: Ot3Env, { earlier, four }: Ot3Kind): Asm65 => [
   'DA',
   ...ot3Count(env, 0x34, 'v'),
   bytesOf('D4', env.d0, 'D4', env.d1),
   ...ot3Count(env, 0, 'h'),
+  // 4 on 4: 4, or with no penalties (home's in d0, the visitors' pushed) 5.
+  ...(four ? [bytesOf('A0 0400 A5', env.d0, '03 03'), { branch: BNE, to: 'some' }, 'C8', { label: 'some' }, bytesOf('84', env.d1)] : []),
   // Visitors: 4 + max(0, home's - theirs), at most 6 (earlier: at most max(3, 6 - their boxed)).
   bytesOf('A5', env.d0, '38 E3 03'),
   { branch: BPL, to: 'p1' },
   'A9 0000',
   { label: 'p1' },
-  bytesOf('18 69 0400 8D', word(env.tmap + 2), 'A9 0600', earlier ? '38 E3 01' : 'EA EA EA', 'C9 0300'),
+  bytesOf(ot3Base(env, four), '8D', word(env.tmap + 2),'A9 0600', earlier ? '38 E3 01' : 'EA EA EA', 'C9 0300'),
   { branch: BCS, to: 'f1' },
   'A9 0300',
   { label: 'f1' },
@@ -988,7 +1004,7 @@ const ot3Body = (env: Ot3Env, earlier: boolean): Asm65 => [
   { branch: BPL, to: 'p2' },
   'A9 0000',
   { label: 'p2' },
-  bytesOf('18 69 0400 8D', word(env.tmap), 'A9 0600', earlier ? bytesOf('38 E5', env.d1) : 'EA EA EA', 'C9 0300'),
+  bytesOf(ot3Base(env, four), '8D', word(env.tmap),'A9 0600', earlier ? bytesOf('38 E5', env.d1) : 'EA EA EA', 'C9 0300'),
   { branch: BCS, to: 'f2' },
   'A9 0300',
   { label: 'f2' },
@@ -1021,9 +1037,9 @@ const ot3Prio = (env: Ot3Env, season: boolean) =>
     '00 04 03 02 01 05 06 FF',
   ])
 const ot3RecountOriginal = (env: Ot3Env) => bytesOf('64', env.a2, '22', env.inProgressAp, 'A9 0200 85', env.a2, '22', env.inProgressAp)
-const ot3Recount = (env: Ot3Env, season: boolean, earlier: boolean) =>
-  asm65([...ot3Active(env, season, 'orig'), { brl: 'ot' }, { label: 'orig' }, ot3RecountOriginal(env), '6B', { label: 'ot' }, ...ot3Body(env, earlier), '6B'])
-const ot3Start = (env: Ot3Env, season: boolean, earlier: boolean) =>
+const ot3Recount = (env: Ot3Env, season: boolean, kind: Ot3Kind) =>
+  asm65([...ot3Active(env, season, 'orig'), { brl: 'ot' }, { label: 'orig' }, ot3RecountOriginal(env), '6B', { label: 'ot' }, ...ot3Body(env, kind), '6B'])
+const ot3Start = (env: Ot3Env, season: boolean, kind: Ot3Kind) =>
   asm65([
     bytesOf('9C', word(env.reloadtime), 'AD', word(env.shootout)),
     { branch: BEQ, to: 'ot' },
@@ -1034,7 +1050,7 @@ const ot3Start = (env: Ot3Env, season: boolean, earlier: boolean) =>
     { label: 'r' },
     '6B',
     { label: 'body' },
-    ...ot3Body(env, earlier),
+    ...ot3Body(env, kind),
     '6B',
   ])
 const ot3FaceoffOriginal = (env: Ot3Env) => bytesOf('A5', env.d4, '49 FFFF 1A 18 69 0600 0A 0A 0A 85', env.d4)
@@ -1069,7 +1085,8 @@ const ot3Clock = (env: Ot3Env, season: boolean) =>
   ])
 const jsrPadded = (length: number) => (address: number) => bytesOf('20', word(address), new Array(length - 3).fill(0xea))
 
-// The places of 3 on 3 overtime in this ROM, and which choice (1 the regular season, 2 every overtime) its code is.
+// The places of 3 on 3 overtime in this ROM, and which choice its code is (1 the regular season, 2 every overtime; 3 and
+// 4 the same for 4 on 4).
 function threeOnThreePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
   const s = shift(rom)
   if (s === null) return null
@@ -1120,14 +1137,16 @@ function threeOnThreePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
     faceoff: faceoff + 17,
     clock: clock + 2,
   }
-  // The places as the code for `season` gives them. Each site calls a stub in its own bank (jsl / rts, 5 bytes),
+  // The places as the code for `choice` gives them. Each site calls a stub in its own bank (jsl / rts, 5 bytes),
   // and the stub the code, in a bank with room (the original game's $9B, then $80), as the sites' banks have
   // little: so the hacks that need room there still find it. Where the hack is in, each call says where.
-  const placesFor = (season: boolean, earlier = false): Placed[] | null => {
+  const placesFor = (choice: number, earlier = false): Placed[] | null => {
+    const season = choice === 1 || choice === 3
+    const kind = { earlier, four: choice > 2 }
     const parts = [
       ...sites.prio.map((at) => ({ at, length: 5, original: bytesOf('A9', word(prio.address), '85', a0), code: ot3Prio(env, season) })),
-      { at: sites.coin, length: 15, original: ot3RecountOriginal(env), code: ot3Recount(env, season, earlier) },
-      { at: sites.start, length: 3, original: bytesOf('9C', word(env.reloadtime)), code: ot3Start(env, season, earlier) },
+      { at: sites.coin, length: 15, original: ot3RecountOriginal(env), code: ot3Recount(env, season, kind) },
+      { at: sites.start, length: 3, original: bytesOf('9C', word(env.reloadtime)), code: ot3Start(env, season, kind) },
       { at: sites.faceoff, length: 15, original: ot3FaceoffOriginal(env), code: ot3Faceoff(env, season) },
       { at: sites.clock, length: 6, original: ot3ClockOriginal(env), code: ot3Clock(env, season) },
     ]
@@ -1166,21 +1185,18 @@ function threeOnThreePlaces(rom: Uint8Array, amount?: number): Placed[] | null {
       placed.push(
         { at: part.at, original: part.original, hacked: jsrPadded(part.length)(loRomAddress(stub)) },
         { at: stub, original: unused(STUB), hacked: bytesOf('22', word(loRomAddress(code)), loRomBank(code, 0x80), '60') },
-        { at: code, original: unused(part.code.length), hacked: part.code, amount: season ? 1 : 2, earlier },
+        { at: code, original: unused(part.code.length), hacked: part.code, amount: choice, earlier },
       )
     }
     return placed
   }
-  if (amount === 1) return placesFor(true)
-  if (amount === 2) return placesFor(false)
-  // Which code the ROM holds, if any: the regular season's, or every overtime's, now or as it was.
-  for (const earlier of [false, true]) {
-    for (const season of [true, false]) {
-      const places = placesFor(season, earlier)
-      if (places && places.every((place) => holds(rom, place, 'hacked'))) return places
-    }
+  if (amount !== undefined && amount >= 1 && amount <= 4) return placesFor(amount)
+  // Which code the ROM holds, if any: now, or (3 on 3) as it was.
+  for (const [choice, earlier] of [[1, false], [2, false], [3, false], [4, false], [1, true], [2, true]] as const) {
+    const places = placesFor(choice, earlier)
+    if (places && places.every((place) => holds(rom, place, 'hacked'))) return places
   }
-  return placesFor(false)
+  return placesFor(2)
 }
 
 // ------------------------------------------------------------------- icing

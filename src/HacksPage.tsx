@@ -819,17 +819,15 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             ))}
           </select>,
           <>
-            An option, as the NHL plays overtime: each team has its goalie and three skaters, its current line's
-            <b> LW, C and RD</b> (two forwards and a defenceman, a centre for the draws, one player on each side). A
-            penalty gives the other team a skater more, as the NHL does: 4 on 3, and 5 on 3 for a second. When it
-            ends the teams play 4 on 4 until the next whistle, then 3 on 3 again. The lines are not changed, so it
-            works with line changes On or Off, and the players come from whichever line is on. Choose <b>in the
-            regular season</b> to keep the playoffs 5 on 5, as the NHL does. The overtime's length is set as before.
-            A team with three in the box plays two skaters, its C and LW, until one comes out, and the other team then
-            has at most four (4 on 2), as the NHL never gives a team more than a two-skater advantage; with the
-            Short-handed lineup fix on it always has three. A shootout after
-            overtime has not been tried with it yet. Worked out with the NHL94 Match Viewer project. Tested in the game
-            by the NHL94 Match Viewer project.
+            <b>3 on 3</b>, as today's NHL plays overtime: each team has its goalie and its current line's LW, C and RD.
+            A penalty gives the other team a skater more: 4 on 3, and 5 on 3 for a second. When it ends the teams play 4
+            on 4 until the next whistle, then 3 on 3 again. <b>4 on 4</b>, as the NHL played it from 1999 to 2015: the
+            LD plays too. A penalty makes it 4 on 3, and 5 on 3 for a second; one on each team makes it 3 on 3. With
+            either, the players come from whichever line is on, with line changes On or Off. Choose <b>in the regular
+            season</b> to keep the playoffs 5 on 5, as the NHL does. The overtime's length is set as before. A team with
+            three in the box plays two skaters, its C and LW, until one comes out, and the other team then has at most
+            four; with the Short-handed lineup fix on it always has three. Worked out with the NHL94 Match Viewer
+            project. 3 on 3 tested in the game by the NHL94 Match Viewer project; 4 on 4 not yet tested in the game.
           </>,
         )}
         {hack(

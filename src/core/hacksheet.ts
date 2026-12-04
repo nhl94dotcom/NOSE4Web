@@ -149,7 +149,9 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   hybridIcing: () => "Hybrid icing, as in today's NHL: icing is decided as the puck crosses the goal line, by which team has a skater nearer the end-zone faceoff dots.",
   delayedCalls: () => 'While one team has a penalty coming, the other team can be called for one too.',
   threeOnThree: (c) =>
-    `Overtime is 3 on 3 (each line's LW, C and RD)${c.threeOnThree === 'season' ? ' in the regular season' : ', playoffs included'}; a power play adds a skater.`,
+    c.threeOnThree === 'season4' || c.threeOnThree === 'all4'
+      ? `Overtime is 4 on 4 (each line's LW, C, LD and RD)${c.threeOnThree === 'season4' ? ' in the regular season' : ', playoffs included'}; a penalty makes it 4 on 3.`
+      : `Overtime is 3 on 3 (each line's LW, C and RD)${c.threeOnThree === 'season' ? ' in the regular season' : ', playoffs included'}; a power play adds a skater.`,
   hitEnergy: (c) =>
     `With line changes on, a skater knocked down by a check or a poke check loses ${energyText(c.hitEnergy)} of their energy, so they slow and tire sooner; the original game takes none.`,
   injuryBonus: (c) =>
@@ -230,7 +232,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   injuries: 'How often hits injure, and how long an injury lasts.',
   referees: 'How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.',
   hotColdRange: "How far hot and cold can move a player's ratings.",
-  threeOnThree: 'Overtime played 3 on 3, as the NHL does, with a skater more for a power play.',
+  threeOnThree: "Overtime played 3 on 3, as today's NHL does, or 4 on 4, as it did from 1999 to 2015.",
   hitEnergy: 'With line changes on, a knocked-down skater loses some energy, so they tire sooner.',
   injuryBonus: 'Each knockdown a skater takes makes the next injury a little likelier.',
   injuryCap: 'The most the knockdowns above can add to the injury risk.',
@@ -330,7 +332,7 @@ const SNES: Record<SnesHack, string> = {
   fighting: "Players can fight, as in NHLPA 93 (McMarkis's port): enough hard checks between two players with high fighting ratings can start one, and both get majors that offset, so neither team gets a power play.",
   injuries: 'How often hits injure, and how long an injury lasts, differ from the original game.',
   seasonShootout: 'A regular-season game still tied is settled by a shootout, the winners getting one goal more, so it never ends in a tie.',
-  threeOnThree: "Overtime is 3 on 3, each team's goalie and its line's LW, C and RD; a power play adds a skater (4 on 3, 5 on 3).",
+  threeOnThree: "Overtime is played 3 on 3, as today's NHL does, or 4 on 4, as it did from 1999 to 2015.",
   fightTime: 'A fight keeps each fighter in the box for a set time, whatever its minutes; the statistics still show its usual penalty minutes.',
   fightMomentum: 'The team whose player wins a fight gets +1 Agility and +1 Speed (of 0-15) for its skaters for 90 seconds of play.',
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
@@ -393,6 +395,8 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
       ? SNES[hack].replace('some of their energy', `${energyText(amounts[hack])} of their energy`)
       : hack === 'seasonShootout' && amounts
         ? `A regular-season game tied ${amounts.seasonShootout === 2 ? 'after period 3 goes straight to a shootout, with no overtime' : 'after overtime is settled by a shootout'}; the winners get one goal more, so it never ends in a tie.`
+      : hack === 'threeOnThree' && amounts
+        ? `${amounts.threeOnThree > 2 ? "Overtime is 4 on 4, each team's goalie and its line's LW, C, LD and RD; a penalty makes it 4 on 3" : "Overtime is 3 on 3, each team's goalie and its line's LW, C and RD; a power play adds a skater (4 on 3, 5 on 3)"}. ${amounts.threeOnThree % 2 ? 'Playoff overtime is 5 on 5.' : 'Playoff overtime too.'}`
       : hack === 'injuries' && amounts
         ? [
             '',

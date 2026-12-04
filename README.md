@@ -125,7 +125,7 @@ That licence does not cover:
   after a fight, fight momentum, one fight a game and instigator penalties, and
   on NHL 94 fight injuries and (Genesis) fights from late checks
 - Rules: a shootout or overtime until a goal for tied regular-season games,
-  3 on 3 overtime as the NHL plays it, penalties called on either
+  3 on 3 or 4 on 4 overtime as the NHL plays it, penalties called on either
   team during a delayed penalty (Genesis), and the injuries choices
 - Energy and injury options from a community idea: hits that cost the skater
   hit energy (or energy from hits only), and knockdowns that make a later

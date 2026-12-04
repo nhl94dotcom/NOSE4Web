@@ -53,9 +53,9 @@ export function nhl95Rules(change: Partial<Nhl95HackChoices>): Partial<Nhl95Hack
   // The three ways of settling a tie exclude each other: one on turns the others off.
   const ties = ['seasonOvertime', 'seasonShootout', 'seasonShootoutNow'] as const
   for (const tie of ties) if (change[tie]) for (const other of ties) if (other !== tie) others[other] = false
-  // The two 3 on 3 choices exclude each other.
-  if (change.threeOnThree) others.threeOnThreeAll = false
-  if (change.threeOnThreeAll) others.threeOnThree = false
+  // So do the 3 on 3 and 4 on 4 overtimes.
+  const fewer = ['threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll'] as const
+  for (const one of fewer) if (change[one]) for (const other of fewer) if (other !== one) others[other] = false
   // Without fighting, its setting at power-on goes back to On, and there are no fights to win.
   if (change.fighting === false) Object.assign(others, { fightingOff: false, fightingArcade: false, fightsFour: false, fightMomentum: false, fightOnce: false, instigator: 'patch' })
   // Without the body fix no shot hits a skater's body, so there are no blocks to count.
