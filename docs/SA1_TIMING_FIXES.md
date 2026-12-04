@@ -277,14 +277,23 @@ checkplcoll:
 
 NOSE4Web keeps the three in BW-RAM at `$40:5850`, `$40:5868` and `$40:5880` (24 bytes each).
 
-**Measured by NOSE4Web** (computer games, for a full game; Match Viewer's own test is still to come):
+**Measured by Match Viewer:** 70 whole computer games a build for the first six rows, 24 for the last three.
 
 | A full game | Original | Skipped steps alone | With the step back |
 |---|---|---|---|
-| Frames with skaters in contact | 4,773 | 8,219 | 5,054 |
-| Frames in contact with a goalie | 368 | 842 | 459 |
-| Interference | 0.79 ± 0.09 | 1.35 ± 0.14 | 0.79 ± 0.18 |
-| Falls | 45.6 ± 0.9 | 46.6 ± 0.8 | 46.3 ± 1.1 |
+| Interference | 0.79 ± 0.09 | 1.35 ± 0.14 | 0.91 ± 0.12 |
+| Penalties | 2.78 ± 0.18 | 3.24 ± 0.22 | 2.86 ± 0.19 |
+| Falls | 45.6 ± 0.9 | 46.6 ± 0.8 | 46.9 ± 0.8 |
+| Checks counted | 48.5 ± 1.0 | 43.7 ± 0.8 | 44.9 ± 0.8 |
+| Breakaways | 2.71 ± 0.22 | 3.08 ± 0.21 | 2.97 ± 0.18 |
+| Goals | 2.30 ± 0.16 | 2.68 ± 0.15 | 2.38 ± 0.19 |
+| Frames with skaters in contact | 4,667 ± 123 | 8,476 ± 150 | 5,195 ± 115 |
+| Frames in contact with a goalie | 401 ± 41 | 677 ± 45 | 508 ± 53 |
+| Falls at a goalie | 5.0 ± 0.4 | 7.3 ± 0.6 | 6.3 ± 0.5 |
+
+All but the checks (7% under) and the skaters' contact (11% over) are within chance of the original. Nobody skated through
+anybody in 3,196 set-up meetings. A kept place was never used late: of 12,929 times a player was put back, through
+faceoffs and line changes, none was from more than 10 units away.
 
 Skaters do not pass through each other more: in meetings set up with button presses, 2 of 3,569 did, against 2 of 3,263
 in the original; in 24 computer games, 6 against 2, which may be chance. Bursts, holds, hooks and checks after the
@@ -303,7 +312,7 @@ whistle still work, about as often as in the original.
 
 ## Still open
 
-- Falls at a goalie: 6.7 a game over 6 games with the step back, 5.2 in the original. Too few games to say.
+- Checks counted: 7% fewer than in the original, with every fix in.
 - Skating speed: `playeracc` leaves out a step's whole push past the top speed, and a step is half as much here, so
   skaters go about 2% faster. `playeracc` on even frames only, at `d7` 2, did not bring penalties or interference down
   in 70 games, so it is left out.
