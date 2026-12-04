@@ -54,11 +54,11 @@ export const SNES_HACK_GROUPS: HackGroup<SnesHack>[] = [
     title: 'Rules',
     hacks: [
       'seasonOvertime', 'seasonShootout', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime',
-      'penaltyTime', 'realTime', 'thirtySecondPeriods', 'oneMinutePenalties', 'referees', 'noInterference', 'noPenaltyShots',
+      'penaltyTime', 'realTime', 'thirtySecondPeriods', 'oneMinutePenalties', 'referees', 'bCheckPenaltiesOff', 'noInterference', 'noPenaltyShots',
       'noIcing', 'creaseIcing', 'hybridIcing', 'noGoalPosts',
     ],
   },
-  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightTime', 'fightsFour', 'fightMomentum', 'fightOnce'] },
+  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightTime', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries'] },
   { id: 'energy', title: 'Energy and injury risk', hacks: ['noSkatingDrain', 'freeBurst', 'energySpeed', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goaliePoke', 'manualPullGoalie', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },

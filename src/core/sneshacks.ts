@@ -1,7 +1,7 @@
 import { fightTimeText, penaltyTimeText } from './penaltytime'
 import type { RomProject } from './rom'
 import { discordPost } from './discord'
-import { holdSeconds, REFEREE_TEXTS } from './hacks'
+import { FIGHT_INJURY_TEXTS, holdSeconds, REFEREE_TEXTS } from './hacks'
 import { findCode, findCodeAll, findSnesTeamTable, loRomAddress, loRomBank, loRomOffset, searchingOften, snesCodeInPlace, snesHomeTeamAddress, splitSnesFile } from './snes'
 import { SNES_FIGHT_BONUS_RANGE, SNES_FIGHT_SHARED_SITE, snesFightBlocked, snesFightCountJump, snesFightState, withoutSnesFight, withSnesFight } from './snesfight'
 import { findSnesPairing, setSnesPairing } from './snesfightpairing'
@@ -88,6 +88,9 @@ export type SnesHack =
   | 'fightsFour'
   | 'fightMomentum'
   | 'fightOnce'
+  | 'instigator'
+  | 'fightInjuries'
+  | 'bCheckPenaltiesOff'
   | 'oneTimerFix'
   | 'shotFix'
   | 'lockedChangeFix'
@@ -388,6 +391,9 @@ export const SNES_HACKS: SnesHack[] = [
   'fightsFour',
   'fightMomentum',
   'fightOnce',
+  'instigator',
+  'fightInjuries',
+  'bCheckPenaltiesOff',
   'oneTimerFix',
   'shotFix',
   'lockedChangeFix',
@@ -478,6 +484,9 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   fightsFour: 'Fights 4 on 4',
   fightMomentum: 'Fight momentum',
   fightOnce: 'One fight a game',
+  instigator: 'Instigator penalties',
+  fightInjuries: 'Fight injuries',
+  bCheckPenaltiesOff: 'B-checks with penalties off',
   oneTimerFix: 'One-timer that never fires fix',
   shotFix: 'Shot that never fires fix',
   lockedChangeFix: 'B button while checking or bursting fix',
@@ -548,9 +557,9 @@ export function withSnesHackChoice(choices: SnesHackChoices, hack: SnesHack, on:
   if (on && hack === 'threeOnThree') next.releaseFix = true
   if (!on && hack === 'releaseFix') next.threeOnThree = false
   for (const pair of EXCLUDES) if (on && pair.includes(hack)) next[pair[0] === hack ? pair[1] : pair[0]] = false
-  // Fights 4 on 4, fight momentum and one fight a game go with fighting: off with NOSE4Web's fights (McMarkis's builds
-  // have their own, never changed here).
-  if (hack === 'fighting' && !on) Object.assign(next, { fightsFour: false, fightMomentum: false, fightOnce: false })
+  // The fights' options go with fighting: off with NOSE4Web's fights (McMarkis's builds have their own, never changed
+  // here).
+  if (hack === 'fighting' && !on) for (const hooker of FIGHT_HOOKERS) next[hooker] = false
   return next
 }
 
@@ -665,8 +674,8 @@ const FOURTH_OVERTIME = 99 * 60
 // The hacks whose new code holds an amount: energy (0 to $1000) a skater
 // loses. 0 is off. The recommended amounts are Match Viewer's, from measured
 // shifts: a burst's cost for a knockdown, half that for a hold; up to a quarter of full energy.
-export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds'
-export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds']
+export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds' | 'instigator' | 'fightInjuries'
+export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'instigator', 'fightInjuries']
 // The amount that is the original game, the hack off: none, but 60 seconds for each penalty minute.
 // Fighting's amount is its bonus to the fighting ratings, which can be 0 with the fights in: off is -1.
 // The injuries choice's amount: 0 the original game.
@@ -680,6 +689,9 @@ const SNES_FALL_LISTS = [
 ]
 // The referee's choice: very lenient (0) to very strict (4), the Genesis's REFEREE_TEXTS; 2 the original game.
 export const SNES_REFEREE_TEXTS = Object.values(REFEREE_TEXTS)
+// The fights' two choices, 0 the fights as McMarkis made them.
+export const SNES_INSTIGATOR_TEXTS = ['As in the fighting patch', 'In every fight', 'Never']
+export const SNES_FIGHT_INJURY_TEXTS = Object.values(FIGHT_INJURY_TEXTS)
 // The shootout's choice: none, after one overtime, or after period 3 with no overtime.
 export const SNES_SHOOTOUT_TEXTS = ['None: as the original game', 'A shootout after one overtime', 'A shootout after period 3, no overtime']
 // An amount in words, for the Apply list, Changes and the Discord post.
@@ -691,6 +703,10 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
       return SNES_INJURY_TEXTS[value]?.toLowerCase() ?? String(value)
     case 'referees':
       return SNES_REFEREE_TEXTS[value]?.toLowerCase() ?? String(value)
+    case 'instigator':
+      return SNES_INSTIGATOR_TEXTS[value]?.toLowerCase() ?? String(value)
+    case 'fightInjuries':
+      return SNES_FIGHT_INJURY_TEXTS[value]?.toLowerCase() ?? String(value)
     case 'seasonShootout':
       return SNES_SHOOTOUT_TEXTS[value]?.toLowerCase() ?? String(value)
     case 'threeOnThree':
@@ -731,7 +747,7 @@ export const SNES_GOALIE_WIDTH = 48
 export const SNES_GOALIE_OUT = 228
 export const SNES_GOALIE_LINE = 187
 export const SNES_GOALIE_LINE_MOST = 210
-export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0 }
+export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0, instigator: 0, fightInjuries: 0 }
 export const RECOMMENDED_SNES_HIT_ENERGY = 204
 export const RECOMMENDED_SNES_HOLD_ENERGY = 102
 // Energy lost only to hits, as on the Genesis: skating and bursts cost nothing, a knockdown a third of full energy, a hold half that.
@@ -741,7 +757,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 2], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 2], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 2], fightInjuries: [0, 3] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -1828,6 +1844,119 @@ function fightOncePlaces(rom: Uint8Array): Placed[] | null {
     { at: fightSite, original: env.fight, hacked: jsl(markAt, env.fight.length - 4) },
     { at: clearSite, original: env.clear, hacked: jsl(0, 0) },
     { at: base, original: unused(code.length), hacked: code },
+  ]
+}
+
+// ------------------------------------------------------- instigator penalties
+// Which fights give an instigator's minor, served by a teammate of the one who started it. Its amount is the choice,
+// SNES_INSTIGATOR_TEXTS. Fights start in play here (or, by a McMarkis build's menu, only after the whistle), so there
+// are not the Genesis's choices by the clock.
+// - McMarkis's 2 MB and SA-1 builds, SetInstigator: lda.l OptPen / beq .rtl; a fighter in a shoulder check gives their
+//   team the minor; else lda #4 / jsl randoma / cmp #0 / bne .rtl, 1 in 4, the more willing fighter's team. In every
+//   fight: the bne becomes NOPs. Never: the beq becomes bra.
+// - NOSE4Web's 1 MB fights, F_SetInst, called for each fighter in turn (X, the other in a2 $91), only gives it when X is
+//   in a shoulder check (lda SPA,x / cmp / beq .chk / cmp / bne .rts). Never: the lda becomes bra .rts. In every fight:
+//   the lda and cmp become jsl / bra .rts, to code that does as SetInstigator with no roll: not with penalties off, nor
+//   with an instigator in PenBuf already (the second fighter's turn, when both are willing). checkfight keeps $89-$C4.
+const INSTIGATOR_OWN = ['bda311c910f3', 'f005c97af2d044a5a54886']
+const INSTIGATOR_NEVER = '804fa3c910f3'
+const instigatorCode = () =>
+  asm65([
+    'DA A5A5 48',
+    'AF C4347E',
+    { branch: BEQ, to: 'out' },
+    'A2 3E00',
+    { label: 'buffer' },
+    'BD DE15 29 FF00 C9 2E00',
+    { branch: BEQ, to: 'out' },
+    'CACA',
+    { branch: BPL, to: 'buffer' },
+    { branch: BRA, to: 'give' },
+    { label: 'out' },
+    '68 85A5 FA 6B',
+    { label: 'give' },
+    'A303 AA A491',
+    ...['BD', 'B9'].flatMap((load) => [
+      `${load} A311 C9 10F3`,
+      { branch: BEQ, to: load === 'BD' ? 'found' : 'other' },
+      'C9 7AF2',
+      { branch: BEQ, to: load === 'BD' ? 'found' : 'other' },
+    ]),
+    'B9 6314 29 FF00 85AD BD 6314 29 FF00 C5AD',
+    { branch: BCS, to: 'found' },
+    { label: 'other' },
+    'BB',
+    { label: 'found' },
+    '8699 A9 0500 85B1 A9 0000 BC 0315 F003 A9 0C00 85B5',
+    { label: 'mate' },
+    'A6B5 E499',
+    { branch: BEQ, to: 'next' },
+    'BD 430F',
+    { branch: BMI, to: 'next' },
+    { branch: BEQ, to: 'next' },
+    'BD 8312 89 0050',
+    { branch: BNE, to: 'next' },
+    'A9 2E00 85A5 22 8AB89E',
+    { branch: BRA, to: 'out' },
+    { label: 'next' },
+    'E6B5 E6B5 C6B1',
+    { branch: BPL, to: 'mate' },
+    { branch: BRA, to: 'out' },
+  ])
+function instigatorPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
+  const builds = ['f0', '80'].flatMap((never) =>
+    ['d03f', 'eaea'].flatMap((every) => findCodeAll(rom, 'af......' + never + '65bd....c9....f027c9....f022b9....c9....f019c9....f014a9040022......c90000' + every + 'bd')),
+  )
+  const own = snesCodeInPlace(rom) ? [INSTIGATOR_OWN[0], INSTIGATOR_NEVER, '22......804b'].flatMap((here) => findCodeAll(rom, here + INSTIGATOR_OWN[1])) : []
+  if (builds.length + own.length !== 1) return null
+  if (builds.length) {
+    const at = builds[0].at + 4
+    const roll = at + 38
+    const now = rom[at] === BRA ? 2 : rom[roll] === 0xea ? 1 : 0
+    const choice = amount || now || 2
+    return [
+      { at, original: hexBytes('F0'), hacked: hexBytes(choice === 2 ? '80' : 'F0'), amount: choice },
+      { at: roll, original: hexBytes('D03F'), hacked: hexBytes(choice === 1 ? 'EAEA' : 'D03F') },
+    ]
+  }
+  const at = own[0].at
+  const original = hexBytes(INSTIGATOR_OWN[0])
+  const now = rom[at] === BRA ? 2 : rom[at] === 0x22 ? 1 : 0
+  const choice = amount || now || 2
+  if (choice === 2) return [{ at, original, hacked: hexBytes(INSTIGATOR_NEVER), amount: 2 }]
+  const code = instigatorCode()
+  // Into the bank as it is without the choice now in, if that is another.
+  const room = now === 1 ? callTarget(rom, at) : farRoom(rom, at, rom.slice(at, at + 6), code.length)
+  if (room < 0) return null
+  return [
+    { at, original, hacked: bytesOf('22', long(room), '804B'), amount: 1 },
+    { at: room, original: unused(code.length), hacked: code },
+  ]
+}
+
+// -------------------------------------------------------------- fight injuries
+// As on the Genesis (hacks.ts, fightInjuries): a fight's loser is hurt for the game when random(60) is no more than the
+// winner's Checking in play (0 to 15), so up to about 1 in 4. Half or a quarter as often: random(120) or random(240),
+// the lda #$3C before the jsl. Never: the branches to the injury go. McMarkis's builds: ldy a0 / cmp aggress,y / beq /
+// bcc / jmp .noinj; NOSE4Web's 1 MB fights: sec / sbc aggress,y / beq .inj / bpl .noinj. Its amount is the choice,
+// SNES_FIGHT_INJURY_TEXTS.
+const FIGHT_INJURY_FORMS = [
+  { before: 'a9', after: '22......a4..d9....', branch: 'f0059003', never: 'eaeaeaea', end: '4c' },
+  { before: 'a9', after: '85a55a22......7aa5a538f98314', branch: 'f0021031', never: 'eaea8031', end: 'a9b400' },
+]
+const FIGHT_INJURY_RANGES = ['3c00', '7800', 'f000', '3c00']
+function fightInjuryPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
+  const found = FIGHT_INJURY_FORMS.flatMap((form) =>
+    FIGHT_INJURY_RANGES.flatMap((range, choice) =>
+      findCodeAll(rom, form.before + range + form.after + (choice === 3 ? form.never : form.branch) + form.end).map(({ at }) => ({ at: at + 1, form, choice })),
+    ),
+  )
+  if (found.length !== 1) return null
+  const [{ at, form, choice: now }] = found
+  const choice = amount || now || 1
+  return [
+    { at, original: hexBytes('3C00'), hacked: hexBytes(FIGHT_INJURY_RANGES[choice]), amount: choice },
+    { at: at + 2 + form.after.length / 2, original: hexBytes(form.branch), hacked: hexBytes(choice === 3 ? form.never : form.branch) },
   ]
 }
 
@@ -5665,6 +5794,15 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   fightsFour: (rom) => fightsFourPlaces(rom),
   fightMomentum: (rom) => fightMomentumPlaces(rom),
   fightOnce: (rom) => fightOncePlaces(rom),
+  instigator: (rom, _source, amount) => instigatorPlaces(rom, amount),
+  fightInjuries: (rom, _source, amount) => fightInjuryPlaces(rom, amount),
+  // As on the Genesis (hacks.ts, bCheckPenaltiesOff): in Bcheck, with penalties off, a person's check from behind trips
+  // only after a roll of their Checking against the other's Agility (lda.l OptPen / bne .1 / lda playerpad,y / bmi .1 /
+  // lda #$10 / clc / adc aggress,y / sec / sbc legstr,x / jsl randoma8 / cmp #$0C / bcc). The bne becomes bra.
+  bCheckPenaltiesOff: (rom) => {
+    const at = ['d0', '80'].flatMap((branch) => findCodeAll(rom, 'af......' + branch + '19b9....3014a9100018' + '79....38fd....22......c90c0090'))
+    return at.length === 1 ? [{ at: at[0].at + 4, original: Uint8Array.of(BNE), hacked: Uint8Array.of(BRA) }] : null
+  },
   threeStars: (rom, _source, amount) => threeStarsPlaces(rom, amount),
   creaseIcing: (rom) => {
     const found = icingEnv(rom)
@@ -6774,7 +6912,7 @@ function detect(rom: Uint8Array): SnesHackState {
 }
 
 // The hacks that hook NOSE4Web's fights (on the 1 MB game): out while the fights change, then back in.
-const FIGHT_HOOKERS: SnesHack[] = ['fightsFour', 'fightMomentum', 'fightOnce']
+export const FIGHT_HOOKERS: SnesHack[] = ['fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries']
 
 // The Player Stats pages the blocked shots page is chained on.
 const BLK_CHAINED: SnesHack[] = ['giveawayPages', 'timeOnIceShown']
@@ -6855,9 +6993,12 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     const allOff = (hacks: SnesHack[]) => Object.fromEntries(hacks.map((hack) => [hack, false])) as Partial<SnesHackChoices>
     const on = hookers.filter((hack) => choices[hack])
     const out = on.length > 0 ? applySnesHacks(project, allOff(on)) : project
-    const rest = applySnesHacks(out, { ...wanted, ...allOff(hookers) }, updateVault, amounts)
+    // Those with an amount keep it: the one asked for, else the ROM's.
+    const others = Object.fromEntries(Object.entries(amounts).filter(([hack]) => !hookers.includes(hack as SnesHack)))
+    const rest = applySnesHacks(out, { ...wanted, ...allOff(hookers) }, updateVault, others)
     const back = hookers.filter((hack) => wanted[hack] ?? choices[hack])
-    return back.length > 0 ? applySnesHacks(rest, Object.fromEntries(back.map((hack) => [hack, true]))) : rest
+    const theirs = Object.fromEntries(back.filter(isAmount).map((hack) => [hack, amounts[hack] ?? (choices[hack] ? had?.[hack] : undefined)]))
+    return back.length > 0 ? applySnesHacks(rest, Object.fromEntries(back.map((hack) => [hack, true])), false, theirs) : rest
   }
   let rom = project.bytes.slice()
   if (fightChanges && !fightWanted) {
@@ -6957,7 +7098,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce',
+  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',

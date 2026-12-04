@@ -122,8 +122,8 @@ That licence does not cover:
   the NHL94 Match Viewer project found mends both
 - Fighting on the Genesis (chaos's patch), the SNES (McMarkis's port) and NHL
   '95 (Vancecookcobxin's patch), with options for how long fighters sit, 4 on 4
-  after a fight, fight momentum and one fight a game, and on NHL 94 for the
-  Genesis fights from late checks, instigator penalties and fight injuries
+  after a fight, fight momentum and one fight a game, and on NHL 94
+  instigator penalties, fight injuries and (Genesis) fights from late checks
 - Rules: a shootout or overtime until a goal for tied regular-season games,
   3 on 3 overtime as the NHL plays it, penalties called on either
   team during a delayed penalty (Genesis), and the injuries choices

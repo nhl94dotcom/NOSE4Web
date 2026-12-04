@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { loRomOffset, splitSnesFile } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, SnesHackError, snesHackDifferences, snesHackShown, withSnesHackChoice } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, FIGHT_HOOKERS, SnesHackError, snesHackDifferences, snesHackShown, withSnesHackChoice } from '../src/core/sneshacks'
 import { otherSnesHacks, snesHackBase } from './sneshelp'
 
 // The 60 fps timing fixes for the SA-1 builds: at timestep 1 the game's once-a-step counts and rolls go back to the
@@ -259,8 +259,8 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     const rom = open(name)
     const hacks = otherSnesHacks(rom, ['sixtyFpsFixes'])
     for (const hack of hacks) {
-      // Fight momentum and one fight a game hook NOSE4Web's own fights, which the SA-1 builds cannot take (they have theirs).
-      if (hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce') continue
+      // The fights' options go with fighting on, and NOSE4Web's fights cannot go into the SA-1 builds (they have theirs).
+      if (FIGHT_HOOKERS.includes(hack)) continue
       const base = snesHackBase(rom, hack)
       const baseState = detectSnesHacks(base.bytes)
       // The fixes after the other.

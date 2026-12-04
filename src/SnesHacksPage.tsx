@@ -29,6 +29,8 @@ import {
   SNES_AMOUNT_OFF,
   SNES_INJURY_TEXTS,
   SNES_REFEREE_TEXTS,
+  SNES_INSTIGATOR_TEXTS,
+  SNES_FIGHT_INJURY_TEXTS,
   SNES_SHOOTOUT_TEXTS,
   SNES_THREE_ON_THREE_TEXTS,
   SNES_STAR_TEXTS,
@@ -77,6 +79,9 @@ const RECOMMENDED_AMOUNTS: Record<SnesAmount, number> = {
   turnRate: SNES_AMOUNT_OFF.turnRate,
   puckFriction: SNES_AMOUNT_OFF.puckFriction,
   lineBoxSeconds: SNES_AMOUNT_OFF.lineBoxSeconds,
+  // Not recommendations: the fights as McMarkis made them.
+  instigator: 0,
+  fightInjuries: 0,
 }
 // The amounts whose button puts back the original game's.
 const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}`, lineBoxSeconds: "Use the original game's" }
@@ -187,6 +192,12 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): the team whose player wins a fight gets a lift, +1 Agility and +1 Speed for its skaters (not the goalie) for 90 seconds of play, the Genesis's +2 on the SNES's smaller rating scale. A skater already at the top speed gains no speed. The 90 seconds run only while the clock does, and carry over an intermission; another fight gives the lift to its winner's team and starts them again. Tested in the game by the NHL94 Match Viewer project.",
   fightsFour:
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts in a substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the box. Either way a player hurt in the fight is out for the game (with this on, they come out of the box for one last shift, to the next line change or whistle), and an instigator penalty leaves that team one more skater short. With this on, a power-play goal lets out the player with the least time left, so it ends a minor before a fighter's longer penalty. Off also puts right a ROM whose fights left both teams short only because their penalty was not 5 minutes. Tested in the game by the NHL94 Match Viewer project.",
+  instigator:
+    "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): which fights give an extra minor to the team of the player who started it, served by a teammate. As in the fighting patch: a fight that starts with a shoulder check always does, and in McMarkis's builds about 1 in 4 of the others do too. In every fight: each one does, as long as a teammate on the ice can serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. Not yet tested in the game.",
+  fightInjuries:
+    "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): how often the loser of a fight is hurt and out for the game. In the fighting patch it is more likely the higher the winner's Checking, from about 1 fight in 60 to about 1 in 4. Half and a quarter as often keep that, only rarer. Not yet tested in the game.",
+  bCheckPenaltiesOff:
+    "With penalties off, the original game lets your B-check from behind trip a player only after an extra roll of your Checking against their Agility, so many miss; with penalties on there is no such roll. With this on B-checks trip the same either way. It changes nothing with penalties on, as leagues play. The same fix as on the Genesis. Not yet tested in the game.",
   fightOnce:
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): a player who has fought cannot fight again that game. A hard hit with that player stays a hit. Tested in the game by the NHL94 Match Viewer project.",
   fighting:
@@ -513,6 +524,24 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                     {tag(hack)}{' '}
                     <select aria-label={SNES_HACK_TITLES[hack]} className="wide" disabled={unknown} value={wantedAmounts.referees} onChange={(e) => setAmount('referees', Number(e.target.value))}>
                       {SNES_REFEREE_TEXTS.map((text, choice) => (
+                        <option key={choice} value={choice}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : hack === 'instigator' || hack === 'fightInjuries' ? (
+                  <label>
+                    <b>{SNES_HACK_TITLES[hack]}</b>
+                    {tag(hack)}{' '}
+                    <select
+                      aria-label={SNES_HACK_TITLES[hack]}
+                      className="wide"
+                      disabled={unknown || (snesCodeInPlace(project.bytes) && !wanted.fighting && !wanted[hack])}
+                      value={wantedAmounts[hack]}
+                      onChange={(e) => setAmount(hack, Number(e.target.value))}
+                    >
+                      {(hack === 'instigator' ? SNES_INSTIGATOR_TEXTS : SNES_FIGHT_INJURY_TEXTS).map((text, choice) => (
                         <option key={choice} value={choice}>
                           {text}
                         </option>

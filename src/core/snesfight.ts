@@ -57,6 +57,11 @@ const ONCE_SITES: [string, number, number][] = [
   ['9f......caca10..8f......af......6b', 8, 4],
   // checkfight's ora sfhormode / ora shootoutmode, which the penalty freeze fix hooks.
   ['2910000d....0d....0d....d008ad', 6, 6],
+  // F_SetInst's lda SPA,x / cmp, which instigator penalties changes.
+  ['bd....c9....f005c9....d044a5', 0, 6],
+  // F_fightfall's range and branches of the injury roll, which fight injuries changes.
+  ['a93c0085..5a22......7aa5..38f9....f0021031', 1, 2],
+  ['a93c0085..5a22......7aa5..38f9....f0021031', 17, 4],
 ]
 const onceIn = (block: Uint8Array) =>
   ONCE_SITES.flatMap(([pattern, offset, length]) => {

@@ -1554,14 +1554,15 @@ export function HelpPage() {
           twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Instigator penalties</b> (NHL 94 Genesis, needs fighting on): which fights may give an extra minor to the
+          <b>Instigator penalties</b> (NHL 94 on both systems, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
           or some during play), or none. "Some" is about 1 fight in 4. Tested in the game by the NHL94 Match Viewer
-          project.
+          project. On the SNES the choices are as in the fighting patch, every fight, or never (not yet tested in the
+          game).
         </li>
         <li>
-          <b>Fight injuries</b> (NHL 94 Genesis, needs fighting on): how often the loser of a fight is hurt: as in the
-          fighting patch, half or a quarter as often, or never.
+          <b>Fight injuries</b> (NHL 94 on both systems, needs fighting on): how often the loser of a fight is hurt: as
+          in the fighting patch, half or a quarter as often, or never. On the SNES, not yet tested in the game.
         </li>
         <li>
           <b>Fighting</b> (Genesis): chaos's fighting patch, version 1.01, which brings NHLPA 93's fights into the
@@ -1782,7 +1783,8 @@ export function HelpPage() {
           In the original Genesis game it cannot; the SNES game never had this bug.
         </li>
         <li>
-          <b>B-checks with penalties off</b>: they trip as with penalties on.
+          <b>B-checks with penalties off</b>: they trip as with penalties on (on the SNES too, not yet tested in the
+          game there).
         </li>
         <li>
           <b>Goalie control delay</b>: how long B is held before you take the goalie.
@@ -2856,8 +2858,8 @@ export function HelpPage() {
             </li>
             <li>
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight
-              momentum, one fight a game, hybrid icing and no icing, the injured sitting out the shootout, a
-              three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
+              momentum, one fight a game, instigator penalties, fight injuries, B-checks with penalties off, hybrid
+              icing and no icing, the injured sitting out the shootout, a three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
               (recommended), posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line

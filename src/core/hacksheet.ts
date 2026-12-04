@@ -335,7 +335,10 @@ const SNES: Record<SnesHack, string> = {
   fightMomentum: 'The team whose player wins a fight gets +1 Agility and +1 Speed (of 0-15) for its skaters for 90 seconds of play.',
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
-  penaltyTime: 'Each penalty minute keeps a player in the box for a set number of seconds, for leagues that play shorter periods; the statistics still show the usual minutes.',
+  instigator: "Which fights give an extra minor to the team of the player who started it.",
+  fightInjuries: 'How often the loser of a fight is hurt and out for the game.',
+  bCheckPenaltiesOff: 'A B-check trips with penalties off as it does with them on.',
+  penaltyTime: 'Each penalty minute keeps a player in the box for a set number of seconds, for leagues that play shorter periods; the statistics still show theusual minutes.',
   goaliePoke: "A goalie's poke check (X) straight up or down the ice now reaches the puck on the ice and knocks it loose, as one to the side already does.",
   energySpeed: 'With line changes on, a tired skater slows all the way to the slowest speed there is as their energy runs out, as on the Genesis, where the original SNES game keeps more than half their speed.',
   injuryBonus: 'Each knockdown a skater takes (up to five, the hit itself included) makes an injury a little more likely, and half wears off at each intermission; only the few hits that can injure in the original game are affected.',
@@ -405,6 +408,14 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
             ? 'The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called about half as often.'
             : 'The referee is more lenient: holding, hooking, tripping, charging and roughing are called about three quarters as often; goalie interference as before.'
           : `The referee is stricter: holding, hooking, tripping, charging, roughing and goalie interference are called ${amounts.referees === 4 ? 'about twice' : 'about one and a half times'} as often.`
+      : hack === 'instigator' && amounts?.instigator
+        ? amounts.instigator === 1
+          ? 'Every fight gives an extra minor to the team of the player who started it, as long as a teammate on the ice can serve it.'
+          : 'No fight gives an instigator minor; the fighting majors are as before.'
+      : hack === 'fightInjuries' && amounts?.fightInjuries
+        ? amounts.fightInjuries === 3
+          ? 'Nobody is hurt in a fight.'
+          : `The loser of a fight is hurt ${amounts.fightInjuries === 1 ? 'half' : 'a quarter'} as often as in the fighting patch.`
       : hack === 'fighting' && amounts
         ? `${SNES.fighting} Each player's fighting rating gets a bonus of ${amounts.fighting}${amounts.fighting === 2 ? " (the patch's default)" : ''}.`
         : hack === 'fightTime' && amounts

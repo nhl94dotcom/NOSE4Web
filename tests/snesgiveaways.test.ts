@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
 import { findCodeAll } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, SNES_HACKS, type SnesHack } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, FIGHT_HOOKERS, SNES_HACKS, type SnesHack } from '../src/core/sneshacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -20,7 +20,7 @@ function othersFor(state: ReturnType<typeof detectSnesHacks>): Partial<Record<Sn
   for (const hack of SNES_HACKS) {
     if (state.unknown.includes(hack) || state.notOffered?.[hack] || hack === 'fighting') continue
     // Blocked shots' Game Stats row goes where giveaways' does; the fight options need the fights.
-    if (['showMaxBoost', 'seasonOvertime', 'barrCoin', 'blockedShotsShown', 'fightsFour', 'fightMomentum', 'fightOnce'].includes(hack)) continue
+    if (['showMaxBoost', 'seasonOvertime', 'barrCoin', 'blockedShotsShown', ...FIGHT_HOOKERS].includes(hack)) continue
     if (['giveaways', 'giveawaysShown', 'giveawayPages'].includes(hack)) continue
     others[hack] = true
   }

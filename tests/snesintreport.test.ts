@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
 import { loRomOffset } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, SnesHackError, snesIntermissionCode } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, FIGHT_HOOKERS, SnesHackError, snesIntermissionCode } from '../src/core/sneshacks'
 import {
   SNES_INTREPORT_2MB_V1,
   SNES_INTREPORT_2MB_V2,
@@ -158,7 +158,7 @@ for (const [name, build] of Object.entries(BUILDS)) {
     it('goes in with every other hack this ROM takes, and both are recognised', { timeout: 60_000 }, () => {
       const project = open(name)
       const before = detectSnesHacks(project.bytes)
-      const others = otherSnesHacks(project, ['intermissionReport', 'showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'seasonShootout', 'barrCoin', 'blockedShotsShown'])
+      const others = otherSnesHacks(project, ['intermissionReport', 'showMaxBoost', 'fighting', ...FIGHT_HOOKERS, 'seasonShootout', 'barrCoin', 'blockedShotsShown'])
       const all = applySnesHacks(project, Object.fromEntries(others.map((hack) => [hack, true])))
       const both = applySnesHacks(all, { intermissionReport: true })
       const read = detectSnesHacks(both.bytes)
