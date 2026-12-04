@@ -949,7 +949,7 @@ test.describe('with the NHL 94 ROM', () => {
     await romPicker(page).setInputFiles({ name: 'pictures.bin', mimeType: 'application/octet-stream', buffer: rom })
     await team(page, 'Montreal Canadiens').click()
     await expect.poll(() => colourCount(pictures.nth(0))).toBe(1)
-    await expect.poll(() => colourCount(pictures.nth(1))).toBe(1)
+    await expect.poll(() => colourCount(pictures.nth(1))).toBe(2) // its colour, and see-through above and below: it was wider than high
     await expect.poll(() => colourCount(pictures.nth(2))).toBe(2) // the busy black and white banner
     expect(rom.length).toBe(2097152)
     await team(page, 'Boston Bruins').click()
