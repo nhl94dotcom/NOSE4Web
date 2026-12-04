@@ -1401,9 +1401,10 @@ export function HelpPage() {
           one for line changes on. It counts checks only with bodycheck statistics on.
         </li>
         <li>
-          <b>Intermission report</b> (Genesis NHL 94 and SNES): between periods and at the end of the game, the ticker
-          box shows up to two pages of facts about the game. Not shown in a shootout. Tested in the game by the NHL94
-          Match Viewer project.
+          <b>Intermission report</b> (all three games): between periods and at the end of the game, the ticker box
+          shows up to two pages of facts about the game. NHL '95 has no ticker, so there the menu's box shows them before
+          the menu. Not shown in a shootout. Tested in the game by the NHL94 Match Viewer project on NHL 94 and the SNES;
+          not yet on NHL '95.
         </li>
         <li>
           <b>Penalty minutes and checks on the player cards</b> (Genesis NHL 94): a skater's card also shows their
@@ -3067,7 +3068,7 @@ export function HelpPage() {
         </li>
         <li>
           <b>Hacks</b>: NHL '95 has a Hacks page of its own. Every option on it is tested in the
-          game by the NHL94 Match Viewer project. It has no <b>Turn on the recommended fixes</b> button. It has:
+          game by the NHL94 Match Viewer project, except the intermission report, which is not yet. It has no <b>Turn on the recommended fixes</b> button. It has:
           <ul>
             <li>
               Fixes: NHL 94's fixes where NHL '95 has the same code: the three assist fixes, the Aggression, power
@@ -3081,8 +3082,8 @@ export function HelpPage() {
               they are pointing at.
             </li>
             <li>
-              Statistics: three stars, bodycheck statistics, time on ice in Player Stats, giveaways and takeaways,
-              and <b>blocked shots</b> (each skater's blocked shots counted, with a Player Stats page and, with
+              Statistics: three stars, bodycheck statistics, time on ice in Player Stats, giveaways and takeaways, the
+              intermission report, and <b>blocked shots</b> (each skater's blocked shots counted, with a Player Stats page and, with
               giveaways off, a Game Stats row). Blocked shots needs Skaters block the puck, as pucks pass through
               skaters in the original NHL '95.
             </li>

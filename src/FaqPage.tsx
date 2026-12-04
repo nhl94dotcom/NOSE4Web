@@ -131,8 +131,7 @@ export function FaqPage() {
 
         <dt>Can the game show stats between periods?</dt>
         <dd>
-          Yes, on NHL 94 for the Genesis and on the SNES: <b>Intermission report</b> on the Hacks page, under
-          Statistics.
+          Yes, on all three games: <b>Intermission report</b> on the Hacks page, under Statistics.
         </dd>
 
         <dt>The same player is rated very differently in two seasons. Is that right?</dt>
