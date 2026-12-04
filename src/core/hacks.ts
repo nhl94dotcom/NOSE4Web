@@ -4216,10 +4216,10 @@ const NLC_HOOKS: { hook: Hook; code: Uint8Array }[] = [
 const NLC_ROW_EDIT = { at: 0xb97a, original: bytes('002E 302A 0016'), hacked: bytes('6600 002C 4E71') }
 const LINELIST = 0x191a6
 const LINELIST_USES = [0xb996, 0xfbf0, 0xfc00]
-const LINELIST_SIZE = 42
-const NLC_NAME = bytes('0006 4E4C 4300')
+export const LINELIST_SIZE = 42
+export const NLC_NAME = bytes('0006 4E4C 4300')
 // One line name's entry: the String macro's length word (6), three characters, 0.
-const isLineEntry = (rom: Uint8Array, at: number) => at + 6 <= rom.length && readU16(rom, at) === 6 && rom[at + 5] === 0 && [2, 3, 4].every((k) => rom[at + k] >= 0x20 && rom[at + k] < 0x80)
+export const isLineEntry = (rom: Uint8Array, at: number) => at + 6 <= rom.length && readU16(rom, at) === 6 && rom[at + 5] === 0 && [2, 3, 4].every((k) => rom[at + k] >= 0x20 && rom[at + k] < 0x80)
 // The copy a ROM's movea.l operands point at, if they all point at one with the seven names as linelist has them and an
 // 8th (NLC's, or the league's name for it: lineNames).
 function nlcListIn(rom: Uint8Array): number | null {
@@ -4240,6 +4240,11 @@ export const LINE_NAME_CHARACTERS = /^[A-Za-z0-9 !"'(),\-./:?_]{1,3}$/
 const DEFAULT_LINE_NAMES = 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC'
 // The names as a setting: eight, '|' between, trailing spaces left off.
 export const lineNamesOf = (value: string): string[] => value.split('|')
+// Why a value cannot be the line names, if it cannot (NHL '95's too).
+export const lineNamesError = (value: unknown): string | null =>
+  typeof value === 'string' && lineNamesOf(value).length === 8 && lineNamesOf(value).every((name) => LINE_NAME_CHARACTERS.test(name) && name.trim())
+    ? null
+    : 'Each line name is 1 to 3 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).'
 const lineNames: Part<string> = {
   detect(rom) {
     if (!Array.from({ length: 7 }, (_, k) => isLineEntry(rom, LINELIST + k * 6)).every(Boolean)) return undefined
@@ -5086,10 +5091,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   }
   const { unknown, choices } = detectHacks(rom)
   // Line names checked where they change (a league ROM's own may have other characters already).
-  const names = lineNamesOf(wanted.lineNames)
-  if (wanted.lineNames !== choices.lineNames && (names.length !== 8 || names.some((name) => !LINE_NAME_CHARACTERS.test(name) || !name.trim()))) {
-    throw new HackError('Each line name is 1 to 3 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
-  }
+  const badNames = wanted.lineNames === choices.lineNames ? null : lineNamesError(wanted.lineNames)
+  if (badNames) throw new HackError(badNames)
   if (wanted.cardLineTitle !== choices.cardLineTitle && (!CARD_LINE_TITLE_CHARACTERS.test(wanted.cardLineTitle) || !wanted.cardLineTitle.trim())) {
     throw new HackError('The line title on the player cards is 1 to 13 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
   }
