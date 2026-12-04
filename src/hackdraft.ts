@@ -57,7 +57,7 @@ export function nhl95Rules(change: Partial<Nhl95HackChoices>): Partial<Nhl95Hack
   if (change.threeOnThree) others.threeOnThreeAll = false
   if (change.threeOnThreeAll) others.threeOnThree = false
   // Without fighting, its setting at power-on goes back to On, and there are no fights to win.
-  if (change.fighting === false) Object.assign(others, { fightingOff: false, fightingArcade: false, fightsFour: false, fightMomentum: false, fightOnce: false })
+  if (change.fighting === false) Object.assign(others, { fightingOff: false, fightingArcade: false, fightsFour: false, fightMomentum: false, fightOnce: false, instigator: 'patch' })
   // Without the body fix no shot hits a skater's body, so there are no blocks to count.
   if (change.bodyBlockFix === false) others.blockedShots = false
   // Without the injury risk from knockdowns its most is not kept: it goes back to what the ROM then reads.

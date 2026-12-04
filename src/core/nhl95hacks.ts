@@ -104,6 +104,8 @@ export interface Nhl95HackChoices {
   fightMomentum: boolean
   fightsFour: boolean
   fightOnce: boolean
+  // With fighting, which fights give an instigator minor: some, as in the patch, each one, or none.
+  instigator: Instigator95
   noIcing: boolean
   hybridIcing: boolean
   delayedCalls: boolean
@@ -139,6 +141,7 @@ export interface Nhl95HackChoices {
   hotColdRange: number
   clutchTime: boolean
 }
+export type Instigator95 = 'patch' | 'always' | 'never'
 export type Nhl95Hack = keyof Nhl95HackChoices
 // In the order they are taken out and put in: the one-timer fix takes over a
 // place the second-assist fix calls from, as in NHL 94; fighting, whose code
@@ -150,7 +153,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
-  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
+  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime',
@@ -203,6 +206,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   fightMomentum: false,
   fightsFour: false,
   fightOnce: false,
+  instigator: 'patch',
   noIcing: false,
   hybridIcing: false,
   delayedCalls: false,
@@ -243,6 +247,7 @@ export const NHL95_HACK_RANGES = Object.fromEntries(NUMBER_HACKS.map((hack) => [
 export const NHL95_HACK_CHOICES = {
   threeStars: { original: "The original game's", linesOff: 'Improved, for line changes off', linesOn: 'Improved, for line changes on' },
   bodychecks: { off: 'Off', on: 'On' },
+  instigator: { patch: 'As in the fighting patch', always: 'In every fight', never: 'Never' },
   bCheckPenaltiesOff: BCHECK_TEXTS,
   injuries: INJURY_TEXTS,
   referees: REFEREE_TEXTS,
@@ -304,6 +309,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   fightMomentum: 'Fight momentum',
   fightsFour: 'Fights 4 on 4',
   fightOnce: 'One fight a game',
+  instigator: 'Instigator penalties',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
   delayedCalls: 'Calls during a delayed penalty',
@@ -1147,9 +1153,11 @@ function fightMode(rom: Uint8Array): FightStart | null | undefined {
   const word = FIGHT_START_AT - FIGHT95_AT
   // Fight momentum's jsr in place of the knockout's move.w #$FFFF,$44(a3) is not the patch's own: skipped here.
   const winner = momentumWinnerHooked(rom) ? FIGHT95_WINNER_AT - FIGHT95_AT : -1
-  // And one fight a game's jsrs in place of its two.
+  // And one fight a game's jsrs in place of its two, and the branches instigator penalties changes.
   const once = onceHookedPlaces95(rom).map((site) => site.at - FIGHT95_AT)
-  const skip = (i: number) => i === word || i === word + 1 || (i >= winner && i < winner + MOMENTUM_WINNER95.length) || once.some((at) => i >= at && i < at + 6)
+  const branches = INSTIGATOR_SITES95.filter((site) => matches(rom, site.at, site.hacked)).map((site) => site.at - FIGHT95_AT)
+  const skip = (i: number) =>
+    i === word || i === word + 1 || (i >= winner && i < winner + MOMENTUM_WINNER95.length) || once.some((at) => i >= at && i < at + 6) || branches.some((at) => i >= at && i < at + 4)
   if (!code.every((byte, i) => skip(i) || rom[FIGHT95_AT + i] === byte)) return undefined
   const start = (rom[FIGHT_START_AT] << 8) | rom[FIGHT_START_AT + 1]
   return FIGHT_STARTS.find((s) => s === start)
@@ -1384,6 +1392,36 @@ const fightOnce95: Part<boolean> = {
       writeU16(work.rom, site.at, OP_JSR)
       writeU32(work.rom, site.at + 2, base + site.entry)
     }
+  },
+}
+
+// ------------------------------------------------------ instigator penalties
+// As NHL 94's (hacks.ts, instigator), with the fighting patch: its willingness test ($1E04F4) gives a minor ($2A, Fight
+// Instigator) to the first teammate on the ice who can take it of the fighter who started it, once both are fighting:
+// tst.w (OptPen).w / beq.w out, then 1 time in 4 by the HV counter's low bits (andi.w #3,d0 / bne.w out). Its fights
+// start in play only, so there are not NHL 94's choices by the clock. Never: the beq.w becomes bra.w. In every fight:
+// the bne.w becomes two nops. fightMode skips the branches when they are these.
+const INSTIGATOR_SITES95 = [
+  { at: 0x1e0562, choice: 'never', original: hex('6700 0058'), hacked: hex('6000 0058') },
+  { at: 0x1e0570, choice: 'always', original: hex('6600 004A'), hacked: hex('4E71 4E71') },
+] as const
+const instigator95: Part<Instigator95> = {
+  detect(rom) {
+    const fights = fightMode(rom)
+    if (fights === null) return 'patch'
+    if (fights === undefined) return undefined
+    const changed = INSTIGATOR_SITES95.filter((site) => matches(rom, site.at, site.hacked))
+    return changed.length > 1 ? undefined : (changed[0]?.choice ?? 'patch')
+  },
+  remove(rom) {
+    if (!fightIs(fightMode(rom))) return
+    for (const site of INSTIGATOR_SITES95) if (matches(rom, site.at, site.hacked)) rom.set(site.original, site.at)
+  },
+  // After fighting, whose code it changes.
+  apply(work, value) {
+    if (value === 'patch') return
+    if (!fightIs(fightMode(work.rom))) throw new Error('Instigator penalties needs Fighting on.')
+    for (const site of INSTIGATOR_SITES95) if (site.choice === value) work.rom.set(site.hacked, site.at)
   },
 }
 
@@ -2549,6 +2587,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     fightMomentum: fightMomentum95.detect(rom),
     fightsFour: fightsFour95().detect(rom),
     fightOnce: fightOnce95.detect(rom),
+    instigator: instigator95.detect(rom),
     noIcing: noIcing95.detect(rom),
     hybridIcing: hybridIcing95().detect(rom),
     delayedCalls: delayedCalls95.detect(rom),
@@ -2629,6 +2668,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if (want.fightMomentum && !want.fighting) throw new Nhl95HackError('Fight momentum needs Fighting on.')
   if (want.fightsFour && !want.fighting) throw new Nhl95HackError('Fights 4 on 4 needs Fighting on.')
   if (want.fightOnce && !want.fighting) throw new Nhl95HackError('One fight a game needs Fighting on.')
+  if (want.instigator !== 'patch' && !want.fighting) throw new Nhl95HackError('Instigator penalties needs Fighting on.')
   // Without the body fix no puck ever reaches a skater's body, so there would be nothing to count.
   if (want.blockedShots && !want.bodyBlockFix) throw new Nhl95HackError('Blocked shots needs Skaters block the puck on: without it pucks pass through skaters.')
   const work = { rom: project.bytes.slice() }
@@ -2679,6 +2719,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     ['fightMomentum', () => fightMomentum95.remove(work.rom), () => fightMomentum95.apply(work, want.fightMomentum)],
     ['fightsFour', () => fightsFour95().remove(work.rom), () => fightsFour95().apply(work, want.fightsFour)],
     ['fightOnce', () => fightOnce95.remove(work.rom), () => fightOnce95.apply(work, want.fightOnce)],
+    ['instigator', () => instigator95.remove(work.rom), () => instigator95.apply(work, want.instigator)],
     settingStep('noIcing'),
     settingStep('hybridIcing'),
     settingStep('delayedCalls'),
@@ -2771,6 +2812,7 @@ const lower = (text: string) => text[0].toLowerCase() + text.slice(1)
 export function nhl95HackValueText<K extends Nhl95Hack>(hack: K, choices: Nhl95HackChoices): string {
   const value = choices[hack]
   if (hack === 'threeStars') return lower(NHL95_HACK_CHOICES.threeStars[choices.threeStars])
+  if (hack === 'instigator') return lower(NHL95_HACK_CHOICES.instigator[choices.instigator])
   if (hack === 'bCheckPenaltiesOff') return lower(BCHECK_TEXTS[choices.bCheckPenaltiesOff])
   if (hack === 'injuries') return lower(INJURY_TEXTS[choices.injuries])
   if (hack === 'referees') return lower(REFEREE_TEXTS[choices.referees])
@@ -2822,6 +2864,12 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
+  instigator: (c) =>
+    c.instigator === 'never'
+      ? 'No fight gives an instigator minor; the fighting majors are as before.'
+      : c.instigator === 'always'
+        ? 'Every fight gives an instigator minor to the team of the player who started it, served by a teammate.'
+        : 'Some fights give an instigator minor, as in the fighting patch.',
   realTime: 'The clocks count real seconds, so a period lasts as long as it says.',
   penaltySeconds: (c) =>
     `Penalties last ${c.penaltySeconds < N.penaltySeconds ? 'less' : 'longer'} than they say: each penalty minute is ${c.penaltySeconds} seconds in the box, so ${penaltyLengths(c.penaltySeconds)}. The penalty minutes in the statistics are as before.`,
@@ -2958,7 +3006,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing',
     ],
   },
-  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce'] },
+  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator'] },
   { id: 'energy', title: 'Energy and injury risk', hacks: ['stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus', 'injuryCap'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce'] },

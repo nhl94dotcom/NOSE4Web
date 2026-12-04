@@ -486,6 +486,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
       baseWeight: 152,
       hotColdRange: 4,
       referees: 'lenient',
+      instigator: 'never',
     }
     // Every option is in one list or the other: a new one fails here until it is added.
     expect([...Object.keys(switches), ...Object.keys(settings)].sort()).toEqual([...NHL95_HACKS].sort())
@@ -511,7 +512,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     expect(sections.map((s) => s.id)).toEqual([...NHL95_HACK_SECTIONS.map((s) => s.id), 'apply'])
     const TESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Tested in the game by the NHL94 Match Viewer project.'
     const UNTESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Not yet tested in the game.'
-    const notYet: string[] = []
+    const notYet: string[] = ['instigator']
     for (const section of NHL95_HACK_SECTIONS) {
       const shown = sections.find((s) => s.id === section.id)!.html
       for (const hack of section.hacks.filter((hack) => hack !== 'fightingArcade' && hack !== 'fightingOff')) {

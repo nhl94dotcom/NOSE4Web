@@ -710,6 +710,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
       puckFriction: 6,
       baseWeight: 144,
       hotColdRange: 4,
+      instigator: 'always',
     } as Partial<typeof NO_NHL95_HACKS>
     // Every option is in the list: a new one fails here until it is added.
     expect(Object.keys(all).sort()).toEqual([...NHL95_HACKS].sort())
