@@ -1560,8 +1560,7 @@ export function HelpPage() {
           <b>Instigator penalties</b> (all three games, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
           or some during play), or none. "Some" is about 1 fight in 4. On the SNES and in NHL '95 the choices are as in
-          the fighting patch, every fight, or never. Tested in the game by the NHL94 Match Viewer project, except in
-          NHL '95, where it is not yet tested.
+          the fighting patch, every fight, or never. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 on both systems, needs fighting on): how often the loser of a fight is hurt: as

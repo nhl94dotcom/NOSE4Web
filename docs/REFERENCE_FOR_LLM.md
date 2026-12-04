@@ -945,13 +945,18 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   teammate who could take it; fights in play 41 of 148 (28%), 31 of 152 (20%) with the change undone, a gap within
   chance, and 0 of 57 with `lateAlways` (AC490AA1); none with Penalties Off; both majors in every fight that could be
   checked; play resumed after every stoppage. The penalty summary is full at 59 entries.
-- **NHL '95** (`instigator` in `nhl95hacks.ts`, `instigator95`; added 2026-12-04, not yet tested in the game): `patch`
+- **NHL '95** (`instigator` in `nhl95hacks.ts`, `instigator95`; added 2026-12-04, tested in the game by Match Viewer the same day): `patch`
   (the patch's roll), `always`, `never`. Fights there start in play only (try_start wants `$FFBEF0` bit 0 clear), so no
   choices by the clock. In the willingness test `$1E04F4`, once both are fighting: `tst.w ($CC5A).w / beq.w $1E05BC`,
   the beq.w at `$1E0562` (`6700 0058`) to `bra.w` for never; the roll's `bne.w` at `$1E0570` (`6600 004A`, after
   `move.w $C00008,d0 / andi.w #3`) to two `nop`s for always. The loop after it gives `$2A` to the first teammate on the
   ice who can take it. `fightMode` skips the two branches when they are these. There is no fight injuries option: the
   patch leaves injuries out, and the user kept it so (2026-12-04). Tests: `tests/nhl95instigator.test.ts`.
+  Match Viewer, 680 fights in computer games on six ROMs (100 a ROM with Penalties On): `patch` gave one in 43 of 200
+  (22%), `always` 200 of 200, `never` 0 of 200; none in 60 fights with Penalties Off; always to the starter's team and its
+  first teammate who could serve it, never a fighter or the goalie; both majors every time; the skaters on the ice right
+  every game second until the box was empty, with Fights 4 on 4 too (then 3 skaters against 4); 16 whole games finished.
+  A team with no teammate to serve it never came up, so that case is untested.
 - RAM `$FFF064`-`$FFF07F`: free on every league ROM Match Viewer measured; not cleared by Begin (stops at `$FFDF02`).
   Tests: `tests/latefights.test.ts` (a small 68000 interpreter runs the count, the tests and the clears).
 - **Match Viewer's play test** (55 games, 579 stoppages): 102 of 102 late fights came on one checker's second landed
