@@ -263,6 +263,7 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
       { crowdFix: true },
       { skatersFix: true },
       { skatersFix: true, threeOnThree: 'season' },
+      { benchHopFix: true },
       { barrPick: true },
       { stickShots: true },
       { openNetFix: true },

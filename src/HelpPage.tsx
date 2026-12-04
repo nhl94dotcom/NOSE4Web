@@ -1574,15 +1574,13 @@ export function HelpPage() {
         </li>
         <li>
           <b>Late checks start fights</b> (all three games, needs fighting on): a player who checks the same opponent
-          twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project on the
-          Genesis NHL 94; not yet tested in the game on the SNES and in NHL '95.
+          twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Instigator penalties</b> (all three games, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
           or some during play), or none. "Some" is about 1 fight in 4. The SNES and NHL '95 also have every fight. Tested
-          in the game by the NHL94 Match Viewer project, but for the choices after the whistle on the SNES and in NHL
-          '95, which are not yet tested in the game.
+          in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 on both systems, needs fighting on): how often the loser of a fight is hurt: as
@@ -1642,6 +1640,12 @@ export function HelpPage() {
           <b>Short-handed lineup fix</b> (in with the fixes, NHL 94 Genesis, where it is recommended, and
           NHL '95; the SNES does not have this bug): the game means every team to have at least three skaters, but with
           several players in the box it can lose a substitute, leaving two skaters, or even one. With the fix a team always has the skaters it should. It matters most with fighting on.
+        </li>
+        <li>
+          <b>Line change freeze fix</b> (in with the fixes, NHL 94 Genesis and NHL '95): with line changes on, the
+          original game can freeze for good if a penalty is called just as a player of that team hops over the boards.
+          It is very rare. With the fix play goes on as it should. Found by the NHL94 Match Viewer project. Not yet
+          tested in the game.
         </li>
         <li>
           <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the
@@ -3081,7 +3085,7 @@ export function HelpPage() {
               counting stick deflections as shots, the one-timer open net fix, the five-hole blind spot fix, the{' '}
               <b>rocket pass fix</b>, the runaway speed fix, the computer goalie pull fix, the pulled-goalie sniping
               fix (an option), the two penalty shot fixes, the computer centres' defence, goalie turning and bottom net
-              shot aim fixes, and the short-handed lineup fix. NHL '95's own are the <b>stick reach fix</b>,{' '}
+              shot aim fixes, and the short-handed lineup and line change freeze fixes. NHL '95's own are the <b>stick reach fix</b>,{' '}
               <b>skaters block the puck</b>, the <b>B button while your skater is down fix</b> (B switches skaters then too)
               and the <b>pass direction fix</b>, an option: in NHL '95 a pass now and then goes straight across, or back behind the passer, instead of to the teammate
               they are pointing at.

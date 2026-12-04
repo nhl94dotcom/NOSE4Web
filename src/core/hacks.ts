@@ -141,6 +141,8 @@ export interface HackChoices {
   crowdFix: boolean
   // A team always gets the skaters it is due, at least three, however many of its players are in the box.
   skatersFix: boolean
+  // A penalty called while a player hops over the boards for a line change no longer freezes the game.
+  benchHopFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -328,6 +330,7 @@ export type HackPart =
   | 'shotScatterFix'
   | 'crowdFix'
   | 'skatersFix'
+  | 'benchHopFix'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -439,6 +442,7 @@ export const NO_HACKS: HackChoices = {
   shotScatterFix: false,
   crowdFix: false,
   skatersFix: false,
+  benchHopFix: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -3484,6 +3488,18 @@ const skatersFix: Part<boolean> = {
   },
 }
 
+// The line change freeze fix (benchHopFix), found by Match Viewer (2026-12-04) in a game that froze for good, with the
+// fix. A skater going off for a line change hops over the boards, and at the hop's end assbench brings on their
+// replacement: move.b newpnum(a3),d3 / bsr .nobench2 / jmp setplayer. When a penalty has lowered the team's strength
+// in the meantime, setpersonel has cleared newpos and newpnum to $FF and may name no one, and setplayer looks for
+// player $FF far past the roster: an address error. The jmp becomes a jsr to code that drops its return, then goes to
+// setplayer as before, or with no one to bring on makes the object's pnum ($66) $FF (its position, newpos, is already
+// negative: off the ice) and leaves:
+//   addq.l #4,sp / tst.b d3 / bmi.s .no / jmp setplayer / .no move.b d3,pnum(a3) / rts
+// NHL '95 has the same code at its own places (nhl95hacks.ts).
+export const benchHopCode = (setplayer: string) => bytes(`588F 4A03 6B06 4EF9 ${setplayer} 1743 0066 4E75`)
+const benchHopFix = hookedFix({ at: 0xc842, original: bytes('4EF9 0001 5AA4') }, benchHopCode('0001 5AA4'), [])
+
 // The count (recount or start) of 4 on 4 overtime, from 3 on 3's. After its second bsr to the counting loop one team's
 // penalties are in d3 and the other's in d1; ten bytes more set d6 to what a team has before the other's extra ones:
 //   moveq #4,d6 / move.w d3,d0 / or.w d1,d0 / bne.s .on / moveq #5,d6 / .on
@@ -4990,6 +5006,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     shotScatterFix: found('shotScatterFix', shotScatterFix.detect(rom), NO_HACKS.shotScatterFix),
     crowdFix: found('crowdFix', crowdFix.detect(rom), NO_HACKS.crowdFix),
     skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
+    benchHopFix: found('benchHopFix', benchHopFix.detect(rom), NO_HACKS.benchHopFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -5178,6 +5195,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['delayedCalls', () => delayedCalls.remove(work.rom), () => delayedCalls.apply(work, wanted.delayedCalls)],
     ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix, wanted.fightsFour && wanted.fighting !== 'none')],
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
+    ['benchHopFix', () => benchHopFix.remove(work.rom), () => benchHopFix.apply(work, wanted.benchHopFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -5482,6 +5500,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   shotScatterFix: 'Bottom net shot aim fix',
   crowdFix: 'Crowd bonus fix',
   skatersFix: 'Short-handed lineup fix',
+  benchHopFix: 'Line change freeze fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -5589,6 +5608,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   shotScatterFix: 'shotScatterFix',
   crowdFix: 'crowdFix',
   skatersFix: 'skatersFix',
+  benchHopFix: 'benchHopFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',

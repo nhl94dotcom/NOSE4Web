@@ -119,6 +119,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   bodyBlockFix: "A puck that hits a skater's body bounces off them.",
   lockedChangeFix: 'B switches skaters while yours is down or busy.',
   skatersFix: 'A team always has at least three skaters, however many are in the box.',
+  benchHopFix: 'A penalty called during a line change no longer freezes the game.',
   stickShots: "A hard low shot knocked away by the goalie's stick counts as a shot on goal.",
   anyPosition: 'Edit Lines lists every skater for every position.',
   baseWeight: 'The weight in pounds a weight rating of 0 stands for (only what the screens show).',
@@ -245,6 +246,13 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
       The game means every team to have at least three skaters, but with several players in the box it can lose a
       substitute, leaving a team with two skaters, or even one. With this on a team always has the skaters it should. It
       matters most with fighting on. The same fix as in NHL 94. Tested in the game by the NHL94 Match Viewer project.
+    </p>
+  ),
+  benchHopFix: (
+    <p className="note">
+      With line changes on, the original game can freeze for good if a penalty is called just as a player of that team
+      hops over the boards. It is very rare. With this on play goes on as it should. The same fix as in NHL 94. Found by
+      the NHL94 Match Viewer project. Not yet tested in the game.
     </p>
   ),
   stickShots: (
@@ -518,7 +526,7 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The game
       allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting majors, and an
       instigator minor may be given as in any fight. Not after the final whistle, in overtime, shootouts or penalty shots,
-      and never with a goalie or a player already given a penalty. Needs Fighting. Not yet tested in the game.
+      and never with a goalie or a player already given a penalty. Needs Fighting. {TESTED}
     </>
   ),
   instigator: () => (
@@ -526,8 +534,8 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With fighting on: which fights give an extra minor to the team of the player who started it, served by a teammate.
       As in the fighting patch: about 1 fight in 4. In every fight: each one does, as long as a teammate on the ice can
       serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. The three choices with
-      &ldquo;after the whistle&rdquo; go with Late checks start fights, as only those fights start after a whistle; they are
-      not yet tested in the game. Needs Fighting.
+      &ldquo;after the whistle&rdquo; go with Late checks start fights, as only those fights start after a whistle. Needs
+      Fighting.
     </>
   ),
   noIcing: () => <>Icing is never called: the puck plays on, and the goalie plays it as any loose puck. A ROM that already has the forum's version (TheTome's) shows as On.</>,

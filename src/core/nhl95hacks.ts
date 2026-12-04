@@ -13,6 +13,7 @@ import {
   FOUR_GOAL_OWED_ORIGINAL,
   fourGoalOwedCode,
   FOUR_OWED_BRANCH,
+  benchHopCode,
   FOUR_OWED95,
   fourGoalCode,
   HACK_RANGES,
@@ -99,6 +100,7 @@ export interface Nhl95HackChoices {
   bodyBlockFix: boolean
   lockedChangeFix: boolean
   skatersFix: boolean
+  benchHopFix: boolean
   stickShots: boolean
   anyPosition: boolean
   // Statistics. NHL '95 has no earlier bodycheck counts to keep, so they are off or on.
@@ -174,7 +176,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 // whose copy of them they are written to as well.
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
-  'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'anyPosition',
+  'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
@@ -218,6 +220,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   bodyBlockFix: false,
   lockedChangeFix: false,
   skatersFix: false,
+  benchHopFix: false,
   stickShots: false,
   anyPosition: false,
   threeStars: 'original',
@@ -338,6 +341,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   bodyBlockFix: 'Skaters block the puck',
   lockedChangeFix: 'B button while your skater is down fix',
   skatersFix: 'Short-handed lineup fix',
+  benchHopFix: 'Line change freeze fix',
   stickShots: 'Count stick deflections as shots',
   anyPosition: 'Any skater at any position',
   threeStars: 'Three stars',
@@ -952,6 +956,10 @@ function applySkaters(work: { rom: Uint8Array }, on: boolean) {
   skatersRelease().apply(work, true)
   if (matches(work.rom, OT3_PERS_HOOK.at, SKATERS_LOOP.original)) work.rom.set(SKATERS_LOOP.hacked, OT3_PERS_HOOK.at)
 }
+
+// ------------------------------------------------- line change freeze fix
+// NHL 94's (hacks.ts, benchHopFix, which says what goes wrong): the same end of assbench at $82966.
+const benchHop95 = once(() => hookedFix({ at: 0x82966, original: hex('4EF9 0008 3960') }, benchHopCode('0008 3960'), [], placeCode))
 
 // ------------------------------------------------------- runaway speed fix
 // NHL 94's (hacks.ts, runawayFix). pfdoff (pflags bit 0) makes a skater slow
@@ -2940,6 +2948,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     bodyBlockFix: switchState(rom, 'bodyBlockFix'),
     lockedChangeFix: switchState(rom, 'lockedChangeFix'),
     skatersFix: skatersState(rom),
+    benchHopFix: benchHop95().detect(rom),
     threeStars: threeStars95.detect(rom),
     bodychecks: bodychecks95.detect(rom),
     timeOnIce: timeOnIce95.detect(rom),
@@ -3081,6 +3090,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     ['fourOnFour', () => {}, () => {}],
     ['fourOnFourAll', () => {}, () => {}],
     ['skatersFix', () => removeSkaters(work.rom), () => applySkaters(work, want.skatersFix)],
+    ['benchHopFix', () => benchHop95().remove(work.rom), () => benchHop95().apply(work, want.benchHopFix)],
     ['runawayFix', () => runawayParts().forEach((part) => part.remove(work.rom)), () => runawayParts().forEach((part) => part.apply(work, want.runawayFix))],
     ['penaltyShotFixes', () => psFixes().remove(work.rom), () => psFixes().apply(work, want.penaltyShotFixes)],
     [
@@ -3349,6 +3359,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   bodyBlockFix: "A puck that hits a skater's body bounces off them, as in NHL 94, so skaters block shots and passes.",
   lockedChangeFix: 'B switches to another skater while yours is down, checking or bursting, as in NHL 94, where the press was lost.',
   skatersFix: 'A team always has at least three skaters, however many of its players are in the box.',
+  benchHopFix: 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
   stickShots: "A hard low shot knocked away by the goalie's stick counts as a shot on goal, as one they catch does.",
   organResume: 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   runawayFix:
@@ -3405,7 +3416,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
     hacks: [
       'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'ppPkFix', 'comebackFix', 'openNetFix', 'passFix', 'faceoffFix', 'runawayFix',
       'penaltyShotTableFix', 'penaltyShotFixes', 'snipingFix', 'goaliePullFix', 'blindRingFix', 'awarenessFix', 'centreDefenceFix', 'goalieTurnFix',
-      'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix',
+      'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix',
     ],
   },
   { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport'] },
