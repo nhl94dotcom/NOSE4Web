@@ -3581,6 +3581,7 @@ test.describe('with the SNES game', () => {
       'Regained-puck assist fix: off to on.',
       'Goalie poke check reaches the ice: off to on.',
       'No icing within the crease: off to on.',
+      'B-checks with penalties off: off to on.',
       'One-timer that never fires fix: off to on.',
       'Shot that never fires fix: off to on.',
       'B button while checking or bursting fix: off to on.',
