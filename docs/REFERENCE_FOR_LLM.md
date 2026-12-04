@@ -251,8 +251,8 @@ routine use `d2`, which neither caller has live (`FIGHT_FIX`, `nhl95hacks.ts`):
 - Otherwise the block must equal the fixed code except the start word; the start word must be 0, 1 or 2. The 6
   bytes at `$1E0980` (the knockout's `move.w #$FFFF,$44(a3)`, `FIGHT95_WINNER_AT`) are skipped too when they are
   fight momentum's jsr to its code (`momentumWinnerHooked`; section 11), and so are one fight a game's two jsrs
-  (`onceHookedPlaces95`) and the branches at `$1E0562` and `$1E0570` when instigator penalties has changed them
-  (`INSTIGATOR_SITES95`).
+  (`onceHookedPlaces95`) and the branches at `$1E0562` and `$1E0570` (`INSTIGATOR_SITES95`) or the jsr at `$1E055E`
+  (`instigatorAfter95`) when instigator penalties has changed them.
 
 ### Interactions
 
@@ -968,8 +968,8 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   chance, and 0 of 57 with `lateAlways` (AC490AA1); none with Penalties Off; both majors in every fight that could be
   checked; play resumed after every stoppage. The penalty summary is full at 59 entries.
 - **NHL '95** (`instigator` in `nhl95hacks.ts`, `instigator95`; added 2026-12-04, tested in the game by Match Viewer the same day): `patch`
-  (the patch's roll), `always`, `never`. Fights there start in play only (try_start wants `$FFBEF0` bit 0 clear), so no
-  choices by the clock. In the willingness test `$1E04F4`, once both are fighting: `tst.w ($CC5A).w / beq.w $1E05BC`,
+  (the patch's roll), `always`, `never`. The patch's own fights start in play only (try_start wants `$FFBEF0` bit 0
+  clear); the choices by the clock came with late checks (the ports, below). In the willingness test `$1E04F4`, once both are fighting: `tst.w ($CC5A).w / beq.w $1E05BC`,
   the beq.w at `$1E0562` (`6700 0058`) to `bra.w` for never; the roll's `bne.w` at `$1E0570` (`6600 004A`, after
   `move.w $C00008,d0 / andi.w #3`) to two `nop`s for always. The loop after it gives `$2A` to the first teammate on the
   ice who can take it. `fightMode` skips the two branches when they are these. There is no fight injuries option: the
@@ -989,6 +989,45 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   quickly (MV's second hits: 44-226 frames, median 125). The instigator roll is the HV counter's low two bits
   (`move.w $C00008,d0 / andi.w #3`), not random: 21% of late fights, 10% of ordinary ones here, but 72 of 300
   ordinary ones (24%) in the larger count of `lateAlwaysPlay`, so about 1 in 4; `noInstigator` gave none.
+
+**NHL '95 and SNES ports** (`lateCheckFights` in `nhl95hacks.ts` and `sneshacks.ts`; added 2026-12-04, awaiting Match
+Viewer; run in an emulator with computer teams and one scripted checker, and in the tests' interpreters). Same rule,
+same skips, same 8 entries; each needs that game's fighting on.
+
+- **NHL '95** (`LATE_CHECK_CODE95`, `$178` bytes, NHL_95, W18, W18p): a connecting check reaches `.nofight` `$7AD8E` in
+  CCStart once; its `move.w (a2),d0 / sub.w (a3),d0 / move.w Ypos(a2),d1` become `jsr` + nop. Counts with gmode `$BEF0`
+  bit 0 set unless: the Fighting row Off (`$CC63`), gmode bits 6 / 4, gsp `$C020` > 2, gmode2 `$BF00` bit 0, `$BEF8`
+  bits 2 / 3, `$BEF2` bit 7, `$BF06` bit 7, the puck's flag `$B3C5` bit 0, the puck's assignment neither 1 (pucknorm)
+  nor 5 (puckunflip), a goalie, or pflags2 `$63` bits 0 / 4. The fight: one fight a game's test if its `jsr` is at
+  `$1E03A4`, `jsr $1E054E` (both bits, the instigator roll), `jmp $1E03DE`. Cleared at Endfaceoff `$88C68` and StartPer
+  `$9E04`. RAM `$FFF75C`-`$FFF777`.
+- **NHL '95 instigator by the clock**: `late`, `lateAlways`, `lateAlwaysPlay` as above: `tst.w ($CC5A).w / beq.w` at
+  `$1E055E` becomes `jsr` / nop (`INSTIGATOR_CODES95`), out to `$1E05BC`, past the roll to `$1E0574`. Amounts `always`
+  and `never` as before. `fightMode` skips the 8 bytes.
+- **SNES** (`lateCheckPlaces`, `lateCode`): in the check, `lda gmclock / beq / lda #$0100 / sta impact,x / sta impact,y`
+  (found by its code, once in every build: `$F2040` in the original game, `$F205B` in McMarkis's) has its two stores
+  turned into `jsl` + 2 nop; X the checker, Y the one hit. Skips: McMarkis's OptFights (`$E708`) neither 0 nor 2, gmode
+  `$15D4` & `$0050`, a fight on (`$147D`, or McMarkis's long `$E700`), sfhor `$15DA`, shootout `$1D81`, penalty shot
+  `$163A` / `$1E9B`, one given (`$1E8D` not negative), gsp `$1630` >= 3, the game clock `$1632` 0, the puck on neither
+  `$18` nor `$1A`, a goalie or one gone (position `$0F43` <= 0), pflags `$1283` & `$4400`. **Not after a period's horn,
+  unlike on the Genesis**: on the SNES the period's end is the referee's own scene, which a fight would take the place
+  of (McMarkis's fights have the same rule).
+- The SNES fight starts by the fights' own code past their willingness test: checkfight's pushes of `$89`-`$C4`, a3
+  `$95` and a2 `$91`, both `$0400` flags, then `jml` to the place after `bit #pffight / bne / jmp`. One fight a game is
+  asked through its `jsl` at run time. Afterwards the code drops its return and leaves the check. NOSE4Web's 1 MB fights
+  also get Pencntdwn `$1620` cleared (McMarkis's do it themselves) and F_SetInst called with the checker put in a
+  shoulder check (SPA `$F27A`, put back), after 1 roll in 4 when that code is the patch's own; McMarkis's SetInstigator
+  picks the more willing fighter's team, so the checker's rating `$1463,x` is `$FFFF` while it runs.
+- SNES clear: Endfaceoff's `stz replaydelay / stz gmclock` becomes `jsl` + 2 nop. No period-start clear: every period
+  opens with a drop. RAM, 9 words: `$7E:FED0`-`$FEE1`, SA-1 `$40:58A0`-`$58B1`; never written in Match Viewer's whole-game
+  captures (`$7E:FE80` up on all LoROM and SA-1 builds, `$40:5800`-`$59FF` on both SA-1 builds) but by NOSE4Web's own
+  one fight a game, organ and collision options, which are elsewhere in them.
+- **SNES instigator by the clock**: amounts 3 (some, only after the whistle), 4 (always after it, never in play) and 5
+  (always after it, sometimes in play). McMarkis's SetInstigator: 3 and 4 gate its `lda.l OptPen` with gmclock `$15D6`,
+  4 also NOPs the roll's `bne`, 5 sends the roll's `jsl randoma` to code that gives 0 with the clock stopped. The 1 MB
+  fights: `jsl` at F_SetInst's 6 bytes to the every-fight code behind a clock test (3 with a roll of 1 in 4); 5 keeps
+  the patch's own shoulder check test in play, so almost none there.
+- Tests: `tests/nhl95latefights.test.ts`, `tests/sneslatefights.test.ts` (with the interpreter `tests/mini65816.ts`).
 
 ### Fight injuries (`fightInjuries`) (NHL 94 Genesis with fighting; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02)
 
@@ -1282,6 +1321,7 @@ Freed room in the middle is tagged `NOSEFREE` + start address (`releaseSpace`).
 | `$FFF750`-`$FFF753` | fight momentum: the winner's team bit (byte `$FFF750`, `$00` / `$40`), the timer word `$FFF752` (game seconds left) | MV-tested 2026-11-20 | comment above `FIGHT95_WINNER_AT`; section 11 |
 | `$FFF754`-`$FFF75B` | one fight a game: a bit a roster place, home `$FFF754`-`$FFF757`, visitors `$FFF758`-`$FFF75B` (cleared each game) | MV-tested | comment above `FIGHT95_ONCE_TEST_AT`; section 9 |
 | `$FFF7F0`-`$FFF7FF` | the NLC line when no line is chosen: each team's NLC line, 8 bytes, home first (written by SetOriginalLines at each game's start) | awaiting Match Viewer | comment above `NLC_LINES95`; section 11 |
+| `$FFF75C`-`$FFF777` | late checks start fights: 8 entries of 3 bytes, the next to replace at `$FFF774` (cleared at each drop and period's start) | awaiting Match Viewer | comment above `LATE_HOOK95`; section 9 |
 | `$FFF800`-`$FFF815` | organ after a pause: kept song slot (22 bytes) | tested | comment above `ORGAN_SAVE_HOOK` |
 | `$FFFBD8`-`$FFFC03` | the stack, while the intermission report is up (measured in an emulator; the game's own use goes down to about `$FFFC76`): keep clear | awaiting Match Viewer | `nhl95intreportcode.ts` |
 | `$FFDC84`-`$FFFC03` | the whole range Match Viewer found unused (retail and W18) that these sit in | | same comments |
@@ -3106,6 +3146,7 @@ line; check there.
 | Fights 4 on 4 (`fightsFour`; added 2026-12-03 at the user's request; Match Viewer, in the game the same day, 75 fights in 1,485 runs: 430 of 432 goals and the player counts right, the rest the original's own (a delayed penalty pending, a player called twice before one whistle); those runs had a substitute for hurt fighters on the SNES too, and their SNES "line change" cases never started a change in play, so do not count (Match Viewer's correction). Then with real line changes, a player on the ice twice: World Cup 77CE524F 0 of 84 runs, SNES 0EC9BD99 0 of 144, Genesis 427A9351 0 of 165 (7 of 150 before the fix below), NHL '95 861134E3 0 of 150; the SNES last shift ends at a line change 2 to 8 game seconds after they come out (24 of 33) or the next whistle (9), typically 11 to 16 game seconds, 39 at most; a change 1 second after misses them. Two rare leftovers: SNES, a second line change starting on the exact frame the hurt fighter steps off at the first can give one extra shift (7 of 18 fights when aimed at, never a frame or two either side); Genesis, in 1 of 165 runs no substitute came out, so the team was a skater short for about 21 game seconds, to the next whistle): each team a skater short while its fighter sits, at any length of fight. SNES (McMarkis's builds' fights and NOSE4Web's): FightCoincidental's `bne` after `lda d2 / cmp #time` becomes `bra` (file `$1C3659` on the 2 MB and SA-1 builds; with fights not 5:00, the `bcs` at `$1C3660`, see the fight pairing above), so no two are paired. A player hurt in the fight (`fightinj`) comes out for one last shift, at the user's request (2026-12-03; a substitute came out for them in the first versions): releasepl puts them on the ice as anyone, and FightInjuredKeep, the same frame, makes their tmpdst `$FFFC`, so the next setpersonel (a line change or faceoff) takes them off for good; one let out by a goal is out at once, and one who takes another penalty in that shift serves it and has one shift more. This is the fights' own code: a ROM whose short fights never paired (the World Cup league's) does the same without the option. NHL 94 Genesis: the pairing's `bcc.s` a `bra.s` (`$12292`: `6406` -> `6006`); InProgress_ap's test of bit 12 (`$123FA`, `0832 0004 0066 6600 000C` -> `343C 07FF C472 0066 670A`) so a hurt fighter counts until their time has run out; updatepentime_ut's `move.w #$1000,tmpdst` (`$1297E`) a `jsr` to code that does the same with the substitute (SetPlList `$15832`, releasepl `$129D2`, PlList `$CF14`). The substitute is no one a line change is bringing on already (`newpnum` of one of the team's six objects from `tmsort`): they are on the bench until the other player is at the door, and were on the ice twice (Match Viewer, 1 of 15 Genesis runs with a change 3 seconds before the time ended). All three: PenGoalStuff let out the first non-coincidental player of the box list, in the order they went in, and a fighter goes in before the teammate serving the instigator's minor (InProgress takes the last called first), so with 5-minute fights a goal let out the fighter and the instigating team later had a power play; with the option, the one with the least time left (the first at the same time). SNES: the loop's `ldy a0 / lda tmboxlist,y` (file `$F39ED` retail, `$F3A4D` SA-1) becomes `jsl` / nop; NHL 94 `$1286C`, NHL '95 `$8C65C`: `4242 1418 6B00 002C` -> `jsr` / `6B2A`, the code of `fourGoalCode`. All three, with three in the box: two penalties run at once and the third waits, but updatepentime let a skater out whenever the second one's time ended, even alone (a minor behind a 5-minute fighter), and PenGoalStuff always added one, so a team with two still off played one short until the next penalty whistle (Match Viewer found the first); with the option, a skater only where tmap is less than the recount (6 less those serving, not under 4) would make it. NHL 94 `$12952` and `$1288A`, NHL '95 `$895F0` and `$8C67A` (`FOUR_OWED`, `fourGoalOwedCode`); SNES the `jsl releasepl` in updatepentime (file `$F4018` retail, `$F4080` SA-1) and the goal's `ldy a1 / lda tmap,y` (46 bytes after its first place). NHL 94, a hurt fighter ($1000 and time left): a goal lets them out like anyone (out for the game, `andi.w #$1000` at `$12874`), and the power play clock counts their time (GetLowestPen, `$12A3E` and `$12A68`), where `fightpairing.ts`'s 5-on-5 versions pass over them. NHL '95: the goal, the three-in-the-box places and the pairing (`$893AC`), as its fights injure no one; its pairing by the penalty at other than 5 minutes is also new (`syncFightPairing95`) | `sneshacks.ts` (`fightsFourPlaces`), `hacks.ts` (`fightsFour`), `fightpairing.ts`, `tests/fightsfour.test.ts` | **Yes (9, Fights 4 on 4)** |
 | Fight momentum (`fightMomentum`; added 2026-11-20, tested in the game by MV 2026-11-20): with NOSE4Web's fights or McMarkis's builds' own | `sneshacks.ts` (`fightMomentumPlaces`, `fmCode`), `snesfight.ts` (momentum site skipped) | **Yes (9, Fight momentum)** |
 | Computer centres' defence: the SNES code is right at both ends, no option | (none) | **Yes (9)** |
+| Late checks start fights (`lateCheckFights`, SNES; added 2026-12-04, awaiting Match Viewer), with instigator amounts 3-5 by the clock: in the section on late checks | `sneshacks.ts` (`lateCheckPlaces`, `lateCode`), `tests/sneslatefights.test.ts` | **Yes (9, Late checks start fights)** |
 | Instigator penalties (`instigator`, SNES; added 2026-12-03; Match Viewer, in the game the same day: every 681 of 681 fights, never 0 of 632, the patch's rule 0 of 234 on 1 MB, 106 of 494 on 2 MB, 131 of 480 on SA-1; always the first teammate who can, never two): an amount, 0 as in the fights, 1 every fight, 2 never. The 1 MB game's check animations are `$F27A` shoulder left, `$F2AC` shoulder right, `$F2DE` hip left, `$F310` hip right; NOSE4Web's fights test `$F27A` / `$F310` for a shoulder check (the patch's slip, left as it is: a check locks its player, and checkfight wants both fighters unlocked, so hardly any fight starts in one), and the code for every fight tests `$F27A` / `$F2AC` (corrected 2026-12-04). McMarkis's 2 MB and SA-1 builds, SetInstigator (`lda.l OptPen / beq .rtl`; a fighter in a shoulder check gives their team the minor; else `lda #4 / jsl randoma / cmp #0 / bne .rtl`, 1 in 4, the more willing one's team): every = the `bne` (`d03f`) to NOPs, never = the `beq` (`f065`) to `bra`. NOSE4Web's 1 MB fights, F_SetInst (called for each fighter in turn; only X in a shoulder check, no 1 in 4): never = `lda SPA,x` to `bra .rts` (`804f`), every = its `lda / cmp` (6 bytes) to `jsl` / `bra .rts`, the code in bank `$9B` or `$80` doing as SetInstigator without the roll, out with penalties off or a `$2E` in PenBuf already, then AddPenalty2 (`$9E:B88A`) for the first teammate on the ice, not a goalie, hurt or with a penalty. The 6 bytes are not compared by snesfight.ts (`ONCE_SITES`) | `sneshacks.ts` (`instigatorPlaces`, `instigatorCode`), `tests/snesfightoptions.test.ts` | Yes (Genesis: section on late checks) |
 | Fight injuries (`fightInjuries`, SNES; added 2026-12-03; Match Viewer, in the game the same day, with Checking held at 60 so that the loser is always hurt in the patch: 267 of 268 fights with a winner, half 136 of 287, a quarter 86 of 363, never 0 of 322): an amount, 0 as in the fights, 1 half, 2 a quarter, 3 never. FightFall hurts the loser when random(60) is at most the winner's Checking in play (low to high 0-15): the range `lda #$3C` becomes `$78` or `$F0`; never = the branches to the injury out (`f0059003` to 4 NOPs in McMarkis's builds, `f0021031` to 2 NOPs / `bra` in NOSE4Web's fights) | `sneshacks.ts` (`fightInjuryPlaces`), the same tests | Yes (Genesis: its own section) |
 | B-checks with penalties off (`bCheckPenaltiesOff`, SNES, among the recommended fixes; added 2026-12-03; Match Viewer, in the game the same day: 58 to 60 of 60 trip at every rating, against 1, 19 and 42 of 60 at low, even and high Checking without it; with penalties on the work RAM is the same): Bcheck's `lda.l OptPen / bne .1` (`d019`, `$F3C38` in the original game) becomes `bra` (`8019`), so a person's B-check skips the Checking against Agility roll with penalties off too. Found by its code, once in every build | `sneshacks.ts` (`RELOCATED.bCheckPenaltiesOff`), the same tests | Yes (Genesis: `bCheckPenaltiesOff`) |

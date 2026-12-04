@@ -89,6 +89,7 @@ export type SnesHack =
   | 'fightsFour'
   | 'fightMomentum'
   | 'fightOnce'
+  | 'lateCheckFights'
   | 'instigator'
   | 'fightInjuries'
   | 'bCheckPenaltiesOff'
@@ -394,6 +395,7 @@ export const SNES_HACKS: SnesHack[] = [
   'fightsFour',
   'fightMomentum',
   'fightOnce',
+  'lateCheckFights',
   'instigator',
   'fightInjuries',
   'bCheckPenaltiesOff',
@@ -489,6 +491,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   fightsFour: 'Fights 4 on 4',
   fightMomentum: 'Fight momentum',
   fightOnce: 'One fight a game',
+  lateCheckFights: 'Late checks start fights',
   instigator: 'Instigator penalties',
   fightInjuries: 'Fight injuries',
   bCheckPenaltiesOff: 'B-checks with penalties off',
@@ -696,8 +699,17 @@ const SNES_FALL_LISTS = [
 ]
 // The referee's choice: very lenient (0) to very strict (4), the Genesis's REFEREE_TEXTS; 2 the original game.
 export const SNES_REFEREE_TEXTS = Object.values(REFEREE_TEXTS)
-// The fights' two choices, 0 the fights as McMarkis made them.
-export const SNES_INSTIGATOR_TEXTS = ['As in the fighting patch', 'In every fight', 'Never']
+// The fights' two choices, 0 the fights as McMarkis made them. The instigator's last three came later (2026-12-04), so
+// their amounts are out of the order the page shows them in.
+export const SNES_INSTIGATOR_TEXTS = [
+  'As in the fighting patch',
+  'In every fight',
+  'Never',
+  'Sometimes, only after the whistle',
+  'Always after the whistle, never during play',
+  'Always after the whistle, sometimes during play',
+]
+export const SNES_INSTIGATOR_ORDER = [0, 3, 4, 5, 1, 2]
 export const SNES_FIGHT_INJURY_TEXTS = Object.values(FIGHT_INJURY_TEXTS)
 // The shootout's choice: none, after one overtime, or after period 3 with no overtime.
 export const SNES_SHOOTOUT_TEXTS = ['None: as the original game', 'A shootout after one overtime', 'A shootout after period 3, no overtime']
@@ -764,7 +776,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 2], fightInjuries: [0, 3] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 5], fightInjuries: [0, 3] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -1870,21 +1882,263 @@ function fightOncePlaces(rom: Uint8Array): Placed[] | null {
   ]
 }
 
+// ------------------------------------------------------ late checks start fights
+// As on the Genesis (hacks.ts, lateCheckFights): the second late check (after the whistle) by the same checker on the
+// same opponent in one stoppage starts a fight between them. The game's check (X the checker, Y the one hit) does, for a
+// check that connects while the clock is stopped and once a check, lda gmclock / beq / lda #$0100 / sta impact,x / sta
+// impact,y; the two stores become a jsl and two nops (9 bytes with the lda's 3 kept). The code does them, then counts
+// the check unless: the McMarkis builds' menu has fights off, a highlight plays or the game is over (gmode $0050), a
+// fight is on, the box scene is up, a shootout or a penalty shot is on or given (the shooter's object set), it is past
+// period 3, the period's time is up (its end is the referee's scene, which a fight would take the place of: McMarkis's
+// own rule), the puck is on neither pucknorm ($18) nor nothing ($1A; a faceoff is $1B up), either is a goalie, or either
+// is fighting or penalized (pflags $4400). The count: 8 words, each the checker (roster place, + $40 for the visitors)
+// and in its high byte the one hit the same way + $80, then the next to replace. $7E:FED0-$FEE1 (past one fight a game's
+// $FEC0-$FEC7, before the organ's $FF00) or $40:58A0-$58B1 in the SA-1 builds (past the collision steps' $5850-$5897):
+// Match Viewer's runs for the intermission report never wrote either, on any build. Cleared at each faceoff's drop
+// (Endfaceoff's stz replaydelay / stz gmclock), which comes after every whistle and every period's start.
+// A pair already there starts the fight by the fights' own code past their willingness test: one fight a game's test if
+// its jsl is in (read while the game runs, so the two go in either order), what checkfight pushes, a3 and a2, both
+// fight flags, then on at the place where the fight is on. With it on, the code drops its return and leaves the check,
+// so that no check animation or fall overrides it. The instigator's minor is for the checker's team:
+// - McMarkis's builds call SetInstigator from there; the checker's fighting rating is put up while it runs, as it picks
+//   the more willing one.
+// - NOSE4Web's 1 MB fights have it in the willingness test: the code calls F_SetInst with the checker in a shoulder
+//   check, which it wants, after 1 roll in 4 when it is as the patch has it. Those fights end when the penalty's
+//   countdown does, and start in play: it is cleared, as McMarkis's do, as after a whistle it can be past 0.
+const LATE_RAM = [
+  { shift: 0, bank: 0x7e, at: 0xfed0 },
+  { shift: 0x6000, bank: 0x40, at: 0x58a0 },
+]
+const LATE_WORDS = 9
+// The check's stores, with what is around them: lda gmclock / beq / lda #$0100, then lda Xpos,y / sec / sbc Xpos,x.
+const LATE_CHECKS = ['9d....99....', '22......eaea'].map((stores) => 'ad....f009a90001' + stores + 'b9....38fd')
+// Endfaceoff: trb sflags, then stz replaydelay / stz gmclock, or the hack's jsl, then lda #$0010 / tsb sflags3.
+const LATE_DROPS = ['9c....9c....', '22......eaea'].map((stores) => '1c....' + stores + 'a910000c')
+
+interface LateEnv {
+  replay: Uint8Array
+  // Where the fights' faceoff test, F_SetInst (the 1 MB fights) and the fight being on are.
+  test: number
+  own: number | null
+  fight: number
+}
+
+function lateCode(s: number, ram: (typeof LATE_RAM)[number], env: LateEnv, base: number) {
+  const v = (address: number) => word(address + s)
+  const far = (address: number) => bytesOf(word(address), ram.bank)
+  const table = far(ram.at)
+  const turn = far(ram.at + 16)
+  const mc = env.own === null
+  const drop = bytesOf('9C', env.replay, '9C', v(0x15d6), 'A90000', Array.from({ length: LATE_WORDS }, (_, i) => bytesOf('8F', far(ram.at + 2 * i))).reduce((a, b) => bytesOf(a, b)), '6B')
+  const check = (startAt: number) =>
+    asm65([
+      bytesOf('9D', v(0x0f23), '99', v(0x0f23)),
+      ...(mc ? [bytesOf('AF', far(0xe708)), { branch: BEQ, to: 'on' }, 'C9 0200', { branch: BNE, to: 'out' }, { label: 'on' }, bytesOf('AF', far(0xe700))] : [bytesOf('AD', v(0x147d))]),
+      { branch: BNE, to: 'out' },
+      bytesOf('AD', v(0x15d4), '29 5000'),
+      { branch: BNE, to: 'out' },
+      bytesOf('AD', v(0x15da), '0D', v(0x1d81), '0D', v(0x163a), '0D', v(0x1e9b)),
+      { branch: BNE, to: 'out' },
+      bytesOf('AD', v(0x1e8d)),
+      { branch: BPL, to: 'out' },
+      bytesOf('AD', v(0x1630), 'C9 0300'),
+      { branch: BCS, to: 'out' },
+      bytesOf('AD', v(0x1632)),
+      { branch: BEQ, to: 'out' },
+      bytesOf('AD', v(0x0b99), 'C9 1800'),
+      { branch: BEQ, to: 'puck' },
+      'C9 1A00',
+      { branch: BNE, to: 'out' },
+      { label: 'puck' },
+      bytesOf('BD', v(0x0f43)),
+      { branch: BEQ, to: 'out' },
+      { branch: BMI, to: 'out' },
+      bytesOf('B9', v(0x0f43)),
+      { branch: BEQ, to: 'out' },
+      { branch: BMI, to: 'out' },
+      bytesOf('BD', v(0x1283), '19', v(0x1283), '89 0044'),
+      { branch: BEQ, to: 'count' },
+      { label: 'out' },
+      '6B',
+      { label: 'count' },
+      'DA 5A',
+      bytesOf('BD', v(0x12a3), '29 1F00 E0 0C00'),
+      { branch: BCC, to: 'checker' },
+      '09 4000',
+      { label: 'checker' },
+      '48',
+      bytesOf('B9', v(0x12a3), '29 1F00 C0 0C00'),
+      { branch: BCC, to: 'hit' },
+      '09 4000',
+      { label: 'hit' },
+      '09 8000 EB 0301 8301 A2 0000',
+      { label: 'find' },
+      bytesOf('BF', table, 'C301'),
+      { branch: BEQ, to: 'again' },
+      'E8E8 E0 1000',
+      { branch: BCC, to: 'find' },
+      'A2 0000',
+      { label: 'free' },
+      bytesOf('BF', table),
+      { branch: BEQ, to: 'put' },
+      'E8E8 E0 1000',
+      { branch: BCC, to: 'free' },
+      bytesOf('AF', turn, 'AA 1A1A 29 0F00 8F', turn),
+      { label: 'put' },
+      bytesOf('A301 9F', table, '68 7A FA 6B'),
+      { label: 'again' },
+      bytesOf('A9 0000 9F', table, '68 7A FA'),
+      // One fight a game's test, if its jsl is there: Z set when one of them has fought.
+      bytesOf('AF', long(env.test), '29 FF00 C9 2200'),
+      { branch: BNE, to: 'go' },
+      '4B',
+      { per: 'back' },
+      bytesOf('E220 AF', long(env.test + 3), '48 C220 AF', long(env.test + 1), '3A 48 6B'),
+      { label: 'back' },
+      'EA',
+      { branch: BNE, to: 'go' },
+      '6B',
+      { label: 'go' },
+      'DA 5A',
+      ...(mc ? [bytesOf('BD', v(0x1463), '48 A9 FFFF 9D', v(0x1463), 'D487')] : []),
+      bytesOf('22', long(base + startAt)),
+      mc ? bytesOf('68 8587 68 7A FA 9D', v(0x1463)) : '7A FA',
+      // Out of the check: the jsl's return dropped.
+      '3B 18 69 0300 1B 6B',
+    ])
+  const start = asm65([
+    mc ? '8687' : 'DA',
+    'A2 0000',
+    { label: 'push' },
+    'B589 48 E8E8 E0 3C00',
+    { branch: BNE, to: 'push' },
+    mc ? 'A687' : 'A33D AA',
+    '8695 8491',
+    ...['BD', 'B9'].map((load) => bytesOf(load, v(0x1283), '09 0004', load === 'BD' ? '9D' : '99', v(0x1283))),
+    ...(env.own === null
+      ? []
+      : [
+          '9C 2016 AF C4347E',
+          { branch: BEQ, to: 'none' },
+          'BD A311 48',
+          bytesOf('AF', long(env.own), '29 FF00 C9 BD00'),
+          { branch: BNE, to: 'call' },
+          'A9 0400 85A5 DA 5A 22 9BB39B 7A FA A5A5',
+          { branch: BNE, to: 'spa' },
+          { label: 'call' },
+          'A9 7AF2 9D A311 4B',
+          { per: 'back' },
+          // Back by the rtl after the fights' faceoff test, in F_SetInst's bank, as it ends in rts.
+          bytesOf('F4', word(loRomAddress(env.test + 8) - 1), '5C', long(env.own)),
+          { label: 'back' },
+          'EA A695',
+          { label: 'spa' },
+          '68 9D A311',
+          { label: 'none' },
+          'A695 A491',
+        ]),
+    bytesOf('5C', long(env.fight)),
+  ])
+  const checkAt = drop.length
+  const startAt = checkAt + check(0).length
+  return { code: bytesOf(drop, check(startAt), start), checkAt }
+}
+
+function lateCheckPlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  const ram = LATE_RAM.find((layout) => layout.shift === s)
+  if (s === null || !ram) return null
+  const checks = LATE_CHECKS.flatMap((pattern) => findCodeAll(rom, pattern))
+  const drops = LATE_DROPS.flatMap((pattern) => findCodeAll(rom, pattern))
+  if (checks.length !== 1 || drops.length !== 1) return null
+  const checkSite = checks[0].at + 8
+  const dropSite = drops[0].at + 3
+  if (readU16(rom, checks[0].at + 1) !== 0x15d6 + s) return null
+  // The fights, as one fight a game finds them, and what checkfight pulls at its end.
+  const tests = FO_TESTS.flatMap((pattern) => [...findCodeAll(rom, pattern), ...findCodeAll(rom, '22......eaea' + pattern.slice(12))])
+  if (tests.length !== 1) return null
+  const test = tests[0].at
+  const fights = findCodeAll(rom, FO_FIGHT).filter(({ at }) => at > test && at - test < 0x180)
+  if (fights.length !== 1) return null
+  const fight = fights[0].at + 11
+  const end = fight - (fight % 0x8000) + (readU16(rom, fight - 2) & 0x7fff)
+  const mc = same(rom, end, hexBytes('8687 A23A00 68 9589 CACA 10F9 A695 6B'))
+  if (!mc && !same(rom, end, hexBytes('A23A00 68 9589 CACA 10F9 FA 6B'))) return null
+  if (rom[test] === 0xad && readU16(rom, test + 1) !== 0x0b99 + s) return null
+  const own = mc ? null : instigatorOwnAt(rom)
+  if (!mc && (own === null || s !== 0 || !snesCodeInPlace(rom))) return null
+  const originalCheck = bytesOf('9D', word(0x0f23 + s), '99', word(0x0f23 + s))
+  let base = -1
+  let replay: Uint8Array
+  if (rom[dropSite] === 0x22) {
+    base = callTarget(rom, dropSite)
+    if (base < 0 || rom[base] !== 0x9c || rom[checkSite] !== 0x22) return null
+    replay = rom.slice(base + 1, base + 3)
+  } else {
+    if (!same(rom, checkSite, originalCheck) || readU16(rom, dropSite + 4) !== 0x15d6 + s) return null
+    replay = rom.slice(dropSite + 1, dropSite + 3)
+  }
+  const env: LateEnv = { replay, test, own, fight }
+  if (base < 0) base = farRoom(rom, dropSite, rom.slice(dropSite, dropSite + 6), lateCode(s, ram, env, 0).code.length)
+  if (base < 0) return null
+  const { code, checkAt } = lateCode(s, ram, env, base)
+  return [
+    { at: checkSite, original: originalCheck, hacked: bytesOf('22', long(base + checkAt), 'EAEA') },
+    { at: dropSite, original: bytesOf('9C', replay, '9C', word(0x15d6 + s)), hacked: bytesOf('22', long(base), 'EAEA') },
+    { at: base, original: unused(code.length), hacked: code },
+  ]
+}
+
 // ------------------------------------------------------- instigator penalties
 // Which fights give an instigator's minor, served by a teammate of the one who started it. Its amount is the choice,
-// SNES_INSTIGATOR_TEXTS. Fights start in play here (or, by a McMarkis build's menu, only after the whistle), so there
-// are not the Genesis's choices by the clock.
+// SNES_INSTIGATOR_TEXTS. Fights start in play, or by a McMarkis build's menu after the whistle, or by late checks
+// (above) after it.
 // - McMarkis's 2 MB and SA-1 builds, SetInstigator: lda.l OptPen / beq .rtl; a fighter in a shoulder check gives their
 //   team the minor; else lda #4 / jsl randoma / cmp #0 / bne .rtl, 1 in 4, the more willing fighter's team. In every
-//   fight: the bne becomes NOPs. Never: the beq becomes bra.
+//   fight: the bne becomes NOPs. Never: the beq becomes bra. The three after the whistle: only then, the lda.l OptPen
+//   becomes a jsl to code giving 0 with the clock running too; always then, the bne NOPs as well; always then and
+//   sometimes in play, the jsl randoma goes to code giving 0 with the clock stopped.
 // - NOSE4Web's 1 MB fights, F_SetInst, called for each fighter in turn (X, the other in a2 $91), only gives it when X is
 //   in a shoulder check (lda SPA,x / cmp / beq .chk / cmp / bne .rts). Never: the lda becomes bra .rts. In every fight:
 //   the lda and cmp become jsl / bra .rts, to code that does as SetInstigator with no roll: not with penalties off, nor
 //   with an instigator in PenBuf already (the second fighter's turn, when both are willing). checkfight keeps $89-$C4.
+//   After the whistle: the same code, with a test of the clock before it, and a roll of 1 in 4 for sometimes; with
+//   sometimes in play the jsl has two NOPs after it and does the lda and cmp itself while the clock runs.
 // The shoulder checks are $F27A (left) and $F2AC (right). The patch's own test is for $F27A and $F310, the right hip
 // check (Match Viewer), and is left as it is: hardly any fight starts in a check, as it locks the player throwing it.
 const INSTIGATOR_OWN = ['bda311c910f3', 'f005c97af2d044a5a54886']
 const INSTIGATOR_NEVER = '804fa3c910f3'
+const INSTIGATOR_OWN_HOOKS = ['22......804b', '22......eaea']
+// F_SetInst's test in NOSE4Web's fights, as the patch has it or as a choice leaves it.
+function instigatorOwnAt(rom: Uint8Array): number | null {
+  const found = [INSTIGATOR_OWN[0], INSTIGATOR_NEVER, ...INSTIGATOR_OWN_HOOKS].flatMap((here) => findCodeAll(rom, here + INSTIGATOR_OWN[1]))
+  return found.length === 1 ? found[0].at : null
+}
+// The choices' code for NOSE4Web's fights, at `base`.
+const instigatorOwnCode = (choice: number, base: number): Uint8Array => {
+  const every = instigatorCode()
+  if (choice === 3) {
+    return bytesOf(
+      asm65([
+        'AD D615',
+        { branch: BEQ, to: 'out' },
+        'DA 5A A5A5 48 A9 0400 85A5 22 9BB39B A5A5 AA 68 85A5 8A 7A FA C9 0000',
+        { branch: BEQ, to: 'go' },
+        { label: 'out' },
+        '6B',
+        { label: 'go' },
+      ]),
+      every,
+    )
+  }
+  if (choice === 4) return bytesOf('AD D615 D001 6B', every)
+  if (choice === 5) {
+    const own = (to: number) =>
+      asm65(['AD D615', { branch: BEQ, to: 'play' }, bytesOf('22', long(to)), 'A9 0100 C9 0000 6B', { label: 'play' }, 'BD A311 C9 10F3 6B'])
+    return bytesOf(own(base + own(0).length), every)
+  }
+  return every
+}
 const instigatorCode = () =>
   asm65([
     'DA A5A5 48',
@@ -1929,34 +2183,64 @@ const instigatorCode = () =>
     { branch: BRA, to: 'out' },
   ])
 function instigatorPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
-  const builds = ['f0', '80'].flatMap((never) =>
-    ['d03f', 'eaea'].flatMap((every) => findCodeAll(rom, 'af......' + never + '65bd....c9....f027c9....f022b9....c9....f019c9....f014a9040022......c90000' + every + 'bd')),
+  const builds = ['af', '22'].flatMap((first) =>
+    ['f0', '80'].flatMap((never) =>
+      ['d03f', 'eaea'].flatMap((every) => findCodeAll(rom, first + '......' + never + '65bd....c9....f027c9....f022b9....c9....f019c9....f014a9040022......c90000' + every + 'bd')),
+    ),
   )
-  const own = snesCodeInPlace(rom) ? [INSTIGATOR_OWN[0], INSTIGATOR_NEVER, '22......804b'].flatMap((here) => findCodeAll(rom, here + INSTIGATOR_OWN[1])) : []
-  if (builds.length + own.length !== 1) return null
-  if (builds.length) {
-    const at = builds[0].at + 4
-    const roll = at + 38
-    const now = rom[at] === BRA ? 2 : rom[roll] === 0xea ? 1 : 0
-    const choice = amount || now || 2
-    return [
-      { at, original: hexBytes('F0'), hacked: hexBytes(choice === 2 ? '80' : 'F0'), amount: choice },
-      { at: roll, original: hexBytes('D03F'), hacked: hexBytes(choice === 1 ? 'EAEA' : 'D03F') },
-    ]
-  }
-  const at = own[0].at
+  const own = snesCodeInPlace(rom) ? instigatorOwnAt(rom) : null
+  if (builds.length + (own === null ? 0 : 1) !== 1) return null
+  if (builds.length) return instigatorBuildPlaces(rom, builds[0].at, amount)
+  const at = own!
   const original = hexBytes(INSTIGATOR_OWN[0])
-  const now = rom[at] === BRA ? 2 : rom[at] === 0x22 ? 1 : 0
+  const target = rom[at] === 0x22 ? callTarget(rom, at) : -1
+  const now = rom[at] === BRA ? 2 : target >= 0 ? ([1, 3, 4, 5].find((each) => same(rom, target, instigatorOwnCode(each, target))) ?? null) : 0
+  if (now === null) return null
   const choice = amount || now || 2
   if (choice === 2) return [{ at, original, hacked: hexBytes(INSTIGATOR_NEVER), amount: 2 }]
-  const code = instigatorCode()
   // Into the bank as it is without the choice now in, if that is another.
-  const room = now === 1 ? callTarget(rom, at) : farRoom(rom, at, rom.slice(at, at + 6), code.length)
+  const room = now === choice ? target : farRoom(rom, at, rom.slice(at, at + 6), instigatorOwnCode(choice, 0).length)
   if (room < 0) return null
+  const code = instigatorOwnCode(choice, room)
   return [
-    { at, original, hacked: bytesOf('22', long(room), '804B'), amount: 1 },
+    { at, original, hacked: bytesOf('22', long(room), choice === 5 ? 'EAEA' : '804B'), amount: choice },
     { at: room, original: unused(code.length), hacked: code },
   ]
+}
+// McMarkis's SetInstigator, at its lda.l OptPen.
+function instigatorBuildPlaces(rom: Uint8Array, at: number, amount?: number): Placed[] | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const clock = word(0x15d6 + s)
+  const never = at + 4
+  const random = at + 35
+  const roll = at + 42
+  // With the clock running or no penalties, 0: out.
+  const gate = (option: Uint8Array) => bytesOf('AF', option, 'F003 AD', clock, '6B')
+  // With the clock stopped, 0: the minor; running, the roll.
+  const late = (to: Uint8Array) => bytesOf('AD', clock, 'D007 A90400 5C', to, 'A90000 6B')
+  const option = rom.slice(at + 1, at + 4)
+  const roller = rom.slice(random + 1, random + 4)
+  const gateAt = rom[at] === 0x22 ? callTarget(rom, at) : -1
+  const gated = gateAt >= 0 ? rom.slice(gateAt + 1, gateAt + 4) : option
+  if (gateAt >= 0 && !same(rom, gateAt, gate(gated))) return null
+  const lateAt = callTarget(rom, random)
+  const rolled = lateAt >= 0 && same(rom, lateAt, bytesOf('AD', clock, 'D007 A90400 5C')) ? rom.slice(lateAt + 9, lateAt + 12) : null
+  const now = rom[never] === BRA ? 2 : gateAt >= 0 ? (rom[roll] === 0xea ? 4 : 3) : rolled ? 5 : rom[roll] === 0xea ? 1 : 0
+  const choice = amount || now || 2
+  const places: Placed[] = [
+    { at: never, original: hexBytes('F0'), hacked: hexBytes(choice === 2 ? '80' : 'F0'), amount: choice },
+    { at: roll, original: hexBytes('D03F'), hacked: hexBytes(choice === 1 || choice === 4 ? 'EAEA' : 'D03F') },
+  ]
+  if (choice <= 2) return places
+  const gates = choice !== 5
+  const site = gates ? at : random
+  const original = gates ? bytesOf('AF', gated) : bytesOf('22', rolled ?? roller)
+  const code = gates ? gate(gated) : late(rolled ?? roller)
+  // randoma's own jsl is not the hack's: room as with nothing there.
+  const room = now === choice ? (gates ? gateAt : lateAt) : farRoom(rom, site, rom.slice(site, site + 4), code.length)
+  if (room < 0) return null
+  return [...places, { at: site, original, hacked: bytesOf('22', long(room)) }, { at: room, original: unused(code.length), hacked: code }]
 }
 
 // -------------------------------------------------------------- fight injuries
@@ -5896,6 +6180,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   fightsFour: (rom) => fightsFourPlaces(rom),
   fightMomentum: (rom) => fightMomentumPlaces(rom),
   fightOnce: (rom) => fightOncePlaces(rom),
+  lateCheckFights: (rom) => lateCheckPlaces(rom),
   instigator: (rom, _source, amount) => instigatorPlaces(rom, amount),
   fightInjuries: (rom, _source, amount) => fightInjuryPlaces(rom, amount),
   // As on the Genesis (hacks.ts, bCheckPenaltiesOff): in Bcheck, with penalties off, a person's check from behind trips
@@ -7014,7 +7299,7 @@ function detect(rom: Uint8Array): SnesHackState {
 }
 
 // The hacks that hook NOSE4Web's fights (on the 1 MB game): out while the fights change, then back in.
-export const FIGHT_HOOKERS: SnesHack[] = ['fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries']
+export const FIGHT_HOOKERS: SnesHack[] = ['fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries']
 
 // The Player Stats pages the blocked shots page is chained on.
 const BLK_CHAINED: SnesHack[] = ['giveawayPages', 'timeOnIceShown']
@@ -7200,7 +7485,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
+  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',

@@ -30,6 +30,7 @@ import {
   SNES_AMOUNT_OFF,
   SNES_INJURY_TEXTS,
   SNES_REFEREE_TEXTS,
+  SNES_INSTIGATOR_ORDER,
   SNES_INSTIGATOR_TEXTS,
   SNES_FIGHT_INJURY_TEXTS,
   SNES_SHOOTOUT_TEXTS,
@@ -194,13 +195,15 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   fightsFour:
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts in a substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the box. Either way a player hurt in the fight is out for the game (with this on, they come out of the box for one last shift, to the next line change or whistle), and an instigator penalty leaves that team one more skater short. With this on, a power-play goal lets out the player with the least time left, so it ends a minor before a fighter's longer penalty. Off also puts right a ROM whose fights left both teams short only because their penalty was not 5 minutes. Tested in the game by the NHL94 Match Viewer project.",
   instigator:
-    "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): which fights give an extra minor to the team of the player who started it, served by a teammate. As in the fighting patch: about 1 fight in 4 in McMarkis's builds, and almost none in NOSE4Web's fights. In every fight: each one does, as long as a teammate on the ice can serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. Tested in the game by the NHL94 Match Viewer project.",
+    "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): which fights give an extra minor to the team of the player who started it, served by a teammate. As in the fighting patch: about 1 fight in 4 in McMarkis's builds, and almost none in NOSE4Web's fights. In every fight: each one does, as long as a teammate on the ice can serve it, so expect more power plays. Never: a fight gives only the two fighting penalties. The three choices with \"after the whistle\" go with Late checks start fights (and with McMarkis's menu choice of fights after the whistle); they are not yet tested in the game. The others were tested in the game by the NHL94 Match Viewer project.",
   fightInjuries:
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): how often the loser of a fight is hurt and out for the game. In the fighting patch it is more likely the higher the winner's Checking, from about 1 fight in 60 to about 1 in 4. Half and a quarter as often keep that, only rarer. Tested in the game by the NHL94 Match Viewer project.",
   bCheckPenaltiesOff:
     "With penalties off, the original game lets your B-check from behind trip a player only after an extra roll of your Checking against their Agility, so many miss; with penalties on there is no such roll. With this on B-checks trip the same either way. It changes nothing with penalties on, as leagues play. The same fix as on the Genesis. Tested in the game by the NHL94 Match Viewer project.",
   fightOnce:
     "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): a player who has fought cannot fight again that game. A hard hit with that player stays a hit. Tested in the game by the NHL94 Match Viewer project.",
+  lateCheckFights:
+    "With fighting on (NOSE4Web's, or the fights of McMarkis's 2 MB and SA-1 builds): a player who checks the same opponent twice after a whistle starts a fight with them. The game allows only a few seconds after the whistle, so the second check has to come quickly. Both get fighting majors, and an instigator minor may be given, about 1 time in 4 unless Instigator penalties says otherwise. Not after the horn that ends a period, in overtime, shootouts or penalty shots, and never with a goalie or a player already given a penalty. Not yet tested in the game.",
   fighting:
     "McMarkis's port of the NHLPA 93 SNES fights to NHL '94, built in with their permission. A fight can start after enough hard checks between two opponents whose fighting ratings (the second half of the H/F column) are high enough: they drop their gloves and fight, with A for a high punch, B for a low one and Y to grab, until one goes down. A player someone already controls stays with them for the fight, with three or four controllers too (McMarkis's fix, added 3 December 2026). Both get a fighting major, and the two majors offset, so neither team gets a power play; when a shoulder check starts the fight, a teammate of the checker also serves an instigator's minor, which does give one. The time in the box follows Fighting penalty time and Penalty time. The loser can be hurt, more likely the higher the winner's Checking rating (from about 1 fight in 60 to about 1 in 4), and then serves their major and stays out for the rest of the game. The bonus: a player needs a fighting rating of 10 or more to fight, and the bonus is added to every player's. The NHL '94 rosters rate fighters about 2 lower than NHLPA 93's, so the default is McMarkis's 2; 0 leaves the ratings as they are, so only the toughest fight, and a higher bonus makes fights more common (at 8 nearly anyone can). It grows a 1 MB ROM to 2 MB; taking it out gives the ROM back as it was. For ROMs built on the original game, not the SA-1 builds. A ROM with NOSE4Web's earlier fighting is updated when the hacks are next applied. Tested in the game by the NHL94 Match Viewer project.",
   fightTime:
@@ -545,9 +548,9 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                       value={wantedAmounts[hack]}
                       onChange={(e) => setAmount(hack, Number(e.target.value))}
                     >
-                      {(hack === 'instigator' ? SNES_INSTIGATOR_TEXTS : SNES_FIGHT_INJURY_TEXTS).map((text, choice) => (
+                      {(hack === 'instigator' ? SNES_INSTIGATOR_ORDER : SNES_FIGHT_INJURY_TEXTS.map((_, choice) => choice)).map((choice) => (
                         <option key={choice} value={choice}>
-                          {text}
+                          {(hack === 'instigator' ? SNES_INSTIGATOR_TEXTS : SNES_FIGHT_INJURY_TEXTS)[choice]}
                         </option>
                       ))}
                     </select>
@@ -627,7 +630,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                   {tag(hack)}{' '}
                   <select
                     aria-label={SNES_HACK_TITLES[hack]}
-                    disabled={unknown || ((hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce') && snesCodeInPlace(project.bytes) && !wanted.fighting && !wanted[hack])}
+                    disabled={unknown || ((hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && snesCodeInPlace(project.bytes) && !wanted.fighting && !wanted[hack])}
                     value={wanted[hack] ? 'on' : 'off'}
                     onChange={(e) => {
                       const choices = withSnesHackChoice(wanted, hack, e.target.value === 'on')

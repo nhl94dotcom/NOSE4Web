@@ -1573,14 +1573,16 @@ export function HelpPage() {
           again that game. A hard hit with that player stays a hit. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Late checks start fights</b> (NHL 94 Genesis, needs fighting on): a player who checks the same opponent
-          twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project.
+          <b>Late checks start fights</b> (all three games, needs fighting on): a player who checks the same opponent
+          twice after a whistle starts a fight with them. Tested in the game by the NHL94 Match Viewer project on the
+          Genesis NHL 94; not yet tested in the game on the SNES and in NHL '95.
         </li>
         <li>
           <b>Instigator penalties</b> (all three games, needs fighting on): which fights may give an extra minor to the
           team that started it: some fights, some but only after the whistle, every fight after the whistle (with none
-          or some during play), or none. "Some" is about 1 fight in 4. On the SNES and in NHL '95 the choices are as in
-          the fighting patch, every fight, or never. Tested in the game by the NHL94 Match Viewer project.
+          or some during play), or none. "Some" is about 1 fight in 4. The SNES and NHL '95 also have every fight. Tested
+          in the game by the NHL94 Match Viewer project, but for the choices after the whistle on the SNES and in NHL
+          '95, which are not yet tested in the game.
         </li>
         <li>
           <b>Fight injuries</b> (NHL 94 on both systems, needs fighting on): how often the loser of a fight is hurt: as
@@ -2884,7 +2886,7 @@ export function HelpPage() {
             </li>
             <li>
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight
-              momentum, one fight a game, instigator penalties, fight injuries, B-checks with penalties off, hybrid
+              momentum, one fight a game, fights from late checks, instigator penalties, fight injuries, B-checks with penalties off, hybrid
               icing and no icing, the injured sitting out the shootout, shootout shooters from Sc1, a three-round shootout, playoffs from round 2, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
@@ -3106,8 +3108,9 @@ export function HelpPage() {
               to fight back. The WN95HL's Season 18 ROM rates no one, so a league there raises some. With fighting
               on: fighting penalty time; <b>Fights 4 on 4</b>; <b>fight momentum</b> (the team whose player wins a fight gets +2 Agility
               and +2 Speed for its skaters for 90 seconds of play); <b>one fight a game</b> (a player who has
-              fought cannot fight again that game); and <b>instigator penalties</b> (as in the fighting patch, in every
-              fight, or never).
+              fought cannot fight again that game); <b>late checks start fights</b> (a player who checks the same
+              opponent twice after a whistle starts a fight with them); and <b>instigator penalties</b> (as in the
+              fighting patch, only or always after the whistle, in every fight, or never).
             </li>
             <li>
               Energy and injuries: injuries, the injured sitting out the shootout, and NHL 94's energy settings,
