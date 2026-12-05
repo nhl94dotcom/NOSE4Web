@@ -22,17 +22,42 @@ interface Props {
   project: RomProject
   opened: RomProject
   onChange: (project: RomProject) => void
+  // The app's Undo, offered beside a change made here while it is still the last one.
+  onUndo: () => void
+}
+
+// An Undo button beside a section's notice, while the change it tells of is still the ROM as it is now.
+function UndoHere({ project, made, onUndo, onDone }: { project: RomProject; made: RomProject | null; onUndo: () => void; onDone: () => void }) {
+  if (made !== project) return null
+  return (
+    <>
+      {' '}
+      <button
+        onClick={() => {
+          onUndo()
+          onDone()
+        }}
+      >
+        Undo
+      </button>
+    </>
+  )
 }
 
 // The Genesis title screen's picture (NHL 94 and NHL '95): the original's, or a picture of the league's own.
-export function TitlePictureSection({ project, opened, onChange }: Props) {
+export function TitlePictureSection({ project, opened, onChange, onUndo }: Props) {
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState(false)
+  const [made, setMade] = useState<RomProject | null>(null)
   const [logoPlace, setLogoPlace] = useState<TitleLogoPlace>('shield')
   const title = readTitlePicture(project)
   if (!title) return null
   const wasOriginal = readTitlePicture(opened)?.original ?? true
   const nhl95 = project.game.edition === 95
+  const put = (next: RomProject) => {
+    onChange(next)
+    setMade(next)
+  }
 
   async function importPicture(file: File) {
     try {
@@ -43,7 +68,7 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
         throw new Error(`${file.name} could not be read as an image.`)
       }
       const made = titlePictureFromImage(project, image.rgba, image.width, image.height, titlePicturePalette(project)!)
-      onChange(withTitlePicture(project, made))
+      put(withTitlePicture(project, made))
       const colours = made.colours > made.kept ? ` Its ${made.colours} colours were brought down to ${made.kept}.` : ''
       setNotice(`${file.name} is now the title screen's picture.${colours} Undo takes it back.`)
       setFailed(false)
@@ -62,7 +87,7 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
         throw new Error(`${file.name} could not be read as an image.`)
       }
       const made = titlePictureWithLogo(project, image, logoPlace)
-      onChange(withTitlePicture(project, made))
+      put(withTitlePicture(project, made))
       const off =
         nhl95 || logoPlace === 'centre'
           ? ''
@@ -78,7 +103,7 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
 
   function putBack() {
     try {
-      onChange(withOriginalTitlePicture(project))
+      put(withOriginalTitlePicture(project))
       setNotice("The original game's title screen picture is back. Undo takes it back.")
       setFailed(false)
     } catch (e) {
@@ -135,7 +160,12 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
           {title.original ? "The original game's picture." : wasOriginal ? 'A picture of your own.' : 'This ROM has a picture of its own.'}
         </span>
       </p>
-      {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+      {notice && (
+        <p className={failed ? 'error' : 'note'}>
+          {notice}
+          {!failed && <UndoHere project={project} made={made} onUndo={onUndo} onDone={() => setNotice('Undone: the title screen picture is as it was.')} />}
+        </p>
+      )}
       <h3>A logo of your own</h3>
       <p className="note">
         A PNG painted into the picture{nhl95 ? ' at the top' : ', where the NHL shield or the NHLPA logo is or between them'}, its see-through pixels
@@ -167,18 +197,19 @@ export function TitlePictureSection({ project, opened, onChange }: Props) {
           />
         </label>
       </p>
-      {!nhl95 && <LetteringBlock project={project} onChange={onChange} />}
+      {!nhl95 && <LetteringBlock project={project} onChange={onChange} onUndo={onUndo} />}
     </section>
   )
 }
 
 // The "NHL Hockey 94" lettering (NHL 94, titlelettering.ts): typed, drawn here, or a PNG of the league's own, sliding
 // in as the original does.
-function LetteringBlock({ project, onChange }: { project: RomProject; onChange: (project: RomProject) => void }) {
+function LetteringBlock({ project, onChange, onUndo }: { project: RomProject; onChange: (project: RomProject) => void; onUndo: () => void }) {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState(false)
+  const [made, setMade] = useState<RomProject | null>(null)
   const lettering = readTitleLettering(project)
   if (!lettering) return null
   const tell = (message: string, bad = false) => {
@@ -190,6 +221,7 @@ function LetteringBlock({ project, onChange }: { project: RomProject; onChange: 
     try {
       const result = withTitleLettering(project, bytes)
       onChange(result.project)
+      setMade(result.project)
       tell(`${done}${result.refitted ? ' The title picture draws partly in the lettering’s colours, so it was fitted again to the new ones.' : ''} Undo takes it back.`)
     } catch (e) {
       tell(e instanceof Error ? e.message : String(e), true)
@@ -277,7 +309,12 @@ function LetteringBlock({ project, onChange }: { project: RomProject; onChange: 
           onClose={() => setEditing(false)}
         />
       )}
-      {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+      {notice && (
+        <p className={failed ? 'error' : 'note'}>
+          {notice}
+          {!failed && <UndoHere project={project} made={made} onUndo={onUndo} onDone={() => tell('Undone: the lettering is as it was.')} />}
+        </p>
+      )}
     </>
   )
 }
