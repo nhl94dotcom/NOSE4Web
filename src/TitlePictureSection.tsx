@@ -163,7 +163,17 @@ export function TitlePictureSection({ project, opened, onChange, onUndo }: Props
       {notice && (
         <p className={failed ? 'error' : 'note'}>
           {notice}
-          {!failed && <UndoHere project={project} made={made} onUndo={onUndo} onDone={() => setNotice('Undone: the title screen picture is as it was.')} />}
+          {!failed && (
+            <UndoHere
+              project={project}
+              made={made}
+              onUndo={onUndo}
+              onDone={() => {
+                setMade(null)
+                setNotice('Undone: the title screen picture is as it was.')
+              }}
+            />
+          )}
         </p>
       )}
       <h3>A logo of your own</h3>
@@ -312,7 +322,17 @@ function LetteringBlock({ project, onChange, onUndo }: { project: RomProject; on
       {notice && (
         <p className={failed ? 'error' : 'note'}>
           {notice}
-          {!failed && <UndoHere project={project} made={made} onUndo={onUndo} onDone={() => tell('Undone: the lettering is as it was.')} />}
+          {!failed && (
+            <UndoHere
+              project={project}
+              made={made}
+              onUndo={onUndo}
+              onDone={() => {
+                setMade(null)
+                tell('Undone: the lettering is as it was.')
+              }}
+            />
+          )}
         </p>
       )}
     </>

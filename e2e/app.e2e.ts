@@ -850,6 +850,10 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText('A picture of your own.')).toBeVisible()
     await expect(section.getByText('Undone: the title screen picture is as it was.')).toBeVisible()
     await expect(section.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0)
+    // Redo (the app's) brings the change back, but not this Undo beside the "Undone" notice.
+    await page.getByRole('button', { name: 'Redo', exact: true }).click()
+    await expect(section.getByText("The original game's picture.")).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0)
   })
 
   test("types the title screen's lettering, and puts the original back", async ({ page }) => {
