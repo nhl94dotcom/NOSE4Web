@@ -22,7 +22,7 @@ const findAll = (rom: Uint8Array, pattern: string) => {
   return found
 }
 
-describe('SNES: line changes after a penalty shot', () => {
+describe.skipIf(BUILDS.length === 0)('SNES: line changes after a penalty shot', () => {
   it.each(BUILDS)('%s', (name) => {
     const rom = open(name)
     const before = detectSnesHacks(rom.bytes)
@@ -40,7 +40,7 @@ describe('SNES: line changes after a penalty shot', () => {
   })
 })
 
-describe('SNES: the goalie pull has a sound of its own', () => {
+describe.skipIf(BUILDS.length === 0)('SNES: the goalie pull has a sound of its own', () => {
   it.each(BUILDS)('%s', (name) => {
     const rom = open(name)
     const before = detectSnesHacks(rom.bytes)
