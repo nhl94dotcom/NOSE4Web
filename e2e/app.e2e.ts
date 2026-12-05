@@ -3044,6 +3044,7 @@ test.describe('with the NHL 94 ROM', () => {
       'Penalty shot fixes: off to on.',
       "Computer forwards' awareness fix: off to on.",
       'Short-handed lineup fix: off to on.',
+      'Line change freeze fix: off to on.',
       'Count stick deflections as shots: off to on.',
       'B-checks with penalties off: as in the original game to as with penalties on.',
     ])
@@ -3080,6 +3081,7 @@ test.describe('with the NHL 94 ROM', () => {
         '- **Penalty shot fixes**',
         "- **Computer forwards' awareness fix**",
         '- **Short-handed lineup fix**',
+        '- **Line change freeze fix**',
         '- **Count stick deflections as shots**',
         '- **Three stars**: improved, for line changes off',
         '- **B-checks with penalties off**: as with penalties on',

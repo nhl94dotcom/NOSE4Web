@@ -582,7 +582,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'benchHopFix',
           onOff('benchHopFix'),
           <>
-            With line changes on, the original game can freeze for good if a penalty is called just as a player of that
+            Among the recommended fixes. With line changes on, the original game can freeze for good if a penalty is called just as a player of that
             team hops over the boards. It is very rare. With this on play goes on as it should. Found by the NHL94 Match
             Viewer project. Not yet tested in the game.
           </>,

@@ -1061,7 +1061,7 @@ and PenSum, so minutes, the log and save states are as before: a tool that reads
   `hacks.ts`: `+$00` for prefmes, `+$1C` the choice, `+$3C` for the log, `+$5E` the names. Tests: `tests/injurynames.test.ts`.
 - New penalty numbers were no way: Penaltylist has no room after `$3C`, and a log entry's bit 7 is the team.
 
-### Line change freeze fix (`benchHopFix`) (NHL 94 Genesis and NHL '95; added 2026-12-04, awaiting Match Viewer; not among the recommended fixes)
+### Line change freeze fix (`benchHopFix`) (NHL 94 Genesis and NHL '95; added 2026-12-04, awaiting Match Viewer; among the NHL 94 recommended fixes, the user's choice 2026-12-05)
 
 Found by Match Viewer in a computer game that froze for good in overtime (once in about 3,000 NHL '95 stoppages; line
 changes on), and forced on both unhacked games. A skater off for a line change hops over the boards; when a penalty then

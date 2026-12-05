@@ -5334,6 +5334,7 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   repeatCheckFix: true,
   awarenessFix: true,
   skatersFix: true,
+  benchHopFix: true,
   bCheckPenaltiesOff: 'asPenaltiesOn',
 }
 

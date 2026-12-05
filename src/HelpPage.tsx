@@ -1289,8 +1289,8 @@ export function HelpPage() {
               play: the rocket pass, runaway speed, one-timer open net and computer forwards' awareness fixes;
             </li>
             <li>
-              penalties: both penalty shot fixes, the short-handed lineup fix, and B-checks with penalties off tripping as
-              with penalties on.
+              penalties: both penalty shot fixes, the short-handed lineup and line change freeze fixes, and B-checks with
+              penalties off tripping as with penalties on.
             </li>
           </ul>
           There are two improved three stars, for line changes on and off. You get the one for how the ROM's main menu
@@ -1642,7 +1642,7 @@ export function HelpPage() {
           several players in the box it can lose a substitute, leaving two skaters, or even one. With the fix a team always has the skaters it should. It matters most with fighting on.
         </li>
         <li>
-          <b>Line change freeze fix</b> (in with the fixes, NHL 94 Genesis and NHL '95): with line changes on, the
+          <b>Line change freeze fix</b> (in with the fixes, NHL 94 Genesis, where it is recommended, and NHL '95): with line changes on, the
           original game can freeze for good if a penalty is called just as a player of that team hops over the boards.
           It is very rare. With the fix play goes on as it should. Found by the NHL94 Match Viewer project. Not yet
           tested in the game.

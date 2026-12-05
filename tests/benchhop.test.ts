@@ -61,8 +61,8 @@ describe('the line change freeze fix', () => {
     expect(hex(applyHacks(on, before.choices).bytes, 0xc842, 6)).toBe('4ef900015aa4')
   })
 
-  it.skipIf(!G94.includes('nhl94.bin'))('is not among the recommended fixes, and comes out byte for byte', () => {
-    expect(RECOMMENDED_FIXES.benchHopFix).toBeUndefined()
+  it.skipIf(!G94.includes('nhl94.bin'))('is among the recommended fixes, and comes out byte for byte', () => {
+    expect(RECOMMENDED_FIXES.benchHopFix).toBe(true)
     const rom = open('nhl94.bin')
     const back = applyHacks(applyHacks(rom, { ...NO_HACKS, benchHopFix: true }), NO_HACKS)
     expect(Buffer.compare(buildRom(back), buildRom(rom))).toBe(0)
