@@ -127,6 +127,7 @@ export type SnesHack =
   | 'sa1GoalieFix'
   | 'penaltyFreezeFix'
   | 'penShotLineFix'
+  | 'starsFullTeamFix'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -432,6 +433,7 @@ export const SNES_HACKS: SnesHack[] = [
   'sa1GoalieFix',
   'penaltyFreezeFix',
   'penShotLineFix',
+  'starsFullTeamFix',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -525,6 +527,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   sa1GoalieFix: 'Computer goalie save fix (SA-1)',
   penaltyFreezeFix: 'Penalty freeze fix',
   penShotLineFix: 'Line changes after a penalty shot',
+  starsFullTeamFix: 'Stars fix for teams of 26',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -5020,6 +5023,26 @@ function penShotLinePlaces(rom: Uint8Array): Placed[] | null {
   return found.length === 1 ? [{ at: found[0].at + 3, original: bytesOf('0D', word(penshot + 2)), hacked: hexBytes('eaeaea') }] : null
 }
 
+// Stars fix for teams of 26 (a World Cup game, 2026-12-05: Canada won 5-2 and all three stars were Russians).
+// ShowThreeStars scores X 0-25 for the home team, then 26-51 for the visitors. Its .16, after each player: plx / inx /
+// lda starplayerend / cmp #26 / bpl .1xxx / cpx #26 / bmi .1xxx, then sets starplayerend to the visitors' count + 26.
+// starplayerend is the home team's count until then, so with 26 home players the first test skipped the switch:
+// no visitor was ever scored, and the stars all went to the home team. No retail team has more than 25. The
+// lda / cmp / bpl become nops and the bmi a bne: the switch is made when X reaches 26, whatever the home count.
+function starsFullTeamPlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const found = [...findCodeAll(rom, 'fae8ad....c91a001024e01a00301fa90200'), ...findCodeAll(rom, 'fae8eaeaeaeaeaeaeaeae01a00d01fa90200')].filter(
+    ({ at }) => rom[at + 2] === 0xea || readU16(rom, at + 3) === 0x1e21 + s,
+  )
+  if (found.length !== 1) return null
+  const at = found[0].at
+  return [
+    { at: at + 2, original: bytesOf('AD', word(0x1e21 + s), 'C91A00 1024'), hacked: hexBytes('eaeaeaeaeaeaeaea') },
+    { at: at + 13, original: hexBytes('30'), hacked: hexBytes('d0') },
+  ]
+}
+
 function penaltyFreezePlaces(rom: Uint8Array): Placed[] | null {
   const s = shift(rom)
   if (s === null) return null
@@ -5876,6 +5899,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   sa1GoalieFix: (rom) => sa1GoaliePlaces(rom),
   penaltyFreezeFix: (rom) => penaltyFreezePlaces(rom),
   penShotLineFix: (rom) => penShotLinePlaces(rom),
+  starsFullTeamFix: (rom) => starsFullTeamPlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -7193,7 +7217,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'starsFullTeamFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.

@@ -1847,6 +1847,11 @@ export function HelpPage() {
           project.
         </li>
         <li>
+          <b>Stars fix for teams of 26</b> (SNES): when the home team has 26 players, the game never looks at the
+          visitors for the Stars of the Game, so all three go to the home team, even when they lose. With this on, both
+          teams are always considered. Not yet tested in the game.
+        </li>
+        <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only
           the positions used and no longer crashes. <b>Any skater at any position in Edit Lines</b>: the game's own
           line editor offers every skater for every position, and saved lines keep them. <b>Line change box
