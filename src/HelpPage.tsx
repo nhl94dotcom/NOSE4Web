@@ -1849,7 +1849,7 @@ export function HelpPage() {
         <li>
           <b>Stars fix for teams of 26</b> (SNES): when the home team has 26 players, the game never looks at the
           visitors for the Stars of the Game, so all three go to the home team, even when they lose. With this on, both
-          teams are always considered. Not yet tested in the game.
+          teams are always considered. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only
