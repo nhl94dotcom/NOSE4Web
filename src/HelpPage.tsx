@@ -1843,8 +1843,8 @@ export function HelpPage() {
         <li>
           <b>Line changes after a penalty shot</b> (SNES): with line changes on, the game gives nobody the line change
           box at the faceoff after a penalty shot, so both teams keep the lines they had until the next whistle. With
-          this on, the box comes up as at any other faceoff. Found by the NHL94 Match Viewer project. Not yet tested in
-          the game.
+          this on, the box comes up as at any other faceoff. Found and tested in the game by the NHL94 Match Viewer
+          project.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only
