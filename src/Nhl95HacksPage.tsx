@@ -252,7 +252,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       With line changes on, the original game can freeze for good if a penalty is called just as a player of that team
       hops over the boards. It is very rare. With this on play goes on as it should. The same fix as in NHL 94. Found by
-      the NHL94 Match Viewer project. Not yet tested in the game.
+      the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
     </p>
   ),
   stickShots: (

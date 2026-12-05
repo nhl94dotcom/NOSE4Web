@@ -1644,8 +1644,8 @@ export function HelpPage() {
         <li>
           <b>Line change freeze fix</b> (in with the fixes, NHL 94 Genesis, where it is recommended, and NHL '95): with line changes on, the
           original game can freeze for good if a penalty is called just as a player of that team hops over the boards.
-          It is very rare. With the fix play goes on as it should. Found by the NHL94 Match Viewer project. Not yet
-          tested in the game.
+          It is very rare. With the fix play goes on as it should. Found by the NHL94 Match Viewer project. Tested in
+          the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the

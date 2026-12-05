@@ -1061,7 +1061,7 @@ and PenSum, so minutes, the log and save states are as before: a tool that reads
   `hacks.ts`: `+$00` for prefmes, `+$1C` the choice, `+$3C` for the log, `+$5E` the names. Tests: `tests/injurynames.test.ts`.
 - New penalty numbers were no way: Penaltylist has no room after `$3C`, and a log entry's bit 7 is the team.
 
-### Line change freeze fix (`benchHopFix`) (NHL 94 Genesis and NHL '95; added 2026-12-04, awaiting Match Viewer; among the NHL 94 recommended fixes, the user's choice 2026-12-05)
+### Line change freeze fix (`benchHopFix`) (NHL 94 Genesis and NHL '95; added 2026-12-04, tested in the game by Match Viewer; among the NHL 94 recommended fixes, the user's choice 2026-12-05)
 
 Found by Match Viewer in a computer game that froze for good in overtime (once in about 3,000 NHL '95 stoppages; line
 changes on), and forced on both unhacked games. A skater off for a line change hops over the boards; when a penalty then
@@ -1072,9 +1072,17 @@ address error.
 - **The fix** (`benchHopCode` in `hacks.ts`): the `jmp setplayer` (`$C842`, `4EF9 00015AA4`; NHL '95 `$82966`, `4EF9 00083960`)
   becomes a `jsr` to 18 bytes: `588F 4A03 6B06 4EF9 <setplayer> 1743 0066 4E75` (drop the return; d3 negative: pnum `$66`
   = `$FF`, rts; else setplayer). The object's position is already negative, off the ice. Match Viewer's trial of the
-  same stub with a `jmp`: 60 forced cases on the two games, no freeze.
-- **SNES**: assbench has the same end, with newpnum `$FFFF`, and setplayer no test either. It reads garbage and writes
-  past `tmpdst` into HotColdTable rather than crash; whether it ever shows is with Match Viewer. Nothing built.
+  same stub with a `jmp`: 60 forced cases on the two games, no freeze. NOSE4Web's version (Match Viewer, 2026-12-04, on
+  433A4785, 0E64CEE5, 222C1D79, 2DE76296): 157 forced cases, no freeze; the game that froze plays on from all three saved
+  states before it; 1.14 million frames of computer games with 283 extra minors: 171 hops all landed the right man, 535
+  faceoffs all with the right number of skaters.
+- **SNES**: assbench has the same end, with newpnum `$FFFF`, and setplayer no test either. Match Viewer forced it (168
+  hops on 42212A77, 4453E804, A9F9F5AF): no freeze, no stray skater (the man waits off as number 255, the next man takes
+  his place), but setplayer writes `$FFFF` at `$7E:1A50` (home) or `$7E:1A84` (visitors), both among the home team's
+  HotColdTable bytes (12 a man: the 6th man's two Awareness, the 10th man's Stickhandling and Shot Accuracy), which then
+  play at 15 until the table is rebuilt. It never happens on its own: in 9 computer games with extra minors (720,000
+  frames) the game cleared the request in mid-hop 41 times, always at a stoppage, and the man was back within a few
+  frames each time. Nothing built.
 - Tests: `tests/benchhop.test.ts`.
 
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
