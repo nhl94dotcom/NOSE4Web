@@ -322,7 +322,7 @@ const SNES: Record<SnesHack, string> = {
   noIcing: 'Icing is never called.',
   forwardsAndDefence: 'In Edit Lines, any skater can be put at any position: forwards on defence and defencemen up front.',
   showMaxBoost: 'Edit Lines and the team roster show a rating that the hot and cold bug raises to the maximum as 100, the way it plays.',
-  manualPullGoalie: 'During play, pressing L+R pulls your goalie for an extra attacker, or puts them back, with the sound of a skater stopping.',
+  manualPullGoalie: 'During play, pressing L+R pulls your goalie for an extra attacker, or puts them back, with a beep.',
   regainAssist: 'A player who wins the puck back themselves and passes to the scorer gets their assist.',
   hitEnergy: 'With line changes on, a skater knocked down by a check or a poke check loses some of their energy, so they slow and tire sooner; the original game takes none.',
   holdEnergy: 'With line changes on, a skater caught by a hold or hook loses some of their energy; the original game takes none.',
