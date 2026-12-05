@@ -520,7 +520,7 @@ export default function App() {
             {isGenesis94(current.game) && <SplashScreenSection project={current} opened={opened} onChange={change} />}
             {isGenesis94(current.game) && <MenuPictureSection project={current} opened={opened} onChange={change} />}
             {isGenesis94(current.game) && <CupScreenSection project={current} onChange={change} />}
-            {current.game.platform === 'genesis' && <TitlePictureSection project={current} opened={opened} onChange={change} />}
+            {current.game.platform === 'genesis' && <TitlePictureSection project={current} opened={opened} onChange={change} onUndo={undo} />}
             {current.game.platform === 'snes' && <SnesSetupPictureSection project={current} onChange={change} />}
           </SettingsEditor>
         )

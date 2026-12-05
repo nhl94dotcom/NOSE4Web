@@ -1301,7 +1301,7 @@ export function HelpPage() {
           <ul>
             <li>
               statistics: the second-assist and regained-puck assist fixes, counting stick deflections as shots, and the
-              bodycheck counts with their column in Player Stats;
+              bodycheck counts with their column in Player Stats, and the stars fix for teams of 26;
             </li>
             <li>ratings: the power play and penalty kill, and comeback bonus fixes;</li>
             <li>
@@ -1848,6 +1848,17 @@ export function HelpPage() {
           the players skating on and the clock never running again. So could a goal with penalties waiting on both
           teams, though very rarely. With this on, play goes on. Found and tested in the game by the NHL94 Match Viewer
           project.
+        </li>
+        <li>
+          <b>Line changes after a penalty shot</b> (SNES): with line changes on, the game gives nobody the line change
+          box at the faceoff after a penalty shot, so both teams keep the lines they had until the next whistle. With
+          this on, the box comes up as at any other faceoff. Found and tested in the game by the NHL94 Match Viewer
+          project.
+        </li>
+        <li>
+          <b>Stars fix for teams of 26</b> (SNES, recommended): when the home team has 26 players, the game never looks at the
+          visitors for the Stars of the Game, so all three go to the home team, even when they lose. With this on, both
+          teams are always considered. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Edit Lines for fewer skaters</b>: for 1-on-1, 2-on-2 or 3-on-3 ROMs, so the game's Edit Lines shows only
@@ -2894,7 +2905,7 @@ export function HelpPage() {
               icing and no icing, the injured sitting out the shootout, shootout shooters from Sc1, a three-round shootout, playoffs from round 2, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
-              (recommended), posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
+              (recommended), the stars fix for teams of 26 (recommended), line changes after a penalty shot, posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
               options (the NLC line, line changes Off playing Sc1, the
               line change box time and line names).
             </li>

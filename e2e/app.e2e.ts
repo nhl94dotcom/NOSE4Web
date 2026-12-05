@@ -845,6 +845,11 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText('A picture of your own.')).toBeVisible()
     await section.getByRole('button', { name: 'Put back the original', exact: true }).click()
     await expect(section.getByText("The original game's picture.")).toBeVisible()
+    // Undo beside the notice takes the put-back away again, and then goes.
+    await section.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(section.getByText('A picture of your own.')).toBeVisible()
+    await expect(section.getByText('Undone: the title screen picture is as it was.')).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0)
   })
 
   test("types the title screen's lettering, and puts the original back", async ({ page }) => {
@@ -862,6 +867,9 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText(/ is now the title screen's lettering\./)).toBeVisible()
     await section.getByRole('button', { name: 'Put back the original lettering' }).click()
     await expect(section.getByText(/^The original game's lettering is back\./)).toBeVisible()
+    await section.getByRole('button', { name: 'Undo', exact: true }).click()
+    await expect(section.getByText('Undone: the lettering is as it was.')).toBeVisible()
+    await expect(section.getByRole('button', { name: 'Put back the original lettering' })).toBeEnabled()
   })
 
   test('exports and replaces team logos and banners', async ({ page }) => {
@@ -3702,6 +3710,7 @@ test.describe('with the SNES game', () => {
       'L and R defenceman pick while busy fix: off to on.',
       'Return from the penalty box fix: off to on.',
       'Penalty freeze fix: off to on.',
+      'Stars fix for teams of 26: off to on.',
     ])
     await main.getByRole('button', { name: 'Apply', exact: true }).click()
     await main.getByRole('button', { name: "Copy this ROM's hacks for Discord" }).click()
@@ -3713,7 +3722,7 @@ test.describe('with the SNES game', () => {
     expect(snesTexts.join('\n')).toMatch(/- \*\*Second-assist bug fix\*\*: .*\n(.*\n)*- \*\*Regained-puck assist fix\*\*: /)
     await main.getByLabel('explain each hack').uncheck()
     await expect(main.getByLabel("This ROM's hacks for Discord")).toHaveValue(
-      '**Hacks in NHL94**\n- **Power play and penalty kill fix**\n- **Comeback bonus fix**\n- **Penalty shot fixes**\n- **Extra attacker fix**\n- **Computer forwards\' awareness fix**\n- **One-timer that never fires fix**\n- **Shot that never fires fix**\n- **B button while checking or bursting fix**\n- **L and R defenceman pick while busy fix**\n- **Return from the penalty box fix**\n- **Second-assist bug fix**\n- **Count stick deflections as shots**\n- **B-checks with penalties off**\n- **Bodycheck counts for each player**\n- **Bodychecks in Player Stats**\n- **Regained-puck assist fix**\n- **Defence control on**\n- **No icing within the crease**\n- **Goalie poke check reaches the ice**\n- **Skip the EA intro**\n- **Skip the flying pucks intro**\n- **Penalty freeze fix**',
+      '**Hacks in NHL94**\n- **Power play and penalty kill fix**\n- **Comeback bonus fix**\n- **Penalty shot fixes**\n- **Extra attacker fix**\n- **Computer forwards\' awareness fix**\n- **One-timer that never fires fix**\n- **Shot that never fires fix**\n- **B button while checking or bursting fix**\n- **L and R defenceman pick while busy fix**\n- **Return from the penalty box fix**\n- **Second-assist bug fix**\n- **Count stick deflections as shots**\n- **B-checks with penalties off**\n- **Bodycheck counts for each player**\n- **Bodychecks in Player Stats**\n- **Regained-puck assist fix**\n- **Defence control on**\n- **No icing within the crease**\n- **Goalie poke check reaches the ice**\n- **Skip the EA intro**\n- **Skip the flying pucks intro**\n- **Penalty freeze fix**\n- **Stars fix for teams of 26**',
     )
     const sheet = readFileSync(await (await downloadFrom(page, main.getByRole('button', { name: 'Download hack sheet' }))).path(), 'utf8')
     expect(sheet).toContain("NHL '94 for the SNES.")

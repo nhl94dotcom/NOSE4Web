@@ -359,6 +359,8 @@ const SNES: Record<SnesHack, string> = {
   puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast. Only this part of the SA-1 timing fixes.',
   sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, where it often stood still and made no save.",
   penaltyFreezeFix: 'A goal scored at the same moment as a fight starts, or with penalties waiting on both teams, no longer freezes the game.',
+  penShotLineFix: 'With line changes on, both teams can change lines at the faceoff after a penalty shot.',
+  starsFullTeamFix: 'When the home team has 26 players, the visitors can be stars of the game too.',
   sixtyFpsFixes:
     "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast, and there are fewer falls and checks.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
