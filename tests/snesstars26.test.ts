@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
-import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, RECOMMENDED_SNES_FIXES } from '../src/core/sneshacks'
 import { expectSameBytes } from './samebytes'
 
 // The stars fix for teams of 26 (2026-12-05): ShowThreeStars never switched to the visitors when the home team had 26
@@ -20,6 +20,10 @@ const findAll = (rom: Uint8Array, pattern: string) => {
   for (let i = 0; i + parts.length <= rom.length; i++) if (parts.every((p, j) => p < 0 || rom[i + j] === p)) found.push(i)
   return found
 }
+
+it('the stars fix for teams of 26 is among the recommended fixes', () => {
+  expect(RECOMMENDED_SNES_FIXES).toContain('starsFullTeamFix')
+})
 
 describe.skipIf(BUILDS.length === 0)('SNES: stars fix for teams of 26', () => {
   it.each(BUILDS)('%s', (name) => {

@@ -1300,7 +1300,7 @@ export function HelpPage() {
           <ul>
             <li>
               statistics: the second-assist and regained-puck assist fixes, counting stick deflections as shots, and the
-              bodycheck counts with their column in Player Stats;
+              bodycheck counts with their column in Player Stats, and the stars fix for teams of 26;
             </li>
             <li>ratings: the power play and penalty kill, and comeback bonus fixes;</li>
             <li>
@@ -1847,7 +1847,7 @@ export function HelpPage() {
           project.
         </li>
         <li>
-          <b>Stars fix for teams of 26</b> (SNES): when the home team has 26 players, the game never looks at the
+          <b>Stars fix for teams of 26</b> (SNES, recommended): when the home team has 26 players, the game never looks at the
           visitors for the Stars of the Game, so all three go to the home team, even when they lose. With this on, both
           teams are always considered. Tested in the game by the NHL94 Match Viewer project.
         </li>
@@ -2895,7 +2895,7 @@ export function HelpPage() {
               icing and no icing, the injured sitting out the shootout, a three-round shootout, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
               report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
-              (recommended), posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
+              (recommended), the stars fix for teams of 26 (recommended), line changes after a penalty shot, posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
               options (the NLC line, line changes Off playing Sc1, the
               line change box time and line names).
             </li>
