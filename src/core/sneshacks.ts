@@ -126,6 +126,7 @@ export type SnesHack =
   | 'sixtyFpsFixes'
   | 'sa1GoalieFix'
   | 'penaltyFreezeFix'
+  | 'penShotLineFix'
   | 'lineBoxSeconds'
   | 'nlcDefault'
   | 'offPlaysSc1'
@@ -281,7 +282,9 @@ const SITES: Partial<Record<SnesHack, Site[]>> = {
   // the game is paused (sflags $15D8 bit 0) both counts are zeroed, as play
   // takes some 37 frames to resume without reading the pads, and a count left
   // from a press in a short pause would otherwise run out in play (Match
-  // Viewer).
+  // Viewer). The sound is $11 (a skater's stop), where the Vault's is 5, the
+  // power play countdown's beep, which players took for a penalty running
+  // out (Match Viewer, 2026-12-04).
   manualPullGoalie: [
     { at: 0x9ed0bf, original: 'A491 B9AA17', hacked: '206EFB EA EA' },
     {
@@ -289,7 +292,7 @@ const SITES: Partial<Record<SnesHack, Site[]>> = {
       original: free(87),
       hacked:
         'A20000 AC9100 B9AA17 C900FF D001 60 B9C1FB DD841C F009 E8 E8 E00400 D0F1 802D BDF01E F028 9EF01E EA EA EA ' +
-        'B9AA17 F007 C9FFFF F002 8016 49FFFF 99AA17 2207D49F A90070 8564 A90500 227DA180 A491 B9AA17 60 0100 0200',
+        'B9AA17 F007 C9FFFF F002 8016 49FFFF 99AA17 2207D49F A90070 8564 A91100 227DA180 A491 B9AA17 60 0100 0200',
     },
     { at: 0x9b84d8, original: '8DA20A', hacked: '20DBCE' },
     { at: 0x9bcedb, original: free(63), hacked: '8DA20A AD D815 4A 9007 9CF01E 9CF21E 60 A20000 BDB80A 293000 F013 BD7607 29FF00 C93000 D008 A91800 9DF01E 8009 BDF01E F004 3A 9DF01E E8 E8 E00400 D0D5 60' },
@@ -315,6 +318,19 @@ const VAULT_VERSIONS: Partial<Record<SnesHack, Site[][]>> = {
     { at: 0x9ffb43, original: free(14), hacked: '2414 3003 4CBD9A A96400 8DA500 6B' },
   ]],
   manualPullGoalie: [
+    // NOSE4Web's of 9 November to 4 December 2026, with the power play countdown's beep.
+    [
+      { at: 0x9ed0bf, original: 'A491 B9AA17', hacked: '206EFB EA EA' },
+      {
+        at: 0x9efb6e,
+        original: free(87),
+        hacked:
+          'A20000 AC9100 B9AA17 C900FF D001 60 B9C1FB DD841C F009 E8 E8 E00400 D0F1 802D BDF01E F028 9EF01E EA EA EA ' +
+          'B9AA17 F007 C9FFFF F002 8016 49FFFF 99AA17 2207D49F A90070 8564 A90500 227DA180 A491 B9AA17 60 0100 0200',
+      },
+      { at: 0x9b84d8, original: '8DA20A', hacked: '20DBCE' },
+      { at: 0x9bcedb, original: free(63), hacked: '8DA20A AD D815 4A 9007 9CF01E 9CF21E 60 A20000 BDB80A 293000 F013 BD7607 29FF00 C93000 D008 A91800 9DF01E 8009 BDF01E F004 3A 9DF01E E8 E8 E00400 D0D5 60' },
+    ],
     // NOSE4Web's of 9 November 2026, 10:00, which counted presses made in a pause.
     [
       { at: 0x9ed0bf, original: 'A491 B9AA17', hacked: '206EFB EA EA' },
@@ -430,6 +446,7 @@ export const SNES_HACKS: SnesHack[] = [
   'sixtyFpsFixes',
   'sa1GoalieFix',
   'penaltyFreezeFix',
+  'penShotLineFix',
   'lineBoxSeconds',
   'nlcDefault',
   'offPlaysSc1',
@@ -522,6 +539,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   sixtyFpsFixes: 'SA-1 timing fixes',
   sa1GoalieFix: 'Computer goalie save fix (SA-1)',
   penaltyFreezeFix: 'Penalty freeze fix',
+  penShotLineFix: 'Line changes after a penalty shot',
   lineBoxSeconds: 'Line change box time',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
@@ -5001,6 +5019,22 @@ function sa1GoaliePlaces(rom: Uint8Array): Placed[] | null {
 const FREEZE_VOID = ['a7(..)eb29ff000a85(..)', '30034c....a900008789']
 // The fight check's start: McMarkis's builds' (ldy a2 / cpx / bcs / cpy / bcs / lda sfhormode), then NOSE4Web's fights'.
 const FREEZE_FIGHTS = ['a491e01800b0..c01800b0..ad....', '2910000d....']
+// Line changes after a penalty shot (Match Viewer, 2026-12-04, from a World Cup game): with line changes on,
+// puckfaceoff skips the line change boxes and the computer's line while lda penshot / ora penshotlive is not 0.
+// SetupPenaltyShot sets penshotlive, and only puckfaceoff's own end (.9) clears it, so at the faceoff after the shot
+// (EndPenaltyShotPlay has cleared penshot) it was still set, and neither team could change lines until the next
+// whistle. The ora becomes three nops: penshot alone, which is set at the faceoff before the shot. puckfaceoff2's
+// own test of the two (the line names in the faceoff window, bne) comes after .9 and is left alone.
+function penShotLinePlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const penshot = 0x1e9b + s
+  const found = [...findCodeAll(rom, 'ad....0d....f0034c'), ...findCodeAll(rom, 'ad....eaeaeaf0034c')].filter(
+    ({ at }) => readU16(rom, at + 1) === penshot && (rom[at + 3] === 0xea || readU16(rom, at + 4) === penshot + 2),
+  )
+  return found.length === 1 ? [{ at: found[0].at + 3, original: bytesOf('0D', word(penshot + 2)), hacked: hexBytes('eaeaea') }] : null
+}
+
 function penaltyFreezePlaces(rom: Uint8Array): Placed[] | null {
   const s = shift(rom)
   if (s === null) return null
@@ -5856,6 +5890,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   sixtyFpsFixes: (rom) => sixtyFpsPlaces(rom),
   sa1GoalieFix: (rom) => sa1GoaliePlaces(rom),
   penaltyFreezeFix: (rom) => penaltyFreezePlaces(rom),
+  penShotLineFix: (rom) => penShotLinePlaces(rom),
   lineBoxSeconds: (rom, _source, amount) => lineBoxPlaces(rom, amount),
   nlcDefault: (rom) => nlcPlaces(rom),
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
@@ -6720,10 +6755,11 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
     // version, replaced when asked.
     const padOf = (address: number, table: boolean) => (table ? bytesOf('B9', word(address + 0x53)) : hexBytes('98 4A 1A'))
     const checkOriginal = bytesOf('A491 B9', tmgoalie)
-    const checkCode = (address: number, earlier?: boolean) =>
+    // The sound: $11, a skater's stop (as SITES says); 5, the power play countdown's beep, in NOSE4Web's earlier ones.
+    const checkCode = (address: number, earlier?: boolean, sound = 0x11) =>
       bytesOf(
         'A20000', earlier ? bytesOf('AC', word(0x91 + s)) : direct(s, 'AC', 0x91), 'B9', tmgoalie, 'C900FF D001 60', padOf(address, earlier || snesCodeInPlace(rom)), 'DD', word(0x1c84 + s), 'F009 E8 E8 E00400 D0F1 802D BD', word(counts),
-        'F028 9E', word(counts), 'EA EA EA B9', tmgoalie, 'F007 C9FFFF F002 8016 49FFFF 99', tmgoalie, '22', turnOver, 'A90070 8564 A90500 22', beepAt,
+        'F028 9E', word(counts), 'EA EA EA B9', tmgoalie, 'F007 C9FFFF F002 8016 49FFFF 99', tmgoalie, '22', turnOver, 'A90070 8564 A9', word(sound), '22', beepAt,
         'A491 B9', tmgoalie, '60 0100 0200',
       )
     const pressSite = presses + 15
@@ -6745,10 +6781,12 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
     const checkRoom = checkAt >= 0 ? checkAt : roomInBank(rom, site, CHECK_LENGTH)
     const pressRoom = pressAt >= 0 ? pressAt : roomInBank(rom, pressSite, pressCode.length)
     if (checkRoom < 0 || pressRoom < 0) return null
-    const earlier = checkAt >= 0 && !snesCodeInPlace(rom) && same(rom, checkAt, checkCode(loRomAddress(checkAt), true))
+    // NOSE4Web's earlier ones: the table read (moved builds only), and the countdown's beep.
+    const earlierCodes = checkAt < 0 ? [] : [...(snesCodeInPlace(rom) ? [] : [checkCode(loRomAddress(checkAt), true, 5)]), checkCode(loRomAddress(checkAt), false, 5)]
+    const earlier = earlierCodes.find((code) => same(rom, checkAt, code))
     return [
       { at: site, original: checkOriginal, hacked: bytesOf('20', word(loRomAddress(checkRoom)), 'EAEA') },
-      { at: checkRoom, original: unused(CHECK_LENGTH), hacked: checkCode(loRomAddress(checkRoom), earlier || undefined), ...(earlier ? { earlier: true } : {}) },
+      { at: checkRoom, original: unused(CHECK_LENGTH), hacked: earlier ?? checkCode(loRomAddress(checkRoom)), ...(earlier ? { earlier: true } : {}) },
       { at: pressSite, original: pressOriginal, hacked: bytesOf('20', word(loRomAddress(pressRoom))) },
       { at: pressRoom, original: unused(pressCode.length), hacked: pressCode },
     ]
@@ -7173,7 +7211,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
+  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1',
 ]
 
 // Whether Edit Lines may put any skater at any position in this ROM.

@@ -85,6 +85,10 @@ describe.skipIf(!hasRom)('NHL94SNESVault hacks for Edit Lines and the pads', () 
     const bytes = on.bytes.slice()
     bytes.fill(0xff, 0xdcedb, 0xdcedb + 63)
     bytes.set(Uint8Array.from('8da20aa20000bdb80a293000f013bd760729ff00c93000d008a918009df01e8009bdf01ef0043a9df01ee8e8e00400d0d560'.match(/../g)!.map((pair) => parseInt(pair, 16))), 0xdcedb)
+    // And the power play countdown's beep (sound 5), as every version had until 4 December 2026.
+    const sound = Buffer.from(bytes).indexOf(Buffer.from('a900708564a91100', 'hex'), 0xf7b6e)
+    expect(sound).toBeGreaterThan(0xf7b6e)
+    bytes[sound + 6] = 0x05
     const earlier = openRom(bytes)
     expect(detectSnesHacks(earlier.bytes).vaultVersions).toEqual(['manualPullGoalie'])
     expectSameBytes(applySnesHacks(earlier, { manualPullGoalie: true }, true).bytes, on.bytes)

@@ -322,7 +322,7 @@ const SNES: Record<SnesHack, string> = {
   noIcing: 'Icing is never called.',
   forwardsAndDefence: 'In Edit Lines, any skater can be put at any position: forwards on defence and defencemen up front.',
   showMaxBoost: 'Edit Lines and the team roster show a rating that the hot and cold bug raises to the maximum as 100, the way it plays.',
-  manualPullGoalie: 'During play, pressing L+R pulls your goalie for an extra attacker, or puts them back, with a beep.',
+  manualPullGoalie: 'During play, pressing L+R pulls your goalie for an extra attacker, or puts them back, with the sound of a skater stopping.',
   regainAssist: 'A player who wins the puck back themselves and passes to the scorer gets their assist.',
   hitEnergy: 'With line changes on, a skater knocked down by a check or a poke check loses some of their energy, so they slow and tire sooner; the original game takes none.',
   holdEnergy: 'With line changes on, a skater caught by a hold or hook loses some of their energy; the original game takes none.',
@@ -357,6 +357,7 @@ const SNES: Record<SnesHack, string> = {
   puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast. Only this part of the SA-1 timing fixes.',
   sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, where it often stood still and made no save.",
   penaltyFreezeFix: 'A goal scored at the same moment as a fight starts, or with penalties waiting on both teams, no longer freezes the game.',
+  penShotLineFix: 'With line changes on, both teams can change lines at the faceoff after a penalty shot.',
   sixtyFpsFixes:
     "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast, and there are fewer falls and checks.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
