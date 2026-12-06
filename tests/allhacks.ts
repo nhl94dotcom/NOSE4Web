@@ -61,6 +61,7 @@ export const ALL_HACKS: HackChoices = {
   lateCheckFights: true,
   instigator: 'late',
   fightInjuries: 'half',
+  fightBannerFix: true,
   hotColdRange: 4,
   noIcing: true,
   hybridIcing: true,

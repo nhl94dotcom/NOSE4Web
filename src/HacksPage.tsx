@@ -998,6 +998,23 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
+          'fightBannerFix',
+          <select
+            aria-label={HACK_TITLES.fightBannerFix}
+            disabled={unknown('fightBannerFix') || (wanted.fighting === 'none' && !wanted.fightBannerFix)}
+            value={wanted.fightBannerFix ? 'on' : 'off'}
+            onChange={(e) => set({ fightBannerFix: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: when a fight starts during the referee's call (an offside, a goal), the referee's window
+            later closes over the banner with the fighters' names and cuts its left end off. With this on, the
+            referee's window closes as the fight starts. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
           'fightSeconds',
           <>
             {number('fightSeconds')} seconds in the box for each fighter ({wanted.fightSeconds === 0 ? 'off' : clockTime(wanted.fightSeconds)})

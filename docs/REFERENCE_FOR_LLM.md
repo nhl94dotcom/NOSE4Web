@@ -1047,6 +1047,24 @@ rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (
 - **Match Viewer's test** (GLHL / retail, 1,500 falls a cell): rating 3 27 / 27%, half 14 / 13%, quarter 7 / 6%; rating 6 53 /
   50%, 26 / 24%, 15 / 13%; never 0 of 18,000. The fights themselves (winner, fall, penalties) the same in 140 replayed.
 
+### Fight banner fix (`fightBannerFix`) (NHL 94 Genesis with fighting; added 2026-12-06 from a league report with two videos; not yet tested in the game)
+
+The patch's `banner` (`$200970`) frames the two fighters' names over the top of the rink, centred on column `$F`, rows 1 to 5,
+90 frames after the fight starts (the fighter facing left, facedir 2: `move.w #$5A,$46(a3)` at `$20059A`, then `sub.w d7` /
+`bcc` / `bsr.w banner`). It first calls `box` (`$18A56`: blanks 19 x 8 tiles at column `$B`, row 2), which is why a GOAL! box
+goes at once. It does not close the referee's window (`RefRamMap`, 8 x 7 tiles at column 1, row 2, sent by vblank's
+`showref`; the call's box under it, 13 x 3 at column 0, row `$A`). If the referee is still animating (an offside, a goal),
+SetPA2 (`$1268A`) blanks that window when the animation ends (PushRef `$126F8` with `d0 = $40`), and the banner's left end
+goes with it: "80 Ai" of "80 Aidan Bohaczek" in the league's video.
+
+- **The fix:** `$20059A` becomes `jsr` to 40 bytes: `377C 005A 0046` (the delay, as before), `0C78 0004 C3F4` / `6718` (game
+  over, RefPen 4: leave the referee to the three stars), `31FC FFFF C3F0` / `31FC FFFF C3F2` (RefCnt and RefStep -1: the
+  referee idle, so UpdatePA does nothing), `3F00 7040 4EB9 000126F8 301F` (blank the window and the call's box, d0 kept),
+  `4E75`. The window reaches the screen at the next vblank, 90 frames before the banner. A penalty called later (SetPA)
+  starts the referee again.
+- Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 6 bytes; taken out with fighting
+  (`removeFight`). In the Fighting group after Fighting. Tests: `tests/fightbanner.test.ts`.
+
 ### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02: 120 calls, each name 25 to 34 times, always in the penalty box view; every row right on 4,664 Penalty Summary pages)
 
 FallDown gives the player whose hit injures penalty `$12` (Roughing, the first of the three Roughing records, `$18F9C`).

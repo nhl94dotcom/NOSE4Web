@@ -25,6 +25,7 @@ import { fightTimeText, penaltyTimeText } from './penaltytime'
 import { convertWeight } from './attributes'
 import { readAscii, readU16, readU32, writeAscii, writeU16, writeU32 } from './bytes'
 import {
+  FIGHT_BANNER_AT,
   FIGHT_BITS_AT,
   FIGHT_INJURY_AT,
   FIGHT_INSTIGATOR_AT,
@@ -186,6 +187,8 @@ export interface HackChoices {
   instigator: Instigator
   // With fighting, how often a fight's loser is hurt, against the patch.
   fightInjuries: FightInjuries
+  // With fighting, the referee's window closed as a fight starts, so its closing cannot cut into the fighters' banner.
+  fightBannerFix: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -353,6 +356,7 @@ export type HackPart =
   | 'lateCheckFights'
   | 'instigator'
   | 'fightInjuries'
+  | 'fightBannerFix'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -466,6 +470,7 @@ export const NO_HACKS: HackChoices = {
   lateCheckFights: false,
   instigator: 'every',
   fightInjuries: 'patch',
+  fightBannerFix: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -3257,6 +3262,44 @@ const fightInjuries: Part<FightInjuries> = {
   },
 }
 
+// --------------------------------------------------------- fight banner fix
+// With chaos's fighting, the banner with the two fighters' names (banner,
+// $200970) is framed over the top of the rink, 90 frames after the fight
+// starts, without closing the referee's window (8 x 7 tiles at column 1, row
+// 2, with the call's box under it). When the referee's animation ends, the
+// game blanks that window (SetPA2 at $1268A: PushRef with $40), cutting the
+// banner's left end off; seen after offsides and goals (league videos,
+// 2026-12-06). The banner's own jsr box blanks the GOAL! box, as intended.
+// The fix: the fight's move.w #$5A,$46(a3) (FIGHT_BANNER_AT) becomes a jsr to
+// code that does it, then, unless the game is over (RefPen $C3F4 = 4: the
+// three stars), stops the referee (RefCnt $C3F0 and RefStep $C3F2 to -1: idle)
+// and blanks the window (moveq #$40,d0 / jsr PushRef, $126F8). The window
+// goes to the screen at the next vertical blank, long before the banner. A
+// penalty the referee calls later starts the animation again (SetPA).
+const FIGHT_BANNER_HOOK: Hook = { at: FIGHT_BANNER_AT, original: bytes('377C 005A 0046') }
+const FIGHT_BANNER_CODE = bytes('377C 005A 0046 0C78 0004 C3F4 6718 31FC FFFF C3F0 31FC FFFF C3F2 3F00 7040 4EB9 0001 26F8 301F 4E75')
+const fightBannerFix: Part<boolean> = {
+  detect(rom) {
+    if (fightState(rom) === 'none' || FIGHT_BANNER_AT + 6 > rom.length || is(rom, FIGHT_BANNER_AT, FIGHT_BANNER_HOOK.original)) return false
+    return hooked(rom, FIGHT_BANNER_HOOK, FIGHT_BANNER_CODE) === null ? undefined : true
+  },
+  remove(rom) {
+    if (FIGHT_BANNER_AT + 6 > rom.length) return
+    const target = hooked(rom, FIGHT_BANNER_HOOK, FIGHT_BANNER_CODE)
+    if (target === null) return
+    erase(rom, target, FIGHT_BANNER_CODE.length)
+    rom.set(FIGHT_BANNER_HOOK.original, FIGHT_BANNER_AT)
+  },
+  // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    if (!is(work.rom, FIGHT_BANNER_AT, FIGHT_BANNER_HOOK.original)) {
+      throw new HackError('Fight banner fix needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
+    }
+    hook(work, FIGHT_BANNER_HOOK, FIGHT_BANNER_CODE)
+  },
+}
+
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
 // randomd0s of move.w #9,d0 at $F70AC: each from -n to n - 1, so -9 to 8 in
@@ -5030,6 +5073,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
+    fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -5130,9 +5174,11 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   if (bloodKnown && bloodInNow(rom)) work.rom = bloodTakenOut(work.rom)
   const removeFight = () => {
     if (fightKept) return
-    // Instigator penalties' and fight injuries' code is found from its jsr in the fight code, which goes with it.
+    // Instigator penalties', fight injuries' and the banner fix's code is found from its jsr in the fight code, which
+    // goes with it.
     instigator.remove(work.rom)
     fightInjuries.remove(work.rom)
+    fightBannerFix.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -5279,6 +5325,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     // After fighting, whose code it changes.
     ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
+    ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5525,6 +5572,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   lateCheckFights: 'Late checks start fights',
   instigator: 'Instigator penalties',
   fightInjuries: 'Fight injuries',
+  fightBannerFix: 'Fight banner fix',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5633,6 +5681,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   lateCheckFights: 'lateCheckFights',
   instigator: 'instigator',
   fightInjuries: 'fightInjuries',
+  fightBannerFix: 'fightBannerFix',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',
