@@ -66,6 +66,9 @@ export const FIGHT_INJURY_AT = 0x200814
 // the 90 frames before banner ($200970) draws the two fighters' names. The fight banner fix (hacks.ts, fightBannerFix)
 // makes it a jsr.
 export const FIGHT_BANNER_AT = 0x20059a
+// In chkhit's .FightFall, just after FIGHT_WINNER_AT: addi.w #$258,(crowdlevel).w, a0 the winner, a3 the loser. The
+// fight limit (hacks.ts, fightLimit) makes it a jsr.
+export const FIGHT_END_AT = 0x2007ea
 // The menu's pointers, as above, and where the patch has Fighting's caption and choices.
 const CAPTIONS_AT = 0xf807c
 const CHOICES_AT = 0x209638
@@ -125,6 +128,8 @@ const SKIPPED: [number, number][] = [
   [FIGHT_INJURY_AT, FIGHT_INJURY_AT + 14],
   // The banner's delay, which the fight banner fix (hacks.ts) makes a jsr.
   [FIGHT_BANNER_AT, FIGHT_BANNER_AT + 6],
+  // The fight's end, which the fight limit (hacks.ts) makes a jsr.
+  [FIGHT_END_AT, FIGHT_END_AT + 6],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

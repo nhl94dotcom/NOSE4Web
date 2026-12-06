@@ -26,6 +26,7 @@ import { convertWeight } from './attributes'
 import { readAscii, readU16, readU32, writeAscii, writeU16, writeU32 } from './bytes'
 import {
   FIGHT_BANNER_AT,
+  FIGHT_END_AT,
   FIGHT_BITS_AT,
   FIGHT_INJURY_AT,
   FIGHT_INSTIGATOR_AT,
@@ -189,6 +190,8 @@ export interface HackChoices {
   fightInjuries: FightInjuries
   // With fighting, the referee's window closed as a fight starts, so its closing cannot cut into the fighters' banner.
   fightBannerFix: boolean
+  // With fighting, the number of fights, won or lost, after which a player is out for the game (0: no limit).
+  fightLimit: number
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -222,6 +225,8 @@ export interface HackChoices {
   nlcDefault: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
+  // With line changes on, the computer sends out its most rested even-strength line, whatever the other team's.
+  restedLines: boolean
   // With line changes On, the puck carrier holding A opens the line change box and keeps the puck; a tap still dumps it.
   holdALines: boolean
   // The shootout's default shooters come from Sc1, not NLC.
@@ -357,6 +362,7 @@ export type HackPart =
   | 'instigator'
   | 'fightInjuries'
   | 'fightBannerFix'
+  | 'fightLimit'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -371,6 +377,7 @@ export type HackPart =
   | 'anyPosition'
   | 'nlcDefault'
   | 'offPlaysSc1'
+  | 'restedLines'
   | 'holdALines'
   | 'shootoutSc1'
   | 'playoffsRound2'
@@ -471,6 +478,7 @@ export const NO_HACKS: HackChoices = {
   instigator: 'every',
   fightInjuries: 'patch',
   fightBannerFix: false,
+  fightLimit: 0,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -485,6 +493,7 @@ export const NO_HACKS: HackChoices = {
   anyPosition: false,
   nlcDefault: false,
   offPlaysSc1: false,
+  restedLines: false,
   holdALines: false,
   shootoutSc1: false,
   playoffsRound2: false,
@@ -547,6 +556,7 @@ export const HACK_RANGES = {
   puckFriction: [1, 12],
   penaltySeconds: [1, 255],
   fightSeconds: [0, 2047],
+  fightLimit: [0, 5],
   lineBoxSeconds: [0, 10],
 } satisfies Partial<Record<keyof HackChoices, [number, number]>>
 
@@ -3277,7 +3287,7 @@ const fightInjuries: Part<FightInjuries> = {
 // goes to the screen at the next vertical blank, long before the banner. A
 // penalty the referee calls later starts the animation again (SetPA).
 const FIGHT_BANNER_HOOK: Hook = { at: FIGHT_BANNER_AT, original: bytes('377C 005A 0046') }
-const FIGHT_BANNER_CODE = bytes('377C 005A 0046 0C78 0004 C3F4 6718 31FC FFFF C3F0 31FC FFFF C3F2 3F00 7040 4EB9 0001 26F8 301F 4E75')
+const FIGHT_BANNER_CODE = bytes('377C 005A 0046 0C78 0004 C3F4 6718 31FC FFFF C3F0 31FC FFFF C3F2 2F00 7040 4EB9 0001 26F8 201F 4E75')
 const fightBannerFix: Part<boolean> = {
   detect(rom) {
     if (fightState(rom) === 'none' || FIGHT_BANNER_AT + 6 > rom.length || is(rom, FIGHT_BANNER_AT, FIGHT_BANNER_HOOK.original)) return false
@@ -3297,6 +3307,108 @@ const fightBannerFix: Part<boolean> = {
       throw new HackError('Fight banner fix needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
     }
     hook(work, FIGHT_BANNER_HOOK, FIGHT_BANNER_CODE)
+  },
+}
+
+// ------------------------------------------------- computer's most rested line
+// With line changes on, the computer picks its line at each faceoff and, in play, when its line's average energy
+// falls to 3/4 (chk4lc): CompLine ($F790; a2 its team, a1 the other). At even strength (.nopwr, $F7CA) the original
+// home team looks up the other team's line in a table and, in the first two periods or tied, sends out the same one
+// (Sc1 for Sc1 and so on); the visitors, and a home team whose match is under 3/4, take Sc1, else Sc2, else Chk, the
+// first over 3/4 energy, so Chk plays only when Sc1 and Sc2 are both tired (a league's report, 2026-12-06). With the
+// option, .nopwr's cmpa.w #tmstruct,a2 / bne.w .away becomes jmp / nop to code that takes whichever of lines 0-2
+// has the most energy (getlinee, $12EB4: the average of the line's players on the ice; on a tie the lower line),
+// writes it to tmline ($16(a2)) and jumps to CompLine's .ex ($F7C4). Power plays and penalty kills are as before.
+const RESTED_AT = 0xf7ca
+const RESTED_ORIGINAL = bytes('B4FC C6CE 6600 0072')
+const RESTED_CODE = bytes(
+  '7000 4EB9 0001 2EB4 3200 7400 7001 4EB9 0001 2EB4 B041 6304 3200 7401 7002 4EB9 0001 2EB4 B041 6302 7402 3542 0016 4EF9 0000 F7C4',
+)
+const restedJump = (rom: Uint8Array): number | null =>
+  RESTED_AT + 8 <= rom.length && readU16(rom, RESTED_AT) === 0x4ef9 && readU16(rom, RESTED_AT + 6) === OP_NOP && is(rom, readU32(rom, RESTED_AT + 2), RESTED_CODE)
+    ? readU32(rom, RESTED_AT + 2)
+    : null
+const restedLines: Part<boolean> = {
+  detect: (rom) => (is(rom, RESTED_AT, RESTED_ORIGINAL) ? false : restedJump(rom) !== null ? true : undefined),
+  remove(rom) {
+    const target = restedJump(rom)
+    if (target === null) return
+    erase(rom, target, RESTED_CODE.length)
+    rom.set(RESTED_ORIGINAL, RESTED_AT)
+  },
+  apply(work, value) {
+    if (!value) return
+    const target = place(work, RESTED_CODE)
+    writeU16(work.rom, RESTED_AT, 0x4ef9)
+    writeU32(work.rom, RESTED_AT + 2, target)
+    writeU16(work.rom, RESTED_AT + 6, OP_NOP)
+  },
+}
+
+// --------------------------------------------------------------- fight limit
+// With chaos's fighting, a player who has fought a set number of times in a
+// game, won or lost, is out for the rest of it, as for a game misconduct (a
+// league's request, 2026-12-06). Each fight ends at chkhit's .FightFall (a0
+// the winner, a3 the loser): its addi.w #$258,(crowdlevel).w (FIGHT_END_AT)
+// becomes a jsr to code that counts a fight for each, a byte a player at
+// $FFF760 + roster index ($66(aN)), +$20 for the visitors (pflags $62 bit 6),
+// and for one whose count reaches the limit writes $112C to their box word
+// (tmpdst, $66 + roster index x 2 of the team struct, $FFC6CE, the visitors'
+// +$364), as the patch does for a fight's hurt loser: bit 12 hurt, so they
+// sit in the box for the rest of the game (fightpairing.ts), then the addi.
+// The counts are cleared at each game's start: StartGame's jsr setupice at
+// $77D2 goes to code that clears the 64 bytes and jumps on to its target.
+const LIMIT_CLEAR_AT = 0x77d2
+const FIGHT_END = bytes('0678 0258 B89C') // addi.w #$258,(crowdlevel).w
+const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x4e }
+const LIMIT_LENGTH = 0x68
+const limitCode = (limit: number, clearTarget: number) =>
+  bytes(
+    [
+      // +0 the fight's end: the winner, the loser, then the addi
+      '48E7 C060 2448 6110 244B 610C 4CDF 0603 0678 0258 B89C 4E75',
+      // +$18 a2 = a fighter: one more fight; at the limit (the byte at +$3F), hurt for the game
+      `7000 102A 0066 3200 327C C6CE 082A 0006 0062 6708 D2FC 0364 0641 0020 347C F760 5232 1000 0C32 ${hex4(limit & 0xff)} 1000`,
+      '6508 D040 33BC 112C 0066 4E75',
+      // +$4E clear the counts at the game's start, then on to the jsr's own target
+      `48E7 8080 41F8 F760 700F 4298 51C8 FFFC 4CDF 0101 4EF9 ${hex8(clearTarget)}`,
+    ].join(' '),
+  )
+// Where the fight limit's code is, from StartGame's jsr, and its limit, if it is there.
+const limitFound = (rom: Uint8Array): { base: number; limit: number } | null => {
+  if (LIMIT_CLEAR_AT + 6 > rom.length || readU16(rom, LIMIT_CLEAR_AT) !== OP_JSR) return null
+  const base = readU32(rom, LIMIT_CLEAR_AT + 2) - LIMIT_ENTRIES.clear
+  if (base < 0 || base + LIMIT_LENGTH > rom.length) return null
+  const limit = rom[base + LIMIT_ENTRIES.limit]
+  return is(rom, base, limitCode(limit, readU32(rom, base + LIMIT_LENGTH - 4))) ? { base, limit } : null
+}
+const fightLimit: Part<number> = {
+  detect(rom) {
+    const found = limitFound(rom)
+    if (found === null) {
+      const plain = rom.length < FIGHT_END_AT + 6 || fightState(rom) === 'none' || is(rom, FIGHT_END_AT, FIGHT_END)
+      return readU16(rom, LIMIT_CLEAR_AT) === OP_JSR && plain ? 0 : undefined
+    }
+    const hooked = readU16(rom, FIGHT_END_AT) === OP_JSR && readU32(rom, FIGHT_END_AT + 2) === found.base + LIMIT_ENTRIES.end
+    return hooked && found.limit >= 1 && found.limit <= 5 ? found.limit : undefined
+  },
+  remove(rom) {
+    const found = limitFound(rom)
+    if (found === null) return
+    if (readU16(rom, FIGHT_END_AT) === OP_JSR && readU32(rom, FIGHT_END_AT + 2) === found.base + LIMIT_ENTRIES.end) rom.set(FIGHT_END, FIGHT_END_AT)
+    writeU32(rom, LIMIT_CLEAR_AT + 2, readU32(rom, found.base + LIMIT_LENGTH - 4))
+    erase(rom, found.base, LIMIT_LENGTH)
+  },
+  // After fighting, whose code its hook goes into. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (value === 0 || !fightCodeIn(work.rom)) return
+    if (!is(work.rom, FIGHT_END_AT, FIGHT_END) || readU16(work.rom, LIMIT_CLEAR_AT) !== OP_JSR) {
+      throw new HackError("The fight limit needs the fighting code and the game's start as NOSE4Web puts them in, and this ROM has them changed.")
+    }
+    const base = place(work, limitCode(value, readU32(work.rom, LIMIT_CLEAR_AT + 2)))
+    writeU32(work.rom, LIMIT_CLEAR_AT + 2, base + LIMIT_ENTRIES.clear)
+    writeU16(work.rom, FIGHT_END_AT, OP_JSR)
+    writeU32(work.rom, FIGHT_END_AT + 2, base + LIMIT_ENTRIES.end)
   },
 }
 
@@ -5074,6 +5186,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
+    fightLimit: found('fightLimit', fightLimit.detect(rom), NO_HACKS.fightLimit),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -5088,6 +5201,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
+    restedLines: found('restedLines', restedLines.detect(rom), NO_HACKS.restedLines),
     holdALines: found('holdALines', holdALines.detect(rom), NO_HACKS.holdALines),
     shootoutSc1: found('shootoutSc1', shootoutSc1.detect(rom), NO_HACKS.shootoutSc1),
     playoffsRound2: found('playoffsRound2', playoffsRound2.detect(rom), NO_HACKS.playoffsRound2),
@@ -5179,6 +5293,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     instigator.remove(work.rom)
     fightInjuries.remove(work.rom)
     fightBannerFix.remove(work.rom)
+    fightLimit.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -5251,6 +5366,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
+    ['restedLines', () => restedLines.remove(work.rom), () => restedLines.apply(work, wanted.restedLines)],
     ['holdALines', () => holdALines.remove(work.rom), () => holdALines.apply(work, wanted.holdALines)],
     ['shootoutSc1', () => shootoutSc1.remove(work.rom), () => shootoutSc1.apply(work, wanted.shootoutSc1)],
     ['playoffsRound2', () => playoffsRound2.remove(work.rom), () => playoffsRound2.apply(work, wanted.playoffsRound2)],
@@ -5326,6 +5442,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
     ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
+    ['fightLimit', () => fightLimit.remove(work.rom), () => fightLimit.apply(work, wanted.fightLimit)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5573,6 +5690,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   instigator: 'Instigator penalties',
   fightInjuries: 'Fight injuries',
   fightBannerFix: 'Fight banner fix',
+  fightLimit: 'Fight limit',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5586,6 +5704,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
   offPlaysSc1: 'Line changes Off plays Sc1',
+  restedLines: "Computer's most rested line",
   holdALines: 'Hold A to change lines and keep the puck',
   shootoutSc1: 'Shootout shooters from Sc1',
   playoffsRound2: 'Playoffs start in round 2',
@@ -5682,6 +5801,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   instigator: 'instigator',
   fightInjuries: 'fightInjuries',
   fightBannerFix: 'fightBannerFix',
+  fightLimit: 'fightLimit',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',
@@ -5695,6 +5815,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
   offPlaysSc1: 'offPlaysSc1',
+  restedLines: 'restedLines',
   holdALines: 'holdALines',
   shootoutSc1: 'shootoutSc1',
   playoffsRound2: 'playoffsRound2',
@@ -5817,6 +5938,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'speedBurst' && choices.speedBurst === 0) return "the original game's"
   if (key === 'penaltySeconds') return penaltyTimeText(choices.penaltySeconds)
   if (key === 'fightSeconds') return fightTimeText(choices.fightSeconds)
+  if (key === 'fightLimit') return choices.fightLimit === 0 ? 'off' : `out for the game after ${choices.fightLimit} fight${choices.fightLimit === 1 ? '' : 's'}`
   if (key === 'lineBoxSeconds')
     return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} seconds`
   if (typeof value === 'number') return String(value)

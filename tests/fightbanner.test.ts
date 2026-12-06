@@ -39,7 +39,7 @@ describe.skipIf(roms.length === 0)('fight banner fix, in NHL 94 ROMs', () => {
     expect(detectHacks(on)).toEqual({ choices: { ...detectHacks(fights).choices, fightBannerFix: true }, unknown: [] })
     const code = target(on, FIGHT_BANNER_AT)
     expect(hex(on, FIGHT_BANNER_AT, 2)).toBe('4eb9')
-    expect(hex(on, code, 40)).toBe('377c005a00460c780004c3f4671831fcffffc3f031fcffffc3f23f0070404eb9000126f8301f4e75')
+    expect(hex(on, code, 40)).toBe('377c005a00460c780004c3f4671831fcffffc3f031fcffffc3f22f0070404eb9000126f8201f4e75')
     // Off again, the same bytes as never on; with fighting out, it goes too.
     expectSameBytes(hackRom(on, { ...choices, fighting: 'on', fightBannerFix: false }), fights)
     expectSameBytes(hackRom(on, choices), hackRom(fights, choices))

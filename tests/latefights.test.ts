@@ -313,7 +313,7 @@ describe('late checks start fights', () => {
     expect([NO_HACKS.lateCheckFights, NO_HACKS.instigator]).toEqual([false, 'every'])
     expect([HACK_TITLES.lateCheckFights, HACK_TITLES.instigator]).toEqual(['Late checks start fights', 'Instigator penalties'])
     const hacks = GENESIS_HACK_GROUPS.find((g) => g.id === 'fighting')!.hacks
-    expect(hacks.slice(-4)).toEqual(['fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries'])
+    expect(hacks.slice(-5)).toEqual(['fightOnce', 'fightLimit', 'lateCheckFights', 'instigator', 'fightInjuries'])
     expect(lateCheckCode(0xf080).length).toBe(0x160)
   })
 

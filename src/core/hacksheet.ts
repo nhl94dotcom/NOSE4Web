@@ -138,6 +138,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       : c.fightInjuries === 'patch'
         ? 'The loser of a fight may be hurt, as in the fighting patch.'
         : `The loser of a fight is hurt ${c.fightInjuries === 'half' ? 'half' : 'a quarter'} as often as in the fighting patch.`,
+  fightLimit: (c) =>
+    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct.`,
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'
@@ -164,6 +166,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   lineNames: (c) => `The game names the lines ${c.lineNames.split('|').slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${c.lineNames.split('|')[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
   holdALines: () => 'With line changes On, holding A with the puck opens the line change box and you keep the puck, as in NHLPA 93. A tap of A still dumps it.',
   offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
+  restedLines: () =>
+    "With line changes on, the computer sends out its most rested line of Sc1, Sc2 and Chk at even strength, instead of mostly Sc1 and Sc2 or a copy of the other team's line.",
   shootoutSc1: () => "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
   playoffsRound2: () => 'New playoffs start in round 2, with 8 teams.',
   cardLineTitle: (c) => `The line on each team's player card is titled “${c.cardLineTitle}”.`,
@@ -221,6 +225,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   weightFix: "An earlier fix of the same weight bug (smozoma's); the one above replaces it.",
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
+  fightLimit: 'How many fights, won or lost, put a player out for the rest of the game.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
   threeStars: 'How the three stars of the game are picked.',

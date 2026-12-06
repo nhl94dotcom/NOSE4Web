@@ -1059,11 +1059,41 @@ goes with it: "80 Ai" of "80 Aidan Bohaczek" in the league's video.
 
 - **The fix:** `$20059A` becomes `jsr` to 40 bytes: `377C 005A 0046` (the delay, as before), `0C78 0004 C3F4` / `6718` (game
   over, RefPen 4: leave the referee to the three stars), `31FC FFFF C3F0` / `31FC FFFF C3F2` (RefCnt and RefStep -1: the
-  referee idle, so UpdatePA does nothing), `3F00 7040 4EB9 000126F8 301F` (blank the window and the call's box, d0 kept),
+  referee idle, so UpdatePA does nothing), `2F00 7040 4EB9 000126F8 201F` (blank the window and the call's box, d0 kept),
   `4E75`. The window reaches the screen at the next vblank, 90 frames before the banner. A penalty called later (SetPA)
   starts the referee again.
 - Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 6 bytes; taken out with fighting
   (`removeFight`). In the Fighting group after Fighting. Tests: `tests/fightbanner.test.ts`.
+
+### Fight limit (`fightLimit`) (NHL 94 Genesis with fighting; added 2026-12-06 at a league's request; not yet tested in the game)
+
+After 1 to 5 fights in a game (0: off), won or lost, a player is out for the rest of it, as for a game misconduct.
+
+- **The fight's end:** `.FightFall`'s `addi.w #$258,(crowdlevel).w` at `$2007EA` (`0678 0258 B89C`, a0 the winner, a3
+  the loser; fight momentum hooks the `move.w #$FFFF,$44(a0)` just before it) becomes `jsr` code `+$00` that counts both
+  fighters (`+$18`): a byte a player at `$FFF760` + roster index (`$66(aN)`), `+$20` for the visitors (pflags `$62` bit
+  6). At the limit (the byte at `+$3F`, in `cmpi.b #n,0(a2,d1.w)`) it writes `$112C` to the player's box word (tmpdst,
+  `$66` + index x 2 of the team struct `$FFC6CE`, visitors `+$364`), as the patch does for a fight's hurt loser: bit 12
+  ($1000) hurt, so the major goes over it and they stay in the box (`fightpairing.ts`). Then the `addi`.
+- **The game's start:** StartGame's `jsr setupice` at `$77D2` (`4EB9 000169FA`) goes to `+$4E`, which clears the 64
+  bytes and jumps to the jsr's own target. (One fight a game retargets `$77D8`.)
+- RAM `$FFF760`-`$FFF79F` (Match Viewer found `$FFE000`-`$FFFEBF` unwritten but for NOSE4Web's blocks). `SKIPPED` in
+  `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
+  Tests: `tests/fightlimit.test.ts`.
+
+### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; not yet tested in the game)
+
+With line changes On, CompLine (`$F790`; a2 its team, a1 the other) picks the computer's line at each faceoff
+(SetFaceoffComputerLine) and in play when its line's average energy is at most `$C00` (chk4lc). Short-handed or on a
+power play it takes the fresher of lines 3-4 or 5-6. At even strength (`.nopwr`, `$F7CA`): the home team reads a 3 x 7
+table by the other team's tmline (periods 1-2 or tied: the same line; leading in the 3rd: Sc1 -> Chk, Sc2 -> Sc1, Chk ->
+Sc2; trailing: Chk -> Sc1) and takes it if its energy is over `$C00`; otherwise, and always for the visitors, Sc1, Sc2,
+Chk in order (leading in the 3rd Sc1, Chk, Sc2; trailing Sc1, Sc2, Sc1), the first over `$C00`. So Chk plays only when
+Sc1 and Sc2 are both tired, and a home computer copies the other team's line (a league's report, 2026-12-06).
+
+- **The option:** `.nopwr`'s `cmpa.w #tmstruct,a2 / bne.w .away` (`B4FC C6CE 6600 0072`) becomes `jmp` / `nop` to 52
+  bytes that call getlinee (`$12EB4`) for lines 0, 1, 2, keep the highest (a tie keeps the lower line), write it to
+  tmline (`$16(a2)`) and `jmp` CompLine's `.ex` (`$F7C4`). Tests: `tests/restedlines.test.ts`.
 
 ### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02: 120 calls, each name 25 to 34 times, always in the penalty box view; every row right on 4,664 Penalty Summary pages)
 
