@@ -28,6 +28,7 @@ import {
   MAX_GOALIES,
   MAX_ROSTER,
   movePlayer,
+  movePlayerTo,
   setForwards,
   setGoalieNibble,
 } from './core/roster'
@@ -142,6 +143,9 @@ export function TeamEditor(props: Props) {
   // On a narrow window, the players whose cards are open for editing.
   const narrow = useNarrow()
   const [openCards, setOpenCards] = useState<number[]>([])
+  // A roster row being dragged, and the row it is over.
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [dropOn, setDropOn] = useState<number | null>(null)
   const [moveTo, setMoveTo] = useState(otherTeams[0]?.index ?? 0)
   const [signing, setSigning] = useState(0)
   // Making up attributes for the ticked players (archetypes.ts).
@@ -200,6 +204,18 @@ export function TeamEditor(props: Props) {
     if (!problem) setTicked([])
     const destination = otherTeams.find((other) => other.index === moveTo)?.teamName
     setNotice(problem || `Moved ${count === 1 ? '1 player' : `${count} players`} to ${destination}.`)
+  }
+
+  function endDrag() {
+    setDragged(null)
+    setDropOn(null)
+  }
+  // The dragged row fades; the row it is over shows a line where the player will go.
+  function dropClass(index: number): string | undefined {
+    if (dragged === null) return undefined
+    if (index === dragged) return 'dragged'
+    if (index !== dropOn) return undefined
+    return index < dragged ? 'drop-above' : 'drop-below'
   }
 
   // Roster positions shift when players move, so the ticks are cleared.
@@ -589,9 +605,45 @@ export function TeamEditor(props: Props) {
             </thead>
             <tbody>
               {shown.map((index) => (
-                <tr key={index} id={`roster-${index}`}>
+                <tr
+                  key={index}
+                  id={`roster-${index}`}
+                  className={dropClass(index)}
+                  onDragOver={(e) => {
+                    if (dragged === null) return
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    if (dropOn !== index) setDropOn(index)
+                  }}
+                  onDrop={(e) => {
+                    if (dragged === null) return
+                    e.preventDefault()
+                    if (dragged !== index) changeRoster(movePlayerTo(team, dragged, index))
+                    endDrag()
+                  }}
+                >
                   <td>{tickBox(index)}</td>
-                  <td>{index + 1}</td>
+                  {plainView ? (
+                    <td
+                      className="grip"
+                      draggable
+                      title="Drag to move this player up or down"
+                      aria-label={`Place ${index + 1}: drag to move ${team.players[index].name}`}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move'
+                        // Firefox starts a drag only with some data.
+                        e.dataTransfer.setData('text/plain', team.players[index].name)
+                        const row = e.currentTarget.closest('tr')
+                        if (row) e.dataTransfer.setDragImage(row, 10, 10)
+                        setDragged(index)
+                      }}
+                      onDragEnd={endDrag}
+                    >
+                      <span aria-hidden="true">⠿</span> {index + 1}
+                    </td>
+                  ) : (
+                    <td>{index + 1}</td>
+                  )}
                   <td>{position(index)}</td>
                   <td className="pin">{nameBox(index)}</td>
                   <td>{numberBox(index)}</td>

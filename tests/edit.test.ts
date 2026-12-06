@@ -5,7 +5,7 @@ import { readAscii, readU16, readU32 } from '../src/core/bytes'
 import { expandTeamSpace, nextExpansion } from '../src/core/expand'
 import { playerRole } from '../src/core/lines'
 import { buildRom, openRom } from '../src/core/rom'
-import { addPlayer, canAddPlayer, deletePlayer, MAX_ROSTER, movePlayer, setForwards, setGoalieNibble } from '../src/core/roster'
+import { addPlayer, canAddPlayer, deletePlayer, MAX_ROSTER, movePlayer, movePlayerTo, setForwards, setGoalieNibble } from '../src/core/roster'
 import { goalieCount, teamSpace, type Team } from '../src/core/team'
 
 const romPath = fileURLToPath(new URL('../../nhl94.bin', import.meta.url))
@@ -28,6 +28,21 @@ describe.skipIf(!hasRom)('roster changes', () => {
     expect(moved.players[4]).toBe(team.players[5])
     expect(lineNames(moved)).toEqual(lineNames(team))
     expect(movePlayer(team, 0, -1)).toBe(team)
+  })
+
+  it('moves a dragged player to a place, the others closing up, lines on the same people', () => {
+    const team = openRom(original).teams[BOSTON]
+    const down = movePlayerTo(team, 3, 8)
+    expect(down.players[8]).toBe(team.players[3])
+    expect(down.players.slice(3, 8)).toEqual(team.players.slice(4, 9))
+    expect(down.players.slice(9)).toEqual(team.players.slice(9))
+    expect(lineNames(down)).toEqual(lineNames(team))
+    const up = movePlayerTo(team, 10, 2)
+    expect(up.players[2]).toBe(team.players[10])
+    expect(up.players.slice(3, 11)).toEqual(team.players.slice(2, 10))
+    expect(lineNames(up)).toEqual(lineNames(team))
+    expect(movePlayerTo(team, 5, 5)).toBe(team)
+    expect(movePlayerTo(team, 2, 99).players.at(-1)).toBe(team.players[2])
   })
 
   it('deletes a skater and repairs lines and counts', () => {

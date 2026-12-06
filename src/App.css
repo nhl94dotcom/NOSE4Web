@@ -333,6 +333,29 @@ table.left th {
   padding: 1px 6px;
 }
 
+/* A roster row's place number, dragged to move the player; the line shows where they will go. */
+td.grip {
+  cursor: grab;
+  user-select: none;
+  white-space: nowrap;
+}
+
+td.grip span {
+  color: var(--muted);
+}
+
+tr.dragged {
+  opacity: 0.5;
+}
+
+tr.drop-above td {
+  box-shadow: inset 0 3px var(--accent);
+}
+
+tr.drop-below td {
+  box-shadow: inset 0 -3px var(--accent);
+}
+
 .palette {
   display: flex;
   gap: 2px;

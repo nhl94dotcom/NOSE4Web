@@ -1449,6 +1449,25 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(page.getByText('Not downloaded yet')).toBeHidden()
   })
 
+  test('drags a player to another place in the roster', async ({ page }) => {
+    await openRom(page)
+    const names = () => rows(page, 'Skaters').locator('input.name').evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value))
+    const original = await names()
+    const grip = (row: number) => rows(page, 'Skaters').nth(row).locator('td.grip')
+
+    // The second skater dragged onto the sixth's row takes its place; those between move up one.
+    await grip(1).dragTo(rows(page, 'Skaters').nth(5))
+    await expect.poll(names).toEqual([original[0], ...original.slice(2, 6), original[1], ...original.slice(6)])
+    // And back up again.
+    await grip(5).dragTo(rows(page, 'Skaters').nth(1))
+    await expect.poll(names).toEqual(original)
+    await expect(rows(page, 'Skaters').locator('tr.dragged, tr.drop-above, tr.drop-below')).toHaveCount(0)
+
+    // Sorted, the place numbers cannot be dragged.
+    await page.getByLabel('Show in order of').selectOption({ label: 'First name' })
+    await expect(rows(page, 'Skaters').locator('td.grip')).toHaveCount(0)
+  })
+
   test("exports the league website's players file", async ({ page }) => {
     await openRom(page)
     await entry(page, 'Spreadsheet files').click()

@@ -31,6 +31,18 @@ export function movePlayer(team: Team, index: number, delta: -1 | 1): Team {
   return { ...team, players, lines: mapLines(team, (v) => (v === a ? b : v === b ? a : v)) }
 }
 
+// Moves a player to place `to`, those in between moving one place to make room (a drag in the roster). Lines keep
+// pointing at the same people.
+export function movePlayerTo(team: Team, from: number, to: number): Team {
+  const last = team.players.length - 1
+  if (from < 0 || from > last) return team
+  const target = Math.max(0, Math.min(last, to))
+  const step = target > from ? 1 : -1
+  let moved = team
+  for (let at = from; at !== target; at += step) moved = movePlayer(moved, at, step)
+  return moved
+}
+
 // A new player's place: F after the last forward, D at the end of the roster, G after the last goalie.
 export type NewPlayerKind = 'F' | 'D' | 'G'
 

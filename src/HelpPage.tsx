@@ -396,11 +396,17 @@ export function HelpPage() {
         table's attribute columns in the skaters' order too, and import them in any order, by their headings. The ROM
         keeps the game's own order.
       </p>
+      <p>
+        To move a player to another place, drag their place number (<b>⠿</b>) up or down; a line shows where they
+        will go. The lines keep pointing at the same people. Dragging works in roster order with no name filter, on a
+        wide window.
+      </p>
       <p>The buttons at the end of each row:</p>
       <ul>
         <li>
-          <b>↑ ↓</b> move a player up or down the roster. The lines keep pointing at the same people. Moving a skater
-          across the forward and defence boundary, or between the two tables, changes what they are.
+          <b>↑ ↓</b> move a player up or down the roster one place. The lines keep pointing at the same people. Moving
+          a skater across the forward and defence boundary, or between the two tables, changes what they are; so does
+          dragging them there.
         </li>
         <li>
           <b>✕</b> deletes a skater. Their places on the lines go to the best spare forward or defenceman, so look over
