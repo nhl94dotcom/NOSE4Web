@@ -283,7 +283,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   offPlaysSc1:
     "With line changes Off, the game plays each team's NLC line all game. With this on it plays Sc1 instead, so NLC is free for The NLC line when no line is chosen. Line changes On and Auto are as before. Edit Lines still calls the first line Best Line with Off. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis, worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.",
   shootoutSc1:
-    "The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The Shootout's shooter screen can still change the list. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis. Not yet tested in the game.",
+    "The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The Shootout's shooter screen can still change the list. In McMarkis's 2 MB build every team's NLC is the same as its Sc1, so it changes nothing there until a team's NLC is changed. Works in every build. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.",
   playoffsRound2: (
     <>
       New playoffs start in round 2, with 8 teams, for a league too small for 16. Each playoff draw then needs its 8
@@ -291,7 +291,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
       that from the league's teams, at random, so every team is in at least one draw. The game calls the first round the
       Quarterfinals. The playoff tree's earlier page shows each team twice in round 1, with no scores. Passwords work as
       before, but finish any playoffs under way first: once the draws are changed, an old password brings back other
-      teams. Works in every build. As on the Genesis. Not yet tested in the game.
+      teams. Works in every build. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.
     </>
   ),
   lineBoxSeconds:

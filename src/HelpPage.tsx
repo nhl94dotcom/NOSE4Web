@@ -1824,13 +1824,12 @@ export function HelpPage() {
         </li>
         <li>
           <b>Shootout shooters from Sc1</b> (all three games): the shootout's starting shooters come from each team's
-          Sc1 line, not NLC. Not yet tested in the game on the SNES and NHL '95.
+          Sc1 line, not NLC.
         </li>
         <li>
           <b>Playoffs start in round 2</b> (all three games): new playoffs start with 8 teams, for a league too small
           for 16. <b>Fill the draws for round 2</b>, under Playoff draws on the Game settings page, makes the draws
-          for it. On NHL '95 the playoffs at the end of a season are as before. Not yet tested in the game on the SNES
-          and NHL '95.
+          for it. On NHL '95 the playoffs at the end of a season are as before.
         </li>
         <li>
           <b>SA-1 timing fixes</b> (SNES): the SA-1 builds (McMarkis's 60 FPS ROMs, and those made from them) run the game twice as often as the original, so some
