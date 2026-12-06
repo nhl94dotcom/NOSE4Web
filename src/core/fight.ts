@@ -62,7 +62,7 @@ export const FIGHT_START_AT = 0x2002e2
 // In chkhit's .FightFall, the loser's injury: jsr randomd0 (d0 its range, from injtab) / cmp.b checking(a0),d0 / bgt.w .fall.
 // Fight injuries (hacks.ts, fightInjuries) changes the jsr's target or the bgt.w.
 export const FIGHT_INJURY_AT = 0x200814
-// In the fighter's assignment, the first time through for the fighter facing left (facedir 2): move.w #$5A,$46(a3),
+// In the fighter's assignment, the first time through for the fighter whose facedir is 2: move.w #$5A,$46(a3),
 // the 90 frames before banner ($200970) draws the two fighters' names. The fight banner fix (hacks.ts, fightBannerFix)
 // makes it a jsr.
 export const FIGHT_BANNER_AT = 0x20059a

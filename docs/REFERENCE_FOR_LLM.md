@@ -1050,7 +1050,7 @@ rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (
 ### Fight banner fix (`fightBannerFix`) (NHL 94 Genesis with fighting; added 2026-12-06 from a league report with two videos; not yet tested in the game)
 
 The patch's `banner` (`$200970`) frames the two fighters' names over the top of the rink, centred on column `$F`, rows 1 to 5,
-90 frames after the fight starts (the fighter facing left, facedir 2: `move.w #$5A,$46(a3)` at `$20059A`, then `sub.w d7` /
+90 frames after the fight starts (the fighter whose facedir is 2: `move.w #$5A,$46(a3)` at `$20059A`, then `sub.w d7` /
 `bcc` / `bsr.w banner`). It first calls `box` (`$18A56`: blanks 19 x 8 tiles at column `$B`, row 2), which is why a GOAL! box
 goes at once. It does not close the referee's window (`RefRamMap`, 8 x 7 tiles at column 1, row 2, sent by vblank's
 `showref`; the call's box under it, 13 x 3 at column 0, row `$A`). If the referee is still animating (an offside, a goal),
@@ -1062,6 +1062,10 @@ goes with it: "80 Ai" of "80 Aidan Bohaczek" in the league's video.
   referee idle, so UpdatePA does nothing), `2F00 7040 4EB9 000126F8 201F` (blank the window and the call's box, d0 kept),
   `4E75`. The window reaches the screen at the next vblank, 90 frames before the banner. A penalty called later (SetPA)
   starts the referee again.
+- **What else reads the referee being idle** (RefCnt and RefStep negative): InProgress (`penalty94`, the penalty box
+  sequence) waits for it, but the switch to the penalty box view sets both afresh first; the offside check's little
+  referee (`logic94`, `.dref`: PushRef when RefCnt is negative) can show or clear the window during the fight, as it
+  can in any fight in play in the original. Both are for Match Viewer to watch.
 - Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 6 bytes; taken out with fighting
   (`removeFight`). In the Fighting group after Fighting. Tests: `tests/fightbanner.test.ts`.
 
@@ -1094,6 +1098,9 @@ Sc1 and Sc2 are both tired, and a home computer copies the other team's line (a 
 - **The option:** `.nopwr`'s `cmpa.w #tmstruct,a2 / bne.w .away` (`B4FC C6CE 6600 0072`) becomes `jmp` / `nop` to 52
   bytes that call getlinee (`$12EB4`) for lines 0, 1, 2, keep the highest (a tie keeps the lower line), write it to
   tmline (`$16(a2)`) and `jmp` CompLine's `.ex` (`$F7C4`). Tests: `tests/restedlines.test.ts`.
+- With Stamina (`stamina`) on, every line keeps full energy, so the tie gives Sc1 at every faceoff (the original's home
+  team would copy the other team's line). If every line is at or under `$C00`, chk4lc keeps calling CompLine (and
+  CompShoot) while the line on the ice is the freshest, as the original does when its pick is the line on the ice.
 
 ### Random names for injury penalties (`injuryNames`) (NHL 94 Genesis; added 2026-12-02 at the GLHL's request, tested in the game by Match Viewer 2026-12-02: 120 calls, each name 25 to 34 times, always in the penalty box view; every row right on 4,664 Penalty Summary pages)
 

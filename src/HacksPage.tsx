@@ -1498,7 +1498,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With line changes On, the computer picks its line at each faceoff, and in play when its line tires. As the
             visitors it takes Sc1 if rested, else Sc2, so Chk seldom plays; as the home team it mostly sends out the same
             line as yours. With this on, home or away, it sends out whichever of Sc1, Sc2 and Chk is most rested, so all
-            three play about as much. Power plays and penalty kills are as before. Not yet tested in the game.
+            three play about as much. Power plays and penalty kills are as before. With Stamina on, no line tires, so it
+            sends out Sc1. Not yet tested in the game.
           </>,
         )}
         {hack(
