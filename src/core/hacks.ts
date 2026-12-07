@@ -193,9 +193,9 @@ export interface HackChoices {
   fightBannerFix: boolean
   // With fighting, the number of fights, won or lost, after which a player is out for the game (0: no limit).
   fightLimit: number
-  // With fighting, the instigator penalty given to the fighter who started the fight, served after his major and
-  // without a power play, as a misconduct.
-  instigatorMisconduct: boolean
+  // With fighting, the instigator penalty's minutes (and its penalty summary line) to the fighter who started the
+  // fight, not the teammate who serves it.
+  instigatorPims: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -367,7 +367,7 @@ export type HackPart =
   | 'fightInjuries'
   | 'fightBannerFix'
   | 'fightLimit'
-  | 'instigatorMisconduct'
+  | 'instigatorPims'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -484,7 +484,7 @@ export const NO_HACKS: HackChoices = {
   fightInjuries: 'patch',
   fightBannerFix: false,
   fightLimit: 0,
-  instigatorMisconduct: false,
+  instigatorPims: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -3452,14 +3452,14 @@ const fightLimit: Part<number> = {
   },
 }
 
-// ------------------------------------------------- instigator as a misconduct
+// ------------------------------------------ instigator minutes to the fighter
 // chaos's ChkFightValue gives a fight's instigator penalty (PenInst, $2A) to a
 // teammate on the ice of the fighter who started it (a4; the teammate a3), as a
 // player holds one box time and AddPenalty2 drops a second penalty for one with
 // a penalty pending (pf2pen): the fighter's major comes at the fight's end. So
-// the teammate gets its minutes and serves it, and his team plays short. A
-// league renames it Misconduct, 10 minutes, and wants it as the NHL's: the
-// fighter's minutes, served by him, no power play (2026-12-07). Three hooks:
+// the teammate serves it, and his team plays short, which stays; but he also
+// gets its minutes, which a league wants the fighter to get (2026-12-07; they
+// first asked for it served as a misconduct, then dropped that). Three hooks:
 // - The call (FIGHT_INSTIGATOR_CALL_AT, move.w #PenInst,d0 / jsr AddPenalty2):
 //   jsr / nops to code that keeps the fighter's roster place + 1 in a byte at
 //   $FFF7A0 + the teammate's SCnum (0-11, SCnum+1 at $53 is what AddPenalty2
@@ -3467,31 +3467,22 @@ const fightLimit: Part<number> = {
 // - .Sa's move.b pnum(a3),d0 / move.b d0,(a4) ($122F2, the penalty summary's
 //   player byte): for a $2A entry ((a0)), the kept fighter's place instead, so
 //   the summary, TempPlOffset (the referee's call) and the PIM byte name him.
-// - .Sa's subi.w #$102,d0 / asl.w #1,d0 ($12306): for a $2A entry the time
-//   (minutes x the word at $12310, so penalty time's seconds a minute) goes to
-//   the fighter's box word: added, with bit 14 (counts down on its own, no man
-//   short, as a coincidental penalty), where he is in the box (above 0; a fight
-//   limit's bit 12 kept, so he stays out after); else, but for $FFFC (injured
-//   for the game), the time with bits 14 and 13 and his place on the box list.
-//   Either way the teammate's pf2pen is cleared (he does not go to the box,
-//   which is where it is cleared otherwise), and it goes on at $1237E, the
-//   restore before SetPA, so no coincidental search and no assreplace.
-// A major that was not coincidental loses its power play with the bit.
+// - .Sa's subi.w #$102,d0 / asl.w #1,d0 ($12306): then, for a $2A entry, d0 is
+//   the teammate's (pnum(a3) x 2) again, so the time, the coincidental search,
+//   the box list and the trip to the box are his, as before.
 const MISCONDUCT_RAM = 0xf7a0
 const MISCONDUCT_HOOKS = [
   { at: 0x122f2, original: bytes('102B 0066 1880'), entry: 0, pad: '' },
   { at: 0x12306, original: bytes('0440 0102 E340'), entry: 0x26, pad: '' },
-  { at: FIGHT_INSTIGATOR_CALL_AT, original: bytes('303C 002A 4EB9 0001 1F62'), entry: 0x82, pad: ' 4E71 4E71' },
+  { at: FIGHT_INSTIGATOR_CALL_AT, original: bytes('303C 002A 4EB9 0001 1F62'), entry: 0x3c, pad: ' 4E71 4E71' },
 ]
 const MISCONDUCT_CODE = bytes(
   [
     // +0 the summary's player: the kept fighter for a $2A entry
     `102B 0066 0C10 002A 6618 2F09 327C ${hex4(MISCONDUCT_RAM)} 7200 1228 0001 1231 1000 6704 5301 1001 225F 1880 4E75`,
-    // +$26 the time: as before but for a $2A entry
-    '0440 0102 E340 0C10 002A 6702 4E75 4882 C4F9 0001 2310 4A72 0066 6F0C D572 0066 08F2 0006 0066 6026',
-    '0C72 FFFC 0066 671E 0042 6000 3582 0066 2F08 41EA 009A 7218 4A18 5BC9 FFFC 1140 FFFF 50D0 205F',
-    '08AB 0004 0063 588F 4EF9 0001 237E',
-    // +$82 the call: keep the fighter for the teammate's SCnum, then AddPenalty2
+    // +$26 the box word's index: the teammate's again for a $2A entry
+    '0440 0102 E340 0C10 002A 6608 4240 102B 0066 D040 4E75',
+    // +$3C the call: keep the fighter for the teammate's SCnum, then AddPenalty2
     `48E7 4080 307C ${hex4(MISCONDUCT_RAM)} 7000 102B 0053 0C00 000B 620A 122C 0066 5201 1181 0000 4CDF 0102`,
     '303C 002A 4EF9 0001 1F62',
   ].join(' '),
@@ -3503,7 +3494,7 @@ const misconductBase = (rom: Uint8Array): number | null => {
   const base = readU32(rom, first.at + 2)
   return base + MISCONDUCT_CODE.length <= rom.length && is(rom, base, MISCONDUCT_CODE) ? base : null
 }
-const instigatorMisconduct: Part<boolean> = {
+const instigatorPims: Part<boolean> = {
   detect(rom) {
     const [summary, time, call] = MISCONDUCT_HOOKS
     const base = misconductBase(rom)
@@ -3525,7 +3516,7 @@ const instigatorMisconduct: Part<boolean> = {
   apply(work, value) {
     if (!value || !fightCodeIn(work.rom)) return
     if (MISCONDUCT_HOOKS.some((site) => !is(work.rom, site.at, site.original))) {
-      throw new HackError('Instigator as a misconduct needs the fighting code and the penalty code as NOSE4Web puts them in, and this ROM has them changed.')
+      throw new HackError('Instigator minutes to the fighter needs the fighting code and the penalty code as NOSE4Web puts them in, and this ROM has them changed.')
     }
     const base = place(work, MISCONDUCT_CODE)
     misconductHooked(base).forEach((hooked, i) => work.rom.set(hooked, MISCONDUCT_HOOKS[i].at))
@@ -5307,7 +5298,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
     fightLimit: found('fightLimit', fightLimit.detect(rom), NO_HACKS.fightLimit),
-    instigatorMisconduct: found('instigatorMisconduct', instigatorMisconduct.detect(rom), NO_HACKS.instigatorMisconduct),
+    instigatorPims: found('instigatorPims', instigatorPims.detect(rom), NO_HACKS.instigatorPims),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -5415,7 +5406,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     fightInjuries.remove(work.rom)
     fightBannerFix.remove(work.rom)
     fightLimit.remove(work.rom)
-    instigatorMisconduct.remove(work.rom)
+    instigatorPims.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -5565,7 +5556,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
     ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
     ['fightLimit', () => fightLimit.remove(work.rom), () => fightLimit.apply(work, wanted.fightLimit)],
-    ['instigatorMisconduct', () => instigatorMisconduct.remove(work.rom), () => instigatorMisconduct.apply(work, wanted.instigatorMisconduct)],
+    ['instigatorPims', () => instigatorPims.remove(work.rom), () => instigatorPims.apply(work, wanted.instigatorPims)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5814,7 +5805,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightInjuries: 'Fight injuries',
   fightBannerFix: 'Fight banner fix',
   fightLimit: 'Fight limit',
-  instigatorMisconduct: 'Instigator as a misconduct',
+  instigatorPims: 'Instigator minutes to the fighter',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5926,7 +5917,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightInjuries: 'fightInjuries',
   fightBannerFix: 'fightBannerFix',
   fightLimit: 'fightLimit',
-  instigatorMisconduct: 'instigatorMisconduct',
+  instigatorPims: 'instigatorPims',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',

@@ -73,7 +73,7 @@ describe.skipIf(roms.length === 0)('fight limit, in NHL 94 ROMs', () => {
     expectSameBytes(hackRom(before, { ...choices, fightLimit: 3 }), hackRom(before, choices))
     // With the other fighting options, the banner fix and one fight a game (which also hooks the game's start).
     // Also the options next to its new hooks: penalty time ($1230C), fight time ($1232C), any position ($1584C).
-    const all = { ...choices, fighting: 'arcade' as const, fightLimit: 2, fightBannerFix: true, fightOnce: true, fightMomentum: true, lateCheckFights: true, fightInjuries: 'half' as const, penaltySeconds: 30, fightSeconds: 240, anyPosition: true, instigatorMisconduct: true, bodychecks: 'on' as const }
+    const all = { ...choices, fighting: 'arcade' as const, fightLimit: 2, fightBannerFix: true, fightOnce: true, fightMomentum: true, lateCheckFights: true, fightInjuries: 'half' as const, penaltySeconds: 30, fightSeconds: 240, anyPosition: true, instigatorPims: true, bodychecks: 'on' as const }
     expect(detectHacks(hackRom(three, all))).toEqual({ choices: { ...detectHacks(hackRom(before, { ...choices, fighting: 'arcade' })).choices, ...all }, unknown: [] })
     expectSameBytes(hackRom(hackRom(three, all), { ...all, fightLimit: 0, fightOnce: false }), hackRom(fights, { ...all, fightLimit: 0, fightOnce: false }))
   })

@@ -28,7 +28,7 @@ function toolBuild(): RomProject {
   return openRom(rom)
 }
 
-const FIGHT_OPTIONS = { fightMomentum: true, fightOnce: true, lateCheckFights: true, instigator: 'late' as const, fightInjuries: 'quarter' as const, fightBannerFix: true, fightLimit: 2, instigatorMisconduct: true }
+const FIGHT_OPTIONS = { fightMomentum: true, fightOnce: true, lateCheckFights: true, instigator: 'late' as const, fightInjuries: 'quarter' as const, fightBannerFix: true, fightLimit: 2, instigatorPims: true }
 
 describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
   it('is known as fighting the editor leaves alone, with the menu starting at its own choice', () => {
@@ -47,7 +47,7 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     const before = buildRom(applyHacks(tool, detectHacks(tool.bytes).choices))
     const on = applyHacks(tool, { ...detectHacks(tool.bytes).choices, ...FIGHT_OPTIONS })
     const state = detectHacks(on.bytes)
-    expect([state.choices.fightMomentum, state.choices.fightOnce, state.choices.lateCheckFights, state.choices.instigator, state.choices.fightInjuries, state.choices.fightBannerFix, state.choices.fightLimit, state.choices.instigatorMisconduct]).toEqual([
+    expect([state.choices.fightMomentum, state.choices.fightOnce, state.choices.lateCheckFights, state.choices.instigator, state.choices.fightInjuries, state.choices.fightBannerFix, state.choices.fightLimit, state.choices.instigatorPims]).toEqual([
       true,
       true,
       true,
@@ -62,7 +62,7 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     expect(Array.from(on.bytes.subarray(0x200100, 0x200108))).toEqual([0, 10, 0, 15, 0, 20, 0, 20])
     expect(Array.from(on.bytes.subarray(0x200238, 0x20023c))).toEqual([0x4e, 0x71, 0x4e, 0x71])
     expect(fightRam(on.bytes)).toBe(0xdf00)
-    const off = applyHacks(on, { ...state.choices, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, instigatorMisconduct: false })
+    const off = applyHacks(on, { ...state.choices, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, instigatorPims: false })
     expectSameBytes(buildRom(off), before)
   })
 

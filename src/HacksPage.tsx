@@ -1138,21 +1138,21 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
-          'instigatorMisconduct',
+          'instigatorPims',
           <select
-            aria-label={HACK_TITLES.instigatorMisconduct}
-            disabled={unknown('instigatorMisconduct') || (wanted.fighting === 'none' && !wanted.instigatorMisconduct)}
-            value={wanted.instigatorMisconduct ? 'on' : 'off'}
-            onChange={(e) => set({ instigatorMisconduct: e.target.value === 'on' })}
+            aria-label={HACK_TITLES.instigatorPims}
+            disabled={unknown('instigatorPims') || (wanted.fighting === 'none' && !wanted.instigatorPims)}
+            value={wanted.instigatorPims ? 'on' : 'off'}
+            onChange={(e) => set({ instigatorPims: e.target.value === 'on' })}
           >
             <option value="off">Off</option>
             <option value="on">On</option>
           </select>,
           <>
-            With fighting on: the instigator penalty goes to a teammate, who serves it, and his team plays short. With
-            this on, it goes to the player who started the fight, with its penalty minutes. He serves it after his
-            fighting penalty, and his team does not play short for it, as for a misconduct. For leagues that rename it
-            Misconduct and make it 10 minutes. Not yet tested in the game.
+            With fighting on: the instigator penalty is called on a teammate of the player who started the fight, who
+            serves it, so the teammate gets its penalty minutes. With this on, the minutes, and the penalty summary
+            line, go to the player who started the fight. The teammate still serves it, and his team still plays short.
+            Not yet tested in the game.
           </>,
         )}
         {hack(
