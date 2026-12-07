@@ -30,6 +30,7 @@ import {
   FIGHT_BITS_AT,
   FIGHT_INJURY_AT,
   FIGHT_INSTIGATOR_AT,
+  FIGHT_INSTIGATOR_CALL_AT,
   FIGHT_ONCE_MARK_AT,
   FIGHT_ONCE_TEST_AT,
   FIGHT_START_AT,
@@ -192,6 +193,9 @@ export interface HackChoices {
   fightBannerFix: boolean
   // With fighting, the number of fights, won or lost, after which a player is out for the game (0: no limit).
   fightLimit: number
+  // With fighting, the instigator penalty given to the fighter who started the fight, served after his major and
+  // without a power play, as a misconduct.
+  instigatorMisconduct: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -363,6 +367,7 @@ export type HackPart =
   | 'fightInjuries'
   | 'fightBannerFix'
   | 'fightLimit'
+  | 'instigatorMisconduct'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -479,6 +484,7 @@ export const NO_HACKS: HackChoices = {
   fightInjuries: 'patch',
   fightBannerFix: false,
   fightLimit: 0,
+  instigatorMisconduct: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -3368,6 +3374,10 @@ const restedLines: Part<boolean> = {
 // - .Sa ($12316, tst.w tmpdst(a2,d0.w) / bmi.w .3), storing a penalty's time:
 //   for a player at the limit bit 12 goes into the time (d2), as when the
 //   mark is there, then the tst; a bmi.s to .3 follows the jsr.
+// At the limit the player also gets 10 penalty minutes, a game misconduct's (a
+// league's request, 2026-12-07): the team's total (tmPenmin, +8) and, unless
+// the PIM statistic counts checks (bodychecks takes out the add.b at $12302),
+// the player's byte at +$102 + roster index. No penalty summary entry.
 const LIMIT_CLEAR_AT = 0x77d2
 const FIGHT_END = bytes('0678 0258 B89C') // addi.w #$258,(crowdlevel).w
 const LIMIT_HOOKS: Hook[] = [
@@ -3375,23 +3385,25 @@ const LIMIT_HOOKS: Hook[] = [
   { at: 0x12316, original: bytes('4A72 0066 6B00 0010') },
 ]
 const LIMIT_BMI = bytes('6B0E') // after the jsr at $12316: bmi.s .3 ($1232C)
-const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x4e, clearTarget: 0x64, lineup: 0x68, box: 0xa4 }
-const LIMIT_LENGTH = 0xd0
+const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x6a, clearTarget: 0x80, lineup: 0x84, box: 0xc0 }
+const LIMIT_LENGTH = 0xec
 const limitCode = (limit: number, clearTarget: number) =>
   bytes(
     [
       // +0 the fight's end: the winner, the loser, then the addi
       '48E7 C060 2448 6110 244B 610C 4CDF 0603 0678 0258 B89C 4E75',
-      // +$18 a2 = a fighter: one more fight; at the limit (the byte at +$3F), hurt for the game
+      // +$18 a2 = a fighter (a1 his team): one more fight; at the limit (the byte at +$3F), hurt for the game
       `7000 102A 0066 3200 327C C6CE 082A 0006 0062 6708 D2FC 0364 0641 0020 347C F760 5232 1000 0C32 ${hex4(limit & 0xff)} 1000`,
-      '6508 D040 33BC 112C 0066 4E75',
-      // +$4E clear the counts at the game's start, then on to the jsr's own target
+      '6524 D040 33BC 112C 0066',
+      // and 10 penalty minutes: addi.w #10,tmPenmin(a1); with $12302's add.b there, addi.b #10 to his byte at +$102
+      '0669 000A 0008 0C79 D532 0001 2302 660C D2FC 0102 E248 0631 000A 0000 4E75',
+      // +$6A clear the counts at the game's start, then on to the jsr's own target
       `48E7 8080 41F8 F760 700F 4298 51C8 FFFC 4CDF 0101 4EF9 ${hex8(clearTarget)}`,
-      // +$68 SetPlList, a2 the team: each player at the limit with a box word of 0 or less gets $112C; then
+      // +$84 SetPlList, a2 the team: each player at the limit with a box word of 0 or less gets $112C; then
       // SetPlList's own movea.w #PlList,a4 / clr.l (a4)
       `48E7 C080 41F8 F760 B4FC C6CE 6704 41E8 0020 701F 0C30 ${hex4(limit & 0xff)} 0000 6510 3200 D241 4A72 1066 6E06`,
       '35BC 112C 1066 51C8 FFE6 4CDF 0103 387C CF14 4294 4E75',
-      // +$A4 .Sa, a2 the team, d0 the player x 2, d2 the time: bit 12 at the limit; then the tst.w tmpdst(a2,d0.w)
+      // +$C0 .Sa, a2 the team, d0 the player x 2, d2 the time: bit 12 at the limit; then the tst.w tmpdst(a2,d0.w)
       `48E7 4080 41F8 F760 B4FC C6CE 6704 41E8 0020 3200 E249 0C30 ${hex4(limit & 0xff)} 1000 6504 08C2 000C`,
       '4CDF 0102 4A72 0066 4E75',
     ].join(' '),
@@ -3437,6 +3449,86 @@ const fightLimit: Part<number> = {
     const base = place(work, limitCode(value, readU32(work.rom, LIMIT_CLEAR_AT + 2)))
     writeU32(work.rom, LIMIT_CLEAR_AT + 2, base + LIMIT_ENTRIES.clear)
     for (const site of limitHooks(base)) work.rom.set(site.hooked, site.at)
+  },
+}
+
+// ------------------------------------------------- instigator as a misconduct
+// chaos's ChkFightValue gives a fight's instigator penalty (PenInst, $2A) to a
+// teammate on the ice of the fighter who started it (a4; the teammate a3), as a
+// player holds one box time and AddPenalty2 drops a second penalty for one with
+// a penalty pending (pf2pen): the fighter's major comes at the fight's end. So
+// the teammate gets its minutes and serves it, and his team plays short. A
+// league renames it Misconduct, 10 minutes, and wants it as the NHL's: the
+// fighter's minutes, served by him, no power play (2026-12-07). Three hooks:
+// - The call (FIGHT_INSTIGATOR_CALL_AT, move.w #PenInst,d0 / jsr AddPenalty2):
+//   jsr / nops to code that keeps the fighter's roster place + 1 in a byte at
+//   $FFF7A0 + the teammate's SCnum (0-11, SCnum+1 at $53 is what AddPenalty2
+//   puts in the PenBuf entry), then the move and a jmp to AddPenalty2.
+// - .Sa's move.b pnum(a3),d0 / move.b d0,(a4) ($122F2, the penalty summary's
+//   player byte): for a $2A entry ((a0)), the kept fighter's place instead, so
+//   the summary, TempPlOffset (the referee's call) and the PIM byte name him.
+// - .Sa's subi.w #$102,d0 / asl.w #1,d0 ($12306): for a $2A entry the time
+//   (minutes x the word at $12310, so penalty time's seconds a minute) goes to
+//   the fighter's box word: added, with bit 14 (counts down on its own, no man
+//   short, as a coincidental penalty), where he is in the box (above 0; a fight
+//   limit's bit 12 kept, so he stays out after); else, but for $FFFC (injured
+//   for the game), the time with bits 14 and 13 and his place on the box list.
+//   Either way the teammate's pf2pen is cleared (he does not go to the box,
+//   which is where it is cleared otherwise), and it goes on at $1237E, the
+//   restore before SetPA, so no coincidental search and no assreplace.
+// A major that was not coincidental loses its power play with the bit.
+const MISCONDUCT_RAM = 0xf7a0
+const MISCONDUCT_HOOKS = [
+  { at: 0x122f2, original: bytes('102B 0066 1880'), entry: 0, pad: '' },
+  { at: 0x12306, original: bytes('0440 0102 E340'), entry: 0x26, pad: '' },
+  { at: FIGHT_INSTIGATOR_CALL_AT, original: bytes('303C 002A 4EB9 0001 1F62'), entry: 0x82, pad: ' 4E71 4E71' },
+]
+const MISCONDUCT_CODE = bytes(
+  [
+    // +0 the summary's player: the kept fighter for a $2A entry
+    `102B 0066 0C10 002A 6618 2F09 327C ${hex4(MISCONDUCT_RAM)} 7200 1228 0001 1231 1000 6704 5301 1001 225F 1880 4E75`,
+    // +$26 the time: as before but for a $2A entry
+    '0440 0102 E340 0C10 002A 6702 4E75 4882 C4F9 0001 2310 4A72 0066 6F0C D572 0066 08F2 0006 0066 6026',
+    '0C72 FFFC 0066 671E 0042 6000 3582 0066 2F08 41EA 009A 7218 4A18 5BC9 FFFC 1140 FFFF 50D0 205F',
+    '08AB 0004 0063 588F 4EF9 0001 237E',
+    // +$82 the call: keep the fighter for the teammate's SCnum, then AddPenalty2
+    `48E7 4080 307C ${hex4(MISCONDUCT_RAM)} 7000 102B 0053 0C00 000B 620A 122C 0066 5201 1181 0000 4CDF 0102`,
+    '303C 002A 4EF9 0001 1F62',
+  ].join(' '),
+)
+const misconductHooked = (base: number) => MISCONDUCT_HOOKS.map((site) => bytes(`4EB9 ${hex8(base + site.entry)}${site.pad}`))
+const misconductBase = (rom: Uint8Array): number | null => {
+  const first = MISCONDUCT_HOOKS[0]
+  if (readU16(rom, first.at) !== OP_JSR) return null
+  const base = readU32(rom, first.at + 2)
+  return base + MISCONDUCT_CODE.length <= rom.length && is(rom, base, MISCONDUCT_CODE) ? base : null
+}
+const instigatorMisconduct: Part<boolean> = {
+  detect(rom) {
+    const [summary, time, call] = MISCONDUCT_HOOKS
+    const base = misconductBase(rom)
+    if (base === null) {
+      const plain = is(rom, summary.at, summary.original) && is(rom, time.at, time.original)
+      return plain && (rom.length < call.at + 10 || fightState(rom) === 'none' || is(rom, call.at, call.original)) ? false : undefined
+    }
+    return misconductHooked(base).every((hooked, i) => is(rom, MISCONDUCT_HOOKS[i].at, hooked)) ? true : undefined
+  },
+  remove(rom) {
+    const base = misconductBase(rom)
+    if (base === null) return
+    misconductHooked(base).forEach((hooked, i) => {
+      if (is(rom, MISCONDUCT_HOOKS[i].at, hooked)) rom.set(MISCONDUCT_HOOKS[i].original, MISCONDUCT_HOOKS[i].at)
+    })
+    erase(rom, base, MISCONDUCT_CODE.length)
+  },
+  // After fighting, whose code one hook goes into. Without fighting there is no instigator: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    if (MISCONDUCT_HOOKS.some((site) => !is(work.rom, site.at, site.original))) {
+      throw new HackError('Instigator as a misconduct needs the fighting code and the penalty code as NOSE4Web puts them in, and this ROM has them changed.')
+    }
+    const base = place(work, MISCONDUCT_CODE)
+    misconductHooked(base).forEach((hooked, i) => work.rom.set(hooked, MISCONDUCT_HOOKS[i].at))
   },
 }
 
@@ -5215,6 +5307,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
     fightLimit: found('fightLimit', fightLimit.detect(rom), NO_HACKS.fightLimit),
+    instigatorMisconduct: found('instigatorMisconduct', instigatorMisconduct.detect(rom), NO_HACKS.instigatorMisconduct),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -5322,6 +5415,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     fightInjuries.remove(work.rom)
     fightBannerFix.remove(work.rom)
     fightLimit.remove(work.rom)
+    instigatorMisconduct.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -5471,6 +5565,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
     ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
     ['fightLimit', () => fightLimit.remove(work.rom), () => fightLimit.apply(work, wanted.fightLimit)],
+    ['instigatorMisconduct', () => instigatorMisconduct.remove(work.rom), () => instigatorMisconduct.apply(work, wanted.instigatorMisconduct)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5719,6 +5814,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightInjuries: 'Fight injuries',
   fightBannerFix: 'Fight banner fix',
   fightLimit: 'Fight limit',
+  instigatorMisconduct: 'Instigator as a misconduct',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5830,6 +5926,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightInjuries: 'fightInjuries',
   fightBannerFix: 'fightBannerFix',
   fightLimit: 'fightLimit',
+  instigatorMisconduct: 'instigatorMisconduct',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',

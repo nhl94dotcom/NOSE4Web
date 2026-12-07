@@ -69,6 +69,9 @@ export const FIGHT_BANNER_AT = 0x20059a
 // In chkhit's .FightFall, just after FIGHT_WINNER_AT: addi.w #$258,(crowdlevel).w, a0 the winner, a3 the loser. The
 // fight limit (hacks.ts, fightLimit) makes it a jsr.
 export const FIGHT_END_AT = 0x2007ea
+// In ChkFightValue's loop for a teammate of the fighter (a4) to take the instigator minor (a3 the teammate): move.w
+// #PenInst,d0 / jsr AddPenalty2. Instigator as a misconduct (hacks.ts, instigatorMisconduct) makes it a jsr / nops.
+export const FIGHT_INSTIGATOR_CALL_AT = 0x20052a
 // The menu's pointers, as above, and where the patch has Fighting's caption and choices.
 const CAPTIONS_AT = 0xf807c
 const CHOICES_AT = 0x209638
@@ -130,6 +133,8 @@ const SKIPPED: [number, number][] = [
   [FIGHT_BANNER_AT, FIGHT_BANNER_AT + 6],
   // The fight's end, which the fight limit (hacks.ts) makes a jsr.
   [FIGHT_END_AT, FIGHT_END_AT + 6],
+  // The instigator's call, which instigator as a misconduct (hacks.ts) makes a jsr.
+  [FIGHT_INSTIGATOR_CALL_AT, FIGHT_INSTIGATOR_CALL_AT + 10],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

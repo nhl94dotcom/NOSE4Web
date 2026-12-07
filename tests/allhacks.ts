@@ -63,6 +63,7 @@ export const ALL_HACKS: HackChoices = {
   fightInjuries: 'half',
   fightBannerFix: true,
   fightLimit: 3,
+  instigatorMisconduct: true,
   restedLines: true,
   hotColdRange: 4,
   noIcing: true,

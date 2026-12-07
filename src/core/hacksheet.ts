@@ -139,7 +139,9 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
         ? 'The loser of a fight may be hurt, as in the fighting patch.'
         : `The loser of a fight is hurt ${c.fightInjuries === 'half' ? 'half' : 'a quarter'} as often as in the fighting patch.`,
   fightLimit: (c) =>
-    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct.`,
+    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct, with 10 penalty minutes.`,
+  instigatorMisconduct: () =>
+    'The instigator penalty goes to the player who started the fight. He serves it after his fighting penalty, and his team does not play short for it.',
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'

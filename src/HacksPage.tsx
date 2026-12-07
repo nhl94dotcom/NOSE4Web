@@ -1090,8 +1090,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With fighting on: a player who has had this many fights in a game, won or lost, is out for the rest of it, as
             for a game misconduct. They stay in the box for the rest of the game, as a player hurt in a fight does. A
-            penalty they get then does not leave their team short. If a team has no one else left to play, the game
-            sends one of them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
+            penalty they get then does not leave their team short. They also get 10 penalty minutes, a game
+            misconduct's (not yet tested in the game). If a team has no one else left to play, the game sends one of
+            them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
             fights twice, so a limit of 2 or more never comes. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1134,6 +1135,24 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Sometimes: about 1 fight in 4, as in the fighting patch, so most fights give only the two majors. Always after the whistle: every fight from a late check gives one, as
             long as a teammate on the ice can take it. With many such fights, a team runs short of skaters sooner. The
             fighting majors are as before. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'instigatorMisconduct',
+          <select
+            aria-label={HACK_TITLES.instigatorMisconduct}
+            disabled={unknown('instigatorMisconduct') || (wanted.fighting === 'none' && !wanted.instigatorMisconduct)}
+            value={wanted.instigatorMisconduct ? 'on' : 'off'}
+            onChange={(e) => set({ instigatorMisconduct: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: the instigator penalty goes to a teammate, who serves it, and his team plays short. With
+            this on, it goes to the player who started the fight, with its penalty minutes. He serves it after his
+            fighting penalty, and his team does not play short for it, as for a misconduct. For leagues that rename it
+            Misconduct and make it 10 minutes. Not yet tested in the game.
           </>,
         )}
         {hack(

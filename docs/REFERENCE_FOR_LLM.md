@@ -1097,9 +1097,37 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   so forcepldata / setplayer put him on (`$FFFF`), marked or in the box. The original does the same with boxed
   players. Kept as it is (the commissioner, 2026-12-06): the last resort, rare at normal fight rates. Match Viewer
   found no write through the other team's objects (the lineup fix's overrun) in these returns.
+- **10 penalty minutes at the limit** (a league's request, 2026-12-07; not yet tested in the game): at the limit, after
+  the `$112C`, `addi.w #10,8(a1)` (the team's tmPenmin), and where `$12302` still holds .Sa's `add.b d2,0(a2,d0.w)`
+  (`D532`; bodychecks makes it nops and the byte counts checks) `addi.b #10` to the player's byte at `+$102` + index.
+  No penalty summary entry. The code is `$EC` bytes: clear `+$6A`, SetPlList `+$84`, .Sa `+$C0`.
 - RAM `$FFF760`-`$FFF79F` (Match Viewer found `$FFE000`-`$FFFEBF` unwritten but for NOSE4Web's blocks). `SKIPPED` in
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
+
+### Instigator as a misconduct (`instigatorMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-07 at a league's request; not yet tested in the game)
+
+chaos's ChkFightValue gives the instigator penalty (PenInst `$2A`) to a teammate on the ice of the fighter who started
+it (a4 the fighter, a3 the teammate): one player holds one box time, and AddPenalty2 drops a second penalty for a
+player with one pending (pflags2 bit 4, pf2pen), and the fighter's major comes at the fight's end. So the teammate gets
+the minutes, serves them and his team plays short. GLHL renames it Misconduct, 10 minutes. With this on:
+
+- **The call** (`$20052A`, `303C 002A 4EB9 00011F62`) becomes `jsr +$82` / two nops: the fighter's roster place + 1
+  goes in a byte at `$FFF7A0` + the teammate's SCnum (0-11; SCnum+1, `$53`, is the PenBuf entry's second byte), then
+  `move.w #$2A,d0` / `jmp AddPenalty2`.
+- **The summary's player** (.Sa `$122F2`, `move.b pnum(a3),d0` / `move.b d0,(a4)`) becomes `jsr +$0`: for a `$2A`
+  entry (`(a0)`) the kept fighter's place, so the penalty summary, TempPlOffset (the referee's call) and the PIM byte
+  name him. The team's totals were the same team's already.
+- **The time** (.Sa `$12306`, `subi.w #$102,d0` / `asl.w #1,d0`) becomes `jsr +$26`: for a `$2A` entry, minutes x
+  the word at `$12310` (penalty time's seconds a minute). In the box (box word above 0): added, and bit 14 set (counts
+  down on its own, no man short, as coincidental; a fight limit's bit 12 stays, so he stays out after). Otherwise, but
+  for `$FFFC`: the time with bits 14 and 13 and his place appended to the box list (`$9A`); on the ice he goes at the
+  next lineup. Then `bclr #4,$63(a3)` (the teammate's pf2pen: he does not reach the box, where assdopen clears it),
+  drop the return and `jmp $1237E` (the `movem.l (sp)+,d0-d1/a1-a4` before SetPA): no coincidental search, no
+  assreplace.
+- A major that was not coincidental loses its power play with bit 14. `$FFF7A0`-`$FFF7AB` is not cleared; each call
+  writes before its penalty is handled. `SKIPPED` in `fight.ts` holds the 10 bytes; taken out with fighting. In the
+  Fighting group after Instigator penalties. Tests: `tests/misconduct.test.ts`.
 
 ### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; Match Viewer-confirmed in the game 2026-12-06: even-strength Sc1/Sc2/Chk about 41/31/17% home and 40/32/18% away, from 57/19/9% and 69/15/0%)
 
