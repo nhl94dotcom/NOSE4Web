@@ -10,6 +10,7 @@ import {
   lineNamesOf,
   blockedShotsOutdated,
   giveawaysOutdated,
+  injuredFightFixOffered,
   intermissionReportOutdated,
   lateCheckFightsOutdated,
   titleLetteringOutdated,
@@ -1180,6 +1181,24 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             depends on the winner's Checking: about 27% of fights at a rating of 3, and 52% at 6 (more in Arcade Mode).
             Half as often is close to NHLPA Hockey 93, where the fights come from. Injuries from hits are set by
             Injuries, below. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'injuredFightFix',
+          <select
+            aria-label={HACK_TITLES.injuredFightFix}
+            disabled={unknown('injuredFightFix') || (!injuredFightFixOffered(project.bytes) && !wanted.injuredFightFix)}
+            value={wanted.injuredFightFix ? 'on' : 'off'}
+            onChange={(e) => set({ injuredFightFix: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            Only for ROMs whose fighting was put in with chaos's own fighting tool, set so fights can start after the
+            whistle (as the GLHL's). Such a fight could start with a player lying injured, when another fight held up his
+            replacement. With this on, a fight after the whistle never starts with an injured player, or one skating
+            to the bench or the box. Fights during play are as before. Not yet tested in the game.
           </>,
         )}
       </section>

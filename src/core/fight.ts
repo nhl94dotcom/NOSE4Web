@@ -225,11 +225,16 @@ const TOOL_SKIPS: [number, number][] = [
 ]
 const CLOCK_TEST_AT = 0x200238
 const CLOCK_TESTS = [Uint8Array.of(0x66, 0x00, 0xff, 0x04), Uint8Array.of(0x4e, 0x71, 0x4e, 0x71)]
+// The btst #0,(gmode).w before it. Where the clock test is taken out, no stoppage fights with injured players
+// (hacks.ts, injuredFightFix) makes it a jsr.
+export const CLOCK_BTST_AT = 0x200232
+export const CLOCK_TEST_OUT = (rom: Uint8Array) => rom.length >= CLOCK_TEST_AT + 4 && same(rom, CLOCK_TEST_AT, CLOCK_TESTS[1])
 export function fightToolBuild(rom: Uint8Array): boolean {
   if (fightState(rom) !== undefined || rom.length < MENU_AT || !DEFAULTS[u16(rom, DEFAULT_AT)]) return false
   if (!CLOCK_TESTS.some((test) => same(rom, CLOCK_TEST_AT, test))) return false
   const { changes, blocks } = patch()
-  const skips: [number, number][] = [...SKIPPED, ...TOOL_SKIPS, [CLOCK_TEST_AT, CLOCK_TEST_AT + 4]]
+  const hooked = CLOCK_TEST_OUT(rom) && u16(rom, CLOCK_BTST_AT) === 0x4eb9
+  const skips: [number, number][] = [...SKIPPED, ...TOOL_SKIPS, [hooked ? CLOCK_BTST_AT : CLOCK_TEST_AT, CLOCK_TEST_AT + 4]]
   return changes.every((c) => TOOL_CHANGES_LEFT.includes(c.at) || same(rom, c.at, c.patched, skips)) && blocks.every((b) => same(rom, b.at, b.bytes, skips))
 }
 // The menu's starting choice in such a build.

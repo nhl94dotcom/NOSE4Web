@@ -28,7 +28,7 @@ function toolBuild(): RomProject {
   return openRom(rom)
 }
 
-const FIGHT_OPTIONS = { fightMomentum: true, fightOnce: true, lateCheckFights: true, instigator: 'late' as const, fightInjuries: 'quarter' as const, fightBannerFix: true, fightLimit: 2, instigatorPims: true }
+const FIGHT_OPTIONS = { fightMomentum: true, fightOnce: true, lateCheckFights: true, instigator: 'late' as const, fightInjuries: 'quarter' as const, fightBannerFix: true, fightLimit: 2, instigatorPims: true, injuredFightFix: true }
 
 describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
   it('is known as fighting the editor leaves alone, with the menu starting at its own choice', () => {
@@ -47,7 +47,7 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     const before = buildRom(applyHacks(tool, detectHacks(tool.bytes).choices))
     const on = applyHacks(tool, { ...detectHacks(tool.bytes).choices, ...FIGHT_OPTIONS })
     const state = detectHacks(on.bytes)
-    expect([state.choices.fightMomentum, state.choices.fightOnce, state.choices.lateCheckFights, state.choices.instigator, state.choices.fightInjuries, state.choices.fightBannerFix, state.choices.fightLimit, state.choices.instigatorPims]).toEqual([
+    expect([state.choices.fightMomentum, state.choices.fightOnce, state.choices.lateCheckFights, state.choices.instigator, state.choices.fightInjuries, state.choices.fightBannerFix, state.choices.fightLimit, state.choices.instigatorPims, state.choices.injuredFightFix]).toEqual([
       true,
       true,
       true,
@@ -56,14 +56,34 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
       true,
       2,
       true,
+      true,
     ])
     expect(fightToolBuild(on.bytes)).toBe(true)
+    // No stoppage fights with injured players: checkfight's btst #0,(gmode).w becomes a jsr, the tool's nops stay,
+    // to code that, with the clock stopped, leaves checkfight for a player with pflags2 bit 2 (pf2unav).
+    expect(Array.from(on.bytes.subarray(0x200232, 0x200234))).toEqual([0x4e, 0xb9])
+    const code = ((on.bytes[0x200234] << 24) | (on.bytes[0x200235] << 16) | (on.bytes[0x200236] << 8) | on.bytes[0x200237]) >>> 0
+    expect(Buffer.from(on.bytes.subarray(code, code + 30)).toString('hex')).toBe('08380000c2ea6710082b00020063660a082a0002006366024e75588f4e75')
     // Its tables, clock test and Fighting choice's place stay the tool's.
     expect(Array.from(on.bytes.subarray(0x200100, 0x200108))).toEqual([0, 10, 0, 15, 0, 20, 0, 20])
     expect(Array.from(on.bytes.subarray(0x200238, 0x20023c))).toEqual([0x4e, 0x71, 0x4e, 0x71])
     expect(fightRam(on.bytes)).toBe(0xdf00)
-    const off = applyHacks(on, { ...state.choices, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, instigatorPims: false })
+    const off = applyHacks(on, { ...state.choices, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, instigatorPims: false, injuredFightFix: false })
     expectSameBytes(buildRom(off), before)
+  })
+
+  it('takes no stoppage fights with injured players only where its clock test is out', () => {
+    const tool = toolBuild()
+    const withClock = buildRom(tool)
+    put(withClock, 0x200238, '6600FF04')
+    const clocked = openRom(withClock)
+    expect(fightToolBuild(clocked.bytes)).toBe(true)
+    expect(detectHacks(clocked.bytes).choices.injuredFightFix).toBe(false)
+    // There it does nothing: the patch's fights there start in play only.
+    expectSameBytes(buildRom(applyHacks(clocked, { ...detectHacks(clocked.bytes).choices, injuredFightFix: true })), buildRom(applyHacks(clocked, detectHacks(clocked.bytes).choices)))
+    // NOSE4Web's own build: not offered either.
+    const own = applyHacks(openRom(new Uint8Array(readFileSync(GENESIS))), { ...NO_HACKS, fighting: 'on', injuredFightFix: true })
+    expect(detectHacks(own.bytes).choices.injuredFightFix).toBe(false)
   })
 
   it('is not taken for a ROM whose fight code differs elsewhere, or for one without it', () => {

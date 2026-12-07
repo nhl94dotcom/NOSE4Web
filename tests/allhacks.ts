@@ -64,6 +64,7 @@ export const ALL_HACKS: HackChoices = {
   fightBannerFix: true,
   fightLimit: 3,
   instigatorPims: true,
+  // injuredFightFix is only for fighting tool builds (tests/fighttool.test.ts).
   restedLines: true,
   hotColdRange: 4,
   noIcing: true,

@@ -25,6 +25,8 @@ import { fightTimeText, penaltyTimeText } from './penaltytime'
 import { convertWeight } from './attributes'
 import { readAscii, readU16, readU32, writeAscii, writeU16, writeU32 } from './bytes'
 import {
+  CLOCK_BTST_AT,
+  CLOCK_TEST_OUT,
   FIGHT_BANNER_AT,
   FIGHT_END_AT,
   FIGHT_BITS_AT,
@@ -39,6 +41,7 @@ import {
   fightCodeIn,
   fightRam,
   fightState,
+  fightToolBuild,
   fightToolChoice,
   withFight,
   withFightChoice,
@@ -196,6 +199,8 @@ export interface HackChoices {
   // With fighting, the instigator penalty's minutes (and its penalty summary line) to the fighter who started the
   // fight, not the teammate who serves it.
   instigatorPims: boolean
+  // With a fighting tool build that fights after the whistle, no such fight with an injured player.
+  injuredFightFix: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -368,6 +373,7 @@ export type HackPart =
   | 'fightBannerFix'
   | 'fightLimit'
   | 'instigatorPims'
+  | 'injuredFightFix'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -485,6 +491,7 @@ export const NO_HACKS: HackChoices = {
   fightBannerFix: false,
   fightLimit: 0,
   instigatorPims: false,
+  injuredFightFix: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -3536,6 +3543,52 @@ const instigatorPims: Part<boolean> = {
   },
 }
 
+// ------------------------------- no stoppage fights with injured players
+// A build of chaos's fight tool that takes out checkfight's clock test (its
+// bne.w at $200238 nops, as the GLHL's) lets checkfight start fights after the
+// whistle too. It skips a player locked in an animation (pflags $62 bit 5) or
+// with a penalty (pflags2 bit 4), but not one unavailable (pf2unav, bit 2),
+// which setInjuryType sets on the injured player: his lock usually lasts until
+// he is replaced, but a fight at the same stoppage can hold up the line change,
+// and then a check on him could start a fight (Match Viewer's trace,
+// 2026-12-07). The btst #0,(gmode).w left before the nops ($200232) becomes a
+// jsr (the nops stay) to code that, with the clock stopped, leaves checkfight
+// (drops its return: nothing is pushed yet, so the rts goes back to checkcx,
+// as checkfight's own bne.w rtss does) if either player has bit 2 set. With
+// the clock running it does nothing, so fights in play are as before. Only
+// for such builds; NOSE4Web's own build never fights after the whistle there.
+const INJURED_FIGHT_ORIGINAL = bytes('0838 0000 C2EA')
+const INJURED_FIGHT_CODE = bytes('0838 0000 C2EA 6710 082B 0002 0063 660A 082A 0002 0063 6602 4E75 588F 4E75')
+const injuredFightBase = (rom: Uint8Array): number | null => {
+  if (!fightToolBuild(rom) || !CLOCK_TEST_OUT(rom) || readU16(rom, CLOCK_BTST_AT) !== OP_JSR) return null
+  const base = readU32(rom, CLOCK_BTST_AT + 2)
+  return base + INJURED_FIGHT_CODE.length <= rom.length && is(rom, base, INJURED_FIGHT_CODE) ? base : null
+}
+// Whether the ROM's fighting starts fights after the whistle in checkfight (where the option can go in).
+export const injuredFightFixOffered = (rom: Uint8Array): boolean => fightToolBuild(rom) && CLOCK_TEST_OUT(rom)
+const injuredFightFix: Part<boolean> = {
+  detect(rom) {
+    if (injuredFightBase(rom) !== null) return true
+    if (!injuredFightFixOffered(rom)) return false
+    return is(rom, CLOCK_BTST_AT, INJURED_FIGHT_ORIGINAL) ? false : undefined
+  },
+  remove(rom) {
+    const base = injuredFightBase(rom)
+    if (base === null) return
+    rom.set(INJURED_FIGHT_ORIGINAL, CLOCK_BTST_AT)
+    erase(rom, base, INJURED_FIGHT_CODE.length)
+  },
+  // Elsewhere (no fighting, or fights only while the clock runs) there is nothing to do.
+  apply(work, value) {
+    if (!value || !injuredFightFixOffered(work.rom)) return
+    if (!is(work.rom, CLOCK_BTST_AT, INJURED_FIGHT_ORIGINAL)) {
+      throw new HackError("No stoppage fights with injured players needs the fighting tool's checkfight as it builds it, and this ROM has it changed.")
+    }
+    const base = place(work, INJURED_FIGHT_CODE)
+    work.rom.set(bytes(`4EB9 ${hex8(base)}`), CLOCK_BTST_AT)
+  },
+}
+
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
 // randomd0s of move.w #9,d0 at $F70AC: each from -n to n - 1, so -9 to 8 in
@@ -5312,6 +5365,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
     fightLimit: found('fightLimit', fightLimit.detect(rom), NO_HACKS.fightLimit),
     instigatorPims: found('instigatorPims', instigatorPims.detect(rom), NO_HACKS.instigatorPims),
+    injuredFightFix: found('injuredFightFix', injuredFightFix.detect(rom), NO_HACKS.injuredFightFix),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -5570,6 +5624,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
     ['fightLimit', () => fightLimit.remove(work.rom), () => fightLimit.apply(work, wanted.fightLimit)],
     ['instigatorPims', () => instigatorPims.remove(work.rom), () => instigatorPims.apply(work, wanted.instigatorPims)],
+    ['injuredFightFix', () => injuredFightFix.remove(work.rom), () => injuredFightFix.apply(work, wanted.injuredFightFix)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -5819,6 +5874,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightBannerFix: 'Fight banner fix',
   fightLimit: 'Fight limit',
   instigatorPims: 'Instigator minutes to the fighter',
+  injuredFightFix: 'No stoppage fights with injured players',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -5931,6 +5987,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightBannerFix: 'fightBannerFix',
   fightLimit: 'fightLimit',
   instigatorPims: 'instigatorPims',
+  injuredFightFix: 'injuredFightFix',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',

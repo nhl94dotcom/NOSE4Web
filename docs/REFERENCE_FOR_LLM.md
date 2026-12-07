@@ -1132,6 +1132,21 @@ testing, 2026-12-07.)
   10 bytes; taken out with fighting. In the Fighting group after Instigator penalties. Tests:
   `tests/instigatorpims.test.ts`.
 
+### No stoppage fights with injured players (`injuredFightFix`) (NHL 94 Genesis, fighting tool builds whose clock test is out, as the GLHL's; added 2026-12-07; not yet tested in the game)
+
+- Why: with checkfight's clock test (`$200238`) nopped, checkfight starts fights after the whistle too. It skips
+  a player locked in an animation (pflags `$62` bit 5) or with a penalty (pflags2 `$63` bit 4), not one unavailable
+  (pf2unav, bit 2, which setInjuryType sets). Match Viewer's trace (2026-12-07, 17 injury stoppages): the injured
+  player's lock usually lasts until his substitute takes his record, but once, a fight at the same stoppage held up the
+  line change, the lock ended about 900 frames before it, and a check on him could have reached ChkFightValue's roll.
+- How: the `btst #0,(gmode).w` left before the nops (`$200232`, `0838 0000 C2EA`) becomes `jsr` to 30 bytes
+  (`0838 0000 C2EA 6710 082B 0002 0063 660A 082A 0002 0063 6602 4E75 588F 4E75`): with the clock running, back (fights
+  in play as before); stopped, either player with bit 2 drops the return and rts's to checkcx, as checkfight's own
+  `bne.w rtss` (nothing is pushed yet). The tool's nops stay.
+- `fightToolBuild` accepts the jsr there where the clock test is nops. Detect: off where the btst is there, unknown
+  where something else is; not offered (off, apply does nothing) on NOSE4Web's builds or tool builds with the clock
+  test. Late checks (above) do the same test in their own code. Tests: `tests/fighttool.test.ts`.
+
 ### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; Match Viewer-confirmed in the game 2026-12-06: even-strength Sc1/Sc2/Chk about 41/31/17% home and 40/32/18% away, from 57/19/9% and 69/15/0%)
 
 With line changes On, CompLine (`$F790`; a2 its team, a1 the other) picks the computer's line at each faceoff
