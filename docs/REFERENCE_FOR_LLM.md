@@ -1047,7 +1047,7 @@ rating x 5 with hot / cold, 0 to 30). `injtab` is `$200116`: 60, Arcade 45. So (
 - **Match Viewer's test** (GLHL / retail, 1,500 falls a cell): rating 3 27 / 27%, half 14 / 13%, quarter 7 / 6%; rating 6 53 /
   50%, 26 / 24%, 15 / 13%; never 0 of 18,000. The fights themselves (winner, fall, penalties) the same in 140 replayed.
 
-### Fight banner fix (`fightBannerFix`) (NHL 94 Genesis with fighting; added 2026-12-06 from a league report with two videos; not yet tested in the game)
+### Fight banner fix (`fightBannerFix`) (NHL 94 Genesis with fighting; added 2026-12-06 from a league report with two videos; Match Viewer-confirmed in the game 2026-12-06: offside and goal fights, the calls after, the three stars)
 
 The patch's `banner` (`$200970`) frames the two fighters' names over the top of the rink, centred on column `$F`, rows 1 to 5,
 90 frames after the fight starts (the fighter whose facedir is 2: `move.w #$5A,$46(a3)` at `$20059A`, then `sub.w d7` /
@@ -1069,7 +1069,7 @@ goes with it: "80 Ai" of "80 Aidan Bohaczek" in the league's video.
 - Works in tool builds too (`fightCodeIn`); `SKIPPED` in `fight.ts` holds the 6 bytes; taken out with fighting
   (`removeFight`). In the Fighting group after Fighting. Tests: `tests/fightbanner.test.ts`.
 
-### Fight limit (`fightLimit`) (NHL 94 Genesis with fighting; added 2026-12-06 at a league's request; not yet tested in the game)
+### Fight limit (`fightLimit`) (NHL 94 Genesis with fighting; added 2026-12-06 at a league's request; Match Viewer-confirmed in the game 2026-12-06, NHL 94 and GLHL)
 
 After 1 to 5 fights in a game (0: off), won or lost, a player is out for the rest of it, as for a game misconduct.
 
@@ -1092,11 +1092,16 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
     as it does for the patch's hurt loser: it does not leave the team short-handed (InProgress_ap passes over bit 12),
     and when it ends the player stays out (`$1000`).
   - Not where `penaltySeconds` (`$1230C`-`$12315`) or `fightSeconds` (`$1232C`) are.
+- **A team with no one left** (Match Viewer, GLHL with every fighting rating held at 14, about 75 fights a game):
+  SetPlList's `.unavail` finds no substitute in the sublist or the roster and leaves the wanted player in his slot,
+  so forcepldata / setplayer put him on (`$FFFF`), marked or in the box. The original does the same with boxed
+  players. Kept as it is (the commissioner, 2026-12-06): the last resort, rare at normal fight rates. Match Viewer
+  found no write through the other team's objects (the lineup fix's overrun) in these returns.
 - RAM `$FFF760`-`$FFF79F` (Match Viewer found `$FFE000`-`$FFFEBF` unwritten but for NOSE4Web's blocks). `SKIPPED` in
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
 
-### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; not yet tested in the game)
+### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; Match Viewer-confirmed in the game 2026-12-06: even-strength Sc1/Sc2/Chk about 41/31/17% home and 40/32/18% away, from 57/19/9% and 69/15/0%)
 
 With line changes On, CompLine (`$F790`; a2 its team, a1 the other) picks the computer's line at each faceoff
 (SetFaceoffComputerLine) and in play when its line's average energy is at most `$C00` (chk4lc). Short-handed or on a

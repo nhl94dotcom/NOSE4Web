@@ -1011,7 +1011,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With fighting on: when a fight starts during the referee's call (an offside, a goal), the referee's window
             later closes over the banner with the fighters' names and cuts its left end off. With this on, the
-            referee's window closes as the fight starts. Not yet tested in the game.
+            referee's window closes as the fight starts. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1089,9 +1089,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
           <>
             With fighting on: a player who has had this many fights in a game, won or lost, is out for the rest of it, as
-            for a game misconduct. They stay in the box for the rest of the game, as a player hurt in a fight does. 0 is
-            no limit. With one fight a game on, no one fights twice, so a limit of 2 or more never
-            comes. Not yet tested in the game.
+            for a game misconduct. They stay in the box for the rest of the game, as a player hurt in a fight does. A
+            penalty they get then does not leave their team short. If a team has no one else left to play, the game
+            sends one of them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
+            fights twice, so a limit of 2 or more never comes. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1499,7 +1500,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             visitors it takes Sc1 if rested, else Sc2, so Chk seldom plays; as the home team it mostly sends out the same
             line as yours. With this on, home or away, it sends out whichever of Sc1, Sc2 and Chk is most rested, so all
             three play about as much. Power plays and penalty kills are as before. With Stamina on, no line tires, so it
-            sends out Sc1. Not yet tested in the game.
+            sends out Sc1. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
