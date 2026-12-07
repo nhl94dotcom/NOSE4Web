@@ -39,7 +39,7 @@ function carried(base: object | undefined, wanted: object | undefined): Record<s
 // The rules each page's own choosing keeps, for choices laid on a ROM that has changed underneath them.
 // NHL 94: Ron Barr picks one way or the other; smozROM's "Edit Lines matches players" with 0 to 15 ratings is not
 // made; no fight momentum, one fight a game, fight limit, late check fights, instigator, instigator minutes to the fighter,
-// fight injuries or fight banner fix change without fighting.
+// fight injuries, fight banner fix or no stoppage fights with injured players change without fighting.
 export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<HackChoices>): HackChoices {
   const out = { ...next, ...(change.barrPick ? { barrCoin: false } : change.barrCoin ? { barrPick: false } : {}) }
   if (out.fighting === 'none') {
