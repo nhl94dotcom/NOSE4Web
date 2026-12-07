@@ -932,8 +932,9 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   fight flag (`$B7AD` bit 0), the puck's assignment neither pucknorm `$18` nor punflip `$1A`, either a goalie (position
   `$34` <= 0), either with pflags2 `$63` bit 0, 2 or 4 (`moveq #$15,d0` at `+$5A` and `+$62`; bit 2 is pf2unav,
   which setInjuryType sets on the injured player, and line changes and trips to the box set too. The first version
-  had `#$11`, so a player lying injured after the whistle could be checked into a fight (a league, 2026-12-07; not
-  yet tested in the game). It reads as on, `lateCheckFightsOutdated`, and is replaced at the next apply). Count: 8 entries of 3 bytes (checker id, hit id, 1) at
+  had `#$11`, so a player lying injured after the whistle could be checked into a fight (a league, 2026-12-07;
+  MV-confirmed the same day: the old builds gave 3 fights with an injured player in 52 late hits, the new ones 0 in
+  100, other late fights unchanged on the same seeds). It reads as on, `lateCheckFightsOutdated`, and is replaced at the next apply). Count: 8 entries of 3 bytes (checker id, hit id, 1) at
   `$FFF064`-`$FFF07B`, id = roster index `$66` | (pflags `$62` & `$40`); full: replaced in turn (`$FFF07C`). The
   pair already there: the entry freed, then `movem.l d0-d4/a0-a3,-(sp)`; one fight a game's test called if its `jsr`
   is at `$20025E` (read at run time; refused: back through `.exit`, the check goes on); `jsr $2004CA` (ChkFightValue's
