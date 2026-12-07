@@ -1091,7 +1091,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: a player who has had this many fights in a game, won or lost, is out for the rest of it, as
             for a game misconduct. They stay in the box for the rest of the game, as a player hurt in a fight does. A
             penalty they get then does not leave their team short. They also get 10 penalty minutes, a game
-            misconduct's (not yet tested in the game). If a team has no one else left to play, the game sends one of
+            misconduct's. If a team has no one else left to play, the game sends one of
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
             fights twice, so a limit of 2 or more never comes. Tested in the game by the NHL94 Match Viewer project.
           </>,
@@ -1152,7 +1152,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: the instigator penalty is called on a teammate of the player who started the fight, who
             serves it, so the teammate gets its penalty minutes. With this on, the minutes, and the penalty summary
             line, go to the player who started the fight. The teammate still serves it, and his team still plays short.
-            Not yet tested in the game.
+            Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

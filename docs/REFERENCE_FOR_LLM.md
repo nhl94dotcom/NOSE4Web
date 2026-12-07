@@ -1097,7 +1097,8 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   so forcepldata / setplayer put him on (`$FFFF`), marked or in the box. The original does the same with boxed
   players. Kept as it is (the commissioner, 2026-12-06): the last resort, rare at normal fight rates. Match Viewer
   found no write through the other team's objects (the lineup fix's overrun) in these returns.
-- **10 penalty minutes at the limit** (a league's request, 2026-12-07; not yet tested in the game): at the limit, after
+- **10 penalty minutes at the limit** (a league's request, 2026-12-07; MV-confirmed in the game 2026-12-07: 22 players reached the limit on
+  limit 2 and limit 3 builds, each +10 once on their byte and the team's total, no one below the limit): at the limit, after
   the `$112C`, `addi.w #10,8(a1)` (the team's tmPenmin), and where `$12302` still holds .Sa's `add.b d2,0(a2,d0.w)`
   (`D532`; bodychecks makes it nops and the byte counts checks) `addi.b #10` to the player's byte at `+$102` + index.
   No penalty summary entry. The code is `$EC` bytes: clear `+$6A`, SetPlList `+$84`, .Sa `+$C0`.
@@ -1105,7 +1106,7 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
 
-### Instigator minutes to the fighter (`instigatorPims`) (NHL 94 Genesis with fighting; added 2026-12-07 at a league's request; not yet tested in the game)
+### Instigator minutes to the fighter (`instigatorPims`) (NHL 94 Genesis with fighting; added 2026-12-07 at a league's request; MV-confirmed in the game 2026-12-07: 281 of 281 instigator calls credited to the fighter, a teammate served each, power plays as on the bases)
 
 chaos's ChkFightValue gives the instigator penalty (PenInst `$2A`) to a teammate on the ice of the fighter who started
 it (a4 the fighter, a3 the teammate): one player holds one box time, and AddPenalty2 drops a second penalty for a
