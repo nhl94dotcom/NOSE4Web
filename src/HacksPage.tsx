@@ -11,6 +11,7 @@ import {
   blockedShotsOutdated,
   giveawaysOutdated,
   intermissionReportOutdated,
+  lateCheckFightsOutdated,
   titleLetteringOutdated,
   noFansOutdated,
   plusMinusOutdated,
@@ -1098,21 +1099,25 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'lateCheckFights',
-          <select
-            aria-label={HACK_TITLES.lateCheckFights}
-            disabled={unknown('lateCheckFights') || (wanted.fighting === 'none' && !wanted.lateCheckFights)}
-            value={wanted.lateCheckFights ? 'on' : 'off'}
-            onChange={(e) => set({ lateCheckFights: e.target.value === 'on' })}
-          >
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>,
+          <>
+            <select
+              aria-label={HACK_TITLES.lateCheckFights}
+              disabled={unknown('lateCheckFights') || (wanted.fighting === 'none' && !wanted.lateCheckFights)}
+              value={wanted.lateCheckFights ? 'on' : 'off'}
+              onChange={(e) => set({ lateCheckFights: e.target.value === 'on' })}
+            >
+              <option value="off">Off</option>
+              <option value="on">On</option>
+            </select>
+            {lateCheckFightsOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The
             game allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting
             majors, and an instigator minor may be given as in any fight. Not after the final whistle, in overtime,
             shootouts or penalty shots, and never with a goalie or a player already given a penalty. Tested in the game
-            by the NHL94 Match Viewer project.
+            by the NHL94 Match Viewer project. Since 2026-12-07, also never with an injured player or one skating to the
+            bench or the box (not yet tested in the game).
           </>,
         )}
         {hack(

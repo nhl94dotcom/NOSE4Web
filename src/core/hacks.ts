@@ -1166,6 +1166,7 @@ const BLS = 0x63
 
 const HIT_HOOK: Hook = { at: 0x14116, original: bytes('4A6B 0034 6700 0034') }
 const hex4 = (value: number) => value.toString(16).padStart(4, '0')
+const hex2 = (value: number) => value.toString(16).padStart(2, '0')
 // Nothing is taken after the whistle: btst #0,gmode ($C2EA), set while the clock is stopped, as the injury roll tests it.
 const CLOCK_STOPPED = '0838 0000 C2EA'
 const hitCode = (amount: number) =>
@@ -3041,7 +3042,8 @@ const fightOnce: Part<boolean> = {
 // (the puck's pflags2 bit 0, $FFB7AD), the puck is on neither pucknorm ($18)
 // nor punflip ($1A) (so not during a faceoff, puckfaceoff $1B, or its line-up,
 // $1C), either player is a goalie (position $34 of 0 or less), or either is
-// fighting or has caused a penalty (pflags2 $63 bits 0 and 4). The count is
+// fighting, unavailable (injured, or going to or from the bench or box) or has
+// caused a penalty (pflags2 $63 bits 0, 2 and 4: LATE_MASK). The count is
 // kept by who the players are, not their SCnum slots (line changes swap
 // those): a byte of the roster index ($66) with the team bit (pflags $62 bit
 // 6), in 8 entries of 3 bytes (checker, the one hit, count 1) at $FFF064 to
@@ -3074,7 +3076,12 @@ const LATE_PERIOD: Hook = { at: 0x7866, original: bytes('0C78 0003 C466') }
 const LATE_ENTRIES = { check: 0, drop: 0x14c, period: 0x156 }
 // Where the fighting setting's RAM word is in the code (tst.w (OptFight).w).
 const LATE_RAM_AT = 0x12
-const lateCode = (fightRamAt: number) =>
+// The pflags2 bits that keep a player out: fighting (0), unavailable (2: injured, as setInjuryType marks him, or
+// going to or from the bench or the box) and has caused a penalty (4). The first version (LATE_MASK_FIRST) left
+// out bit 2, so a player lying injured after the whistle could be checked into a fight (a league, 2026-12-07).
+const LATE_MASK = 0x15
+const LATE_MASK_FIRST = 0x11
+const lateCode = (fightRamAt: number, mask = LATE_MASK) =>
   bytes(
     [
       // +0 the two stores, then d0-d2/a0 kept
@@ -3083,7 +3090,7 @@ const lateCode = (fightRamAt: number) =>
       `4A78 ${hex4(fightRamAt)} 676C`,
       '0838 0006 C2EA 6664 0838 0004 C2EA 665C 0C78 0002 C466 6E54',
       '0838 0000 C2FA 664C 0838 0002 C2F2 6644 0838 0007 C2EC 663C 0838 0000 B7AD 6634',
-      '4A6B 0034 6F2E 4A6A 0034 6F28 7011 C02B 0063 6620 7011 C02A 0063 6618',
+      `4A6B 0034 6F2E 4A6A 0034 6F28 70${hex2(mask)} C02B 0063 6620 70${hex2(mask)} C02A 0063 6618`,
       // +$6A the puck's assignment: pucknorm or punflip on to .count (+$88)
       '41F8 B74A 3028 0036 1030 0038 0C00 0018 670C 0C00 001A 6706',
       // +$82 .out
@@ -3114,13 +3121,19 @@ const lateCode = (fightRamAt: number) =>
 // For the tests, which run it.
 export const lateCheckCode = lateCode
 const LATE_LENGTH = 0x160
-// Where the late check code is, from the check's hook, if it is there.
-const lateBase = (rom: Uint8Array): number | null => {
+// Where the late check code is, from the check's hook, if it is there, and its mask (either version).
+const lateFound = (rom: Uint8Array): { base: number; mask: number } | null => {
   if (readU16(rom, LATE_HOOK.at) !== OP_JSR) return null
   const base = readU32(rom, LATE_HOOK.at + 2) - LATE_ENTRIES.check
   if (base < 0 || base + LATE_LENGTH > rom.length) return null
-  return hooked(rom, LATE_HOOK, lateCode(readU16(rom, base + LATE_RAM_AT))) === base ? base : null
+  const ram = readU16(rom, base + LATE_RAM_AT)
+  const mask = [LATE_MASK, LATE_MASK_FIRST].find((m) => hooked(rom, LATE_HOOK, lateCode(ram, m)) === base)
+  return mask === undefined ? null : { base, mask }
 }
+const lateBase = (rom: Uint8Array): number | null => lateFound(rom)?.base ?? null
+// Whether this ROM has the first version (injured players could be checked into a fight): late checks read as on,
+// and the current version goes in whenever the hacks are applied.
+export const lateCheckFightsOutdated = (rom: Uint8Array): boolean => lateFound(rom)?.mask === LATE_MASK_FIRST
 const lateHooked = (rom: Uint8Array, h: Hook, target: number) => readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === target
 const lateCheckFights: Part<boolean> = {
   detect(rom) {

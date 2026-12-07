@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_BITS_AT, FIGHT_EXIT_AT, FIGHT_INSTIGATOR_AT, FIGHT_ONCE_TEST_AT, FIGHT_START_AT } from '../src/core/fight'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, HACK_TITLES, hackRom, lateCheckCode, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, HACK_TITLES, hackRom, lateCheckCode, lateCheckFightsOutdated, NO_HACKS } from '../src/core/hacks'
 
 // Late checks start fights, and no instigator penalties: two options for NHL 94 Genesis with chaos's fighting.
 // nhl94.bin and CDL_Season_12.bin, one level above the repository.
@@ -360,6 +360,9 @@ describe('late checks start fights', () => {
     ['a checker with a penalty', (m: Machine) => m.setByte(home.at + 0x63, 0x10)],
     ['a player hit with a penalty', (m: Machine) => m.setByte(visitor.at + 0x63, 0x10)],
     ['a player fighting', (m: Machine) => m.setByte(visitor.at + 0x63, 0x01)],
+    // setInjuryType's bset #pf2unav: a player lying injured after the whistle (a league, 2026-12-07).
+    ['a player hit lying injured', (m: Machine) => m.setByte(visitor.at + 0x63, 0x04)],
+    ['a checker skating to the bench', (m: Machine) => m.setByte(home.at + 0x63, 0x04)],
   ])('count nothing with %s', (_, set) => {
     const m = stoppage()
     set(m)
@@ -451,6 +454,17 @@ describe.skipIf(roms.length === 0)('late checks start fights, and no instigator 
     expect([target(late, 0xfe40), target(late, 0x7866)]).toEqual([code + 0x14c, code + 0x156])
     expect([hex(late, 0xfe46, 6), hex(late, 0x786c, 4)]).toEqual(['08ab00000063', '66000008'])
     expect(detectHacks(late)).toEqual({ choices: { ...detectHacks(fights).choices, lateCheckFights: true }, unknown: [] })
+    // The two moveq #$15,d0 of the players' test (fighting, unavailable, a penalty).
+    expect([hex(late, code + 0x5a, 2), hex(late, code + 0x62, 2)]).toEqual(['7015', '7015'])
+    expect(lateCheckFightsOutdated(late)).toBe(false)
+    // The first version's moveq #$11 (no unavailable bit): read as on, outdated, and the current one put in.
+    const first = late.slice()
+    first[code + 0x5b] = 0x11
+    first[code + 0x63] = 0x11
+    expect(detectHacks(first)).toEqual(detectHacks(late))
+    expect(lateCheckFightsOutdated(first)).toBe(true)
+    expect(Buffer.from(hackRom(first, detectHacks(first).choices)).equals(Buffer.from(late))).toBe(true)
+    expect(Buffer.from(hackRom(first, { ...detectHacks(first).choices, lateCheckFights: false })).equals(Buffer.from(fights))).toBe(true)
 
     const none = hackRom(before, { ...choices, fighting: 'on', instigator: 'never' })
     expect(hex(none, FIGHT_INSTIGATOR_AT, 4)).toBe('6000fc5e')
