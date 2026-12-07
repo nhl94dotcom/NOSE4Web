@@ -10,6 +10,7 @@ import {
   lineNamesOf,
   blockedShotsOutdated,
   giveawaysOutdated,
+  fightLimitOutdated,
   injuredFightFixOffered,
   intermissionReportOutdated,
   lateCheckFightsOutdated,
@@ -1088,6 +1089,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'fightLimit',
           <>
             Out for the game after {number('fightLimit')} fights ({wanted.fightLimit === 0 ? 'off' : 'won or lost'})
+            {fightLimitOutdated(project.bytes) && putInCurrent}
           </>,
           <>
             With fighting on: a player who has had this many fights in a game, won or lost, is out for the rest of it, as
@@ -1096,6 +1098,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             misconduct's. If a team has no one else left to play, the game sends one of
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
             fights twice, so a limit of 2 or more never comes. Tested in the game by the NHL94 Match Viewer project.
+            Since 2026-12-07, the Penalty Summary also lists it, as a 10-minute Game Misconduct, and it counts as one
+            of the team's penalties (not yet tested in the game).
           </>,
         )}
         {hack(

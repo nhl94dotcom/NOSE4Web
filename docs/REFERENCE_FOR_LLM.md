@@ -1105,7 +1105,18 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   limit 2 and limit 3 builds, each +10 once on their byte and the team's total, no one below the limit): at the limit, after
   the `$112C`, `addi.w #10,8(a1)` (the team's tmPenmin), and where `$12302` still holds .Sa's `add.b d2,0(a2,d0.w)`
   (`D532`; bodychecks makes it nops and the byte counts checks) `addi.b #10` to the player's byte at `+$102` + index.
-  No penalty summary entry. The code is `$EC` bytes: clear `+$6A`, SetPlList `+$84`, .Sa `+$C0`.
+  The code was `$EC` bytes: clear `+$6A`, SetPlList `+$84`, .Sa `+$C0` (version 'minutes', 9ff5146).
+- **Game misconduct line** (the league, 2026-12-07; not yet tested in the game): at the limit, also `addq.w
+  #1,tmPenalties(a1)` (`+6`) and a PenSum entry (`$C5DE`, PenSumLength `$C5DC`, as .Sa adds one, the last overwritten
+  when full at `$EC`): the time `(gsp ror 2 | PerTimeTotal $C46C) - gameclock $C468` (GetPeriodTimeRemaining's), the
+  penalty `$14` (PenNoText, 0 minutes, which .Sa never logs) with bit 7 for the visitors, the roster index. New penalty
+  numbers are no way (Penaltylist has no room after `$3C`). DisplayPenaltyEntry's `movea.l #Penaltylist,a3 / adda.w
+  0(a3,d0.w),a3` at `$9370` (`267C 0001 8E0C D6F3 0000`, after `andi.w #$7F,d0`) becomes `jsr` / 2 nop to code that
+  points a3, for `$14`, at its own record (`010A`, 10 minutes, String "Game Misconduct"), so the screen prints 10 and
+  the name; injury names' hook at `$93BA` prints the name from a3, so the two go together. A save-state tool reads `$14`
+  as PenNoText. Code `$156` bytes: clear `+$A8`, SetPlList `+$C2`, .Sa `+$FE`, the display `+$12A`. The versions
+  ('first' 87a54a7 `$D0`, 'minutes' `$EC`, 'misconduct') are all read (`limitFound`, `fightLimitOutdated`), the
+  older ones replaced at the next apply. Tests: `tests/fightlimit.test.ts`.
 - RAM `$FFF760`-`$FFF79F` (Match Viewer found `$FFE000`-`$FFFEBF` unwritten but for NOSE4Web's blocks). `SKIPPED` in
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.

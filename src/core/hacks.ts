@@ -3397,51 +3397,110 @@ const restedLines: Part<boolean> = {
 // At the limit the player also gets 10 penalty minutes, a game misconduct's (a
 // league's request, 2026-12-07): the team's total (tmPenmin, +8) and, unless
 // the PIM statistic counts checks (bodychecks takes out the add.b at $12302),
-// the player's byte at +$102 + roster index. No penalty summary entry.
+// the player's byte at +$102 + roster index.
+// And a line in the penalty summary, a game misconduct's (a league's request,
+// 2026-12-07): the team's tmPenalties (+6) one more, and a PenSum entry ($C5DE,
+// PenSumLength $C5DC, 4 bytes: the time as GetPeriodTimeRemaining gives it,
+// the penalty with bit 7 for the visitors, the player's roster index), added
+// as .Sa adds one (the last overwritten when the log is full, at $EC). New
+// penalty numbers are no way (Penaltylist has no room after $3C), so the entry
+// has $14, PenNoText: 0 minutes, so .Sa never logs it. DisplayPenaltyEntry's
+// movea.l #Penaltylist,a3 / adda.w 0(a3,d0.w),a3 ($9370) becomes jsr / 2 nop
+// to code that, for $14, points a3 at a record of its own: 10 minutes, "Game
+// Misconduct". A tool reading $14 from a save state sees PenNoText.
+// Earlier versions (LIMIT_VERSIONS): 'first' (87a54a7) had neither the minutes
+// nor the line, 'minutes' (9ff5146) the minutes only; both read as on and are
+// replaced at the next apply.
 const LIMIT_CLEAR_AT = 0x77d2
 const FIGHT_END = bytes('0678 0258 B89C') // addi.w #$258,(crowdlevel).w
 const LIMIT_HOOKS: Hook[] = [
   { at: 0x15832, original: bytes('387C CF14 4294') },
   { at: 0x12316, original: bytes('4A72 0066 6B00 0010') },
+  { at: 0x9370, original: bytes('267C 0001 8E0C D6F3 0000') },
 ]
 const LIMIT_BMI = bytes('6B0E') // after the jsr at $12316: bmi.s .3 ($1232C)
-const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x6a, clearTarget: 0x80, lineup: 0x84, box: 0xc0 }
-const LIMIT_LENGTH = 0xec
-const limitCode = (limit: number, clearTarget: number) =>
+type LimitVersion = 'first' | 'minutes' | 'misconduct'
+const LIMIT_VERSIONS: Record<LimitVersion, { clear: number; length: number }> = {
+  first: { clear: 0x4e, length: 0xd0 },
+  minutes: { clear: 0x6a, length: 0xec },
+  misconduct: { clear: 0xa8, length: 0x156 },
+}
+// Where each entry is, from clear: the code after the at-limit part is the same in every version.
+const limitEntries = (version: LimitVersion) => {
+  const { clear } = LIMIT_VERSIONS[version]
+  return { end: 0, limit: 0x3f, clear, clearTarget: clear + 0x16, lineup: clear + 0x1a, box: clear + 0x56, display: clear + 0x82 }
+}
+const LIMIT_AT_LIMIT: Record<LimitVersion, string> = {
+  first: '6508 D040 33BC 112C 0066 4E75',
+  minutes: '6524 D040 33BC 112C 0066 0669 000A 0008 0C79 D532 0001 2302 660C D2FC 0102 E248 0631 000A 0000 4E75',
+  misconduct: [
+    '6562 D040 33BC 112C 0066 0669 000A 0008',
+    // tmPenalties one more; d1 = the time (gsp << 14 | PerTimeTotal) - gameclock; a2 = the next PenSum entry
+    '5269 0006 3238 C466 E459 8278 C46C 9278 C468 347C C5DE D4F8 C5DC 0C78 00EC C5DC 6704 5878 C5DC',
+    // the time, $14 (bit 7 for the visitors), the roster index (d0 / 2)
+    '34C1 14FC 0014 B2FC C6CE 6706 08EA 0007 FFFF 3200 E249 1481',
+    '0C79 D532 0001 2302 660C D2FC 0102 E248 0631 000A 0000 4E75',
+  ].join(' '),
+}
+const misconductName = (() => {
+  const name = 'Game Misconduct\0'
+  return [0, name.length + 2, ...[...name].map((letter) => letter.charCodeAt(0))].map((b) => b.toString(16).padStart(2, '0')).join('')
+})()
+const limitCode = (limit: number, clearTarget: number, version: LimitVersion = 'misconduct') =>
   bytes(
     [
       // +0 the fight's end: the winner, the loser, then the addi
       '48E7 C060 2448 6110 244B 610C 4CDF 0603 0678 0258 B89C 4E75',
       // +$18 a2 = a fighter (a1 his team): one more fight; at the limit (the byte at +$3F), hurt for the game
       `7000 102A 0066 3200 327C C6CE 082A 0006 0062 6708 D2FC 0364 0641 0020 347C F760 5232 1000 0C32 ${hex4(limit & 0xff)} 1000`,
-      '6524 D040 33BC 112C 0066',
-      // and 10 penalty minutes: addi.w #10,tmPenmin(a1); with $12302's add.b there, addi.b #10 to his byte at +$102
-      '0669 000A 0008 0C79 D532 0001 2302 660C D2FC 0102 E248 0631 000A 0000 4E75',
-      // +$6A clear the counts at the game's start, then on to the jsr's own target
+      // and 10 penalty minutes: addi.w #10,tmPenmin(a1); the summary line; with $12302's add.b there, addi.b #10 to
+      // his byte at +$102
+      LIMIT_AT_LIMIT[version],
+      // clear the counts at the game's start, then on to the jsr's own target
       `48E7 8080 41F8 F760 700F 4298 51C8 FFFC 4CDF 0101 4EF9 ${hex8(clearTarget)}`,
-      // +$84 SetPlList, a2 the team: each player at the limit with a box word of 0 or less gets $112C; then
+      // SetPlList, a2 the team: each player at the limit with a box word of 0 or less gets $112C; then
       // SetPlList's own movea.w #PlList,a4 / clr.l (a4)
       `48E7 C080 41F8 F760 B4FC C6CE 6704 41E8 0020 701F 0C30 ${hex4(limit & 0xff)} 0000 6510 3200 D241 4A72 1066 6E06`,
       '35BC 112C 1066 51C8 FFE6 4CDF 0103 387C CF14 4294 4E75',
-      // +$C0 .Sa, a2 the team, d0 the player x 2, d2 the time: bit 12 at the limit; then the tst.w tmpdst(a2,d0.w)
+      // .Sa, a2 the team, d0 the player x 2, d2 the time: bit 12 at the limit; then the tst.w tmpdst(a2,d0.w)
       `48E7 4080 41F8 F760 B4FC C6CE 6704 41E8 0020 3200 E249 0C30 ${hex4(limit & 0xff)} 1000 6504 08C2 000C`,
       '4CDF 0102 4A72 0066 4E75',
+      // DisplayPenaltyEntry, d0 the penalty: a3 = its record, or for $14 the misconduct's (10 minutes, its name)
+      version === 'misconduct' ? `0C40 0014 670C 267C 0001 8E0C D6F3 0000 4E75 47FA 0004 4E75 010A ${misconductName}` : '',
     ].join(' '),
   )
-// Where the fight limit's code is, from StartGame's jsr, and its limit, if it is there.
-const limitFound = (rom: Uint8Array): { base: number; limit: number } | null => {
+// For the tests: a version's code and where its entries are.
+export const fightLimitCode = limitCode
+export const fightLimitEntries = limitEntries
+// Where the fight limit's code is, from StartGame's jsr, its limit and its version, if it is there.
+const limitFound = (rom: Uint8Array): { base: number; limit: number; version: LimitVersion } | null => {
   if (LIMIT_CLEAR_AT + 6 > rom.length || readU16(rom, LIMIT_CLEAR_AT) !== OP_JSR) return null
-  const base = readU32(rom, LIMIT_CLEAR_AT + 2) - LIMIT_ENTRIES.clear
-  if (base < 0 || base + LIMIT_LENGTH > rom.length) return null
-  const limit = rom[base + LIMIT_ENTRIES.limit]
-  return is(rom, base, limitCode(limit, readU32(rom, base + LIMIT_ENTRIES.clearTarget))) ? { base, limit } : null
+  for (const version of Object.keys(LIMIT_VERSIONS) as LimitVersion[]) {
+    const entries = limitEntries(version)
+    const base = readU32(rom, LIMIT_CLEAR_AT + 2) - entries.clear
+    if (base < 0 || base + LIMIT_VERSIONS[version].length > rom.length) continue
+    const limit = rom[base + entries.limit]
+    if (is(rom, base, limitCode(limit, readU32(rom, base + entries.clearTarget), version))) return { base, limit, version }
+  }
+  return null
 }
-// The jsr each hook has with the code at base: the fight's end, SetPlList, .Sa (with its bmi.s).
-const limitHooks = (base: number) => [
-  { at: FIGHT_END_AT, original: FIGHT_END, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.end)}`) },
-  { at: LIMIT_HOOKS[0].at, original: LIMIT_HOOKS[0].original, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.lineup)}`) },
-  { at: LIMIT_HOOKS[1].at, original: LIMIT_HOOKS[1].original, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.box)} ${hex4(readU16(LIMIT_BMI, 0))}`) },
-]
+// The jsr each hook has with the code at base: the fight's end, SetPlList, .Sa (with its bmi.s), DisplayPenaltyEntry
+// (with its 2 nops; the misconduct version only).
+const limitHooks = (base: number, version: LimitVersion = 'misconduct') => {
+  const entries = limitEntries(version)
+  return [
+    { at: FIGHT_END_AT, original: FIGHT_END, hooked: bytes(`4EB9 ${hex8(base + entries.end)}`) },
+    { at: LIMIT_HOOKS[0].at, original: LIMIT_HOOKS[0].original, hooked: bytes(`4EB9 ${hex8(base + entries.lineup)}`) },
+    { at: LIMIT_HOOKS[1].at, original: LIMIT_HOOKS[1].original, hooked: bytes(`4EB9 ${hex8(base + entries.box)} ${hex4(readU16(LIMIT_BMI, 0))}`) },
+    ...(version === 'misconduct' ? [{ at: LIMIT_HOOKS[2].at, original: LIMIT_HOOKS[2].original, hooked: bytes(`4EB9 ${hex8(base + entries.display)} 4E71 4E71`) }] : []),
+  ]
+}
+// Whether this ROM has an earlier version of the fight limit (no game misconduct line, or no minutes either): the
+// limit reads as it is, and the current version goes in whenever the hacks are applied.
+export const fightLimitOutdated = (rom: Uint8Array): boolean => {
+  const found = limitFound(rom)
+  return found !== null && found.version !== 'misconduct'
+}
 const fightLimit: Part<number> = {
   detect(rom) {
     const found = limitFound(rom)
@@ -3449,25 +3508,25 @@ const fightLimit: Part<number> = {
       const plain = rom.length < FIGHT_END_AT + 6 || fightState(rom) === 'none' || is(rom, FIGHT_END_AT, FIGHT_END)
       return readU16(rom, LIMIT_CLEAR_AT) === OP_JSR && plain ? 0 : undefined
     }
-    const hooked = limitHooks(found.base).every((site) => is(rom, site.at, site.hooked))
+    const hooked = limitHooks(found.base, found.version).every((site) => is(rom, site.at, site.hooked))
     return hooked && found.limit >= 1 && found.limit <= 5 ? found.limit : undefined
   },
   remove(rom) {
     const found = limitFound(rom)
     if (found === null) return
-    for (const site of limitHooks(found.base)) if (is(rom, site.at, site.hooked)) rom.set(site.original, site.at)
-    writeU32(rom, LIMIT_CLEAR_AT + 2, readU32(rom, found.base + LIMIT_ENTRIES.clearTarget))
-    erase(rom, found.base, LIMIT_LENGTH)
+    for (const site of limitHooks(found.base, found.version)) if (is(rom, site.at, site.hooked)) rom.set(site.original, site.at)
+    writeU32(rom, LIMIT_CLEAR_AT + 2, readU32(rom, found.base + limitEntries(found.version).clearTarget))
+    erase(rom, found.base, LIMIT_VERSIONS[found.version].length)
   },
   // After fighting, whose code its hook goes into. Without fighting there are no fights: nothing to do.
   apply(work, value) {
     if (value === 0 || !fightCodeIn(work.rom)) return
     const sites = limitHooks(0)
     if (sites.some((site) => !is(work.rom, site.at, site.original)) || readU16(work.rom, LIMIT_CLEAR_AT) !== OP_JSR) {
-      throw new HackError("The fight limit needs the fighting code, the game's start and the line and penalty code as NOSE4Web puts them in, and this ROM has them changed.")
+      throw new HackError("The fight limit needs the fighting code, the game's start and the line, penalty and penalty summary code as NOSE4Web puts them in, and this ROM has them changed.")
     }
     const base = place(work, limitCode(value, readU32(work.rom, LIMIT_CLEAR_AT + 2)))
-    writeU32(work.rom, LIMIT_CLEAR_AT + 2, base + LIMIT_ENTRIES.clear)
+    writeU32(work.rom, LIMIT_CLEAR_AT + 2, base + limitEntries('misconduct').clear)
     for (const site of limitHooks(base)) work.rom.set(site.hooked, site.at)
   },
 }
