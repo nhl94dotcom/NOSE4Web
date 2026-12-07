@@ -3358,10 +3358,25 @@ const restedLines: Part<boolean> = {
 // sit in the box for the rest of the game (fightpairing.ts), then the addi.
 // The counts are cleared at each game's start: StartGame's jsr setupice at
 // $77D2 goes to code that clears the 64 bytes and jumps on to its target.
+// The mark alone did not hold where fights start in running play (GLHL's late
+// checks, Match Viewer, 2026-12-06): the fighter skates on, a line change
+// writes $FFFE or $FFFF over the $112C, and the fight's major, stored at the
+// whistle, then has no bit 12, so the box clock lets him out. Two more hooks:
+// - SetPlList ($15832, movea.w #PlList,a4 / clr.l (a4)), where every lineup is
+//   chosen: a player of the team at the limit not in the box (box word 0 or
+//   less) gets $112C again, so is not picked.
+// - .Sa ($12316, tst.w tmpdst(a2,d0.w) / bmi.w .3), storing a penalty's time:
+//   for a player at the limit bit 12 goes into the time (d2), as when the
+//   mark is there, then the tst; a bmi.s to .3 follows the jsr.
 const LIMIT_CLEAR_AT = 0x77d2
 const FIGHT_END = bytes('0678 0258 B89C') // addi.w #$258,(crowdlevel).w
-const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x4e }
-const LIMIT_LENGTH = 0x68
+const LIMIT_HOOKS: Hook[] = [
+  { at: 0x15832, original: bytes('387C CF14 4294') },
+  { at: 0x12316, original: bytes('4A72 0066 6B00 0010') },
+]
+const LIMIT_BMI = bytes('6B0E') // after the jsr at $12316: bmi.s .3 ($1232C)
+const LIMIT_ENTRIES = { end: 0, limit: 0x3f, clear: 0x4e, clearTarget: 0x64, lineup: 0x68, box: 0xa4 }
+const LIMIT_LENGTH = 0xd0
 const limitCode = (limit: number, clearTarget: number) =>
   bytes(
     [
@@ -3372,6 +3387,13 @@ const limitCode = (limit: number, clearTarget: number) =>
       '6508 D040 33BC 112C 0066 4E75',
       // +$4E clear the counts at the game's start, then on to the jsr's own target
       `48E7 8080 41F8 F760 700F 4298 51C8 FFFC 4CDF 0101 4EF9 ${hex8(clearTarget)}`,
+      // +$68 SetPlList, a2 the team: each player at the limit with a box word of 0 or less gets $112C; then
+      // SetPlList's own movea.w #PlList,a4 / clr.l (a4)
+      `48E7 C080 41F8 F760 B4FC C6CE 6704 41E8 0020 701F 0C30 ${hex4(limit & 0xff)} 0000 6510 3200 D241 4A72 1066 6E06`,
+      '35BC 112C 1066 51C8 FFE6 4CDF 0103 387C CF14 4294 4E75',
+      // +$A4 .Sa, a2 the team, d0 the player x 2, d2 the time: bit 12 at the limit; then the tst.w tmpdst(a2,d0.w)
+      `48E7 4080 41F8 F760 B4FC C6CE 6704 41E8 0020 3200 E249 0C30 ${hex4(limit & 0xff)} 1000 6504 08C2 000C`,
+      '4CDF 0102 4A72 0066 4E75',
     ].join(' '),
   )
 // Where the fight limit's code is, from StartGame's jsr, and its limit, if it is there.
@@ -3380,8 +3402,14 @@ const limitFound = (rom: Uint8Array): { base: number; limit: number } | null => 
   const base = readU32(rom, LIMIT_CLEAR_AT + 2) - LIMIT_ENTRIES.clear
   if (base < 0 || base + LIMIT_LENGTH > rom.length) return null
   const limit = rom[base + LIMIT_ENTRIES.limit]
-  return is(rom, base, limitCode(limit, readU32(rom, base + LIMIT_LENGTH - 4))) ? { base, limit } : null
+  return is(rom, base, limitCode(limit, readU32(rom, base + LIMIT_ENTRIES.clearTarget))) ? { base, limit } : null
 }
+// The jsr each hook has with the code at base: the fight's end, SetPlList, .Sa (with its bmi.s).
+const limitHooks = (base: number) => [
+  { at: FIGHT_END_AT, original: FIGHT_END, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.end)}`) },
+  { at: LIMIT_HOOKS[0].at, original: LIMIT_HOOKS[0].original, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.lineup)}`) },
+  { at: LIMIT_HOOKS[1].at, original: LIMIT_HOOKS[1].original, hooked: bytes(`4EB9 ${hex8(base + LIMIT_ENTRIES.box)} ${hex4(readU16(LIMIT_BMI, 0))}`) },
+]
 const fightLimit: Part<number> = {
   detect(rom) {
     const found = limitFound(rom)
@@ -3389,26 +3417,26 @@ const fightLimit: Part<number> = {
       const plain = rom.length < FIGHT_END_AT + 6 || fightState(rom) === 'none' || is(rom, FIGHT_END_AT, FIGHT_END)
       return readU16(rom, LIMIT_CLEAR_AT) === OP_JSR && plain ? 0 : undefined
     }
-    const hooked = readU16(rom, FIGHT_END_AT) === OP_JSR && readU32(rom, FIGHT_END_AT + 2) === found.base + LIMIT_ENTRIES.end
+    const hooked = limitHooks(found.base).every((site) => is(rom, site.at, site.hooked))
     return hooked && found.limit >= 1 && found.limit <= 5 ? found.limit : undefined
   },
   remove(rom) {
     const found = limitFound(rom)
     if (found === null) return
-    if (readU16(rom, FIGHT_END_AT) === OP_JSR && readU32(rom, FIGHT_END_AT + 2) === found.base + LIMIT_ENTRIES.end) rom.set(FIGHT_END, FIGHT_END_AT)
-    writeU32(rom, LIMIT_CLEAR_AT + 2, readU32(rom, found.base + LIMIT_LENGTH - 4))
+    for (const site of limitHooks(found.base)) if (is(rom, site.at, site.hooked)) rom.set(site.original, site.at)
+    writeU32(rom, LIMIT_CLEAR_AT + 2, readU32(rom, found.base + LIMIT_ENTRIES.clearTarget))
     erase(rom, found.base, LIMIT_LENGTH)
   },
   // After fighting, whose code its hook goes into. Without fighting there are no fights: nothing to do.
   apply(work, value) {
     if (value === 0 || !fightCodeIn(work.rom)) return
-    if (!is(work.rom, FIGHT_END_AT, FIGHT_END) || readU16(work.rom, LIMIT_CLEAR_AT) !== OP_JSR) {
-      throw new HackError("The fight limit needs the fighting code and the game's start as NOSE4Web puts them in, and this ROM has them changed.")
+    const sites = limitHooks(0)
+    if (sites.some((site) => !is(work.rom, site.at, site.original)) || readU16(work.rom, LIMIT_CLEAR_AT) !== OP_JSR) {
+      throw new HackError("The fight limit needs the fighting code, the game's start and the line and penalty code as NOSE4Web puts them in, and this ROM has them changed.")
     }
     const base = place(work, limitCode(value, readU32(work.rom, LIMIT_CLEAR_AT + 2)))
     writeU32(work.rom, LIMIT_CLEAR_AT + 2, base + LIMIT_ENTRIES.clear)
-    writeU16(work.rom, FIGHT_END_AT, OP_JSR)
-    writeU32(work.rom, FIGHT_END_AT + 2, base + LIMIT_ENTRIES.end)
+    for (const site of limitHooks(base)) work.rom.set(site.hooked, site.at)
   },
 }
 

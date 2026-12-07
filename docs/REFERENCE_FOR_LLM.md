@@ -1081,6 +1081,17 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   ($1000) hurt, so the major goes over it and they stay in the box (`fightpairing.ts`). Then the `addi`.
 - **The game's start:** StartGame's `jsr setupice` at `$77D2` (`4EB9 000169FA`) goes to `+$4E`, which clears the 64
   bytes and jumps to the jsr's own target. (One fight a game retargets `$77D8`.)
+- **Keeping the mark (Match Viewer, GLHL):** where fights start in running play (late checks) the fighter skates on,
+  a line change writes `$FFFE`/`$FFFF` over the `$112C`, the major stored at the whistle has no bit 12, and the box
+  clock lets him out (box word `$0000`). Two more hooks fix it:
+  - SetPlList's `movea.w #PlList,a4` / `clr.l (a4)` at `$15832` (`387C CF14 4294`) becomes `jsr +$68`: for each of
+    the team's 32 counts at the limit whose box word is 0 or less, `$112C` again; then the two instructions. Every
+    lineup is chosen there, so the player is never picked.
+  - `.Sa`'s `tst.w tmpdst(a2,d0.w)` / `bmi.w .3` at `$12316` (`4A72 0066 6B00 0010`) becomes `jsr +$A4` / `bmi.s .3`
+    (`6B0E`): for a player at the limit, bit 12 into the penalty's time (d2), then the `tst`. The penalty then works
+    as it does for the patch's hurt loser: it does not leave the team short-handed (InProgress_ap passes over bit 12),
+    and when it ends the player stays out (`$1000`).
+  - Not where `penaltySeconds` (`$1230C`-`$12315`) or `fightSeconds` (`$1232C`) are.
 - RAM `$FFF760`-`$FFF79F` (Match Viewer found `$FFE000`-`$FFFEBF` unwritten but for NOSE4Web's blocks). `SKIPPED` in
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
