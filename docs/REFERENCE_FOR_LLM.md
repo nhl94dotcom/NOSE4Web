@@ -1106,7 +1106,11 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   the `$112C`, `addi.w #10,8(a1)` (the team's tmPenmin), and where `$12302` still holds .Sa's `add.b d2,0(a2,d0.w)`
   (`D532`; bodychecks makes it nops and the byte counts checks) `addi.b #10` to the player's byte at `+$102` + index.
   The code was `$EC` bytes: clear `+$6A`, SetPlList `+$84`, .Sa `+$C0` (version 'minutes', 9ff5146).
-- **Game misconduct line** (the league, 2026-12-07; not yet tested in the game): at the limit, also `addq.w
+- **Game misconduct line** (the league, 2026-12-07; Match Viewer confirmed it in the game: one line per player at the
+  limit, at the fight's time, most often just before that fight's majors; the team's PIM +10 and Penalties +1; no power
+  play or box time; a full log takes it in the hidden 60th slot; a 'first' ROM upgraded plays frame for frame as
+  before. A player sent back out by the game's last resort, who fights again, gets the line, the 10 PIMs and the
+  penalty again each time): at the limit, also `addq.w
   #1,tmPenalties(a1)` (`+6`) and a PenSum entry (`$C5DE`, PenSumLength `$C5DC`, as .Sa adds one, the last overwritten
   when full at `$EC`): the time `(gsp ror 2 | PerTimeTotal $C46C) - gameclock $C468` (GetPeriodTimeRemaining's), the
   penalty `$14` (PenNoText, 0 minutes, which .Sa never logs) with bit 7 for the visitors, the roster index. New penalty

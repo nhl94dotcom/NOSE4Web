@@ -1097,9 +1097,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             penalty they get then does not leave their team short. They also get 10 penalty minutes, a game
             misconduct's. If a team has no one else left to play, the game sends one of
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
-            fights twice, so a limit of 2 or more never comes. Tested in the game by the NHL94 Match Viewer project.
-            Since 2026-12-07, the Penalty Summary also lists it, as a 10-minute Game Misconduct, and it counts as one
-            of the team's penalties (not yet tested in the game).
+            fights twice, so a limit of 2 or more never comes. Since 2026-12-07, the Penalty Summary also lists it,
+            as a 10-minute Game Misconduct, and it counts as one of the team's penalties. Tested in the game by the
+            NHL94 Match Viewer project.
           </>,
         )}
         {hack(
