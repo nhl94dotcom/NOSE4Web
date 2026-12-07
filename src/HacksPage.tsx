@@ -1198,7 +1198,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Only for ROMs whose fighting was put in with chaos's own fighting tool, set so fights can start after the
             whistle (as the GLHL's). Such a fight could start with a player lying injured, when another fight held up his
             replacement. With this on, a fight after the whistle never starts with an injured player, or one skating
-            to the bench or the box. Fights during play are as before. Not yet tested in the game.
+            to the bench or the box. Fights during play are as before. Tested in the game by the NHL94 Match Viewer
+            project.
           </>,
         )}
       </section>

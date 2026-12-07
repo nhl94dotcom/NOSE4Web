@@ -1132,7 +1132,7 @@ testing, 2026-12-07.)
   10 bytes; taken out with fighting. In the Fighting group after Instigator penalties. Tests:
   `tests/instigatorpims.test.ts`.
 
-### No stoppage fights with injured players (`injuredFightFix`) (NHL 94 Genesis, fighting tool builds whose clock test is out, as the GLHL's; added 2026-12-07; not yet tested in the game)
+### No stoppage fights with injured players (`injuredFightFix`) (NHL 94 Genesis, fighting tool builds whose clock test is out, as the GLHL's; added 2026-12-07; MV-confirmed in the game 2026-12-07, 2501BE3E: with locks cleared and impacts forced, the new test stopped all 97 calls pairing the injured player with an unpenalized opponent; stoppage, late and in-play fight rates as before; every stoppage resumed)
 
 - Why: with checkfight's clock test (`$200238`) nopped, checkfight starts fights after the whistle too. It skips
   a player locked in an animation (pflags `$62` bit 5) or with a penalty (pflags2 `$63` bit 4), not one unavailable
