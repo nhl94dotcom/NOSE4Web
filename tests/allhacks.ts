@@ -116,5 +116,5 @@ export const ALL_HACKS: HackChoices = {
   organResume: true,
 }
 
-// The keys ALL_HACKS leaves at the original game's value, on purpose.
-export const ALL_HACKS_LEFT_OUT: (keyof HackChoices)[] = ['barrCoin', 'netColours']
+// The keys ALL_HACKS leaves at the original game's value, on purpose (injuredFightFix: only for fighting tool builds).
+export const ALL_HACKS_LEFT_OUT: (keyof HackChoices)[] = ['barrCoin', 'netColours', 'injuredFightFix']
