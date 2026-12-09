@@ -527,8 +527,8 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The game
       allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting majors, and an
       instigator minor may be given as in any fight. Not after the final whistle, in overtime, shootouts or penalty shots,
-      and never with a goalie or a player already given a penalty. Needs Fighting. {TESTED} Since 2026-12-09, also never
-      with an injured player or one skating to the bench or the box. That change is not yet tested in the game.
+      and never with a goalie or a player already given a penalty. Since 2026-12-09, also never with an injured player or
+      one skating to the bench or the box. Needs Fighting. {TESTED}
     </>
   ),
   instigator: () => (
