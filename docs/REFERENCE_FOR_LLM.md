@@ -1005,7 +1005,9 @@ the same stoppage once a penalty shot is over (seen on '95; left so).
   CCStart once; its `move.w (a2),d0 / sub.w (a3),d0 / move.w Ypos(a2),d1` become `jsr` + nop. Counts with gmode `$BEF0`
   bit 0 set unless: the Fighting row Off (`$CC63`), gmode bits 6 / 4, gsp `$C020` > 2, gmode2 `$BF00` bit 0, `$BEF8`
   bits 2 / 3, `$BEF2` bit 7, `$BF06` bit 7, the puck's flag `$B3C5` bit 0, the puck's assignment neither 1 (pucknorm)
-  nor 5 (puckunflip), a goalie, or pflags2 `$63` bits 0 / 4. The fight: one fight a game's test if its `jsr` is at
+  nor 5 (puckunflip), a goalie, or pflags2 `$63` bits 0 / 2 / 4 (`moveq #$15`; the first version, `#$11`, left out
+  pf2unav, so a player lying injured could be checked into a fight: fixed 2026-12-09 as on the Genesis, the old one
+  read as on, `nhl95LateCheckFightsOutdated`, and replaced at the next apply; not yet tested in the game). The fight: one fight a game's test if its `jsr` is at
   `$1E03A4`, `jsr $1E054E` (both bits, the instigator roll), `jmp $1E03DE`. Cleared at Endfaceoff `$88C68` and StartPer
   `$9E04`. RAM `$FFF75C`-`$FFF777`.
 - **NHL '95 instigator by the clock**: `late`, `lateAlways`, `lateAlwaysPlay` as above: `tst.w ($CC5A).w / beq.w` at
@@ -1016,7 +1018,9 @@ the same stoppage once a penalty shot is over (seen on '95; left so).
   turned into `jsl` + 2 nop; X the checker, Y the one hit. Skips: McMarkis's OptFights (`$E708`) neither 0 nor 2, gmode
   `$15D4` & `$0050`, a fight on (`$147D`, or McMarkis's long `$E700`), sfhor `$15DA`, shootout `$1D81`, penalty shot
   `$163A` / `$1E9B`, one given (`$1E8D` not negative), gsp `$1630` >= 3, the game clock `$1632` 0, the puck on neither
-  `$18` nor `$1A`, a goalie or one gone (position `$0F43` <= 0), pflags `$1283` & `$4400`. **Not after a period's horn,
+  `$18` nor `$1A`, a goalie or one gone (position `$0F43` <= 0), pflags `$1283` & `$5400` (fighting, pf2unav `$1000`, a penalty; the first version's
+  `$4400` let a player lying injured be checked into a fight: fixed 2026-12-09, the old one an earlier version in
+  `vaultVersions`, replaced at the next apply; not yet tested in the game). **Not after a period's horn,
   unlike on the Genesis**: on the SNES the period's end is the referee's own scene, which a fight would take the place
   of (McMarkis's fights have the same rule).
 - The SNES fight starts by the fights' own code past their willingness test: checkfight's pushes of `$89`-`$C4`, a3

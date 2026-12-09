@@ -1900,7 +1900,7 @@ function fightOncePlaces(rom: Uint8Array): Placed[] | null {
 // fight is on, the box scene is up, a shootout or a penalty shot is on or given (the shooter's object set), it is past
 // period 3, the period's time is up (its end is the referee's scene, which a fight would take the place of: McMarkis's
 // own rule), the puck is on neither pucknorm ($18) nor nothing ($1A; a faceoff is $1B up), either is a goalie, or either
-// is fighting or penalized (pflags $4400). The count: 8 words, each the checker (roster place, + $40 for the visitors)
+// is fighting, unavailable (injured, or going to or from the bench or box) or penalized (pflags $5400, LATE_MASK). The count: 8 words, each the checker (roster place, + $40 for the visitors)
 // and in its high byte the one hit the same way + $80, then the next to replace. $7E:FED0-$FEE1 (past one fight a game's
 // $FEC0-$FEC7, before the organ's $FF00) or $40:58A0-$58B1 in the SA-1 builds (past the collision steps' $5850-$5897):
 // Match Viewer's runs for the intermission report never wrote either, on any build. Cleared at each faceoff's drop
@@ -1932,7 +1932,13 @@ interface LateEnv {
   fight: number
 }
 
-function lateCode(s: number, ram: (typeof LATE_RAM)[number], env: LateEnv, base: number) {
+// The pflags bits that keep a player out: fighting ($0400), unavailable ($1000: injured, as setInjuryType marks them, or
+// going to or from the bench or the box) and has caused a penalty ($4000). The first version (LATE_MASK_FIRST, 4
+// December 2026) left out $1000, so a player lying injured after the whistle could be checked into a fight, as on the
+// Genesis (hacks.ts, LATE_MASK): recognised, and replaced when the hacks are next applied.
+const LATE_MASK = 0x5400
+const LATE_MASK_FIRST = 0x4400
+function lateCode(s: number, ram: (typeof LATE_RAM)[number], env: LateEnv, base: number, mask = LATE_MASK) {
   const v = (address: number) => word(address + s)
   const far = (address: number) => bytesOf(word(address), ram.bank)
   const table = far(ram.at)
@@ -1965,7 +1971,7 @@ function lateCode(s: number, ram: (typeof LATE_RAM)[number], env: LateEnv, base:
       bytesOf('B9', v(0x0f43)),
       { branch: BEQ, to: 'out' },
       { branch: BMI, to: 'out' },
-      bytesOf('BD', v(0x1283), '19', v(0x1283), '89 0044'),
+      bytesOf('BD', v(0x1283), '19', v(0x1283), '89', word(mask)),
       { branch: BEQ, to: 'count' },
       { label: 'out' },
       '6B',
@@ -2090,11 +2096,13 @@ function lateCheckPlaces(rom: Uint8Array): Placed[] | null {
   const env: LateEnv = { replay, test, own, fight }
   if (base < 0) base = farRoom(rom, dropSite, rom.slice(dropSite, dropSite + 6), lateCode(s, ram, env, 0).code.length)
   if (base < 0) return null
-  const { code, checkAt } = lateCode(s, ram, env, base)
+  const first = lateCode(s, ram, env, base, LATE_MASK_FIRST)
+  const earlier = rom[dropSite] === 0x22 && same(rom, base, first.code)
+  const { code, checkAt } = earlier ? first : lateCode(s, ram, env, base)
   return [
     { at: checkSite, original: originalCheck, hacked: bytesOf('22', long(base + checkAt), 'EAEA') },
     { at: dropSite, original: bytesOf('9C', replay, '9C', word(0x15d6 + s)), hacked: bytesOf('22', long(base), 'EAEA') },
-    { at: base, original: unused(code.length), hacked: code },
+    { at: base, original: unused(code.length), hacked: code, ...(earlier ? { earlier: true } : {}) },
   ]
 }
 

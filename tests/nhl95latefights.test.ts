@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, LATE_CHECK_CODE95, NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError, type Instigator95 } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, LATE_CHECK_CODE95, nhl95LateCheckFightsOutdated,NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError, type Instigator95 } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { nhl95Rules } from '../src/hackdraft'
 import { expectSameBytes } from './samebytes'
@@ -256,6 +256,25 @@ describe("late checks start fights in NHL '95", () => {
     }
   })
 
+  it.each(roms)('puts the current version in for the first, which let injured players fight, in %s', (name) => {
+    const rom = open(name)
+    const on = applyNhl95Hacks(rom, { fighting: true, lateCheckFights: true })
+    const code = LATE_CHECK_CODE95
+    const at = Buffer.from(on.bytes).indexOf(Buffer.from(code))
+    expect(at).toBeGreaterThan(0)
+    // The two moveq #$15,d0 of the players' test (fighting, unavailable, a penalty).
+    expect([on.bytes[at + 0x56], on.bytes[at + 0x57], on.bytes[at + 0x5e], on.bytes[at + 0x5f]]).toEqual([0x70, 0x15, 0x70, 0x15])
+    expect(nhl95LateCheckFightsOutdated(on.bytes)).toBe(false)
+    const firstBytes = on.bytes.slice()
+    firstBytes[at + 0x57] = 0x11
+    firstBytes[at + 0x5f] = 0x11
+    const first = { ...on, bytes: firstBytes }
+    expect(detectNhl95Hacks(firstBytes)).toEqual(detectNhl95Hacks(on.bytes))
+    expect(nhl95LateCheckFightsOutdated(firstBytes)).toBe(true)
+    expectSameBytes(applyNhl95Hacks(first, detectNhl95Hacks(firstBytes).choices).bytes, on.bytes)
+    expectSameBytes(applyNhl95Hacks(first, { lateCheckFights: false }).bytes, applyNhl95Hacks(rom, { fighting: true }).bytes)
+  })
+
   it.each(roms)("starts a fight at the same pair's second late check, in %s", (name) => {
     const g = stoppage(applyNhl95Hacks(open(name), { fighting: true, lateCheckFights: true }).bytes)
     const [home, visitor, other] = [player(2), player(8), player(9)]
@@ -307,6 +326,9 @@ describe("late checks start fights in NHL '95", () => {
       ['a player gone', (m) => m.setWord(visitor.at + 0x34, 0xffff)],
       ['a checker with a penalty', (m) => m.setByte(home.at + 0x63, 0x10)],
       ['a player hit with a penalty', (m) => m.setByte(visitor.at + 0x63, 0x10)],
+      // setInjuryType's bset #pf2unav: a player lying injured after the whistle (as NHL 94's, 2026-12-07).
+      ['a player hit lying injured', (m) => m.setByte(visitor.at + 0x63, 0x04)],
+      ['a checker going to the bench', (m) => m.setByte(home.at + 0x63, 0x04)],
     ]
     for (const [what, change] of cases) {
       const g = stoppage(rom)

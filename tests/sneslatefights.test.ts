@@ -258,6 +258,9 @@ describe.skipIf(BUILDS.length === 0)("the late checks' code", () => {
       ['a checker gone', (g) => g.cpu.set(V.position + g.s + CHECKER, 0xffff)],
       ['a checker with a penalty', (g) => g.cpu.set(V.pflags + g.s + CHECKER, 0x4000)],
       ['a player hit with a penalty', (g) => g.cpu.set(V.pflags + g.s + HIT, 0x4008)],
+      // setInjuryType's pf2unav: a player lying injured after the whistle (as the Genesis's, 2026-12-07).
+      ['a player hit lying injured', (g) => g.cpu.set(V.pflags + g.s + HIT, 0x1004)],
+      ['a checker going to the bench', (g) => g.cpu.set(V.pflags + g.s + CHECKER, 0x1000)],
       ...(mc ? ([['fights off in the menu', (g) => g.cpu.set(MENU.fights, 1)]] as [string, (g: ReturnType<typeof game>) => void][]) : []),
     ]
     for (const [what, change] of cases) {
@@ -272,6 +275,22 @@ describe.skipIf(BUILDS.length === 0)("the late checks' code", () => {
     g.cpu.set(V.gmode + g.s, 0x0006)
     if (mc) g.cpu.set(MENU.fights, 2)
     expect([g.check(CHECKER, HIT), g.check(CHECKER, HIT)]).toEqual([NO, YES])
+  })
+
+  it.each(BUILDS)('recognises the first version, which let injured players fight, and puts this one in, in %s', (name) => {
+    const rom = withFights(name)
+    const on = applySnesHacks(rom, { lateCheckFights: true })
+    expect(state(on).vaultVersions).not.toContain('lateCheckFights')
+    // The players' test: lda pflags,x / ora pflags,y / bit #$5400 (fighting, unavailable, a penalty).
+    const tests = findCodeAll(on.bytes, 'bd....19....890054')
+    expect(tests.length).toBe(1)
+    const bytes = on.bytes.slice()
+    bytes[tests[0].at + 8] = 0x44
+    const first = { ...on, bytes }
+    expect(state(first).choices).toEqual(state(on).choices)
+    expect(state(first).vaultVersions).toContain('lateCheckFights')
+    expect(same(applySnesHacks(first, { lateCheckFights: true }, true), on)).toBe(0)
+    expect(same(applySnesHacks(first, { lateCheckFights: false }), rom)).toBe(0)
   })
 
   it.each(BUILDS)('leaves the check as it was when one fight a game says no, in %s', (name) => {

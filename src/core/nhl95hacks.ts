@@ -1491,15 +1491,18 @@ const LATE_AROUND95 = [
   { at: 0x9e00, bytes: hex('367C B362') }, // movea.w #puckx,a3
 ]
 const LATE_ENTRIES95 = { check: 0, drop: 0x162, period: 0x16c }
-// For the tests, which run it.
-export const LATE_CHECK_CODE95 = hex(
+// The pflags2 bits that keep a player out: fighting (0), unavailable (2: injured, as setInjuryType marks them, or going
+// to or from the bench or the box) and has caused a penalty (4). The first version (4 December 2026) left out bit 2, so
+// a player lying injured after the whistle could be checked into a fight, as NHL 94's first did (hacks.ts, LATE_MASK):
+// recognised, and replaced when the hacks are next applied.
+const lateCheckCode95 = (mask: number) => hex(
   [
     // +0 the clock running: on to .do (+$82); else d0-d2/a0 kept
     '0838 0000 BEF0 677A 48E7 E080',
     // +$C the tests: each branch to .out (+$7E)
     '4A38 CC63 676C 7050 C038 BEF0 6664 0C78 0002 C020 6E5C 0838 0000 BF00 6654',
     '700C C038 BEF8 664C 0838 0007 BEF2 6644 0838 0007 BF06 663C 0838 0000 B3C5 6634',
-    '4A6B 0034 6F2E 4A6A 0034 6F28 7011 C02B 0063 6620 7011 C02A 0063 6618',
+    `4A6B 0034 6F2E 4A6A 0034 6F28 70${word(mask).slice(2)} C02B 0063 6620 70${word(mask).slice(2)} C02A 0063 6618`,
     // +$66 the puck's assignment: pucknorm or puckunflip on to .count (+$8C)
     '41F8 B362 3028 0036 1030 0038 0C00 0001 6714 0C00 0005 670E',
     // +$7E .out, then +$82 .do, the three instructions
@@ -1528,15 +1531,24 @@ export const LATE_CHECK_CODE95 = hex(
     '61D6 4278 BB9A 4278 BB9C 4E75',
   ].join(' '),
 )
+// For the tests, which run it.
+export const LATE_CHECK_CODE95 = lateCheckCode95(0x15)
+const LATE_CHECK_CODE95_FIRST = lateCheckCode95(0x11)
 const LATE_SITES95 = [
   { hook: LATE_HOOK95, entry: LATE_ENTRIES95.check },
   { hook: LATE_DROP95, entry: LATE_ENTRIES95.drop },
   { hook: LATE_PERIOD95, entry: LATE_ENTRIES95.period },
 ]
-function lateBase95(rom: Uint8Array): number | null {
+// Where the code is, either version.
+function lateFound95(rom: Uint8Array): { base: number; first: boolean } | null {
   const base = hookTarget(rom, LATE_HOOK95)
-  return base !== null && matches(rom, base, LATE_CHECK_CODE95) ? base : null
+  if (base === null) return null
+  if (matches(rom, base, LATE_CHECK_CODE95)) return { base, first: false }
+  return matches(rom, base, LATE_CHECK_CODE95_FIRST) ? { base, first: true } : null
 }
+const lateBase95 = (rom: Uint8Array): number | null => lateFound95(rom)?.base ?? null
+// Whether this ROM has the first version: late checks read as on, and the current one goes in when the hacks are applied.
+export const nhl95LateCheckFightsOutdated = (rom: Uint8Array): boolean => lateFound95(rom)?.first === true && lateCheckFights95.detect(rom) === true
 const lateCheckFights95: Part<boolean> = {
   detect(rom) {
     if (!LATE_AROUND95.every((each) => matches(rom, each.at, each.bytes))) return undefined
@@ -3034,6 +3046,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if (choices.blockedShots && wanted.blockedShots === true && nhl95BlockedShotsOutdated(project.bytes)) change.push('blockedShots')
   // And the season shootout's first version.
   for (const hack of ['seasonShootout', 'seasonShootoutNow'] as const) if (choices[hack] && wanted[hack] === true && nhl95ShootoutOutdated(project.bytes)) change.push(hack)
+  // And late checks' first version, which let injured players be checked into a fight.
+  if (choices.lateCheckFights && wanted.lateCheckFights === true && nhl95LateCheckFightsOutdated(project.bytes)) change.push('lateCheckFights')
   for (const hack of change) {
     if (unknown.includes(hack)) throw new Nhl95HackError(`${NHL95_HACK_TITLES[hack]}: something else has already changed this part of the ROM, so it is left as it is.`)
     const bad = nhl95BadValue(hack, wanted[hack])
