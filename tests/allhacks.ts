@@ -62,6 +62,7 @@ export const ALL_HACKS: HackChoices = {
   instigator: 'late',
   fightInjuries: 'half',
   fightBannerFix: true,
+  fightGlovesClear: true,
   fightLimit: 3,
   instigatorPims: true,
   // injuredFightFix is only for fighting tool builds (tests/fighttool.test.ts).

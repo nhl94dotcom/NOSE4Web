@@ -142,6 +142,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
     `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
   instigatorPims: () => "The instigator penalty's minutes count for the player who started the fight; a teammate still serves it.",
   injuredFightFix: () => 'Fights after the whistle never start with an injured player, or one skating to the bench or the box.',
+  fightGlovesClear: () => 'The gloves and stick a fight leaves on the ice are cleared at the next faceoff.',
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'

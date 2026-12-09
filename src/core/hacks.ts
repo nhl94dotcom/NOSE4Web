@@ -194,6 +194,8 @@ export interface HackChoices {
   fightInjuries: FightInjuries
   // With fighting, the referee's window closed as a fight starts, so its closing cannot cut into the fighters' banner.
   fightBannerFix: boolean
+  // With fighting, the gloves and stick left by a fight taken off the ice at the next faceoff.
+  fightGlovesClear: boolean
   // With fighting, the number of fights, won or lost, after which a player is out for the game (0: no limit).
   fightLimit: number
   // With fighting, the instigator penalty's minutes (and its penalty summary line) to the fighter who started the
@@ -371,6 +373,7 @@ export type HackPart =
   | 'instigator'
   | 'fightInjuries'
   | 'fightBannerFix'
+  | 'fightGlovesClear'
   | 'fightLimit'
   | 'instigatorPims'
   | 'injuredFightFix'
@@ -489,6 +492,7 @@ export const NO_HACKS: HackChoices = {
   instigator: 'every',
   fightInjuries: 'patch',
   fightBannerFix: false,
+  fightGlovesClear: false,
   fightLimit: 0,
   instigatorPims: false,
   injuredFightFix: false,
@@ -3336,6 +3340,38 @@ const fightBannerFix: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------ gloves cleared at the faceoff
+// chaos's fighting has one gloves-and-stick object (glovestruct, $FFBE5C), drawn
+// each frame by upgloves at glovecords ($FFBEE2: X / 4 and Y / 4 bytes, set as
+// a fight starts; an X of 0 leaves it off the ice). Nothing clears them, so the
+// gloves stay all game, and each new fight moves them there (a league,
+// 2026-12-09). The fix clears them at each faceoff's drop, as linesmen pick
+// them up: Endfaceoff's bclr #sf2drec,(sflags2).w ($FE3A, before the late
+// checks' hook at $FE40) becomes a jsr to code that clears glovecords, then
+// does the bclr. Replays shown before the faceoff (a goal's) still have them.
+const GLOVES_HOOK: Hook = { at: 0xfe3a, original: bytes('08B8 0002 C2EE') }
+const GLOVES_CODE = bytes('4278 BEE2 08B8 0002 C2EE 4E75')
+const fightGlovesClear: Part<boolean> = {
+  detect(rom) {
+    if (is(rom, GLOVES_HOOK.at, GLOVES_HOOK.original)) return false
+    return hooked(rom, GLOVES_HOOK, GLOVES_CODE) === null ? undefined : true
+  },
+  remove(rom) {
+    const target = hooked(rom, GLOVES_HOOK, GLOVES_CODE)
+    if (target === null) return
+    erase(rom, target, GLOVES_CODE.length)
+    rom.set(GLOVES_HOOK.original, GLOVES_HOOK.at)
+  },
+  // Without fighting there are no gloves: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    if (!is(work.rom, GLOVES_HOOK.at, GLOVES_HOOK.original)) {
+      throw new HackError("Gloves cleared at the faceoff needs the game's faceoff code as the original game has it, and this ROM has it changed.")
+    }
+    hook(work, GLOVES_HOOK, GLOVES_CODE)
+  },
+}
+
 // ------------------------------------------------- computer's most rested line
 // With line changes on, the computer picks its line at each faceoff and, in play, when its line's average energy
 // falls to 3/4 (chk4lc): CompLine ($F790; a2 its team, a1 the other). At even strength (.nopwr, $F7CA) the original
@@ -5422,6 +5458,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
+    fightGlovesClear: found('fightGlovesClear', fightGlovesClear.detect(rom), NO_HACKS.fightGlovesClear),
     fightLimit: found('fightLimit', fightLimit.detect(rom), NO_HACKS.fightLimit),
     instigatorPims: found('instigatorPims', instigatorPims.detect(rom), NO_HACKS.instigatorPims),
     injuredFightFix: found('injuredFightFix', injuredFightFix.detect(rom), NO_HACKS.injuredFightFix),
@@ -5681,6 +5718,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
     ['fightBannerFix', () => fightBannerFix.remove(work.rom), () => fightBannerFix.apply(work, wanted.fightBannerFix)],
+    ['fightGlovesClear', () => fightGlovesClear.remove(work.rom), () => fightGlovesClear.apply(work, wanted.fightGlovesClear)],
     ['fightLimit', () => fightLimit.remove(work.rom), () => fightLimit.apply(work, wanted.fightLimit)],
     ['instigatorPims', () => instigatorPims.remove(work.rom), () => instigatorPims.apply(work, wanted.instigatorPims)],
     ['injuredFightFix', () => injuredFightFix.remove(work.rom), () => injuredFightFix.apply(work, wanted.injuredFightFix)],
@@ -5931,6 +5969,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   instigator: 'Instigator penalties',
   fightInjuries: 'Fight injuries',
   fightBannerFix: 'Fight banner fix',
+  fightGlovesClear: 'Gloves cleared at the faceoff',
   fightLimit: 'Fight limit',
   instigatorPims: 'Instigator minutes to the fighter',
   injuredFightFix: 'No stoppage fights with injured players',
@@ -6044,6 +6083,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   instigator: 'instigator',
   fightInjuries: 'fightInjuries',
   fightBannerFix: 'fightBannerFix',
+  fightGlovesClear: 'fightGlovesClear',
   fightLimit: 'fightLimit',
   instigatorPims: 'instigatorPims',
   injuredFightFix: 'injuredFightFix',
