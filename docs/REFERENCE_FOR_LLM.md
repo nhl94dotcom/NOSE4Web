@@ -1089,10 +1089,12 @@ After 1 to 5 fights in a game (0: off), won, lost or drawn, a player is out for 
   counted for no one. Every fight's two majors (`$26`, or `$28` for the one `.FightFall` marks) are logged at `.Sa`,
   so the count moved there, into the `.Sa` hook at `$12316` (code `+0`; a0 the PenBuf entry, a2 the team, from
   `movea.w #tmstruct`, so `$FFFFC6CE` sign-extended, d0 the player x 2, d2 the time). For a fight's major: count + 1;
-  at the limit (`+$2B`) the Game Misconduct line, minutes and PIMs (`+$5C`, penalty `$14`); below it, from the
-  misconduct's fight (`+$33`, `$FF` none), the mark and `$0A`. Then, for any penalty of a player at the limit (`+$49`),
-  bit 12 into d2, as before. The fight's end (`$2007EA`) is left as the patch has it. The code is `$1C6` bytes: clear
-  `+$B4`, lineup `+$CE`, display `+$10A`, the misconduct's whistle `+$152` (hooked for the limit alone too). The
+  at the limit (`+$39`) the Game Misconduct line, minutes and PIMs (the line routine `+$CA`, penalty `$14`), after
+  the `$0A` if the misconduct is on; below it, from the misconduct's fight (`+$41`, `$FF` none), the mark and `$0A`.
+  Then, for any penalty of a player at the limit (`+$AB`), bit 12 into d2, as before. A count of `$FE` or more (out
+  by Instigator misconducts) counts no more. The fight's end (`$2007EA`) is left as the patch has it. The code is
+  `$234` bytes: clear `+$122`, lineup `+$13C`, display `+$178`, the misconduct's whistle `+$1C0` (hooked for the
+  limit alone too). The
   points below describe the earlier versions (`first`, `minutes`, `misconduct`), which still read as on and are
   replaced at the next apply.
 
@@ -1150,20 +1152,40 @@ After 1 to 5 fights in a game (0: off), won, lost or drawn, a player is out for 
   10 PIMs (team `tmPenmin`, the player's byte unless bodychecks takes the add.b), a PenSum line with penalty `$0A`
   (PenWhistle: 0 minutes, never logged otherwise) shown as 10 minutes "Misconduct", and 10 more minutes in the box
   with the team not short. A save-state tool reads `$0A` as a whistle.
-- The fight limit's code, version `'draws'` (see Fight limit; limit byte `+$2B`, `$FF` = none, misconduct byte
-  `+$33`): at `.Sa`, as a fight's major is logged (draws too), it marks the fighter at `$FFF7B0` + the count's index
-  (`$FFF7B0`-`$FFF7EF`; the game's start clears `$FFF760`-`$FFF7EF`). DisplayPenaltyEntry's hook adds `$0A`'s
+- The fight limit's code, version `'draws'` (see Fight limit; limit byte `+$39` and `+$AB`, `$FF` = none,
+  misconduct byte `+$41` and `+$4D`, instigator flag `+$5B`; `$234` bytes, clear `+$122`, display `+$178`, whistle
+  `+$1C0`): at `.Sa`, as a fight's major is logged (draws too), it marks the fighter at `$FFF7B0` + the count's index
+  (`$FFF7B0`-`$FFF7EF`; the game's start clears `$FFF760`-`$FFF82F`). DisplayPenaltyEntry's hook adds `$0A`'s
   record. (The version MV first tested, `'ten'`, counted at the fight's end and missed draws; never released.)
+- One misconduct a fight at most: a fighter already marked gets no second `$0A` (with Instigator misconducts too).
+  At the limit, with the misconduct on, the fighter gets the `$0A` line and minutes as well as the game misconduct
+  (league, 2026-12-09: the third fight 10 + game misconduct; not yet tested in the game). The limit alone gives the
+  game misconduct only, as MV tested it.
 - A fighter hurt in the fight (bit 12) still gets the `$0A` line and minutes, but no added time: they are out anyway.
 - The time: added only at the whistle, after InProgress has stored and paired both majors (adding it earlier would
   stop them pairing as coincidental). InProgress's `.4` `bclr #gmpen,(gmode).w` (`$123B2`, `08B8 0002 C2EA`) becomes
-  a jsr to code (`+$184`) that clears each mark and, for a box word with bit 14 (coincidental) and not bit 12 (hurt),
+  a jsr to code (`+$1C0`) that clears each mark and, for a box word with bit 14 (coincidental) and not bit 12 (hurt),
   adds 10 x the seconds a minute (the mulu's word at `$12310`, Penalty time) to the time, at most `$7FF`. A
   coincidental time counts down on its own and clears; the player comes back at the next change.
 - Box times carry over the intermission: the other games' highlight (StartHL2) runs restoreteams, which puts every
   slot on the bench, but StartHL2 saves `$5BF` words from `$C2EA` (both team structs) first and restores them after.
 - Not with Fights 4 on 4 (no pairing): `applyLimit` refuses. Tests: `tests/fightmisconduct.test.ts` (runs the code
   in `tests/m68k.ts`).
+
+### Instigator misconducts (`instigatorMisconduct`) (NHL 94 Genesis with fighting and `instigatorPims`; added 2026-12-09 at a league's request; not yet tested in the game)
+
+- The league's rule: an instigator gets 2 + 5 + 10 PIMs; a player's second instigator in a game adds a game
+  misconduct, as a third fight does.
+- In the fight limit's code (flag byte `+$5B`, `moveq #1,d3` on, `#0` off). At `.Sa`, a `$2A` entry: the fighter is
+  the byte at `$FFF7A0` + the entry's second byte, which `instigatorPims` writes (its place + 1; 0 = none, nothing
+  done), so `applyLimit` refuses without `instigatorPims`. Their instigator count (a byte at `$FFF7F0` + the count's
+  index, cleared at the game's start) goes up; they get the `$0A` misconduct unless marked already; at the second,
+  unless out already, the `$14` line and their fight count set to `$FF`, so they are at every limit (none is `$FF`
+  too): bit 12 into their penalties' times and SetPlList keeps them out. Their own major at the same whistle (the
+  minor is called as the fight starts, so it is logged first) then counts no more (`$FE` or more is out).
+- The teammate's minor, its time and the team's power play are as before. The 10 minutes are added at the whistle
+  as for the fight misconduct (the fighter's major is coincidental). Not with Fights 4 on 4.
+- Tests: `tests/fightmisconduct.test.ts`.
 
 ### Fight gloves (NHL 94 Genesis with fighting; no option)
 

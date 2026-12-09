@@ -117,5 +117,5 @@ export const ALL_HACKS: HackChoices = {
 }
 
 // The keys ALL_HACKS leaves at the original game's value, on purpose (injuredFightFix: only for fighting tool builds;
-// fightMisconduct: not with fights 4 on 4, tests/fightmisconduct.test.ts).
-export const ALL_HACKS_LEFT_OUT: (keyof HackChoices)[] = ['barrCoin', 'netColours', 'injuredFightFix', 'fightMisconduct']
+// fightMisconduct and instigatorMisconduct: not with fights 4 on 4, tests/fightmisconduct.test.ts).
+export const ALL_HACKS_LEFT_OUT: (keyof HackChoices)[] = ['barrCoin', 'netColours', 'injuredFightFix', 'fightMisconduct', 'instigatorMisconduct']

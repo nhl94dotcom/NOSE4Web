@@ -1123,7 +1123,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             They sit in the box for their fighting major and 10 minutes more, and their team is not short for any of
             it. They come back at the first line change after that. They get 10 more penalty minutes, and the Penalty
             Summary lists a 10-minute Misconduct. A fight that puts a player out for the game (Fight limit) gives a
-            Game Misconduct instead. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
+            Game Misconduct as well. A player gets one misconduct a fight at most, also with Instigator
+            misconducts. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
             majors do not offset. Not yet tested in the game.
           </>,
         )}
@@ -1188,6 +1189,28 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             serves it, so the teammate gets its penalty minutes. With this on, the minutes, and the penalty summary
             line, go to the player who started the fight. The teammate still serves it, and his team still plays short.
             Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'instigatorMisconduct',
+          <select
+            aria-label={HACK_TITLES.instigatorMisconduct}
+            disabled={
+              unknown('instigatorMisconduct') ||
+              ((wanted.fighting === 'none' || wanted.fightsFour || !wanted.instigatorPims) && !wanted.instigatorMisconduct)
+            }
+            value={wanted.instigatorMisconduct ? 'on' : 'off'}
+            onChange={(e) => set({ instigatorMisconduct: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting and Instigator minutes to the fighter on: the player who started the fight also gets a
+            10-minute misconduct: 2 + 5 + 10 penalty minutes in all. They sit in the box for their fighting major and 10 minutes
+            more, and their team is not short for the 10. A player who starts a second fight in a game also gets a game
+            misconduct and is out for the rest of it, as with Fight limit. Not with Fights 4 on 4. Not yet tested in
+            the game.
           </>,
         )}
         {hack(

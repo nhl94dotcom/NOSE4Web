@@ -43,7 +43,7 @@ function carried(base: object | undefined, wanted: object | undefined): Record<s
 export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<HackChoices>): HackChoices {
   const out = { ...next, ...(change.barrPick ? { barrCoin: false } : change.barrCoin ? { barrPick: false } : {}) }
   if (out.fighting === 'none') {
-    Object.assign(out, { fightsFour: false, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, fightMisconduct: 0, instigatorPims: false, injuredFightFix: false })
+    Object.assign(out, { fightsFour: false, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, fightMisconduct: 0, instigatorPims: false, instigatorMisconduct: false, injuredFightFix: false })
   }
   // Without the injury risk from knockdowns its most is not written, so it stays as the ROM has it.
   if (out.injuryBonus === 0) out.injuryCap = now.injuryCap

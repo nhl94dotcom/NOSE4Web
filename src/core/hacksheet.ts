@@ -143,6 +143,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightLimit: (c) =>
     `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won, lost or drawn, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
   instigatorPims: () => "The instigator penalty's minutes count for the player who started the fight; a teammate still serves it.",
+  instigatorMisconduct: () =>
+    'A player who starts a fight also gets a 10-minute misconduct. Starting a second fight in a game puts them out for the rest of it, with a game misconduct.',
   injuredFightFix: () => 'Fights after the whistle never start with an injured player, or one skating to the bench or the box.',
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
   referees: (c) =>

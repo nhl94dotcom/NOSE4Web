@@ -17,7 +17,7 @@ const CLEAR_AT = 0x77d2
 const APPLY_AT = 0x123b2
 const DISPLAY_AT = 0x9370
 const SA_AT = 0x12316
-const ENTRIES = { sa: 0, clear: 0xb4, display: 0x10a, apply: 0x152 }
+const ENTRIES = { sa: 0, clear: 0x122, display: 0x178, apply: 0x1c0 }
 const HOME = 0xffc6ce
 const VISITORS = HOME + 0x364
 const PENBUF = 0xffc390
@@ -43,7 +43,7 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
       expect(detectHacks(on)).toEqual({ choices: { ...detectHacks(fights).choices, fightLimit, fightMisconduct }, unknown: [] })
       expect(fightLimitOutdated(on)).toBe(false)
       const base = target(on, CLEAR_AT) - ENTRIES.clear
-      expect([on[base + 0x2b], on[base + 0x33]]).toEqual([fightLimit || 0xff, fightMisconduct])
+      expect([on[base + 0x39], on[base + 0x41]]).toEqual([fightLimit || 0xff, fightMisconduct])
       expect(target(on, SA_AT)).toBe(base + ENTRIES.sa)
       expect(target(on, APPLY_AT)).toBe(base + ENTRIES.apply)
       expect(target(on, DISPLAY_AT)).toBe(base + ENTRIES.display)
@@ -52,7 +52,7 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
       expectSameBytes(hackRom(on, choices), hackRom(fights, choices))
     }
     // The limit alone is the same code, with no misconduct's fight.
-    expect(limit[target(limit, CLEAR_AT) - ENTRIES.clear + 0x33]).toBe(0xff)
+    expect(limit[target(limit, CLEAR_AT) - ENTRIES.clear + 0x41]).toBe(0xff)
     expect(hex(limit, APPLY_AT, 2)).toBe('4eb9')
     // Not with fights 4 on 4; nothing without fighting.
     expect(() => hackRom(fights, { ...choices, fighting: 'on', fightsFour: true, fightMisconduct: 2 })).toThrow(/Fights 4 on 4/)
@@ -62,8 +62,8 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
   describe('its code', () => {
     const before = roms.length ? new Uint8Array(readFileSync(path(roms[0]))) : new Uint8Array()
     const { choices } = roms.length ? detectHacks(before) : { choices: NO_HACKS }
-    const build = (fightLimit: number, fightMisconduct: number, penaltySeconds = 60) =>
-      hackRom(before, { ...choices, fighting: 'on', fightLimit, fightMisconduct, penaltySeconds })
+    const build = (fightLimit: number, fightMisconduct: number, penaltySeconds = 60, instigatorMisconduct = false) =>
+      hackRom(before, { ...choices, fighting: 'on', fightLimit, fightMisconduct, penaltySeconds, instigatorPims: true, instigatorMisconduct })
     const game = (rom: Uint8Array) => {
       const cpu = new M68k(rom)
       const base = target(rom, CLEAR_AT) - ENTRIES.clear
@@ -72,8 +72,9 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
       cpu.write(0xffc46c, 2, 300) // PerTimeTotal
       cpu.write(0xffc468, 2, 100) // gameclock
       // .Sa logging a penalty for a team's player: what d2 (a 5:00 major's time, with bit 13) comes back as.
-      const major = (team: number, player: number, penalty: number) => {
+      const major = (team: number, player: number, penalty: number, second = 0) => {
         cpu.write(PENBUF, 1, penalty)
+        cpu.write(PENBUF + 1, 1, second)
         cpu.a[0] = PENBUF
         // As .Sa has it, from movea.w #tmstruct: sign-extended.
         const a2 = (team | 0xff000000) >>> 0
@@ -139,16 +140,69 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
       expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x5000 | 300)
     })
 
-    it.skipIf(roms.length === 0)('gives the game misconduct at the limit instead', () => {
+    it.skipIf(roms.length === 0)('gives the game misconduct at the limit as well', () => {
       const g = game(build(3, 2))
       g.fight()
       g.fight(true)
-      // The third, a draw: out for the game (bit 12 into the time), and any later penalty of theirs too.
+      g.whistle()
+      // The third, a draw: the 10 minutes and the game misconduct, out for the game (bit 12 into the time), and any
+      // later penalty of theirs too.
       expect(g.fight(true)).toEqual([0x3000 | 300, 0x3000 | 300])
-      expect(g.summary()).toEqual(['0a04', '8a07', '1404', '9407'])
-      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(HOME + 8, 2)]).toEqual([0xff, 20])
+      expect(g.summary()).toEqual(['0a04', '8a07', '0a04', '1404', '8a07', '9407'])
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(HOME + 8, 2)]).toEqual([0xff, 30])
       expect(g.major(HOME, 4, 0x0c)).toBe(0x3000 | 300)
-      expect(g.summary()).toHaveLength(4)
+      expect(g.summary()).toHaveLength(6)
+    })
+
+    // Home player 2 serves the instigator minor ($2A) of home player 4, who started the fight: instigatorPims keeps 4's
+    // roster place + 1 at $FFF7A0 + the PenBuf entry's second byte (here 3).
+    const instigated = (g: ReturnType<typeof game>) => {
+      g.cpu.write(0xfff7a3, 1, 5)
+      const minor = g.major(HOME, 2, 0x2a, 3)
+      return [minor, ...g.fight()]
+    }
+
+    it.skipIf(roms.length === 0)('gives the instigator 10 minutes, and at the second a game misconduct', () => {
+      const g = game(build(0, 0, 60, true))
+      // The teammate's minor as before; the fighter's 10 minutes once (their fight is no misconduct's); the counts.
+      expect(instigated(g)).toEqual([0x2000 | 300, 0x2000 | 300, 0x2000 | 300])
+      expect(g.summary()).toEqual(['0a04'])
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(0xfff7f4, 1), g.cpu.read(0xfff764, 1), g.cpu.read(0xfff762, 1)]).toEqual([0xff, 1, 1, 0])
+      expect([g.cpu.read(HOME + 8, 2), g.cpu.read(HOME + 0x102 + 4, 1), g.cpu.read(HOME + 0x102 + 2, 1)]).toEqual([10, 10, 0])
+      g.cpu.write(HOME + 0x66 + 8, 2, 0x6000 | 300)
+      g.whistle()
+      expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x6000 | 900)
+      // The second: the 10 minutes and the game misconduct; their major then counts no more, and they are out.
+      expect(instigated(g)).toEqual([0x2000 | 300, 0x3000 | 300, 0x2000 | 300])
+      expect(g.summary()).toEqual(['0a04', '0a04', '1404'])
+      expect([g.cpu.read(0xfff7f4, 1), g.cpu.read(0xfff764, 1), g.cpu.read(HOME + 8, 2)]).toEqual([2, 0xff, 30])
+      expect(g.major(HOME, 4, 0x0c)).toBe(0x3000 | 300)
+      // The teammate is not out.
+      expect(g.major(HOME, 2, 0x0c)).toBe(0x2000 | 300)
+    })
+
+    it.skipIf(roms.length === 0)('gives one misconduct a fight with both on, and none for instigators when off', () => {
+      const g = game(build(3, 1, 60, true))
+      instigated(g)
+      expect(g.summary()).toEqual(['0a04', '8a07'])
+      const off = game(build(3, 1))
+      instigated(off)
+      expect(off.summary()).toEqual(['0a04', '8a07'])
+      expect(off.cpu.read(0xfff7f4, 1)).toBe(0)
+      // No fighter kept (0): nothing.
+      const none = game(build(0, 0, 60, true))
+      expect(none.major(HOME, 2, 0x2a, 3)).toBe(0x2000 | 300)
+      expect(none.summary()).toEqual([])
+    })
+
+    it.skipIf(roms.length === 0)('needs instigator minutes to the fighter, and not fights 4 on 4', () => {
+      const on = { ...choices, fighting: 'on' as const, instigatorMisconduct: true }
+      expect(() => hackRom(before, on)).toThrow(/Instigator minutes to the fighter/)
+      expect(() => hackRom(before, { ...on, instigatorPims: true, fightsFour: true })).toThrow(/Fights 4 on 4/)
+      const rom = hackRom(before, { ...on, instigatorPims: true })
+      expect(detectHacks(rom)).toEqual({ choices: { ...choices, fighting: 'on', instigatorPims: true, instigatorMisconduct: true }, unknown: [] })
+      expect(rom[target(rom, CLEAR_AT) - ENTRIES.clear + 0x5b]).toBe(1)
+      expectSameBytes(hackRom(rom, { ...choices, fighting: 'on', instigatorPims: true }), hackRom(before, { ...choices, fighting: 'on', instigatorPims: true }))
     })
 
     it.skipIf(roms.length === 0)('with the limit alone: the game misconduct only', () => {

@@ -42,31 +42,32 @@ describe.skipIf(roms.length === 0)('fight limit, in NHL 94 ROMs', () => {
     expect(hex(before, 0x12316, 8)).toBe('4a7200666b000010')
     expect(hex(three, 0x12316, 2)).toBe('4eb9')
     const base = target(three, 0x12316)
-    expect(target(three, CLEAR_AT)).toBe(base + 0xb4)
+    expect(target(three, CLEAR_AT)).toBe(base + 0x122)
     expect(hex(three, 0x15832, 2)).toBe('4eb9')
-    expect(target(three, 0x15832)).toBe(base + 0xce)
+    expect(target(three, 0x15832)).toBe(base + 0x13c)
     expect(hex(three, 0x1231c, 2)).toBe('6b0e') // bmi.s to .3 at $1232C, as the bmi.w was
     // DisplayPenaltyEntry's movea.l #Penaltylist,a3 / adda.w 0(a3,d0.w),a3, after its andi.w #$7F,d0: jsr / 2 nop.
     expect(hex(before, 0x936c, 14)).toBe('0240007f267c00018e0cd6f30000')
-    expect(hex(three, 0x9370, 10)).toBe(`4eb9${(base + 0x10a).toString(16).padStart(8, '0')}4e714e71`)
+    expect(hex(three, 0x9370, 10)).toBe(`4eb9${(base + 0x178).toString(16).padStart(8, '0')}4e714e71`)
     // InProgress's bclr #gmpen,(gmode).w: the misconduct's time (none here).
-    expect(hex(three, 0x123b2, 6)).toBe(`4eb9${(base + 0x152).toString(16).padStart(8, '0')}`)
+    expect(hex(three, 0x123b2, 6)).toBe(`4eb9${(base + 0x1c0).toString(16).padStart(8, '0')}`)
     // The team's PIM total at +8 and the player's byte at +$102 (what .Sa adds to, $122EE and $12302).
     expect(hex(before, 0x122ee, 2)).toBe('d56a')
     expect(hex(before, 0x122f0, 2)).toBe('0008')
     expect(hex(before, 0x122fe, 4)).toBe('06400102')
     expect(['d5320000', '4e714e71']).toContain(hex(before, 0x12302, 4)) // nops where the PIM statistic counts checks
-    // The limit (+$2B, +$49 and the lineup's +$E5) and no misconduct (+$33).
-    expect([three[base + 0x2b], three[base + 0x49], three[base + 0xe5], three[base + 0x33]]).toEqual([3, 3, 3, 0xff])
-    expect(hex(three, base, 0x1c6)).toBe(hex(fightLimitCode(3, 0x169fa), 0, 0x1c6))
-    expect(three[base + 0x1c6]).not.toBe(0x48) // nothing of the code past its length
+    // The limit (+$39, +$AB and the lineup's +$153), no misconduct (+$41, +$4D) and no instigator misconducts (+$5B).
+    expect([three[base + 0x39], three[base + 0xab], three[base + 0x153]]).toEqual([3, 3, 3])
+    expect([three[base + 0x41], three[base + 0x4d], three[base + 0x5b]]).toEqual([0xff, 0xff, 0])
+    expect(hex(three, base, 0x234)).toBe(hex(fightLimitCode(3, 0x169fa), 0, 0x234))
+    expect(three[base + 0x234]).not.toBe(0x48) // nothing of the code past its length
     expect(fightLimitOutdated(three)).toBe(false)
     // The earlier versions (87a54a7: no minutes, 9ff5146: the minutes only, aacb373: draws not counted) read as on,
     // outdated, and the current one goes in at the next apply.
     for (const version of ['first', 'minutes', 'misconduct'] as const) {
       const old = three.slice()
       const entries = fightLimitEntries(version)
-      old.fill(0xff, base, base + 0x1c6)
+      old.fill(0xff, base, base + 0x234)
       old.set(fightLimitCode(3, 0x169fa, version), base)
       old.set(Buffer.from(`4eb9${(base + entries.end).toString(16).padStart(8, '0')}`, 'hex'), FIGHT_END_AT)
       old.set(Buffer.from(`4eb9${(base + entries.clear).toString(16).padStart(8, '0')}`, 'hex'), CLEAR_AT)
