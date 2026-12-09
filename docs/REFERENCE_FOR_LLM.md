@@ -1183,8 +1183,13 @@ After 1 to 5 fights in a game (0: off), won, lost or drawn, a player is out for 
   unless out already, the `$14` line and their fight count set to `$FF`, so they are at every limit (none is `$FF`
   too): bit 12 into their penalties' times and SetPlList keeps them out. Their own major at the same whistle (the
   minor is called as the fight starts, so it is logged first) then counts no more (`$FE` or more is out).
-- The teammate's minor, its time and the team's power play are as before. The 10 minutes are added at the whistle
-  as for the fight misconduct (the fighter's major is coincidental). Not with Fights 4 on 4.
+- The teammate's minor, its time and the team's power play are as before: a `$2A` entry with a fighter skips the
+  bit 12 check (`+$A2`, `bra.s` to the `movem`). The first trial checked a count at the caller's d1, which in the game
+  was the fighter's, so a fighter put out took the teammate out too (box word `$3078`, team not short; MV 2026-12-09).
+  The 10 minutes are added at the whistle as for the fight misconduct (the fighter's major is coincidental). Not with
+  Fights 4 on 4.
+- A fighter hurt in the fight (bit 12) gets the misconduct's PIMs and line but not its 10 box minutes (the whistle code
+  leaves hurt times alone); they are out injured anyway (MV 2026-12-09).
 - Tests: `tests/fightmisconduct.test.ts`.
 
 ### Fight gloves (NHL 94 Genesis with fighting; no option)

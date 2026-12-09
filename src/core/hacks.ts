@@ -3466,7 +3466,9 @@ const restedLines: Part<boolean> = {
 // game misconduct's line and their fight count set to $FF, so they are at any
 // limit (and none, $FF) from then on: out for the game. Their own major, at
 // the same whistle, then counts no more ($FE or more is out). The teammate's
-// minor and its box time are as before.
+// minor and its box time are as before: a $2A entry with a fighter skips the
+// bit 12 check (the first trial put the fighter's bit 12 on the minor, so the
+// teammate was out too and his team not short; Match Viewer, 2026-12-09).
 const MIS_APPLY_HOOK: Hook = { at: 0x123b2, original: bytes('08B8 0002 C2EA') }
 // The 'draws' version's .Sa part (+0) and its line (+$CA). At .Sa: a0 the PenBuf entry, a2 the team, d0 the player x 2,
 // d2 the time; it ends with .Sa's own tst.w tmpdst(a2,d0.w), for the bmi.s after the jsr. The limit is at +$39 (and
@@ -3485,8 +3487,9 @@ const limitSa = (limit: number, misconduct: number, instigator: boolean) =>
     `76${instigator ? '01' : '00'} 674A 7A00 1A28 0001 43F8 F7A0 1A31 5000 673A 5305 0241 0020 D245 3005 D040`,
     // +$7A one more instigator penalty; the 10 minutes; at the second, not out already: out, and the game misconduct
     '43F8 F7F0 5231 1000 613A 43F8 F7F0 0C31 0002 1000 6512 0C35 00FE 1000 640A 1BBC 00FF 1000 7614 6128',
-    // +$A2 d0 and d1 the entry's player's again
-    '2017 222F 0004',
+    // +$A2 past the tail to the movem (+$B4): the teammate serving the minor is never out by the fighter's count (d1
+    // here is not the teammate's index; Match Viewer, 2026-12-09, found the fighter's bit 12 on the minor)
+    '6010 4E71 4E71',
     // +$A8 the tail: any penalty of a player at the limit: bit 12 into the time; then the tst.w
     `0C35 ${hex4(limit & 0xff)} 1000 6504 08C2 000C 4CDF 223B 4A72 0066 4E75`,
     // +$BE the 10 minutes, unless marked: the mark and the line with $0A

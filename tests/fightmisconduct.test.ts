@@ -72,7 +72,8 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
       cpu.write(0xffc46c, 2, 300) // PerTimeTotal
       cpu.write(0xffc468, 2, 100) // gameclock
       // .Sa logging a penalty for a team's player: what d2 (a 5:00 major's time, with bit 13) comes back as.
-      const major = (team: number, player: number, penalty: number, second = 0) => {
+      // d1 as the caller left it: the game's can be a fighter's count index.
+      const major = (team: number, player: number, penalty: number, second = 0, d1 = 0xabcd) => {
         cpu.write(PENBUF, 1, penalty)
         cpu.write(PENBUF + 1, 1, second)
         cpu.a[0] = PENBUF
@@ -82,12 +83,12 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
         cpu.a[1] = 0x1234
         cpu.a[5] = 0x5678
         cpu.d[0] = player * 2
-        cpu.d[1] = 0xabcd
+        cpu.d[1] = d1
         cpu.d[2] = 0x2000 | 300
         cpu.d[3] = 0x3333
         cpu.d[4] = 0x4444
         cpu.call(base + ENTRIES.sa)
-        expect([cpu.d[0], cpu.d[1], cpu.d[3], cpu.d[4], cpu.a[0], cpu.a[1], cpu.a[2], cpu.a[5]]).toEqual([player * 2, 0xabcd, 0x3333, 0x4444, PENBUF, 0x1234, a2, 0x5678])
+        expect([cpu.d[0], cpu.d[1], cpu.d[3], cpu.d[4], cpu.a[0], cpu.a[1], cpu.a[2], cpu.a[5]]).toEqual([player * 2, d1, 0x3333, 0x4444, PENBUF, 0x1234, a2, 0x5678])
         return cpu.d[2]
       }
       return {
@@ -155,10 +156,11 @@ describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 R
     })
 
     // Home player 2 serves the instigator minor ($2A) of home player 4, who started the fight: instigatorPims keeps 4's
-    // roster place + 1 at $FFF7A0 + the PenBuf entry's second byte (here 3).
+    // roster place + 1 at $FFF7A0 + the PenBuf entry's second byte (here 3). d1 the fighter's count index, as Match
+    // Viewer's games had it: the minor must not take the fighter's bit 12.
     const instigated = (g: ReturnType<typeof game>) => {
       g.cpu.write(0xfff7a3, 1, 5)
-      const minor = g.major(HOME, 2, 0x2a, 3)
+      const minor = g.major(HOME, 2, 0x2a, 3, 4)
       return [minor, ...g.fight()]
     }
 
