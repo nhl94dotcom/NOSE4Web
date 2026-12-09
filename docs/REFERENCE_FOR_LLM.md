@@ -1150,13 +1150,14 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
 - Not with Fights 4 on 4 (no pairing): `applyLimit` refuses. Tests: `tests/fightmisconduct.test.ts` (runs the code
   in `tests/m68k.ts`).
 
-### Gloves cleared at the faceoff (`fightGlovesClear`) (NHL 94 Genesis with fighting; added 2026-12-09 from a league report; not yet tested in the game)
+### Fight gloves (NHL 94 Genesis with fighting; no option)
 
 - chaos's fighting has one gloves-and-stick object (glovestruct `$FFBE5C`), placed by upgloves each frame at glovecords
-  (`$FFBEE2`, X / 4 and Y / 4 bytes, written only as a fight starts; X 0 = off the ice). Nothing cleared it, so each
-  new fight moved the one pile there, and it stayed all game.
-- Endfaceoff's `bclr #sf2drec,(sflags2).w` (`$FE3A`, `08B8 0002 C2EE`, just before late checks' `$FE40`) becomes a jsr
-  to `clr.w ($BEE2).w` / the bclr / rts. Tests: `tests/fightgloves.test.ts`.
+  (`$FFBEE2`, X / 4 and Y / 4 bytes, written only as a fight starts; X 0 = off the ice).
+- puckfaceoff2's set-up already clears glovecords (`$F91A`, `clr.w $BEE2`), so the pile leaves the ice at each faceoff
+  (MV-checked 2026-12-09, 33 fights). Only a second fight in the same stoppage moves the one pile to the new fight.
+- An option that cleared it again at Endfaceoff (`fightGlovesClear`, 2026-12-09) was dropped before release: it
+  changed nothing in the game.
 
 ### Instigator minutes to the fighter (`instigatorPims`) (NHL 94 Genesis with fighting; added 2026-12-07 at a league's request; MV-confirmed in the game 2026-12-07: 281 of 281 instigator calls credited to the fighter, a teammate served each, power plays as on the bases)
 

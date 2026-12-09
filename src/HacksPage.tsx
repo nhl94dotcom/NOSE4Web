@@ -1018,23 +1018,6 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
-          'fightGlovesClear',
-          <select
-            aria-label={HACK_TITLES.fightGlovesClear}
-            disabled={unknown('fightGlovesClear') || (wanted.fighting === 'none' && !wanted.fightGlovesClear)}
-            value={wanted.fightGlovesClear ? 'on' : 'off'}
-            onChange={(e) => set({ fightGlovesClear: e.target.value === 'on' })}
-          >
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>,
-          <>
-            With fighting on: the game has only one set of gloves and stick for fights. They stay on the ice for the
-            rest of the game, and each new fight moves them to where it is. With this on, they are cleared at the next
-            faceoff, as if the linesmen picked them up. Not yet tested in the game.
-          </>,
-        )}
-        {hack(
           'fightSeconds',
           <>
             {number('fightSeconds')} seconds in the box for each fighter ({wanted.fightSeconds === 0 ? 'off' : clockTime(wanted.fightSeconds)})
