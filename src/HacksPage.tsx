@@ -1088,18 +1088,18 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'fightLimit',
           <>
-            Out for the game after {number('fightLimit')} fights ({wanted.fightLimit === 0 ? 'off' : 'won or lost'})
+            Out for the game after {number('fightLimit')} fights ({wanted.fightLimit === 0 ? 'off' : 'won, lost or drawn'})
             {fightLimitOutdated(project.bytes) && putInCurrent}
           </>,
           <>
-            With fighting on: a player who has had this many fights in a game, won or lost, is out for the rest of it, as
+            With fighting on: a player who has had this many fights in a game, won, lost or drawn, is out for the rest of it, as
             for a game misconduct. They stay in the box for the rest of the game, as a player hurt in a fight does. A
             penalty they get then does not leave their team short. They also get 10 penalty minutes, a game
             misconduct's. If a team has no one else left to play, the game sends one of
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
             fights twice, so a limit of 2 or more never comes. Since 2026-12-07, the Penalty Summary also lists it,
-            as a 10-minute Game Misconduct, and it counts as one of the team's penalties. Tested in the game by the
-            NHL94 Match Viewer project.
+            as a 10-minute Game Misconduct, and it counts as one of the team's penalties. NOSE4Web's versions before
+            9 December 2026 did not count a fight with no winner. Not yet tested in the game.
           </>,
         )}
         {hack(
@@ -1118,12 +1118,13 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             ))}
           </select>,
           <>
-            With fighting on: from this fight of a game on, each fight also gives the player a 10-minute misconduct.
+            With fighting on: from this fight of a game on, each fight, won, lost or drawn, also gives the player a
+            10-minute misconduct.
             They sit in the box for their fighting major and 10 minutes more, and their team is not short for any of
             it. They come back at the first line change after that. They get 10 more penalty minutes, and the Penalty
             Summary lists a 10-minute Misconduct. A fight that puts a player out for the game (Fight limit) gives a
             Game Misconduct instead. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
-            majors do not offset. Tested in the game by the NHL94 Match Viewer project.
+            majors do not offset. Not yet tested in the game.
           </>,
         )}
         {hack(

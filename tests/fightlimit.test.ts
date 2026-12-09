@@ -35,26 +35,54 @@ describe.skipIf(roms.length === 0)('fight limit, in NHL 94 ROMs', () => {
     const on = (fightLimit: number, rom = fights) => hackRom(rom, { ...choices, fighting: 'on', fightLimit })
     const three = on(3)
     expect(detectHacks(three)).toEqual({ choices: { ...detectHacks(fights).choices, fightLimit: 3 }, unknown: [] })
-    const base = target(three, FIGHT_END_AT)
-    expect(hex(three, FIGHT_END_AT, 2)).toBe('4eb9')
-    expect(target(three, CLEAR_AT)).toBe(base + 0xa8)
+    // The fight's end as the patch has it: the count is at .Sa, which every fight's two majors go through, draws too.
+    expect(hex(three, FIGHT_END_AT, 6)).toBe('06780258b89c')
     // SetPlList's start and .Sa's tst.w tmpdst(a2,d0.w) / bmi.w .3 (Match Viewer: on GLHL the mark alone did not hold).
     expect(hex(before, 0x15832, 6)).toBe('387ccf144294')
     expect(hex(before, 0x12316, 8)).toBe('4a7200666b000010')
-    expect(hex(three, 0x15832, 2)).toBe('4eb9')
-    expect(target(three, 0x15832)).toBe(base + 0xc2)
     expect(hex(three, 0x12316, 2)).toBe('4eb9')
-    expect(target(three, 0x12316)).toBe(base + 0xfe)
+    const base = target(three, 0x12316)
+    expect(target(three, CLEAR_AT)).toBe(base + 0xb4)
+    expect(hex(three, 0x15832, 2)).toBe('4eb9')
+    expect(target(three, 0x15832)).toBe(base + 0xce)
     expect(hex(three, 0x1231c, 2)).toBe('6b0e') // bmi.s to .3 at $1232C, as the bmi.w was
     // DisplayPenaltyEntry's movea.l #Penaltylist,a3 / adda.w 0(a3,d0.w),a3, after its andi.w #$7F,d0: jsr / 2 nop.
     expect(hex(before, 0x936c, 14)).toBe('0240007f267c00018e0cd6f30000')
-    expect(hex(three, 0x9370, 10)).toBe(`4eb9${(base + 0x12a).toString(16).padStart(8, '0')}4e714e71`)
+    expect(hex(three, 0x9370, 10)).toBe(`4eb9${(base + 0x10a).toString(16).padStart(8, '0')}4e714e71`)
+    // InProgress's bclr #gmpen,(gmode).w: the misconduct's time (none here).
+    expect(hex(three, 0x123b2, 6)).toBe(`4eb9${(base + 0x152).toString(16).padStart(8, '0')}`)
     // The team's PIM total at +8 and the player's byte at +$102 (what .Sa adds to, $122EE and $12302).
     expect(hex(before, 0x122ee, 2)).toBe('d56a')
     expect(hex(before, 0x122f0, 2)).toBe('0008')
     expect(hex(before, 0x122fe, 4)).toBe('06400102')
     expect(['d5320000', '4e714e71']).toContain(hex(before, 0x12302, 4)) // nops where the PIM statistic counts checks
-    expect(hex(three, base, 0x156)).toBe(
+    // The limit (+$2B, +$49 and the lineup's +$E5) and no misconduct (+$33).
+    expect([three[base + 0x2b], three[base + 0x49], three[base + 0xe5], three[base + 0x33]]).toEqual([3, 3, 3, 0xff])
+    expect(hex(three, base, 0x1c6)).toBe(hex(fightLimitCode(3, 0x169fa), 0, 0x1c6))
+    expect(three[base + 0x1c6]).not.toBe(0x48) // nothing of the code past its length
+    expect(fightLimitOutdated(three)).toBe(false)
+    // The earlier versions (87a54a7: no minutes, 9ff5146: the minutes only, aacb373: draws not counted) read as on,
+    // outdated, and the current one goes in at the next apply.
+    for (const version of ['first', 'minutes', 'misconduct'] as const) {
+      const old = three.slice()
+      const entries = fightLimitEntries(version)
+      old.fill(0xff, base, base + 0x1c6)
+      old.set(fightLimitCode(3, 0x169fa, version), base)
+      old.set(Buffer.from(`4eb9${(base + entries.end).toString(16).padStart(8, '0')}`, 'hex'), FIGHT_END_AT)
+      old.set(Buffer.from(`4eb9${(base + entries.clear).toString(16).padStart(8, '0')}`, 'hex'), CLEAR_AT)
+      old.set(Buffer.from(`4eb9${(base + entries.lineup).toString(16).padStart(8, '0')}`, 'hex'), 0x15832)
+      old.set(Buffer.from(`4eb9${(base + entries.box).toString(16).padStart(8, '0')}6b0e`, 'hex'), 0x12316)
+      if (version === 'misconduct') old.set(Buffer.from(`4eb9${(base + entries.display).toString(16).padStart(8, '0')}4e714e71`, 'hex'), 0x9370)
+      else old.set(before.subarray(0x9370, 0x937a), 0x9370)
+      old.set(before.subarray(0x123b2, 0x123b8), 0x123b2)
+      expect(detectHacks(old), version).toEqual(detectHacks(three))
+      expect(fightLimitOutdated(old)).toBe(true)
+      expectSameBytes(hackRom(old, detectHacks(old).choices), three)
+    }
+    // The version before draws counted, as aacb373 had it.
+    const aacb = new Uint8Array(fightLimitCode(3, 0x169fa, 'misconduct'))
+    expect(aacb.length).toBe(0x156)
+    expect(hex(aacb, 0, 0x156)).toBe(
       [
         '48e7c06024486110244b610c4cdf060306780258b89c4e75',
         '7000102a00663200327cc6ce082a000600626708d2fc0364064100203' + '47cf76052321000' + '0c3200031000',
@@ -77,23 +105,6 @@ describe.skipIf(roms.length === 0)('fight limit, in NHL 94 ROMs', () => {
         '0c400014670c267c00018e0cd6f300004e75' + '47fa00044e75' + '010a' + '0012' + Buffer.from('Game Misconduct\0').toString('hex'),
       ].join(''),
     )
-    expect(three[base + 0x156]).not.toBe(0x48) // nothing of the code past its length
-    expect(fightLimitOutdated(three)).toBe(false)
-    // The earlier versions (87a54a7: no minutes, 9ff5146: the minutes only) read as on, outdated, and the current one
-    // goes in at the next apply.
-    for (const version of ['first', 'minutes'] as const) {
-      const old = three.slice()
-      const entries = fightLimitEntries(version)
-      old.fill(0xff, base, base + 0x156)
-      old.set(fightLimitCode(3, 0x169fa, version), base)
-      old.set(Buffer.from(`4eb9${(base + entries.clear).toString(16).padStart(8, '0')}`, 'hex'), CLEAR_AT)
-      old.set(Buffer.from(`4eb9${(base + entries.lineup).toString(16).padStart(8, '0')}`, 'hex'), 0x15832)
-      old.set(Buffer.from(`4eb9${(base + entries.box).toString(16).padStart(8, '0')}6b0e`, 'hex'), 0x12316)
-      old.set(before.subarray(0x9370, 0x937a), 0x9370)
-      expect(detectHacks(old), version).toEqual(detectHacks(three))
-      expect(fightLimitOutdated(old)).toBe(true)
-      expectSameBytes(hackRom(old, detectHacks(old).choices), three)
-    }
     // The first version's at-limit part, as 87a54a7 had it; the minutes' as 9ff5146 had it.
     expect(Buffer.from(fightLimitCode(3, 0x169fa, 'first')).length).toBe(0xd0)
     expect(Buffer.from(fightLimitCode(3, 0x169fa, 'minutes')).length).toBe(0xec)

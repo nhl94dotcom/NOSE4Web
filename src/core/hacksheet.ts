@@ -141,7 +141,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightMisconduct: (c) =>
     `From a player's ${['1st', '2nd', '3rd', '4th', '5th'][c.fightMisconduct - 1]} fight of a game, each fight also gives them a 10-minute misconduct: 10 more minutes in the box, with their team not short, 10 penalty minutes and a Misconduct line in the Penalty Summary.`,
   fightLimit: (c) =>
-    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
+    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won, lost or drawn, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
   instigatorPims: () => "The instigator penalty's minutes count for the player who started the fight; a teammate still serves it.",
   injuredFightFix: () => 'Fights after the whistle never start with an injured player, or one skating to the bench or the box.',
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
@@ -229,7 +229,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   weightFix: "An earlier fix of the same weight bug (smozoma's); the one above replaces it.",
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
-  fightLimit: 'How many fights, won or lost, put a player out for the rest of the game.',
+  fightLimit: 'How many fights, won, lost or drawn, put a player out for the rest of the game.',
   fightMisconduct: 'From which fight of a game a player also gets a 10-minute misconduct.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
