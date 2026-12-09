@@ -7540,7 +7540,9 @@ export function snesHacksCopiedFrom(current: SnesHackState, other: SnesHackState
 // the Y button fix, a habit players expect.
 // Defence control on from the start is not a fix, but the commissioner's choice for every league (2026-11-11).
 export const RECOMMENDED_SNES_FIXES: SnesHack[] = ['ppPkFix', 'comebackFix', 'penaltyShotFixes', 'extraAttackerFix', 'secondAssist', 'regainAssist', 'stickShots', 'defenceControl', 'lockedChangeFix', 'lockedDefenceFix', 'releaseFix',
-  'awarenessFix', 'oneTimerFix', 'shotFix', 'bodychecks', 'bodychecksShown', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'creaseIcing', 'sa1GoalieFix', 'penaltyFreezeFix', 'starsFullTeamFix', 'bCheckPenaltiesOff']
+  'awarenessFix', 'oneTimerFix', 'shotFix', 'bodychecks', 'bodychecksShown', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'creaseIcing', 'sa1GoalieFix', 'penaltyFreezeFix', 'starsFullTeamFix', 'bCheckPenaltiesOff',
+  // Not a fix, but the commissioner's choice for every league (2026-12-08): timeouts as on the Genesis.
+  'timeoutBothTeams']
 
 // `choices` with the recommended fixes on, except where this ROM has other code.
 // `notOffered`: hacks this build does not take (its own bodycheck counts, say), left as they are too.

@@ -273,7 +273,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   penShotLineFix:
     "With line changes on, in the original game nobody gets the line change box at the faceoff after a penalty shot, scored or missed, and the computer keeps its line too: both teams play on with the lines they had before the shot until the next whistle. With this on, the box comes up at that faceoff as at any other. The faceoff before the shot is as before. Works in every build. Found and tested in the game by the NHL94 Match Viewer project.",
   timeoutBothTeams:
-    "In the original SNES game, a timeout gives full energy only to the team that calls it. On the Genesis it rests both teams. With this on, it rests both teams on the SNES too. Each team still has one timeout a game. Works in every build. Not yet tested in the game.",
+    "Among the recommended fixes. In the original SNES game, a timeout gives full energy only to the team that calls it. On the Genesis it rests both teams. With this on, it rests both teams on the SNES too. Each team still has one timeout a game. Works in every build. Not yet tested in the game.",
   starsFullTeamFix:
     "Among the recommended fixes. When the home team has 26 players, the original game never looks at the visitors when it picks the Stars of the Game, so all three stars go to the home team, even when they lose. No team in the original game has more than 25, but a league's can. With this on, both teams' players are always considered. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   sixtyFpsFixes:

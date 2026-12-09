@@ -45,7 +45,7 @@ describe.skipIf(BUILDS.length === 0)('SNES: timeouts rest both teams', () => {
   })
 })
 
-it('the option is not recommended (a change of rules)', async () => {
+it('the option is among the recommended fixes (the commissioner, 2026-12-08)', async () => {
   const { RECOMMENDED_SNES_FIXES } = await import('../src/core/sneshacks')
-  expect(RECOMMENDED_SNES_FIXES).not.toContain('timeoutBothTeams')
+  expect(RECOMMENDED_SNES_FIXES).toContain('timeoutBothTeams')
 })
