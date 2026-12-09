@@ -1120,6 +1120,30 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
+          'fightMisconduct',
+          <select
+            aria-label={HACK_TITLES.fightMisconduct}
+            disabled={unknown('fightMisconduct') || ((wanted.fighting === 'none' || wanted.fightsFour) && wanted.fightMisconduct === 0)}
+            value={wanted.fightMisconduct}
+            onChange={(e) => set({ fightMisconduct: Number(e.target.value) })}
+          >
+            <option value={0}>Off</option>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                From a player's {['1st', '2nd', '3rd', '4th', '5th'][n - 1]} fight
+              </option>
+            ))}
+          </select>,
+          <>
+            With fighting on: from this fight of a game on, each fight also gives the player a 10-minute misconduct.
+            They sit in the box for their fighting major and 10 minutes more, and their team is not short for any of
+            it. They come back at the first line change after that. They get 10 more penalty minutes, and the Penalty
+            Summary lists a 10-minute Misconduct. A fight that puts a player out for the game (Fight limit) gives a
+            Game Misconduct instead. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
+            majors do not offset. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
           'lateCheckFights',
           <>
             <select

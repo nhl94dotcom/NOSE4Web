@@ -1,0 +1,153 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
+import { detectHacks, fightLimitOutdated, hackRom, HACK_RANGES, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { M68k } from './m68k'
+import { expectSameBytes } from './samebytes'
+
+// The 10-minute misconduct for fights (NHL 94 with chaos's fighting, a league's request 2026-12-09): the fight limit's
+// code, 'ten' version. Its new code runs here in the small 68000 interpreter, over made-up fights and whistles.
+const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
+const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
+const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
+const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path(name)))
+const CLEAR_AT = 0x77d2
+const APPLY_AT = 0x123b2
+const DISPLAY_AT = 0x9370
+const ENTRIES = { end: 0, clear: 0xba, display: 0x13c, apply: 0x184 }
+const HOME = 0xffc6ce
+const VISITORS = HOME + 0x364
+const WINNER = 0xffb04a
+const LOSER = 0xffb0ca
+
+describe('10-minute misconduct for fights, in NHL 94', () => {
+  it('is off to start with, in the Fighting group after the fight limit', () => {
+    expect(NO_HACKS.fightMisconduct).toBe(0)
+    expect(HACK_RANGES.fightMisconduct).toEqual([0, 5])
+    expect(HACK_TITLES.fightMisconduct).toBe('10-minute misconduct for fights')
+    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
+    expect(hacks.indexOf('fightMisconduct')).toBe(hacks.indexOf('fightLimit') + 1)
+  })
+})
+
+describe.skipIf(roms.length === 0)('10-minute misconduct for fights, in NHL 94 ROMs', () => {
+  it.each(roms)('%s: goes in with or without the limit, and comes out again', (name) => {
+    const before = new Uint8Array(readFileSync(path(name)))
+    const { choices } = detectHacks(before)
+    const fights = hackRom(before, { ...choices, fighting: 'on' })
+    const limit = hackRom(fights, { ...choices, fighting: 'on', fightLimit: 3 })
+    for (const [fightLimit, fightMisconduct] of [[0, 2], [3, 2], [5, 1], [2, 5]]) {
+      const on = hackRom(fights, { ...choices, fighting: 'on', fightLimit, fightMisconduct })
+      expect(detectHacks(on)).toEqual({ choices: { ...detectHacks(fights).choices, fightLimit, fightMisconduct }, unknown: [] })
+      expect(fightLimitOutdated(on)).toBe(false)
+      const base = target(on, CLEAR_AT) - ENTRIES.clear
+      expect([on[base + 0x3f], on[base + 0x53]]).toEqual([fightLimit || 0xff, fightMisconduct])
+      expect(target(on, APPLY_AT)).toBe(base + ENTRIES.apply)
+      expect(target(on, DISPLAY_AT)).toBe(base + ENTRIES.display)
+      expectSameBytes(hackRom(on, { ...choices, fighting: 'on', fightLimit: 0, fightMisconduct: 0 }), fights)
+      expectSameBytes(hackRom(on, { ...choices, fighting: 'on', fightLimit: 3, fightMisconduct: 0 }), limit)
+      expectSameBytes(hackRom(on, choices), hackRom(fights, choices))
+    }
+    // The limit alone stays the version it was.
+    expect(hex(limit, APPLY_AT, 6)).toBe('08b80002c2ea')
+    // Not with fights 4 on 4; nothing without fighting.
+    expect(() => hackRom(fights, { ...choices, fighting: 'on', fightsFour: true, fightMisconduct: 2 })).toThrow(/Fights 4 on 4/)
+    expectSameBytes(hackRom(before, { ...choices, fightMisconduct: 2 }), hackRom(before, choices))
+  })
+
+  describe('its code', () => {
+    const before = roms.length ? new Uint8Array(readFileSync(path(roms[0]))) : new Uint8Array()
+    const { choices } = roms.length ? detectHacks(before) : { choices: NO_HACKS }
+    const build = (fightLimit: number, fightMisconduct: number, penaltySeconds = 60) =>
+      hackRom(before, { ...choices, fighting: 'on', fightLimit, fightMisconduct, penaltySeconds })
+    const game = (rom: Uint8Array) => {
+      const cpu = new M68k(rom)
+      const base = target(rom, CLEAR_AT) - ENTRIES.clear
+      cpu.a[7] = 0xfffff0
+      cpu.write(0xffc466, 2, 1) // gsp
+      cpu.write(0xffc46c, 2, 300) // PerTimeTotal
+      cpu.write(0xffc468, 2, 100) // gameclock
+      return {
+        cpu,
+        // A fight between home player 4 (the winner) and visitor 7.
+        fight() {
+          cpu.write(WINNER + 0x66, 1, 4)
+          cpu.write(WINNER + 0x62, 1, 0)
+          cpu.write(LOSER + 0x66, 1, 7)
+          cpu.write(LOSER + 0x62, 1, 0x40)
+          cpu.a[0] = WINNER
+          cpu.a[3] = LOSER
+          cpu.d[2] = 0x12345678
+          cpu.call(base + ENTRIES.end)
+          expect(cpu.d[2]).toBe(0x12345678)
+        },
+        whistle() {
+          cpu.call(base + ENTRIES.apply)
+        },
+        summary: () => Array.from({ length: cpu.read(0xffc5dc, 2) / 4 }, (_, i) => hex(cpu.ram, 0xc5de + 4 * i + 2, 2)),
+        display(penalty: number) {
+          cpu.d[0] = penalty
+          cpu.call(base + ENTRIES.display)
+          return cpu.a[3]
+        },
+      }
+    }
+
+    it.skipIf(roms.length === 0)('marks the fight from the set one on, then adds the time at the whistle', () => {
+      const g = game(build(0, 2))
+      g.fight()
+      expect(g.summary()).toEqual([])
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(0xfff7b0 + 0x27, 1)]).toEqual([0, 0])
+      g.fight()
+      // Both fighters: penalty $0A, the visitor's with bit 7, their roster places.
+      expect(g.summary()).toEqual(['0a04', '8a07'])
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(0xfff7b0 + 0x27, 1)]).toEqual([0xff, 0xff])
+      for (const team of [HOME, VISITORS]) expect([g.cpu.read(team + 8, 2), g.cpu.read(team + 6, 2)]).toEqual([10, 1])
+      expect([g.cpu.read(HOME + 0x102 + 4, 1), g.cpu.read(VISITORS + 0x102 + 7, 1)]).toEqual([10, 10])
+      // At the whistle: the home fighter's major paired (coincidental), the visitor's not.
+      g.cpu.write(HOME + 0x66 + 8, 2, 0x6000 | 300)
+      g.cpu.write(VISITORS + 0x66 + 14, 2, 0x2000 | 300)
+      g.cpu.write(0xffc2ea, 1, 0x04)
+      g.whistle()
+      expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x6000 | 900)
+      expect(g.cpu.read(VISITORS + 0x66 + 14, 2)).toBe(0x2000 | 300)
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(0xfff7b0 + 0x27, 1), g.cpu.read(0xffc2ea, 1)]).toEqual([0, 0, 0])
+      // A third fight: another.
+      g.fight()
+      expect(g.summary()).toEqual(['0a04', '8a07', '0a04', '8a07'])
+      // Hurt (bit 12): left as it is.
+      g.cpu.write(HOME + 0x66 + 8, 2, 0x5000 | 300)
+      g.whistle()
+      expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x5000 | 300)
+    })
+
+    it.skipIf(roms.length === 0)('gives the game misconduct at the limit instead', () => {
+      const g = game(build(3, 2))
+      for (let i = 0; i < 3; i++) g.fight()
+      expect(g.summary()).toEqual(['0a04', '8a07', '1404', '9407'])
+      expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x112c)
+      expect([g.cpu.read(0xfff7b4, 1), g.cpu.read(HOME + 8, 2)]).toEqual([0xff, 20])
+    })
+
+    it.skipIf(roms.length === 0)('follows the penalty time, at most $7FF', () => {
+      for (const [seconds, time] of [[30, 300 + 300], [200, 0x7ff]]) {
+        const g = game(build(0, 1, seconds))
+        g.fight()
+        g.cpu.write(HOME + 0x66 + 8, 2, 0x4000 | 300)
+        g.whistle()
+        expect(g.cpu.read(HOME + 0x66 + 8, 2)).toBe(0x4000 | time)
+      }
+    })
+
+    it.skipIf(roms.length === 0)("shows the summary's lines", () => {
+      const rom = build(0, 2)
+      const g = game(rom)
+      const text = (at: number) => [hex(rom, at, 2), Buffer.from(rom.subarray(at + 4, at + 3 + rom[at + 3] - 2)).toString('latin1')]
+      expect(text(g.display(0x0a))).toEqual(['010a', 'Misconduct'])
+      expect(text(g.display(0x14))).toEqual(['010a', 'Game Misconduct'])
+      // Others: Penaltylist's own.
+      expect(g.display(0x26)).toBe(0x18e0c + Buffer.from(rom).readUInt16BE(0x18e0c + 0x26))
+    })
+  })
+})

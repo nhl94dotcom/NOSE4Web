@@ -138,6 +138,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       : c.fightInjuries === 'patch'
         ? 'The loser of a fight may be hurt, as in the fighting patch.'
         : `The loser of a fight is hurt ${c.fightInjuries === 'half' ? 'half' : 'a quarter'} as often as in the fighting patch.`,
+  fightMisconduct: (c) =>
+    `From a player's ${['1st', '2nd', '3rd', '4th', '5th'][c.fightMisconduct - 1]} fight of a game, each fight also gives them a 10-minute misconduct: 10 more minutes in the box, with their team not short, 10 penalty minutes and a Misconduct line in the Penalty Summary.`,
   fightLimit: (c) =>
     `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won or lost, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
   instigatorPims: () => "The instigator penalty's minutes count for the player who started the fight; a teammate still serves it.",
@@ -229,6 +231,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
   fightLimit: 'How many fights, won or lost, put a player out for the rest of the game.',
+  fightMisconduct: 'From which fight of a game a player also gets a 10-minute misconduct.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
   threeStars: 'How the three stars of the game are picked.',
