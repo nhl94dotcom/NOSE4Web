@@ -1132,7 +1132,7 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
 
-### 10-minute misconduct for fights (`fightMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-09 at a league's request; not yet tested in the game)
+### 10-minute misconduct for fights (`fightMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-09 at a league's request; MV-confirmed in the game 2026-12-09: 15:00 served in full at even strength, +10 PIMs, summary lines, limit 3; late-check fights not yet checked)
 
 - From a player's set fight of a game (1-5) on, below the fight limit, each fight also gives a 10-minute misconduct:
   10 PIMs (team `tmPenmin`, the player's byte unless bodychecks takes the add.b), a PenSum line with penalty `$0A`
@@ -1147,6 +1147,8 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   a jsr to code (`+$184`) that clears each mark and, for a box word with bit 14 (coincidental) and not bit 12 (hurt),
   adds 10 x the seconds a minute (the mulu's word at `$12310`, Penalty time) to the time, at most `$7FF`. A
   coincidental time counts down on its own and clears; the player comes back at the next change.
+- Box times carry over the intermission: the other games' highlight (StartHL2) runs restoreteams, which puts every
+  slot on the bench, but StartHL2 saves `$5BF` words from `$C2EA` (both team structs) first and restores them after.
 - Not with Fights 4 on 4 (no pairing): `applyLimit` refuses. Tests: `tests/fightmisconduct.test.ts` (runs the code
   in `tests/m68k.ts`).
 
