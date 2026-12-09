@@ -369,6 +369,7 @@ const SNES: Record<SnesHack, string> = {
   penaltyFreezeFix: 'A goal scored at the same moment as a fight starts, or with penalties waiting on both teams, no longer freezes the game.',
   penShotLineFix: 'With line changes on, both teams can change lines at the faceoff after a penalty shot.',
   starsFullTeamFix: 'When the home team has 26 players, the visitors can be stars of the game too.',
+  timeoutBothTeams: "A timeout gives both teams' players full energy, as on the Genesis, not only the team that calls it.",
   sixtyFpsFixes:
     "On the SA-1 builds, the game's timing is as in the original: the puck's slowing, animations, the computer's checks, steals and breakaways, the loose puck whistle, the carried puck and the skating energy no longer run twice as fast, and there are fewer falls and checks.",
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',

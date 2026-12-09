@@ -135,6 +135,7 @@ export type SnesHack =
   | 'offPlaysSc1'
   | 'shootoutSc1'
   | 'playoffsRound2'
+  | 'timeoutBothTeams'
 
 interface Site {
   // The game's address.
@@ -444,6 +445,7 @@ export const SNES_HACKS: SnesHack[] = [
   'offPlaysSc1',
   'shootoutSc1',
   'playoffsRound2',
+  'timeoutBothTeams',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -541,6 +543,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   offPlaysSc1: 'Line changes Off plays Sc1',
   shootoutSc1: 'Shootout shooters from Sc1',
   playoffsRound2: 'Playoffs start in round 2',
+  timeoutBothTeams: 'Timeouts rest both teams',
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -5357,6 +5360,28 @@ function starsFullTeamPlaces(rom: Uint8Array): Placed[] | null {
   ]
 }
 
+// Timeouts rest both teams (the commissioner, 2026-12-08). The Genesis games' TimeoutMenu gives both teams full energy
+// (RestoreTeamEnergy for the home team, then the visitors); the SNES game's only the team that calls it: after ldy a2 /
+// lda tmtimeouts,y / dec / bmi / sta tmtimeouts,y, jsl reenergizeteam with a2 that team (0 home, 2 visitors). The jsl
+// becomes one to code that keeps a2, calls reenergizeteam with 0, then 2, and puts a2 back (TimeoutMenu reads it
+// after). reenergizeteam, as the Genesis routine, gives every player full energy, injured or not, and moves none
+// (its test for the bench needs tmpdst both TMPDOUT and TMPDINJGAME). The same code in every build.
+const TIMEOUT_SITE = 'a4(..)b9(....)3a30..99(....)22......a5'
+function timeoutPlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const found = findCodeAll(rom, TIMEOUT_SITE).filter(({ groups }) => groups[1] === 0x17e2 + s && groups[2] === 0x17e2 + s)
+  if (found.length !== 1) return null
+  const a2 = found[0].groups[0]
+  const site = found[0].at + 11
+  const keep = bytesOf('A5', a2, '48 64', a2)
+  // The game's call, or, with the hack in, NOSE4Web's code's first call.
+  const own = loRomOffset(rom[site + 3], readU16(rom, site + 1))
+  const inOwn = own >= 0 && own + 9 <= rom.length && same(rom, own, bytesOf(keep, '22'))
+  const call = rom.slice(inOwn ? own + 5 : site, (inOwn ? own + 5 : site) + 4)
+  return withFarCode(rom, site, call, 0, bytesOf(keep, call, 'A9 0200 85', a2, call, '68 85', a2, '6B'))
+}
+
 function penaltyFreezePlaces(rom: Uint8Array): Placed[] | null {
   const s = shift(rom)
   if (s === null) return null
@@ -6219,6 +6244,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   offPlaysSc1: (rom) => offPlaysSc1Places(rom),
   shootoutSc1: (rom) => shootoutSc1Places(rom),
   playoffsRound2: (rom) => playoffsRound2Places(rom),
+  timeoutBothTeams: (rom) => timeoutPlaces(rom),
   clutchTime: (rom) => clutchTimePlaces(rom),
   fightTime: (rom, _source, amount) => fightTimePlaces(rom, amount),
   fightsFour: (rom) => fightsFourPlaces(rom),
@@ -7531,7 +7557,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
   'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
-  'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
+  'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
   'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'starsFullTeamFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2',
