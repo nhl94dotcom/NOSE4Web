@@ -1132,6 +1132,32 @@ After 1 to 5 fights in a game (0: off), won or lost, a player is out for the res
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
 
+### 10-minute misconduct for fights (`fightMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-09 at a league's request; not yet tested in the game)
+
+- From a player's set fight of a game (1-5) on, below the fight limit, each fight also gives a 10-minute misconduct:
+  10 PIMs (team `tmPenmin`, the player's byte unless bodychecks takes the add.b), a PenSum line with penalty `$0A`
+  (PenWhistle: 0 minutes, never logged otherwise) shown as 10 minutes "Misconduct", and 10 more minutes in the box
+  with the team not short. A save-state tool reads `$0A` as a whistle.
+- The fight limit's code, version `'ten'` (`$1F8` bytes; put in only with the misconduct on, else the limit stays
+  `'misconduct'`): limit byte `+$3F` (`$FF` = none), misconduct byte `+$53`. At the fight's end (pushes d0-d2 too)
+  it marks the fighter at `$FFF7B0` + the count's index (`$FFF7B0`-`$FFF7EF`; the game's start clears
+  `$FFF760`-`$FFF7EF`). DisplayPenaltyEntry's hook adds `$0A`'s record.
+- The time: added only at the whistle, after InProgress has stored and paired both majors (adding it earlier would
+  stop them pairing as coincidental). InProgress's `.4` `bclr #gmpen,(gmode).w` (`$123B2`, `08B8 0002 C2EA`) becomes
+  a jsr to code (`+$184`) that clears each mark and, for a box word with bit 14 (coincidental) and not bit 12 (hurt),
+  adds 10 x the seconds a minute (the mulu's word at `$12310`, Penalty time) to the time, at most `$7FF`. A
+  coincidental time counts down on its own and clears; the player comes back at the next change.
+- Not with Fights 4 on 4 (no pairing): `applyLimit` refuses. Tests: `tests/fightmisconduct.test.ts` (runs the code
+  in `tests/m68k.ts`).
+
+### Gloves cleared at the faceoff (`fightGlovesClear`) (NHL 94 Genesis with fighting; added 2026-12-09 from a league report; not yet tested in the game)
+
+- chaos's fighting has one gloves-and-stick object (glovestruct `$FFBE5C`), placed by upgloves each frame at glovecords
+  (`$FFBEE2`, X / 4 and Y / 4 bytes, written only as a fight starts; X 0 = off the ice). Nothing cleared it, so each
+  new fight moved the one pile there, and it stayed all game.
+- Endfaceoff's `bclr #sf2drec,(sflags2).w` (`$FE3A`, `08B8 0002 C2EE`, just before late checks' `$FE40`) becomes a jsr
+  to `clr.w ($BEE2).w` / the bclr / rts. Tests: `tests/fightgloves.test.ts`.
+
 ### Instigator minutes to the fighter (`instigatorPims`) (NHL 94 Genesis with fighting; added 2026-12-07 at a league's request; MV-confirmed in the game 2026-12-07: 281 of 281 instigator calls credited to the fighter, a teammate served each, power plays as on the bases)
 
 chaos's ChkFightValue gives the instigator penalty (PenInst `$2A`) to a teammate on the ice of the fighter who started
