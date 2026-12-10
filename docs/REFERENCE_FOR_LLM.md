@@ -3045,7 +3045,8 @@ The commissioner's definition (shots only, a skater not a goalie, the team that 
   `$FDCCA` to `$80`/`$40`) as giveaways' row, code with copies of the two tables and the row `0010` "Blocked Shots "
   `2236 FFFF` after each; the `lea (pc)` extension words at code +`$D2` / +`$DC`.
 - Player Stats: the time on ice hack's five places (`TOI_HOOKS`) with a pages block (`GP_CODES`, all from one
-  source: `GV`, `BLK`, `TOI` flags; with `BLK` 0 it is the giveaway pages byte for byte). Pages: 5-6 Giveaways /
+  source, `docs/asm/playerstatspages.asm`: `GV`, `BLK`, `FGT`, `TOI` flags; with `BLK` 0 it is the giveaway pages
+  byte for byte; the Fights page below). Pages: 5-6 Giveaways /
   Takeaways (with giveaways), then Blocked Shots, then Time On Ice; the blocks page's GetStatColumn column is its page
   number, reading the count byte. The headings: on the blocks page the SOG column's is `' BLK    '` (length `$A`), its
   spaces over the PIM column's, which HEAD skips (as Time On Ice's `'     TOI'` does). The first version's `' BLK'`
@@ -3121,6 +3122,30 @@ SNES: `src/core/sneshacks.ts`, `SnesHacksPage.tsx`; `tests/snesblocks.test.ts`.
 ### Status
 
 Tested in the game by Match Viewer on all three games (2026-11-20).
+
+### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10)
+
+A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's
+fights this game, counted from the Penalty Summary log when shown, so nothing runs in play and no RAM is used.
+- The source of all the pages' codes is now in the repository, `docs/asm/playerstatspages.asm` (SNASM68k, flags `GV`,
+  `BLK`, `FGT`, `TOI`; the command is in its header). The earlier source was lost; this one was written from the
+  codes and gives the six current codes without fights byte for byte. `GP_CODES` entries carry `fgt`; the eight with
+  it follow the current six.
+- Pages: 5-6 Giveaways / Takeaways, then Blocked Shots, Fights, Time On Ice, each when on; a page's GetStatColumn
+  column is its page number. Fights' heading `' FGT    '` (length `$A`) clears the PIM column's, as Blocked Shots'.
+- The count (`getfgt`): PenSum (`$FFC5DE`, `PenSumLength` `$FFC5DC`; 4 bytes an entry: time word, penalty byte with
+  bit 7 for the visitors, pnum) entries for the player (pnum = GetStatColumn's d0) on their team (a2 `$FFFFC6CE`
+  home, else visitors) whose penalty is `$26` (Fighting) or `$28` (Fighting *, the winner's). Every fight's two
+  majors are logged at `.Sa` (draws too, MV 2026-12-09), so it is the number of fights. Uses d1, d3, a1 (as the
+  game's ReadStatColumn does) and keeps d4, the selection sort's best so far.
+- The log holds 59 entries; past that the last is overwritten, so later fights may be missed, as the Penalty Summary
+  misses them. The sort calls it about n²/2 times (n players), each a pass over the log: well under a second.
+- Detection: known when the time on ice step knows the pages (`timeOnIce.detect`), on when the pages' code has
+  `fgt`. The pages go in at the time on ice step (`putPages`). The Hacks page offers it with fighting on;
+  `nhl94Rules` turns it off with fighting.
+- A league site can work out the same count from a save state's PenSum.
+- Tests: `tests/fightspage.test.ts` (the count run in the 68000 interpreter for every mix; in and out of nhl94.bin).
+- Not yet tested in the game.
 
 ## 18. All three games: the Real NHL season page (rosters from real seasons)
 

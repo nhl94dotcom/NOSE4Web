@@ -97,7 +97,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('blocked shots (Genesis)', () =>
       for (const timeOnIce of [false, true]) {
         const choices = { ...NO_HACKS, giveaways, timeOnIce, blockedShots: true }
         const on = applyHacks(rom, choices).bytes
-        const [now, first] = codes.filter((c) => c.gv === giveaways && c.blk && c.toi === timeOnIce)
+        const [now, first] = codes.filter((c) => c.gv === giveaways && c.blk && !c.fgt && c.toi === timeOnIce)
         expect(first.code.length).toBe(now.code.length - 4)
         const pages = u32(on, PAGE_SITES[0] + 2)
         expect(Buffer.compare(on.subarray(pages, pages + now.code.length), now.code)).toBe(0)

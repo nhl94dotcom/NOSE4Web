@@ -648,6 +648,19 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           "Counts each skater's blocked shots: a shot by the other team that hits their body. Not a goalie's save, a stick stopping the puck, or a shot off a teammate; nothing in highlights or a shootout. Player Stats gets a Blocked Shots page (BLK), after Giveaways and Takeaways and before Time On Ice (when those are on). Game Stats gets a Blocked Shots row with each team's total, but only with giveaways and takeaways off, as the table has room for one more row. The counts start again each game. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
+          'fightsPage',
+          <select
+            aria-label={HACK_TITLES.fightsPage}
+            disabled={unknown('fightsPage') || (wanted.fighting === 'none' && !wanted.fightsPage)}
+            value={wanted.fightsPage ? 'on' : 'off'}
+            onChange={(e) => set({ fightsPage: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). Game stats only. If the Penalty Summary fills up (59 penalties), later fights are not counted. Not yet tested in the game.',
+        )}
+        {hack(
           'threeStars',
           <>
             <select aria-label={HACK_TITLES.threeStars} disabled={unknown('threeStars')} value={wanted.threeStars} onChange={(e) => set({ threeStars: e.target.value as ThreeStars })}>

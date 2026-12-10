@@ -44,7 +44,7 @@ function carried(base: object | undefined, wanted: object | undefined): Record<s
 export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<HackChoices>): HackChoices {
   const out = { ...next, ...(change.barrPick ? { barrCoin: false } : change.barrCoin ? { barrPick: false } : {}) }
   if (out.fighting === 'none') {
-    Object.assign(out, { fightsFour: false, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, fightMisconduct: 0, instigatorPims: false, instigatorMisconduct: false, injuredFightFix: false })
+    Object.assign(out, { fightsFour: false, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, fightMisconduct: 0, instigatorPims: false, instigatorMisconduct: false, injuredFightFix: false, fightsPage: false })
   }
   // The misconducts do not go with fights 4 on 4 (no offsetting majors), nor instigator misconducts without instigator
   // minutes to the fighter (it names the fighter): applying them together is refused, so the choice goes off.

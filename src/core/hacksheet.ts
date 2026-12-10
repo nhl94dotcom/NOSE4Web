@@ -84,6 +84,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       ? "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own."
       : "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own, and Game Stats shows each team's as Blocked Shots.",
   timeOnIce: () => 'Player Stats has a Time On Ice page (right past Penalty Minutes), sorted by each player\'s time on ice.',
+  fightsPage: () => "Player Stats has a Fights page, sorted by each player's fights in the Penalty Summary.",
   plusMinus: () => 'Plus-minus is kept for every player (the game does not show it).',
   threeStars: (c) => `The three stars are chosen by a fuller formula, made for line changes ${c.threeStars === 'linesOn' ? 'on' : 'off'}.`,
   wideRatings: () => 'Ratings run from 0 to 15 instead of 0 to 6, so players can differ more finely.',
