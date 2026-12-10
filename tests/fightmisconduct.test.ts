@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
+import { nhl94Rules } from '../src/hackdraft'
 import { detectHacks, fightLimitOutdated, hackRom, HACK_RANGES, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
 import { M68k } from './m68k'
 import { expectSameBytes } from './samebytes'
@@ -29,6 +30,13 @@ describe('10-minute misconduct for fights, in NHL 94', () => {
     expect(HACK_TITLES.fightMisconduct).toBe('10-minute misconduct for fights')
     const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
     expect(hacks.indexOf('fightMisconduct')).toBe(hacks.indexOf('fightLimit') + 1)
+  })
+
+  it('goes off on the page with fights 4 on 4, and instigator misconducts without instigator minutes', () => {
+    const on = { ...NO_HACKS, fighting: 'on' as const, fightMisconduct: 2, instigatorPims: true, instigatorMisconduct: true }
+    expect(nhl94Rules(on, { ...on, fightsFour: true }, { fightsFour: true })).toMatchObject({ fightsFour: true, fightMisconduct: 0, instigatorMisconduct: false })
+    expect(nhl94Rules(on, { ...on, instigatorPims: false }, { instigatorPims: false })).toMatchObject({ fightMisconduct: 2, instigatorMisconduct: false })
+    expect(nhl94Rules(on, on, {})).toEqual(on)
   })
 })
 

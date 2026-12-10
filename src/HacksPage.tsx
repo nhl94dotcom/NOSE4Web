@@ -1125,7 +1125,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Summary lists a 10-minute Misconduct. A fight that puts a player out for the game (Fight limit) gives a
             Game Misconduct as well. A player gets one misconduct a fight at most, also with Instigator
             misconducts. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
-            majors do not offset. Not yet tested in the game.
+            majors do not offset. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

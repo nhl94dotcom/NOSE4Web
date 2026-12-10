@@ -141,7 +141,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightMisconduct: (c) =>
     `From a player's ${['1st', '2nd', '3rd', '4th', '5th'][c.fightMisconduct - 1]} fight of a game, each fight also gives them a 10-minute misconduct: 10 more minutes in the box, with their team not short, 10 penalty minutes and a Misconduct line in the Penalty Summary.`,
   fightLimit: (c) =>
-    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won, lost or drawn, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary.`,
+    `A player is out for the rest of the game after ${c.fightLimit} fight${c.fightLimit === 1 ? '' : 's'}, won, lost or drawn, as for a game misconduct, with 10 penalty minutes and a Game Misconduct line in the Penalty Summary${c.fightMisconduct && c.fightMisconduct <= c.fightLimit ? ', plus the 10-minute misconduct' : ''}.`,
   instigatorPims: () => "The instigator penalty's minutes count for the player who started the fight; a teammate still serves it.",
   instigatorMisconduct: () =>
     'A player who starts a fight also gets a 10-minute misconduct. Starting a second fight in a game puts them out for the rest of it, with a game misconduct.',
