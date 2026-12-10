@@ -103,7 +103,8 @@ describe('Fights page, in NHL 94', () => {
 })
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('Fights page, in the NHL 94 ROM', () => {
-  const rom = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  // Read in the tests, not here: a describe skipped for want of the ROM still runs its body.
+  const open = () => openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
   const base = { ...NO_HACKS, fighting: 'on' as const }
   it.each([
     [false, false, false],
@@ -112,6 +113,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Fights page, in the NHL 94 ROM'
     [false, true, true],
     [true, true, true],
   ])('goes in with giveaways %s, blocked shots %s and time on ice %s, and comes out again', (giveaways, blockedShots, timeOnIce) => {
+    const rom = open()
     const others = { ...base, giveaways, blockedShots, timeOnIce }
     const without = applyHacks(rom, others).bytes
     const on = applyHacks(rom, { ...others, fightsPage: true }).bytes
