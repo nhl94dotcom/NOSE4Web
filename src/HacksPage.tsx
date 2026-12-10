@@ -658,7 +658,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="off">Off</option>
             <option value="on">On</option>
           </select>,
-          'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). Game stats only. If the Penalty Summary fills up (59 penalties), later fights are not counted. Not yet tested in the game.',
+          'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). Game stats only. If the Penalty Summary fills up (59 penalties), later fights are not counted. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'threeStars',

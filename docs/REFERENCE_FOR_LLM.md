@@ -3123,7 +3123,7 @@ SNES: `src/core/sneshacks.ts`, `SnesHacksPage.tsx`; `tests/snesblocks.test.ts`.
 
 Tested in the game by Match Viewer on all three games (2026-11-20).
 
-### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10)
+### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 
 A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's
 fights this game, counted from the Penalty Summary log when shown, so nothing runs in play and no RAM is used.
