@@ -1146,7 +1146,7 @@ After 1 to 5 fights in a game (0: off), won, lost or drawn, a player is out for 
   `fight.ts` holds the 6 bytes; taken out with fighting. With One fight a game on, a limit of 2 or more never comes.
   Tests: `tests/fightlimit.test.ts`.
 
-### 10-minute misconduct for fights (`fightMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-09 at a league's request; MV-confirmed in the game 2026-12-09: 15:00 served in full at even strength, +10 PIMs, summary lines, limit 3, late-check fights; draws counted from the same day, not yet tested in the game)
+### 10-minute misconduct for fights (`fightMisconduct`) (NHL 94 Genesis with fighting; added 2026-12-09 at a league's request; MV-confirmed in the game 2026-12-09: 15:00 served in full at even strength, +10 PIMs, summary lines, limit 3, late-check fights; draws counted from the same day, MV-confirmed 2026-12-09)
 
 - From a player's set fight of a game (1-5) on, below the fight limit, each fight also gives a 10-minute misconduct:
   10 PIMs (team `tmPenmin`, the player's byte unless bodychecks takes the add.b), a PenSum line with penalty `$0A`
@@ -1172,7 +1172,7 @@ After 1 to 5 fights in a game (0: off), won, lost or drawn, a player is out for 
 - Not with Fights 4 on 4 (no pairing): `applyLimit` refuses. Tests: `tests/fightmisconduct.test.ts` (runs the code
   in `tests/m68k.ts`).
 
-### Instigator misconducts (`instigatorMisconduct`) (NHL 94 Genesis with fighting and `instigatorPims`; added 2026-12-09 at a league's request; not yet tested in the game)
+### Instigator misconducts (`instigatorMisconduct`) (NHL 94 Genesis with fighting and `instigatorPims`; added 2026-12-09 at a league's request; MV-confirmed in the game 2026-12-09 after one fix: 2nd instigator and 3rd fight out, teammate's minor 2:00 with the power play, no doubled misconduct)
 
 - The league's rule: an instigator gets 2 + 5 + 10 PIMs; a player's second instigator in a game adds a game
   misconduct, as a third fight does.

@@ -1099,7 +1099,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
             fights twice, so a limit of 2 or more never comes. Since 2026-12-07, the Penalty Summary also lists it,
             as a 10-minute Game Misconduct, and it counts as one of the team's penalties. NOSE4Web's versions before
-            9 December 2026 did not count a fight with no winner. Not yet tested in the game.
+            9 December 2026 did not count a fight with no winner. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1209,8 +1209,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting and Instigator minutes to the fighter on: the player who started the fight also gets a
             10-minute misconduct: 2 + 5 + 10 penalty minutes in all. They sit in the box for their fighting major and 10 minutes
             more, and their team is not short for the 10. A player who starts a second fight in a game also gets a game
-            misconduct and is out for the rest of it, as with Fight limit. Not with Fights 4 on 4. Not yet tested in
-            the game.
+            misconduct and is out for the rest of it, as with Fight limit. Not with Fights 4 on 4. Tested in the game
+            by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
