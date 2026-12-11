@@ -17,10 +17,12 @@ const PLAYER = 0xffd000
 const BASE = 0x80000
 
 // log: [second, penalty (bit 7 visitors)], oldest first. Returns d0 after the call.
-function range(log: [number, number][], visitor: boolean, d0: number, joypad = false): number {
+// pending: DelayedPen's byte (bit 1 home, bit 2 visitors have a call pending).
+function range(log: [number, number][], visitor: boolean, d0: number, joypad = false, pending = 0): number {
   const rom = new Uint8Array(0x100000).fill(0xff)
   rom.set(EVEN_UP_CODE, BASE)
   const cpu = new M68k(rom)
+  cpu.write(0xffc300, 1, pending)
   cpu.write(PEN_SUM_LENGTH, 2, log.length * 4)
   log.forEach(([second, penalty], i) => {
     cpu.write(PEN_SUM + 4 * i, 2, second)
@@ -71,6 +73,17 @@ describe('Even-up calls, in NHL 94', () => {
     expect(range([[900, 0x12], [800, 0x12], [800, 0x12 | V], [700, 0x12]], false, 130)).toBe(130)
     expect(range([[900, 0x12], [800, 0x12 | V], [800, 0x12], [700, 0x12], [600, 0x12]], false, 130)).toBe(195)
     expect(range([[900, 0x12], [700, 0x12], [700, 0x12 | V]], false, 130)).toBe(130)
+  })
+
+  it('counts a call still pending (not yet in the log) as the latest', () => {
+    const HOME = 2
+    const VIS = 4
+    expect(range([], false, 130, false, HOME)).toBe(130)
+    expect(range([[900, 0x12]], false, 130, false, HOME)).toBe(195)
+    expect(range([[900, 0x12]], true, 130, false, HOME)).toBe(86)
+    expect(range([[900, 0x12], [800, 0x12]], false, 130, false, VIS)).toBe(130)
+    expect(range([[900, 0x12], [800, 0x12]], false, 130, false, HOME | VIS)).toBe(130)
+    expect(range([[900, 0x12 | V]], true, 130, false, VIS | 1)).toBe(195)
   })
 
   it('reads a full log from its end', () => {

@@ -3886,7 +3886,10 @@ const delayedCalls: Part<boolean> = {
 // bit 7 for the visitors, pnum) from its end. Entries at the same second for
 // the same team are one call (a minor and its misconduct); a call on the other
 // team ends the run, so a fight or coincidental minors end it too, and a call of
-// the run at that same second (matching penalties, in either order) is not counted. When the last
+// the run at that same second (matching penalties, in either order) is not counted.
+// A call reaches the log only at the whistle (Match Viewer, 2026-12-11), so one still
+// pending (DelayedPen $FFC300, the referee's arm up: bit 1 home, bit 2 visitors) is
+// the latest call; one pending for each team is matching penalties (no run). When the last
 // two or more calls went against one team, the roll's range (d0) for that team's
 // players grows by half (two thirds as many calls) and for the other team's
 // shrinks to two thirds (half as many again), until the other team is
@@ -3895,7 +3898,7 @@ const delayedCalls: Part<boolean> = {
 // in docs/asm/evenup.asm (SN 68k).
 const EVEN_UP_HOOK: Hook = { at: 0x13e34, original: bytes('082B 0003 0062') }
 export const EVEN_UP_CODE = bytes(
-  '48E7 3C80 3238 C5DC 0C41 0008 6D68 41F8 C5DE D0C1 E449 5341 1628 FFFE 0203 0080 7800 74FF 5988 1A28 0002 0205 0080 BA03 6708 B450 6610 5344 600C B450 6704 3410 5244 51C9 FFE0 0C44 0002 6D2A 7A00 082B 0006 0062 6702 7A80 BA03 6608 3200 E249 D041 6012 0280 0000 FFFF D080 80FC 0003 0280 0000 FFFF 4CDF 013C 082B 0003 0062 4E75',
+  '48E7 3C80 7800 7601 3238 C5DC 6736 41F8 C5DE D0C1 E449 5341 1628 FFFE 0203 0080 74FF 5988 1A28 0002 0205 0080 BA03 6708 B450 6610 5344 600C B450 6704 3410 5244 51C9 FFE0 1A38 C300 0205 0006 671E 0C05 0006 6604 7800 6014 7200 0C05 0002 6702 7280 B203 6704 1601 7800 5244 0C44 0002 6D2A 7A00 082B 0006 0062 6702 7A80 BA03 6608 3200 E249 D041 6012 0280 0000 FFFF D080 80FC 0003 0280 0000 FFFF 4CDF 013C 082B 0003 0062 4E75',
 )
 const evenUpCalls = hookedFix(EVEN_UP_HOOK, EVEN_UP_CODE, [])
 
