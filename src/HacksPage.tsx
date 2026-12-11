@@ -945,7 +945,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'evenUpCalls',
           onOff('evenUpCalls'),
-          'An option, a matter of taste: the referee evens things up. After two or more penalties in a row against one team, that team is called about a third less often and the other team about half again as often, until the other team gets a penalty. A minor and its misconduct count as one call, and a fight or matching penalties end the run. It changes holding, hooking, tripping, charging and roughing, not goalie interference. Works with the referee strictness setting. Not yet tested in the game.',
+          'An option, a matter of taste: the referee evens things up. After two or more penalties in a row against one team, that team is called about a third less often and the other team about half again as often, until the other team gets a penalty. A minor and its misconduct count as one call, and a fight or matching penalties end the run. It changes holding, hooking, tripping, charging and roughing, not goalie interference. Works with the referee strictness setting. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'noIcing',

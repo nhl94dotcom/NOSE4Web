@@ -3168,7 +3168,12 @@ fights this game, counted from the Penalty Summary log when shown, so nothing ru
   own; the log is cleared at each game's start.
 - Tests: `tests/evenupcalls.test.ts` (the code run in the 68000 interpreter over made-up logs; in and out of
   nhl94.bin with referee strictness).
-- Not yet tested in the game.
+- Tested in the game by Match Viewer 2026-12-11 (v2): every roll's d0 as the rule gives (set cases, pending calls,
+  6,300 rolls in one CDL game). Whole games, computer against itself, 5-minute periods (165 off / 165 on): after
+  two in a row, the next call went against the same team 51% off, 33% on (the weights alone give 31%); calls a
+  game unchanged within noise (930 off, 895 on); the difference between the teams and runs of three or more fell
+  wherever there were enough calls (very strict referee, with and without calls during a delayed penalty, CDL
+  Season 12). At the original referee a game has only about 3 calls, so the effect is small there.
 
 ## 18. All three games: the Real NHL season page (rosters from real seasons)
 
