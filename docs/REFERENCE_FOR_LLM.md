@@ -3145,6 +3145,26 @@ fights this game, counted from the Penalty Summary log when shown, so nothing ru
   `nhl94Rules` turns it off with fighting.
 - A league site can work out the same count from a save state's PenSum.
 - Tests: `tests/fightspage.test.ts` (the count run in the 68000 interpreter for every mix; in and out of nhl94.bin).
+- Tested in the game by Match Viewer 2026-12-10 (see the heading).
+
+### Even-up calls (NHL 94 Genesis, `evenUpCalls`; added 2026-12-11 from a wild-ideas round)
+
+- What: after two or more calls in a row against one team, the referee calls that team about a third less often
+  and the other team about half again as often, until the other team is called. An option (Rules, after referee
+  strictness), off by default.
+- Where: checkagr (abdulahmad NHL94Genesis `collide94.asm`), the roll behind holding, hooking, tripping, charging
+  and roughing. Its `btst #pfjoycon,pflags(a3)` at `$13E34` (just after the referee multiplier's `mulu.w #13,d0`
+  at `$13E30`, which `referees` changes) becomes a `jsr` to 130 bytes of added code (`EVEN_UP_CODE`, source
+  `docs/asm/evenup.asm`, SN 68k). The code changes d0, the roll's range (a call when the roll is small): x 3/2
+  for a player of the team the run is against, x 2/3 for the other team's; then it does the `btst` and returns,
+  so checkagr's `beq` sees the same flags. Goalie interference (its own roll at `$13CA8`) is not changed.
+- The run is read from the Penalty Summary log (PenSumLength `$FFC5DC`, PenSum `$FFC5DE`, 4 bytes an entry:
+  period time word, penalty byte with bit 7 for the visitors, pnum) from its end. Entries at the same second for
+  the same team are one call (a minor and its misconduct). A call on the other team ends the run (a fight logs
+  both fighters, so it ends it too); if that call is at the same second as the last one counted, that one was
+  matching penalties and is not counted either. No RAM of its own; the log is cleared at each game's start.
+- Tests: `tests/evenupcalls.test.ts` (the code run in the 68000 interpreter over made-up logs; in and out of
+  nhl94.bin with referee strictness).
 - Not yet tested in the game.
 
 ## 18. All three games: the Real NHL season page (rosters from real seasons)

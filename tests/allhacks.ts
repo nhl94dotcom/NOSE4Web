@@ -70,6 +70,7 @@ export const ALL_HACKS: HackChoices = {
   noIcing: true,
   hybridIcing: true,
   delayedCalls: true,
+  evenUpCalls: true,
   threeOnThree: 'season',
   bCheckPenaltiesOff: 'asPenaltiesOn',
   goalieDelay: 12,

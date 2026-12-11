@@ -159,6 +159,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   noIcing: () => 'Icing is never called.',
   hybridIcing: () => "Hybrid icing, as in today's NHL: icing is decided as the puck crosses the goal line, by which team has a skater nearer the end-zone faceoff dots.",
   delayedCalls: () => 'While one team has a penalty coming, the other team can be called for one too.',
+  evenUpCalls: () => 'After two or more penalties in a row against one team, the referee calls that team less and the other team more, until the other team is called.',
   threeOnThree: (c) =>
     c.threeOnThree === 'season4' || c.threeOnThree === 'all4'
       ? `Overtime is 4 on 4 (each line's LW, C, LD and RD)${c.threeOnThree === 'season4' ? ' in the regular season' : ', playoffs included'}; a penalty makes it 4 on 3.`

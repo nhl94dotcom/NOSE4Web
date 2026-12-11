@@ -216,6 +216,7 @@ export interface HackChoices {
   hybridIcing: boolean
   // Penalties called on the other team while one is pending (known bug 12).
   delayedCalls: boolean
+  evenUpCalls: boolean
   // Overtime 3 on 3 (LW, C, RD) or 4 on 4 (LD too), with a skater more for a power play.
   threeOnThree: ThreeOnThree
   // B-checks with penalties off: 'asPenaltiesOn' plays them as with penalties
@@ -388,6 +389,7 @@ export type HackPart =
   | 'noIcing'
   | 'hybridIcing'
   | 'delayedCalls'
+  | 'evenUpCalls'
   | 'threeOnThree'
   | 'bCheckPenaltiesOff'
   | 'goalieDelay'
@@ -509,6 +511,7 @@ export const NO_HACKS: HackChoices = {
   noIcing: false,
   hybridIcing: false,
   delayedCalls: false,
+  evenUpCalls: false,
   threeOnThree: 'off',
   bCheckPenaltiesOff: 'original',
   goalieDelay: 17,
@@ -3875,6 +3878,27 @@ const delayedCalls: Part<boolean> = {
   apply: (work, value) => void (value && work.rom.set(DELAYED.hacked, DELAYED_AT)),
 }
 
+// ------------------------------------------------------------ even-up calls
+// An option (a league idea, 2026-12-11): the referee evens things up. checkagr's
+// btst #pfjoycon,pflags(a3) at $13E34, just after the referee's multiplier
+// (see referees), becomes a jsr to code that reads the penalty summary
+// (PenSumLength $FFC5DC, PenSum $FFC5DE, 4 bytes an entry: time, penalty with
+// bit 7 for the visitors, pnum) from its end. Entries at the same second for
+// the same team are one call (a minor and its misconduct); a call on the other
+// team ends the run, so a fight or coincidental minors end it too, and a call of
+// the run at that same second (matching penalties, in either order) is not counted. When the last
+// two or more calls went against one team, the roll's range (d0) for that team's
+// players grows by half (two thirds as many calls) and for the other team's
+// shrinks to two thirds (half as many again), until the other team is
+// called. Then it does the btst and returns, the flags for checkagr's beq.
+// Goalie interference rolls apart and is not changed. No RAM of its own. Source
+// in docs/asm/evenup.asm (SN 68k).
+const EVEN_UP_HOOK: Hook = { at: 0x13e34, original: bytes('082B 0003 0062') }
+export const EVEN_UP_CODE = bytes(
+  '48E7 3C80 3238 C5DC 0C41 0008 6D68 41F8 C5DE D0C1 E449 5341 1628 FFFE 0203 0080 7800 74FF 5988 1A28 0002 0205 0080 BA03 6708 B450 6610 5344 600C B450 6704 3410 5244 51C9 FFE0 0C44 0002 6D2A 7A00 082B 0006 0062 6702 7A80 BA03 6608 3200 E249 D041 6012 0280 0000 FFFF D080 80FC 0003 0280 0000 FFFF 4CDF 013C 082B 0003 0062 4E75',
+)
+const evenUpCalls = hookedFix(EVEN_UP_HOOK, EVEN_UP_CODE, [])
+
 // ------------------------------------------------------ 3 on 3 overtime
 // As the NHL plays it: in overtime each team has its goalie and three
 // skaters, the line's LW, C and RD (two forwards and a defenceman, a centre
@@ -5606,6 +5630,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
     delayedCalls: found('delayedCalls', delayedCalls.detect(rom), NO_HACKS.delayedCalls),
+    evenUpCalls: found('evenUpCalls', evenUpCalls.detect(rom), NO_HACKS.evenUpCalls),
     threeOnThree: found('threeOnThree', threeOnThree.detect(rom), NO_HACKS.threeOnThree),
     bCheckPenaltiesOff: found('bCheckPenaltiesOff', bCheckPenaltiesOff.detect(rom), NO_HACKS.bCheckPenaltiesOff),
     goalieDelay: found('goalieDelay', goalieDelay.detect(rom), NO_HACKS.goalieDelay),
@@ -5772,6 +5797,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['noIcing', () => noIcing.remove(work.rom), () => noIcing.apply(work, wanted.noIcing)],
     ['hybridIcing', () => hybridIcing.remove(work.rom), () => hybridIcing.apply(work, wanted.hybridIcing)],
     ['delayedCalls', () => delayedCalls.remove(work.rom), () => delayedCalls.apply(work, wanted.delayedCalls)],
+    ['evenUpCalls', () => evenUpCalls.remove(work.rom), () => evenUpCalls.apply(work, wanted.evenUpCalls)],
     ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix, wanted.fightsFour && wanted.fighting !== 'none')],
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['benchHopFix', () => benchHopFix.remove(work.rom), () => benchHopFix.apply(work, wanted.benchHopFix)],
@@ -6130,6 +6156,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
   delayedCalls: 'Calls during a delayed penalty',
+  evenUpCalls: 'Even-up calls',
   threeOnThree: '3 on 3 or 4 on 4 overtime',
   bCheckPenaltiesOff: 'B-checks with penalties off',
   goalieDelay: 'Goalie control delay',
@@ -6246,6 +6273,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',
   delayedCalls: 'delayedCalls',
+  evenUpCalls: 'evenUpCalls',
   threeOnThree: 'threeOnThree',
   bCheckPenaltiesOff: 'bCheckPenaltiesOff',
   goalieDelay: 'goalieDelay',
