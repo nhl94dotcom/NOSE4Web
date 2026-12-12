@@ -115,6 +115,8 @@ describe('an NHL 94 box score', () => {
     ])
     expect(box.penalties).toEqual([{ period: 1, seconds: 500, team: 1, player: 11, code: 0x12 }])
     expect(box.unknownTags).toEqual([])
+    // The made-up summary has two of the home team's four goals, as a code cut short would.
+    expect(box.cut).toEqual(['The scoring summary holds the first 2 of the 4 goals.'])
     // Small once packed, and it goes through a QR code.
     expect(code.length).toBeLessThan(250)
     const qr = encodeQr(boxScoreText(code), 21, 'M')
@@ -137,6 +139,15 @@ describe('an NHL 94 box score', () => {
     expect(named).toContain('may not be the ROM')
   })
 
+  it("with bodycheck statistics: checks from PIM's place, and the checks each player took from the game's own", () => {
+    const box = readBoxScore(collectBoxScore(genesisBoxSpec('nhl94', CAPACITY, { pimIsChecks: true }), 0, ram.read))
+    const line = box.players.find((p) => p.team === 0 && p.place === 9)!
+    expect(line.checksTaken).toBe(6)
+    expect(line.pim).toBeUndefined()
+    // NHL '95's bodycheck statistics keep the game's own count of checks given: nothing more to add.
+    expect(genesisBoxSpec('nhl95', CAPACITY, { pimIsChecks: true }).sections.some((s) => s.tag === 'checksTaken')).toBe(false)
+  })
+
   it('leaves out what does not fit, and keeps the oldest log entries', () => {
     const full = new Ram(false)
     for (let at = 0xffc6ce; at < 0xffcd96; at++) full.byte(at, 0x55)
@@ -152,6 +163,11 @@ describe('an NHL 94 box score', () => {
     expect(box.scoring!.length).toBeGreaterThan(0)
     expect((box.scoring?.length ?? 0) + (box.penalties?.length ?? 0)).toBeLessThan(60 + 59)
     expect(box.players.find((p) => p.team === 1 && p.place === 25)!.goals).toBe(0x55)
+    // The page says what was cut: the summaries against the team totals, and time on ice.
+    expect(box.cut.join(' ')).toMatch(/penalty summary holds the first \d+ of the 43690 penalties/)
+    expect(box.cut).toContain('Time on ice did not fit.')
+    const html = renderToStaticMarkup(createElement(BoxScoreView, { box, text: 'NOSE4WEB:X' }))
+    expect(html).toContain('Not all of this game fit in the code.')
     // With fewer bytes still, sections are left out whole.
     const less = readBoxScore(collectBoxScore(genesisBoxSpec('nhl94', 300), 0, full.read))
     expect(less.teamStats.shots).toEqual([0x5555, 0x5555])

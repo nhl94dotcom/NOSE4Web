@@ -167,7 +167,7 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
   const periods = box.goalsByPeriod?.some((g) => g[3]) || box.shotsByPeriod?.some((s) => s[3]) ? 4 : 3
   const has = (key: keyof BoxPlayerLine) => box.players.some((p) => p[key] !== undefined)
   const columns: [keyof BoxPlayerLine, string][] = [
-    ['goals', 'G'], ['assists', 'A'], ['shots', 'S'], ['pim', 'PIM'], ['checks', 'Chk'], ['toi', 'TOI'], ['giveaways', 'GV'], ['takeaways', 'TK'], ['blocks', 'BLK'],
+    ['goals', 'G'], ['assists', 'A'], ['shots', 'S'], ['pim', 'PIM'], ['checks', 'Chk'], ['checksTaken', 'Chk taken'], ['toi', 'TOI'], ['giveaways', 'GV'], ['takeaways', 'TK'], ['blocks', 'BLK'],
   ]
   const shownColumns = columns.filter(([key]) => has(key))
   const cell = (p: BoxPlayerLine, key: keyof BoxPlayerLine) => (key === 'toi' ? clock(p.toi ?? 0) : (p[key] ?? ''))
@@ -209,6 +209,11 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
               : 'Names from the ROM open here, which may not be the ROM the game was played on (its checksum differs): check them.'}
         {box.unknownTags.length > 0 && ' Some of the code is newer than this page: reload the page to read all of it.'}
       </p>
+      {box.cut.length > 0 && (
+        <p className="note">
+          <b>Not all of this game fit in the code.</b> {box.cut.join(' ')}
+        </p>
+      )}
       <p>
         <button onClick={spreadsheet}>Save as a spreadsheet (CSV)</button> <button onClick={json}>Save as JSON</button>{' '}
         <button onClick={() => void navigator.clipboard.writeText(text)}>Copy the code's text</button>

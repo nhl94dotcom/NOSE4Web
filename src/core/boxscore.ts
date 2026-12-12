@@ -23,6 +23,8 @@ export const TAG = {
   giveaways: 0x07,
   takeaways: 0x08,
   blocks: 0x09,
+  // NHL 94 with bodycheck statistics: the game's checks array counts the checks each player took.
+  checksTaken: 0x0a,
   teamStats: 0x10,
   periods: 0x11,
   teamExtras: 0x12,
@@ -199,6 +201,7 @@ export interface BoxPlayerLine {
   shots: number
   pim?: number
   checks?: number
+  checksTaken?: number
   // Seconds of game clock.
   toi?: number
   giveaways?: number
@@ -239,6 +242,8 @@ export interface BoxScore {
   penalties?: BoxPenalty[]
   // Sections this reader does not know (a newer format).
   unknownTags: number[]
+  // What the code had no room for (a game with long summaries): the summaries' entries against the team totals.
+  cut: string[]
 }
 
 const GAME_OF_CODE: BoxGame[] = ['nhl94', 'nhl95', 'snes']
@@ -261,7 +266,7 @@ export function readBoxScore(code: Uint8Array): BoxScore {
   const game = GAME_OF_CODE[raw[0]]
   if (!game) throw new Error('unknown game in the box score')
   const le = game === 'snes'
-  const result: BoxScore = { game, checksum: (raw[1] << 8) | raw[2], teams: [raw[3], raw[4]], teamStats: {}, players: [], unknownTags: [] }
+  const result: BoxScore = { game, checksum: (raw[1] << 8) | raw[2], teams: [raw[3], raw[4]], teamStats: {}, players: [], unknownTags: [], cut: [] }
   for (let team = 0 as 0 | 1; team < 2; team++) {
     for (let place = 0; place < ROSTER_PLACES; place++) result.players.push({ team, place, goals: 0, assists: 0, shots: 0 })
   }
@@ -292,6 +297,7 @@ export function readBoxScore(code: Uint8Array): BoxScore {
       case 'shots':
       case 'pim':
       case 'checks':
+      case 'checksTaken':
       case 'giveaways':
       case 'takeaways':
       case 'blocks':
@@ -356,6 +362,18 @@ export function readBoxScore(code: Uint8Array): BoxScore {
       }
     }
   }
+  // The code keeps a summary's first entries when the rest do not fit (and leaves out sections that do not fit at
+  // all), its count then the entries kept: the team totals tell how many there were.
+  const sum = (pair?: [number, number] | number[][]) => (pair ? (pair as (number | number[])[]).flat().reduce((a, b) => a + b, 0) : undefined)
+  const goals = sum(result.goalsByPeriod)
+  const penalties = sum(result.teamStats.penalties)
+  if (goals !== undefined && (result.scoring?.length ?? 0) < goals) {
+    result.cut.push(result.scoring ? `The scoring summary holds the first ${result.scoring.length} of the ${goals} goals.` : 'The scoring summary did not fit.')
+  }
+  if (penalties !== undefined && (result.penalties?.length ?? 0) < penalties) {
+    result.cut.push(result.penalties ? `The penalty summary holds the first ${result.penalties.length} of the ${penalties} penalties.` : 'The penalty summary did not fit.')
+  }
+  if (!le && !result.players.some((p) => p.toi !== undefined)) result.cut.push('Time on ice did not fit.')
   return result
 }
 
@@ -407,6 +425,8 @@ export function genesisBoxSpec(game: 'nhl94' | 'nhl95', capacity: number, extras
     { tag: 'penalties', kind: 'log', data: r.penaltyLength + 2, count: r.penaltyLength, countIsEntries: false, entry: 4, most: 59 },
     ...(extras.pimIsChecks ? [] : [{ tag: 'pim', kind: 'fixed', ...team(r.pim, ROSTER_PLACES) } as BoxSection]),
     { tag: 'checks', kind: 'fixed', ...(extras.pimIsChecks ? team(r.pim, ROSTER_PLACES) : team(r.checks, ROSTER_PLACES)) },
+    // NHL 94's bodycheck statistics count the player hit where the game counted the checker (Match Viewer, 2026-12-12).
+    ...(extras.pimIsChecks && game === 'nhl94' ? [{ tag: 'checksTaken', kind: 'fixed', ...team(r.checks, ROSTER_PLACES) } as BoxSection] : []),
     { tag: 'toi', kind: 'fixed', ...team(r.toi, 2 * ROSTER_PLACES) },
     ...custom(extras),
   ]

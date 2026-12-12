@@ -3395,6 +3395,90 @@ its 630 tiles): background and cup match the PNGs pixel for pixel in rounds 1-4 
 font, arrows and page text are as before, the GLHL's cup ends at tile 1404, and 144 pictures of the other screens a
 build are identical.
 
+## 19b. All three games: the box-score QR code
+
+### What it does (for the player)
+
+After the game, on Player Stats, a button (C on the Genesis, X on the SNES) blanks the screen and shows the box score as
+a QR code. A phone camera, a screenshot or a pasted text opens it on NOSE4Web's Box scores page (`BoxScorePage.tsx`),
+which shows the score, periods, team stats, the summaries and every player's line with names from the open ROM, and
+saves CSV or JSON. Any button goes back (through the game's own Player Stats exit). The option: `boxScoreQr` in
+`hacks.ts`, `nhl95hacks.ts` and `sneshacks.ts`. Leagues on real hardware or phone emulators can send a game without a
+save state.
+
+### Origin and credit
+
+The commissioner's choice (wild ideas, 2026-12-12): all three games, a NOSE4Web decoder page, as much as fits including
+NOSE4Web's own counts. Match Viewer read the stats RAM, the screens and the free room, and tested the trial builds.
+
+### The code's text and format (`boxscore.ts`, `qr.ts`)
+
+- QR version 21, level M, mask 0 (101 modules, 2 pixels each: 202 lines), alphanumeric mode: `NOSE4WEB:` then the bytes
+  in base45 (RFC 9285). 684 bytes fit (`BOX_CAPACITY`).
+- The bytes: `B` `S`, format 1, then zero-run packed (a 0 then the run's length): the game (0 NHL 94, 1 NHL '95, 2 the
+  SNES), the ROM's checksum word (Genesis header `$18E`, SNES `$00:FFDE`, high byte first), home and away team, then
+  sections: tag, 16-bit length, data. Fixed sections are `length` bytes from home then as many from away; logs are an
+  entry count then entries. Tags: 01 goals, 02 assists, 03 shots, 04 PIM, 05 checks, 06 time on ice (words), 07
+  giveaways, 08 takeaways, 09 blocked shots, 0A checks taken (NHL 94 with bodycheck statistics), 10 team stats, 11
+  goals and shots by period (Genesis), 12 team extras, 20 scoring summary, 21 penalty summary.
+- Room: a section goes in only if it fits packed at its worst (every byte twice); a log keeps its first entries that
+  fit, its count then the entries kept. The reader (`readBoxScore`, `cut`) compares the summaries with the goals by
+  period and the team's penalties and says what was cut; Genesis time on ice missing is said too. Match Viewer
+  (2026-12-12): all present up to 20 goals and 20 penalties; at 30 + 30 time on ice goes; at 40 + 40 the penalty summary
+  is cut.
+- What the ROM collects is a list NOSE4Web writes (`specRecords`, 14-byte records): `genesisBoxSpec` / `snesBoxSpec`
+  with `BoxExtras` for the counts that are in the ROM as it is built (giveaways, blocks, bodychecks). So the option goes
+  in after those (Genesis: its step after blocked shots; SNES: out first and back in last in `applySnesHacks`, as the
+  fights).
+
+### How the ROM draws it
+
+The game's code packs the box score at buffer offset 472, writes the data codewords from 0 (mode, count, base45 in
+11-bit pairs, terminator, pad EC 11), then Reed-Solomon over GF(256) (poly $11D, tables in the ROM) for 17 blocks of 42
++ 26. A render table NOSE4Web makes (`renderTable`) gives each module of each tile in drawing order: buffer byte x 8 +
+bit, bit 14 = mask invert, $8000 / $8001 fixed white / black. Four one-bit pictures share each 4bpp tile, one per bit,
+shown through four palette lines (black where the line's bit is set), so the 26 x 26 cells take 169 tiles and a blank.
+
+- Genesis (`docs/asm/boxqr68k.asm`, `BOXQR68K`): hook NHL 94 `$9508` (a `jsr` to the menu's joypad read), NHL '95
+  `$9269A`; RAM `$FFE000-$FFE503`; tiles `$A0-$149`; a 28 x 28 map on plane B from column 6, the window over plane A,
+  palettes 0-3. Leaves through ExitStatsScreen. Gate: C, gsp = game over, period 4, not Playoff Stats, gmode bit 4
+  (highlights) clear.
+- SNES (`docs/asm/boxqr65816.asm`, `BOXQR65816`): PlayerStatsScreen_loop's `jsl ProcessInputWithRepeat` (`$9C:864C`
+  retail, `$9C:868C` 2 MB builds) becomes `jsl` the code's Hook; jml trampolines to ProcessInputWithRepeat, WaitFrame,
+  ReadPads, getpzjoy, forceblack, ScreenOn and PlayerStatsScreen_exit, all found by their code (`findSnesQrSite`). Gate:
+  X ($0040, in d1 $A9), gsp `$1630` = 4, gmode `$15D4` bit $10 clear (SA-1: +$6000). forceblack, mode 1, BG1 only
+  (TM $01), tiles at VRAM word $2000, map at 0 (columns 2-29), CGRAM written directly; buffer `$7F:2780`, variables
+  `$7F:2D00`. Assembled at `$80:8000` and `$81:8123`; the differences give the words and banks to move
+  (`SNES_WORDS`, `SNES_BANKS`), so the code and its tables go anywhere in one bank (`freeSpace`); a 1 MB ROM grows to 2
+  MB (`grownSnesRom`), the code then in bank `$A0`.
+
+### Detecting
+
+Genesis: the hook's `jsr` target holds the code (`genesisQrTarget`). SNES: the loop's `jsl` goes to the code's Hook,
+whose bytes match but for the moved words (`snesQrTarget`). Off: the game's own call.
+
+### Gotchas
+
+- 65816: `inx` sets N and Z, so a test of a table entry must come before it or redo the flags (the first SNES build
+  read the fixed modules from buffer byte 0 and passed only with lucky data; the tests now use a game with few stats).
+- NHL '95's Player Stats uses tiles in `$A0-$149` (Match Viewer): harmless, as the code leaves through ExitStatsScreen,
+  which reloads them.
+- NHL 94 with bodycheck statistics keeps no PIM (the game's add is NOPed): PIM is only in the penalty summary; checks
+  given are at PIM's place, checks taken at the game's checks.
+- The SNES's per-player bodycheck counts are at `$168E` / `$16C2` (the league site reads them there).
+
+### Files and tests
+
+`boxqr.ts`, `boxscore.ts`, `qr.ts`, `BoxScorePage.tsx`; `tests/boxqr.test.ts` runs the 68000 and 65816 code
+(`tests/m68k.ts`, `tests/cpus.ts` with video port hooks) from each hacked ROM and reads the drawn screen back as a QR
+code; `tests/boxscore.test.ts`, `tests/qr.test.ts`.
+
+### Status
+
+Built 2026-12-12. Genesis tested by Match Viewer 2026-12-12 (BCADECD2, DB47E16F, A79F0B75, 7092A8D4): every code
+decodes, every section equal to RAM, nothing stray on screen, the menu after it pixel for pixel as without, C elsewhere
+does nothing, about 1 second from the press. SNES not yet tested in the game.
+
 ## 20. Feature status
 
 "Game-tested" follows the page texts ("Tested in the game by the NHL94 Match Viewer project" vs. "Not yet tested

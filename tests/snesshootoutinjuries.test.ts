@@ -48,7 +48,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: the injured sit out the s
     const rom = open('NHL94.smc')
     const hacks = otherSnesHacks(rom, ['shootoutInjuries'])
     // Every other hack but the posts fix and the SA-1 puck friction, timing and goalie fixes, not offered on the 1 MB game.
-    expect(hacks.length).toBe(SNES_HACKS.length - 5)
+    // Less the box-score QR code too (otherSnesHacks).
+    expect(hacks.length).toBe(SNES_HACKS.length - 6)
     for (const hack of hacks) {
       const base = snesHackBase(rom, hack)
       const both = applySnesHacks(base, { shootoutInjuries: true })

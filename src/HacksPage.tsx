@@ -650,7 +650,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'boxScoreQr',
           onOff('boxScoreQr'),
-          "After the game, press C on Player Stats to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. On a 1 MB ROM it makes the ROM 2 MB. Not yet tested in the game.",
+          "After the game, press C on Player Stats to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. With bodycheck statistics on, it holds each player's checks and the checks they took instead of penalty minutes, which that option stops counting (the penalty summary still has every penalty). A game with very long summaries may not all fit: the Box scores page says what was left out. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'fightsPage',
