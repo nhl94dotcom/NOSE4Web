@@ -317,6 +317,7 @@ const SNES: Record<SnesHack, string> = {
   thirtySecondPeriods: 'The main menu also offers 30-second periods.',
   noInterference: 'Interference is never called.',
   referees: 'How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.',
+  evenUpCalls: 'After two or more penalties in a row against one team, the referee calls that team less and the other team more, until the other team is called.',
   shootoutInjuries: 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt: the next on the list shoots.',
   lockedChangeFix: 'Pressing B while your skater is checking or bursting now switches to another skater, where the press was often lost.',
   openNetFix: "A computer player's shot at an open net, with the goalie out of position, is aimed at the middle of the net, not just under the crossbar.",

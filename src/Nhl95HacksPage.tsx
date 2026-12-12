@@ -58,6 +58,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   noIcing: 'Icing is never called.',
   hybridIcing: 'Icing decided as the puck crosses the goal line, by who is nearer the end-zone faceoff dots.',
   delayedCalls: 'While one team has a penalty pending, the other can be called too.',
+  evenUpCalls: 'After two or more calls in a row against one team, the referee leans the other way.',
   bCheckPenaltiesOff: 'Whether a B-check trips with penalties off as it does with them on.',
   injuries: 'How often hits injure, and how long an injury lasts.',
   referees: 'How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.',
@@ -142,7 +143,7 @@ const FROM_94 = `The same fix as in NHL 94; it works on the WN95HL's ROMs too. $
 const SETTING_TESTED = `The same option as in NHL 94; it works on the WN95HL's ROMs too. ${TESTED}`
 const UNTESTED = "The same option as in NHL 94; it works on the WN95HL's ROMs too. Not yet tested in the game."
 // Those not played yet.
-const NOT_YET: Nhl95Hack[] = []
+const NOT_YET: Nhl95Hack[] = ['evenUpCalls']
 
 const OT3_MORE = (
   <p className="note">
@@ -553,6 +554,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
     <>
       A matter of taste. In the original game, while one team has a penalty pending, the other cannot be called for
       anything until the whistle. With this on it can be; a foul by the team with the puck stops play at once.
+    </>
+  ),
+  evenUpCalls: () => (
+    <>
+      A matter of taste: the referee evens things up. After two or more penalties in a row against one team, that team
+      is called about a third less often and the other team about half again as often, until the other team gets a
+      penalty. A minor and its misconduct count as one call, and a fight or matching penalties end the run. Goalie
+      interference is not changed. Works with Referees.
     </>
   ),
   bCheckPenaltiesOff: () => (

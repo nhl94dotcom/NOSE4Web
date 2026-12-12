@@ -14,6 +14,7 @@ import {
   fourGoalOwedCode,
   FOUR_OWED_BRANCH,
   benchHopCode,
+  evenUpCode,
   FOUR_OWED95,
   fourGoalCode,
   HACK_RANGES,
@@ -127,6 +128,7 @@ export interface Nhl95HackChoices {
   bCheckPenaltiesOff: BCheckPenaltiesOff
   injuries: Injuries
   referees: Referees
+  evenUpCalls: boolean
   shootoutInjuries: boolean
   shootoutSc1: boolean
   playoffsRound2: boolean
@@ -177,7 +179,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 export const NHL95_HACKS: Nhl95Hack[] = [
   'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
-  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
+  'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
@@ -243,6 +245,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   bCheckPenaltiesOff: 'original',
   injuries: 'original',
   referees: 'original',
+  evenUpCalls: false,
   shootoutInjuries: false,
   shootoutSc1: false,
   playoffsRound2: false,
@@ -361,6 +364,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
   delayedCalls: 'Calls during a delayed penalty',
+  evenUpCalls: 'Even-up calls',
   bCheckPenaltiesOff: 'B-checks with penalties off',
   injuries: 'Injuries',
   referees: 'Referee strictness',
@@ -2138,6 +2142,13 @@ const SHOOTOUT_INJURY_CODE95 = hex(
 )
 const shootoutInjuries95 = once(() => hookedFix(SHOOTOUT_INJURY_HOOK95, SHOOTOUT_INJURY_CODE95, [], placeCode))
 
+// Even-up calls, as in NHL 94 (hacks.ts, evenUpCalls; docs/asm/evenup.asm): checkagr's btst #pfjoycon,pflags(a3) right
+// after the referee multiplier ($8997C) becomes a jsr to NHL 94's code with NHL '95's addresses: PenSumLength $FFC196
+// (PenSum $C198, the same 4-byte entries) and the pending calls in sflags9 $FFBF06 (bit 1 home, bit 2 visitors, as
+// NHL 94's DelayedPen).
+const EVEN_UP_HOOK95: Hook = { at: 0x8997c, original: hex('082B 0003 0062') }
+const evenUpCalls95 = once(() => within(hookedFix(EVEN_UP_HOOK95, evenUpCode(0xc196, 0xbf06), [], placeCode), [{ at: 0x8996e, bytes: hex('303C 0032 902B 0073 E208 C0FC') }]))
+
 // Shootout shooters from Sc1, as in NHL 94 (hacks.ts, shootoutSc1). InitShooters fills each team's list from the lines
 // in save RAM (SRLines, $82 bytes a team on the bus, a byte to a word, kept up with trades): movea.l #SaveRAM+2*SRLines,
 // a1, then the first line's 6, the goalie and NLC. $10 more is the second line, Sc1. The game's own Edit Lines keeps its
@@ -2877,6 +2888,7 @@ const SETTINGS95: { [K in Nhl95Hack]?: () => Part<Nhl95HackChoices[K]> } = {
   injuries: () => injuries95,
   referees: () => referees95,
   shootoutInjuries: shootoutInjuries95,
+  evenUpCalls: evenUpCalls95,
   shootoutSc1: () => shootoutSc1_95,
   playoffsRound2: () => playoffsRound2_95,
   fourthPeriodOvertime: () => fourthPeriodOvertime95,
@@ -2982,6 +2994,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     injuries: injuries95.detect(rom),
     referees: referees95.detect(rom),
     shootoutInjuries: shootoutInjuries95().detect(rom),
+    evenUpCalls: evenUpCalls95().detect(rom),
     shootoutSc1: shootoutSc1_95.detect(rom),
     playoffsRound2: playoffsRound2_95.detect(rom),
     fourthPeriodOvertime: fourthPeriodOvertime95.detect(rom),
@@ -3130,6 +3143,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('noIcing'),
     settingStep('hybridIcing'),
     settingStep('delayedCalls'),
+    settingStep('evenUpCalls'),
     settingStep('bCheckPenaltiesOff'),
     settingStep('injuries'),
     settingStep('referees'),
@@ -3307,6 +3321,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   noIcing: 'Icing is never called.',
   hybridIcing: "Hybrid icing, as in today's NHL: icing is decided as the puck crosses the goal line, by which team has a skater nearer the end-zone faceoff dots.",
   delayedCalls: 'While one team has a penalty coming, the other team can be called for one too.',
+  evenUpCalls: 'After two or more penalties in a row against one team, the referee calls that team less and the other team more, until the other team is called.',
   bCheckPenaltiesOff: (c) =>
     c.bCheckPenaltiesOff === 'forum'
       ? "B-checks with penalties off trip as they do with penalties on; with penalties on, the computer's B-checks trip less often (the forum's version)."
@@ -3440,7 +3455,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
     title: 'Rules',
     hacks: [
       'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'fourthPeriodOvertime',
-      'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2',
+      'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'evenUpCalls', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2',
     ],
   },
   { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator'] },

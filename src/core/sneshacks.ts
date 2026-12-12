@@ -80,6 +80,7 @@ export type SnesHack =
   | 'fighting'
   | 'injuries'
   | 'referees'
+  | 'evenUpCalls'
   | 'seasonShootout'
   | 'threeOnThree'
   | 'creaseIcing'
@@ -389,6 +390,7 @@ export const SNES_HACKS: SnesHack[] = [
   'fighting',
   'injuries',
   'referees',
+  'evenUpCalls',
   'seasonShootout',
   'threeOnThree',
   'creaseIcing',
@@ -488,6 +490,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   fighting: 'Fighting',
   injuries: 'Injuries',
   referees: 'Referee strictness',
+  evenUpCalls: 'Even-up calls',
   seasonShootout: 'A shootout for tied regular-season games',
   threeOnThree: '3 on 3 or 4 on 4 overtime',
   creaseIcing: 'No icing within the crease',
@@ -5911,6 +5914,125 @@ const refereeCodes = (d0: number): (Uint8Array | null)[] =>
   })
 const hex8 = (value: number) => value.toString(16).padStart(2, '0')
 
+// ------------------------------------------------------------ even-up calls
+// As on the Genesis (hacks.ts, evenUpCalls): after two or more calls in a row against one team, that team's players
+// roll a range half as big again (two thirds as many calls) and the other team's about two thirds (d0/2 + d0/8 +
+// d0/32 + d0/128: no divide on the SA-1). checkagr ends with jml randomd0, d0 (direct page) the range, x the player
+// who may be called, A and X 16-bit (abdulahmad NHL94SNES checkagr.asm); the jml goes to this code, which ends with
+// it. The run is read from the end of the penalty log (PenSumLength $163C, a count of entries; PenSum $163E, 4 bytes
+// an entry: time word, player byte with bit 7 for the visitors, penalty byte; $41 entries, then no more are kept).
+// Entries at the same second for the same team are one call; one for the other team ends the run, and one of the run
+// at that same second was matching penalties. A call reaches the log only at the whistle, so while one is pending
+// (gmode $15D4 bit gmpendel, 8) the calls in PenBuf ($15DE, 32 words: penalty number, then the object with bit 7
+// once called; 0 ends it, $34 a pruned entry; objects 0-5 home, 6-11 visitors) are the latest: one team's adds to a
+// run against it or starts a new one, both teams' are matching penalties. The player's team: the byte at pfteam,x
+// ($1503, nonzero visitors). RAM is $6000 further on in the SA-1 builds (shift). Locals on the stack; x and y kept.
+const evenUpCode65 = (d0: number, s: number, random: Uint8Array) =>
+  asm65([
+    // after the pushes: s 1,s / n 3,s / T 5,s / y 7,s / x 9,s
+    'DA 5A A9 0100 48 A9 0000 48 A9 FFFF 48',
+    bytesOf('AD', word(0x163c + s)),
+    { branch: BEQ, to: 'counted' },
+    '3A 0A 0A A8',
+    bytesOf('B9', word(0x1640 + s), '29 8000 83 05'),
+    { label: 'loop' },
+    bytesOf('B9', word(0x1640 + s), '29 8000 C3 05'),
+    { branch: BEQ, to: 'ours' },
+    bytesOf('B9', word(0x163e + s), 'C3 01'),
+    { branch: BNE, to: 'counted' },
+    'A3 03 3A 83 03',
+    { branch: BRA, to: 'counted' },
+    { label: 'ours' },
+    bytesOf('B9', word(0x163e + s), 'C3 01'),
+    { branch: BEQ, to: 'same' },
+    '83 01 A3 03 1A 83 03',
+    { label: 'same' },
+    '88 88 88 88',
+    { branch: BPL, to: 'loop' },
+    { label: 'counted' },
+    bytesOf('AD', word(0x15d4 + s), '29 0800'),
+    { branch: BEQ, to: 'check' },
+    'A2 0000 A0 0000',
+    { label: 'pb' },
+    bytesOf('B9', word(0x15de + s), '29 FF00'),
+    { branch: BEQ, to: 'pbend' },
+    'C9 3400',
+    { branch: BEQ, to: 'pbnext' },
+    bytesOf('B9', word(0x15de + s), 'EB 29 7F00 C9 0600'),
+    { branch: BCS, to: 'vis' },
+    '8A 09 0100 AA',
+    { branch: BRA, to: 'pbnext' },
+    { label: 'vis' },
+    '8A 09 0200 AA',
+    { label: 'pbnext' },
+    'C8 C8 C0 4000',
+    { branch: BCC, to: 'pb' },
+    { label: 'pbend' },
+    '8A',
+    { branch: BEQ, to: 'check' },
+    'C9 0300',
+    { branch: BNE, to: 'one' },
+    'A9 0000 83 03',
+    { branch: BRA, to: 'check' },
+    { label: 'one' },
+    '3A',
+    { branch: BEQ, to: 'pending' },
+    'A9 8000',
+    { label: 'pending' },
+    'C3 05',
+    { branch: BEQ, to: 'more' },
+    '83 05 A9 0000 83 03',
+    { label: 'more' },
+    'A3 03 1A 83 03',
+    { label: 'check' },
+    'A3 03 C9 0200',
+    { branch: BCC, to: 'done' },
+    bytesOf('A3 09 AA BD', word(0x1503 + s), '29 FF00'),
+    { branch: BEQ, to: 'home' },
+    'A9 8000',
+    { label: 'home' },
+    'C3 05',
+    { branch: BNE, to: 'other' },
+    bytesOf('A5', d0, '4A 18 65', d0, '85', d0),
+    { branch: BRA, to: 'done' },
+    { label: 'other' },
+    bytesOf('A5', d0, '4A 85', d0, '4A 4A 48 18 65', d0, '85', d0),
+    bytesOf('68 4A 4A 48 18 65', d0, '85', d0),
+    bytesOf('68 4A 4A 18 65', d0, '85', d0),
+    { label: 'done' },
+    '68 68 68 7A FA',
+    bytesOf('5C', random),
+  ])
+// checkagr: lda #$0014 / sec / sbc aggress,x, the x16 (4 asl, or referee strictness's jsl), sta d0, ... and at +56 its
+// jml randomd0, which every branch before it ends at.
+function evenUpPlaces(rom: Uint8Array): Placed[] | null {
+  const s = shift(rom)
+  const agr = only(rom, 'a9140038fd....' + '........' + '85..bd....300206..')
+  if (s === null || agr < 0) return null
+  const d0 = rom[agr + 12]
+  const site = agr + 56
+  if (rom[agr + 19] !== d0 || rom[site] !== 0x5c || rom[agr + 55] !== d0) return null
+  const target = loRomOffset(rom[site + 3], readU16(rom, site + 1))
+  // With the hack in, the jml goes to this code, which ends with the game's own jml.
+  const length = evenUpCode65(d0, s, new Uint8Array(3)).length
+  const ownRandom = target >= 0 && target + length <= rom.length ? rom.slice(target + length - 3, target + length) : null
+  const isIn = ownRandom !== null && rom[target + length - 4] === 0x5c && same(rom, target, evenUpCode65(d0, s, ownRandom))
+  const random = isIn ? ownRandom : rom.slice(site + 1, site + 4)
+  const code = evenUpCode65(d0, s, random)
+  let room = isIn ? target : -1
+  if (!isIn)
+    for (const bank of [0x9b, 0x80, loRomBank(site, 0x80)]) {
+      const start = (bank & 0x7f) << 15
+      if (start < rom.length) room = roomInBank(rom, start, code.length)
+      if (room >= 0) break
+    }
+  if (room < 0) return null
+  return [
+    { at: site, original: bytesOf('5C', random), hacked: bytesOf('5C', word(loRomAddress(room)), loRomBank(room, 0x80)) },
+    { at: room, original: unused(code.length), hacked: code },
+  ]
+}
+
 // ------------------------------------------------------------- three stars
 // As on the Genesis (hacks.ts, threeStars): a fuller way of choosing the three stars. ShowThreeStars scores each
 // player of both teams (X 0-25 home, 26-51 visitors, as the per-player stats are kept) with its .17, a jsl'd
@@ -6264,6 +6386,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   // As on the Genesis (hacks.ts, bCheckPenaltiesOff): in Bcheck, with penalties off, a person's check from behind trips
   // only after a roll of their Checking against the other's Agility (lda.l OptPen / bne .1 / lda playerpad,y / bmi .1 /
   // lda #$10 / clc / adc aggress,y / sec / sbc legstr,x / jsl randoma8 / cmp #$0C / bcc). The bne becomes bra.
+  evenUpCalls: (rom) => evenUpPlaces(rom),
   bCheckPenaltiesOff: (rom) => {
     const at = ['d0', '80'].flatMap((branch) => findCodeAll(rom, 'af......' + branch + '19b9....3014a9100018' + '79....38fd....22......c90c0090'))
     return at.length === 1 ? [{ at: at[0].at + 4, original: Uint8Array.of(BNE), hacked: Uint8Array.of(BRA) }] : null
@@ -7567,7 +7690,7 @@ const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
   'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
-  'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
+  'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'evenUpCalls', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
   'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
   'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'starsFullTeamFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2',

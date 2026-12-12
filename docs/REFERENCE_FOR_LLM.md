@@ -3174,6 +3174,21 @@ fights this game, counted from the Penalty Summary log when shown, so nothing ru
   game unchanged within noise (930 off, 895 on); the difference between the teams and runs of three or more fell
   wherever there were enough calls (very strict referee, with and without calls during a delayed penalty, CDL
   Season 12). At the original referee a game has only about 3 calls, so the effect is small there.
+- NHL '95 (`nhl95hacks.ts`, `evenUpCalls95`; added 2026-12-11): the same code (`evenUpCode(0xc196, 0xbf06)`) with
+  NHL '95's addresses: PenSumLength `$FFC196` (PenSum after it, the same entries) and the pending calls in sflags9
+  `$FFBF06` (bit 1 home, bit 2 visitors). Hook: checkagr's `btst #pfjoycon,pflags(a3)` at `$8997C`, after
+  `mulu.w #$D,d0` at `$89978` (referees changes its immediate). Not yet tested in the game.
+- SNES (`sneshacks.ts`, `evenUpPlaces`, `evenUpCode65`; added 2026-12-11): checkagr (abdulahmad NHL94SNES
+  `checkagr.asm`) ends 56 bytes in with `jml randomd0`, which every branch before it reaches; it becomes a `jml` to
+  new 65816 code (244 bytes, A and X 16-bit, x the player who may be called, d0 the range) that ends with the
+  game's own `jml randomd0`. Same rule; x 2/3 is d0/2 + d0/8 + d0/32 + d0/128 (no divide on the SA-1). The log:
+  PenSumLength `$163C` counts entries (not bytes), PenSum `$163E`, 4 bytes an entry (time word, player byte with
+  bit 7 visitors, penalty byte), `$41` entries and then no more are kept. Pending calls: when gmode `$15D4` has
+  gmpendel (8), the PenBuf words at `$15DE` (penalty number, object with bit 7 once called; 0 ends, `$34` pruned;
+  objects 0-5 home, 6-11 visitors); several pending for one team count as one call, as on the Genesis. The
+  player's team: the byte at pfteam,x (`$1503`). RAM `$6000` further on in the SA-1 builds. Works with referee
+  strictness (which changes the x16 earlier in checkagr). Tests: `tests/evenupcalls.test.ts` (the code run in
+  `tests/mini65816.ts` on the original game; in and out of eight SNES ROMs). Not yet tested in the game.
 
 ## 18. All three games: the Real NHL season page (rosters from real seasons)
 

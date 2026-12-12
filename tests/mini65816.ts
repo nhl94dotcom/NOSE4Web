@@ -114,6 +114,7 @@ export class Mini65816 {
         case 0x1f: setA(this.a | load(l + this.x)); pc += 4; break
         case 0x89: this.z = (this.a & w) === 0; pc += 3; break
         case 0x69: add(w); pc += 3; break
+        case 0x65: add(load(b)); pc += 2; break
         case 0xe9: add(~w & 0xffff); pc += 3; break
         case 0x0a: this.c = (this.a & 0x8000) !== 0; setA((this.a << 1) & 0xffff); pc += 1; break
         case 0x4a: this.c = (this.a & 1) !== 0; setA(this.a >> 1); pc += 1; break
@@ -139,6 +140,7 @@ export class Mini65816 {
         case 0xe8: this.x = (this.x + 1) & 0xffff; flags(this.x); pc += 1; break
         case 0xca: this.x = (this.x - 1) & 0xffff; flags(this.x); pc += 1; break
         case 0x88: this.y = (this.y - 1) & 0xffff; flags(this.y); pc += 1; break
+        case 0xc8: this.y = (this.y + 1) & 0xffff; flags(this.y); pc += 1; break
         case 0xe0: compare(this.x, w); pc += 3; break
         case 0xc0: compare(this.y, w); pc += 3; break
         case 0xe4: compare(this.x, this.word(b)); pc += 2; break

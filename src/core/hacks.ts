@@ -3897,9 +3897,14 @@ const delayedCalls: Part<boolean> = {
 // Goalie interference rolls apart and is not changed. No RAM of its own. Source
 // in docs/asm/evenup.asm (SN 68k).
 const EVEN_UP_HOOK: Hook = { at: 0x13e34, original: bytes('082B 0003 0062') }
-export const EVEN_UP_CODE = bytes(
-  '48E7 3C80 7800 7601 3238 C5DC 6736 41F8 C5DE D0C1 E449 5341 1628 FFFE 0203 0080 74FF 5988 1A28 0002 0205 0080 BA03 6708 B450 6610 5344 600C B450 6704 3410 5244 51C9 FFE0 1A38 C300 0205 0006 671E 0C05 0006 6604 7800 6014 7200 0C05 0002 6702 7280 B203 6704 1601 7800 5244 0C44 0002 6D2A 7A00 082B 0006 0062 6702 7A80 BA03 6608 3200 E249 D041 6012 0280 0000 FFFF D080 80FC 0003 0280 0000 FFFF 4CDF 013C 082B 0003 0062 4E75',
+// The code for a game whose PenSumLength (PenSum right after it) and DelayedPen are at these short addresses: NHL 94
+// $C5DC and $C300, NHL '95 $C196 and sflags9 $BF06 (the same bits).
+export const evenUpCode = (logLength: number, pending: number) =>
+  bytes(EVEN_UP_CODE_TEXT.replace('3238 C5DC', `3238 ${word(logLength)}`).replace('41F8 C5DE', `41F8 ${word(logLength + 2)}`).replace('1A38 C300', `1A38 ${word(pending)}`))
+const EVEN_UP_CODE_TEXT = (
+  '48E7 3C80 7800 7601 3238 C5DC 6736 41F8 C5DE D0C1 E449 5341 1628 FFFE 0203 0080 74FF 5988 1A28 0002 0205 0080 BA03 6708 B450 6610 5344 600C B450 6704 3410 5244 51C9 FFE0 1A38 C300 0205 0006 671E 0C05 0006 6604 7800 6014 7200 0C05 0002 6702 7280 B203 6704 1601 7800 5244 0C44 0002 6D2A 7A00 082B 0006 0062 6702 7A80 BA03 6608 3200 E249 D041 6012 0280 0000 FFFF D080 80FC 0003 0280 0000 FFFF 4CDF 013C 082B 0003 0062 4E75'
 )
+export const EVEN_UP_CODE = evenUpCode(0xc5dc, 0xc300)
 const evenUpCalls = hookedFix(EVEN_UP_HOOK, EVEN_UP_CODE, [])
 
 // ------------------------------------------------------ 3 on 3 overtime
