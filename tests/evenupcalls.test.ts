@@ -167,14 +167,21 @@ describe.skipIf(SNES_ROMS.length === 0)('Even-up calls, on the SNES', () => {
 
   // The code, run in the small interpreter on the original game, from checkagr's jml to its own jml randomd0.
   describe.skipIf(!existsSync(path('NHL94.smc')))('rolls in the original game', () => {
-    const rom = opened('NHL94.smc')
-    const agr = findCodeAll(rom.bytes, 'a9140038fd....0a0a0a0a85..bd....300206..')[0].at
-    const random = rom.bytes[agr + 57] | (rom.bytes[agr + 58] << 8) | (rom.bytes[agr + 59] << 16)
-    const on = applySnesHacks(rom, { evenUpCalls: true }).bytes
-    const code = on[agr + 57] | (on[agr + 58] << 8) | (on[agr + 59] << 16)
-    expect(loRomOffset(code >> 16, code & 0xffff)).toBeGreaterThan(0)
+    // Read when a test runs: a skipped describe's body still runs, and a clean checkout has no ROMs.
+    let built: { on: Uint8Array; random: number; code: number } | undefined
+    const setup = () => {
+      if (built) return built
+      const rom = opened('NHL94.smc')
+      const agr = findCodeAll(rom.bytes, 'a9140038fd....0a0a0a0a85..bd....300206..')[0].at
+      const random = rom.bytes[agr + 57] | (rom.bytes[agr + 58] << 8) | (rom.bytes[agr + 59] << 16)
+      const on = applySnesHacks(rom, { evenUpCalls: true }).bytes
+      const code = on[agr + 57] | (on[agr + 58] << 8) | (on[agr + 59] << 16)
+      expect(loRomOffset(code >> 16, code & 0xffff)).toBeGreaterThan(0)
+      return (built = { on, random, code })
+    }
     // log: [second, player byte (bit 7 visitors)], oldest first; pending: PenBuf words (penalty, object << 8).
     const run = (log: [number, number][], visitor: boolean, d0: number, pending: number[] = []): number => {
+      const { on, random, code } = setup()
       let rolled = -1
       const cpu = new Mini65816(on, { [random]: (c) => ((rolled = c.word(0xa5)), null) })
       cpu.set(0x163c, log.length)
