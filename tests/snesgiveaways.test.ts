@@ -424,8 +424,18 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: giveaways and takeaways',
       const all = applySnesHacks(rom, othersFor(detectSnesHacks(rom.bytes)))
       const pages = { giveaways: true, giveawaysShown: true, giveawayPages: true }
       const noPages = { giveaways: false, giveawaysShown: false, giveawayPages: false }
-      // But for the checksum ($7FDC-$7FDF), which can be $FF by chance.
-      const free = (bytes: Uint8Array) => bytes.filter((byte, i) => byte === 0xff && (i < 0x7fdc || i > 0x7fdf)).length
+      // Unused room: runs of 4 or more $FF. A single $FF can be a byte of a call's address to code that moved (or of
+      // the checksum, $7FDC-$7FDF), so it is not counted.
+      const free = (bytes: Uint8Array) => {
+        let total = 0
+        for (let i = 0; i < bytes.length; ) {
+          let run = i
+          while (run < bytes.length && bytes[run] === 0xff) run++
+          if (run - i >= 4) total += run - i
+          i = run > i ? run : i + 1
+        }
+        return total
+      }
       const before = buildRom(all)
       let now = openRom(before)
       for (let round = 0; round < 2; round++) {
