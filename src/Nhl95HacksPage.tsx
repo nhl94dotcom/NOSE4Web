@@ -479,6 +479,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       needs Skaters block the puck (under Fixes) on.
     </>
   ),
+  boxScoreQr: () => (
+    <>
+      After the game, press C on Player Stats to show the box score as a QR code. Scan it with a phone or take a
+      screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team
+      stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots
+      when those are on. Any button goes back. On a 1 MB ROM it makes the ROM 2 MB.
+    </>
+  ),
   intermissionReport: () => (
     <>
       Between periods and at the end of the game, before the menu, the menu's box shows up to two pages of facts about

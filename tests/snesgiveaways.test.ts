@@ -18,7 +18,7 @@ const latin = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(a
 function othersFor(state: ReturnType<typeof detectSnesHacks>): Partial<Record<SnesHack, boolean>> {
   const others: Partial<Record<SnesHack, boolean>> = {}
   for (const hack of SNES_HACKS) {
-    if (state.unknown.includes(hack) || state.notOffered?.[hack] || hack === 'fighting') continue
+    if (state.unknown.includes(hack) || state.notOffered?.[hack] || hack === 'fighting' || hack === 'boxScoreQr') continue
     // Blocked shots' Game Stats row goes where giveaways' does; the fight options need the fights.
     if (['showMaxBoost', 'seasonOvertime', 'barrCoin', 'blockedShotsShown', ...FIGHT_HOOKERS].includes(hack)) continue
     if (['giveaways', 'giveawaysShown', 'giveawayPages'].includes(hack)) continue
