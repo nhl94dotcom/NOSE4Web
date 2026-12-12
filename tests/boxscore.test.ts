@@ -1,9 +1,17 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { collectBoxScore, genesisBoxSpec, packZeros, readBoxScore, snesBoxSpec, unpackZeros } from '../src/core/boxscore'
-import { byteCapacity, decodeModules, encodeQr } from '../src/core/qr'
+import { BoxScoreView } from '../src/BoxScorePage'
+import { openRom } from '../src/core/rom'
+import { teamDisplayName } from '../src/core/team'
+import { boxBytesFor, boxScoreFromText, boxScoreText, collectBoxScore, fromBase45, genesisBoxSpec, packZeros, readBoxScore, snesBoxSpec, toBase45, unpackZeros } from '../src/core/boxscore'
+import { alnumCapacity, decodeModules, encodeQr } from '../src/core/qr'
 
-// The box-score code: packing, collecting from RAM as the game does, and reading back.
-const CAPACITY = byteCapacity(21, 'M')
+// The box-score code: its text, packing, collecting from RAM as the game does, and reading back.
+const CAPACITY = boxBytesFor(alnumCapacity(21, 'M'))
+const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 
 class Ram {
   bytes = new Map<number, number>()
@@ -17,6 +25,26 @@ class Ram {
   }
   read = (at: number) => this.bytes.get(at) ?? 0
 }
+
+describe('the text', () => {
+  it("is base45 as RFC 9285's examples", () => {
+    expect(toBase45(new TextEncoder().encode('AB'))).toBe('BB8')
+    expect(toBase45(new TextEncoder().encode('Hello!!'))).toBe('%69 VD92EX0')
+    expect(toBase45(new TextEncoder().encode('base-45'))).toBe('UJCLQE7W581')
+    expect(new TextDecoder().decode(fromBase45('QED8WEX0'))).toBe('ietf!')
+    expect(() => fromBase45('GGW')).toThrow(/damaged/)
+  })
+  it('goes through a QR code as text, and back from a scan or a paste', () => {
+    expect(boxBytesFor(alnumCapacity(21, 'M'))).toBe(684)
+    const bytes = Uint8Array.from({ length: 684 }, (_, i) => (i * 101) & 0xff)
+    const text = boxScoreText(bytes)
+    expect(text.length).toBeLessThanOrEqual(alnumCapacity(21, 'M'))
+    expect(boxScoreText(Uint8Array.from([...bytes, 1])).length).toBeGreaterThan(alnumCapacity(21, 'M'))
+    const qr = encodeQr(text, 21, 'M')
+    expect([...boxScoreFromText(new TextDecoder().decode(decodeModules(qr.size, qr.modules)))]).toEqual([...bytes])
+    expect([...boxScoreFromText(`  ${text.toLowerCase()}\n`)]).toEqual([...bytes])
+  })
+})
 
 describe('packing', () => {
   it('packs runs of zeros and unpacks them', () => {
@@ -89,8 +117,24 @@ describe('an NHL 94 box score', () => {
     expect(box.unknownTags).toEqual([])
     // Small once packed, and it goes through a QR code.
     expect(code.length).toBeLessThan(250)
-    const qr = encodeQr(code, 21, 'M')
-    expect([...decodeModules(qr.size, qr.modules)]).toEqual([...code])
+    const qr = encodeQr(boxScoreText(code), 21, 'M')
+    expect([...boxScoreFromText(new TextDecoder().decode(decodeModules(qr.size, qr.modules)))]).toEqual([...code])
+  })
+
+  it('shows on the Box scores page, with names from the ROM where one is open', () => {
+    const box = readBoxScore(collectBoxScore(spec, 0xabcd, ram.read))
+    const html = renderToStaticMarkup(createElement(BoxScoreView, { box, text: 'NOSE4WEB:X' }))
+    expect(html).toContain('Team 18 2, at Team 4 4')
+    expect(html).toContain('Roster place 6')
+    expect(html).toContain('Open the ROM')
+    expect(html).toContain('20:34')
+    const rom = path('nhl94.bin')
+    if (!existsSync(rom)) return
+    const project = openRom(new Uint8Array(readFileSync(rom)))
+    const named = renderToStaticMarkup(createElement(BoxScoreView, { box, text: 'NOSE4WEB:X', project }))
+    expect(named).toContain(teamDisplayName(project.teams[3]))
+    expect(named).toContain(project.teams[3].players[5].name)
+    expect(named).toContain('may not be the ROM')
   })
 
   it('leaves out what does not fit, and keeps the oldest log entries', () => {

@@ -76,17 +76,40 @@ export function rsRemainder(data: ArrayLike<number>, generator: Uint8Array): Uin
   return result
 }
 
-// The data codewords for bytes in byte mode: mode, count, the bytes, the terminator, then $EC $11 to fill.
-export function dataBits(bytes: Uint8Array, version: number, ecl: Ecl): Uint8Array {
+// Alphanumeric mode: these 45 characters, two to 11 bits (one left over to 6).
+export const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:'
+const alnumCountBits = (version: number) => (version < 10 ? 9 : version < 27 ? 11 : 13)
+// The most characters a code holds in alphanumeric mode.
+export function alnumCapacity(version: number, ecl: Ecl): number {
+  const bits = dataCodewords(version, ecl) * 8 - 4 - alnumCountBits(version)
+  return Math.floor(bits / 11) * 2 + (bits % 11 >= 6 ? 1 : 0)
+}
+
+// The data codewords: mode, count, the bytes (byte mode) or the characters (alphanumeric mode, for a string), the
+// terminator, then $EC $11 to fill.
+export function dataBits(content: Uint8Array | string, version: number, ecl: Ecl): Uint8Array {
   const capacity = dataCodewords(version, ecl)
-  if (bytes.length > byteCapacity(version, ecl)) throw new Error(`${bytes.length} bytes do not fit a version ${version}-${ecl} code`)
   const bits: number[] = []
   const put = (value: number, length: number) => {
     for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1)
   }
-  put(4, 4)
-  put(bytes.length, version < 10 ? 8 : 16)
-  for (const b of bytes) put(b, 8)
+  if (typeof content === 'string') {
+    if (content.length > alnumCapacity(version, ecl)) throw new Error(`${content.length} characters do not fit a version ${version}-${ecl} code`)
+    const codes = [...content].map((c) => {
+      const code = ALNUM.indexOf(c)
+      if (code < 0) throw new Error(`"${c}" cannot go in alphanumeric mode`)
+      return code
+    })
+    put(2, 4)
+    put(codes.length, alnumCountBits(version))
+    for (let i = 0; i + 1 < codes.length; i += 2) put(codes[i] * 45 + codes[i + 1], 11)
+    if (codes.length % 2) put(codes[codes.length - 1], 6)
+  } else {
+    if (content.length > byteCapacity(version, ecl)) throw new Error(`${content.length} bytes do not fit a version ${version}-${ecl} code`)
+    put(4, 4)
+    put(content.length, version < 10 ? 8 : 16)
+    for (const b of content) put(b, 8)
+  }
   put(0, Math.min(4, capacity * 8 - bits.length))
   put(0, (8 - (bits.length % 8)) % 8)
   const result = new Uint8Array(capacity)
@@ -226,10 +249,11 @@ export function qrLayout(version: number, ecl: Ecl, mask: number): QrLayout {
   return { version, size, fixed, dark, order: Uint32Array.from(order) }
 }
 
-// The code for bytes: size * size modules, 1 dark. Mask 0 unless one is given (any mask reads; the ROMs use one).
-export function encodeQr(bytes: Uint8Array, version: number, ecl: Ecl = 'L', mask = 0): { size: number; modules: Uint8Array } {
+// The code for bytes (byte mode) or a string (alphanumeric mode): size * size modules, 1 dark. Mask 0 unless one is
+// given (any mask reads; the ROMs use one).
+export function encodeQr(content: Uint8Array | string, version: number, ecl: Ecl = 'L', mask = 0): { size: number; modules: Uint8Array } {
   const layout = qrLayout(version, ecl, mask)
-  const codewords = interleaved(dataBits(bytes, version, ecl), version, ecl)
+  const codewords = interleaved(dataBits(content, version, ecl), version, ecl)
   const modules = Uint8Array.from(layout.dark)
   layout.order.forEach((at, i) => {
     const on = i < codewords.length * 8 ? (codewords[i >> 3] >> (7 - (i & 7))) & 1 : 0
@@ -294,17 +318,32 @@ export function decodeModules(size: number, modules: Uint8Array): Uint8Array {
     if (ecc.some((value, i) => value !== part[lengths[b] + i])) throw new Error('the code has errors (take a clearer picture)')
     data.push(...own)
   })
-  // Byte mode only.
+  // Segments in byte or alphanumeric mode (an alphanumeric one as its characters' codes), to the terminator.
   let bitAt = 0
+  const total = data.length * 8
   const take = (n: number) => {
+    if (bitAt + n > total) throw new Error('the code is cut short')
     let value = 0
     for (let i = 0; i < n; i++, bitAt++) value = (value << 1) | ((data[bitAt >> 3] >> (7 - (bitAt & 7))) & 1)
     return value
   }
-  if (take(4) !== 4) throw new Error('not a code of bytes')
-  const length = take(version < 10 ? 8 : 16)
-  if (length > data.length) throw new Error('the code is cut short')
-  return Uint8Array.from({ length }, () => take(8))
+  const out: number[] = []
+  while (bitAt + 4 <= total) {
+    const mode = take(4)
+    if (mode === 0) break
+    if (mode === 4) {
+      const length = take(version < 10 ? 8 : 16)
+      for (let i = 0; i < length; i++) out.push(take(8))
+    } else if (mode === 2) {
+      const length = take(alnumCountBits(version))
+      for (let i = 0; i + 1 < length; i += 2) {
+        const pair = take(11)
+        out.push(ALNUM.charCodeAt(Math.floor(pair / 45)), ALNUM.charCodeAt(pair % 45))
+      }
+      if (length % 2) out.push(ALNUM.charCodeAt(take(6)))
+    } else throw new Error('a part of the code this reader does not read')
+  }
+  return Uint8Array.from(out)
 }
 
 const popcount = (n: number) => {

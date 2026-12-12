@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignmentPositions, byteCapacity, dataCodewords, decodeModules, encodeQr, formatBits, modulesFromPicture, qrLayout, qrSize, readQrPicture, rsGenerator, rsRemainder, versionBits, versionFor } from '../src/core/qr'
+import { alignmentPositions, alnumCapacity, byteCapacity, dataBits, dataCodewords, decodeModules, encodeQr, formatBits, modulesFromPicture, qrLayout, qrSize, readQrPicture, rsGenerator, rsRemainder, versionBits, versionFor } from '../src/core/qr'
 
 // The QR encoder for the box-score code, checked against the standard's own numbers and by reading codes back.
 describe('the QR code tables', () => {
@@ -48,6 +48,16 @@ describe('a QR code', () => {
     expect([...decodeModules(code.size, code.modules)]).toEqual([...data])
     const short = bytes(3)
     expect([...decodeModules(code.size, encodeQr(short, version, ecl, mask).modules)]).toEqual([...short])
+  })
+  it('holds text in alphanumeric mode', () => {
+    expect([alnumCapacity(1, 'L'), alnumCapacity(1, 'M'), alnumCapacity(10, 'L'), alnumCapacity(21, 'M'), alnumCapacity(40, 'L')]).toEqual([25, 20, 395, 1035, 4296])
+    // The standard's HELLO WORLD, 1-M: its data codewords.
+    expect([...dataBits('HELLO WORLD', 1, 'M')]).toEqual([0x20, 0x5b, 0x0b, 0x78, 0xd1, 0x72, 0xdc, 0x4d, 0x43, 0x40, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11])
+    for (const [version, text] of [[1, 'HELLO WORLD'], [21, 'NOSE4WEB:' + 'AB1 $%*+-./:'.repeat(85)], [12, 'X']] as const) {
+      const code = encodeQr(text, version, 'M', 4)
+      expect(new TextDecoder().decode(decodeModules(code.size, code.modules))).toBe(text)
+    }
+    expect(() => encodeQr('lower case', 5)).toThrow(/alphanumeric/)
   })
   it('finds an error', () => {
     const code = encodeQr(bytes(100), 21)

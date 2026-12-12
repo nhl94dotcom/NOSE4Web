@@ -82,6 +82,7 @@ const RealSeasonPage = lazy(() => import('./RealSeasonPage').then((m) => ({ defa
 const FeaturesPage = lazy(() => import('./FeaturesPage').then((m) => ({ default: m.FeaturesPage })))
 const GuidesPage = lazy(() => import('./GuidesPage').then((m) => ({ default: m.GuidesPage })))
 const FaqPage = lazy(() => import('./FaqPage').then((m) => ({ default: m.FaqPage })))
+const BoxScorePage = lazy(() => import('./BoxScorePage').then((m) => ({ default: m.BoxScorePage })))
 const HacksPage = lazy(() => import('./HacksPage').then((m) => ({ default: m.HacksPage })))
 const SnesHacksPage = lazy(() => import('./SnesHacksPage').then((m) => ({ default: m.SnesHacksPage })))
 const Nhl95HacksPage = lazy(() => import('./Nhl95HacksPage').then((m) => ({ default: m.Nhl95HacksPage })))
@@ -112,6 +113,7 @@ const REAL_SEASON = -17
 const GUIDES = -18
 const FAQ = -19
 const MUSIC = -20
+const BOX_SCORES = -21
 // The pages that keep work not done yet (pagedrafts.ts).
 const WORK_PAGES = { bulk: BULK, trade: TRADE, importTeam: IMPORT_TEAM }
 
@@ -176,7 +178,7 @@ export default function App() {
   // The teams' pages share their tab; each other page has its own.
   useSectionTabs(selected >= 0 ? 'team' : String(selected))
   // Whether the help is showing before any ROM has been opened.
-  const [welcomeHelp, setWelcomeHelp] = useState<'help' | 'features' | 'guides' | 'faq' | null>(null)
+  const [welcomeHelp, setWelcomeHelp] = useState<'help' | 'features' | 'guides' | 'faq' | 'boxScores' | null>(null)
   // Work stored by an earlier visit, offered on the welcome screen.
   const [earlier, setEarlier] = useState<Session | null>(null)
   // How many ROMs have been opened: a page that could not be shown starts afresh with another ROM.
@@ -416,7 +418,7 @@ export default function App() {
         <div className="body">
           <PageErrorBoundary key={welcomeHelp}>
           <Suspense fallback={loading}>
-            {welcomeHelp === 'features' ? <FeaturesPage /> : welcomeHelp === 'guides' ? <GuidesPage /> : welcomeHelp === 'faq' ? <FaqPage /> : <HelpPage />}
+            {welcomeHelp === 'features' ? <FeaturesPage /> : welcomeHelp === 'guides' ? <GuidesPage /> : welcomeHelp === 'faq' ? <FaqPage /> : welcomeHelp === 'boxScores' ? <BoxScorePage /> : <HelpPage />}
           </Suspense>
           </PageErrorBoundary>
         </div>
@@ -433,7 +435,8 @@ export default function App() {
           {picker} <button onClick={() => setWelcomeHelp('guides')}>Walkthroughs</button>{' '}
           <button onClick={() => setWelcomeHelp('faq')}>FAQ</button>{' '}
           <button onClick={() => setWelcomeHelp('help')}>How to use it</button>{' '}
-          <button onClick={() => setWelcomeHelp('features')}>Features list</button>
+          <button onClick={() => setWelcomeHelp('features')}>Features list</button>{' '}
+          <button onClick={() => setWelcomeHelp('boxScores')}>Read a box score</button>
         </p>
         {earlier && (
           <p>
@@ -609,6 +612,8 @@ export default function App() {
         return <GuidesPage />
       case FAQ:
         return <FaqPage />
+      case BOX_SCORES:
+        return <BoxScorePage project={current} />
       default:
         return (
           <TeamEditor
@@ -745,6 +750,7 @@ export default function App() {
     [HACKS]: 'Hacks',
     [NEW_SEASON]: 'New season',
     [REAL_SEASON]: 'Real NHL season',
+    [BOX_SCORES]: 'Box scores',
   }
   const pageName = selected >= 0 ? teamNames[selected] : PAGE_NAMES[selected]
   const showPictures = project.graphicsSupported || snesPictureKinds(project).length > 0 || anyPhotos(project)
@@ -878,6 +884,7 @@ export default function App() {
           {entry(IMPORT_TEAM, 'Import a team')}
           {entry(REAL_SEASON, 'Real NHL season')}
           {entry(NEW_SEASON, 'New season')}
+          {entry(BOX_SCORES, 'Box scores')}
           <div className="group">Files</div>
           {entry(CSV, 'Spreadsheet files')}
           {showPictures && entry(PICTURES, 'Picture files')}
