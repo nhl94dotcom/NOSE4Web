@@ -55,6 +55,8 @@ import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_L
 import { INTERMISSION_REPORT_CODE95 } from './nhl95intreportcode'
 import type { RomProject } from './rom'
 import { claimSpace95, fullRomReason } from './space'
+import { BOX_CAPACITY, genesisQrApply, genesisQrRemove, genesisQrTarget, NHL95_QR } from './boxqr'
+import { genesisBoxSpec, type BoxExtras } from './boxscore'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -110,6 +112,8 @@ export interface Nhl95HackChoices {
   timeOnIce: boolean
   giveaways: boolean
   blockedShots: boolean
+  // C on Player Stats after the game shows the box score as a QR code (boxqr.ts).
+  boxScoreQr: boolean
   // Facts of the game in the menu's box between periods (nhl95intreportcode.ts).
   intermissionReport: boolean
   // Rules.
@@ -181,7 +185,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
-  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'timeOnIce',
+  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
   'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
@@ -230,6 +234,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   timeOnIce: false,
   giveaways: false,
   blockedShots: false,
+  boxScoreQr: false,
   intermissionReport: false,
   realTime: false,
   penaltySeconds: 60,
@@ -352,6 +357,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   timeOnIce: 'Time on ice in Player Stats',
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
+  boxScoreQr: 'Box-score QR code',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   penaltySeconds: 'Penalty time',
@@ -2625,6 +2631,29 @@ function blkIn95(rom: Uint8Array): { base: number; length: number; rows: boolean
   if (rows && !GT_LIMITS95.every((l) => readU16(rom, l.at) === l.hacked)) return null
   return { base, length: code.length, rows }
 }
+// The box-score QR code: NHL 94's (hacks.ts, boxScoreQr) at NHL '95's places (boxqr.ts NHL95_QR). Counts from
+// giveaways ($FFEA10 / $FFEA50) and blocked shots ($FFEA90), 32 a team, where those are in.
+const boxScoreQr95: Part<boolean> = {
+  detect(rom) {
+    const target = genesisQrTarget(rom, NHL95_QR)
+    return target === null ? false : target === undefined ? undefined : true
+  },
+  remove: (rom) => genesisQrRemove(rom, NHL95_QR),
+  apply(work, value) {
+    if (!value) return
+    const extras: BoxExtras = {
+      pimIsChecks: matches(work.rom, PIM95.at, PIM95.hacked),
+      ...(giveaways95.detect(work.rom) === true && { giveaways: { home: 0xffea10, away: 0xffea30 }, takeaways: { home: 0xffea50, away: 0xffea70 } }),
+      ...(blockedShots95.detect(work.rom) === true && { blocks: { home: 0xffea90, away: 0xffeab0 } }),
+    }
+    work.rom = genesisQrApply(work.rom, NHL95_QR, genesisBoxSpec('nhl95', BOX_CAPACITY, extras), (rom, size) => {
+      const claimed = claimSpace95(rom, size, true, true, true)
+      if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(rom)}`)
+      return claimed
+    })
+  },
+}
+
 const blockedShots95: Part<boolean> = {
   detect(rom) {
     if (blkIn95(rom)) return true
@@ -2978,6 +3007,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     timeOnIce: timeOnIce95.detect(rom),
     giveaways: giveaways95.detect(rom),
     blockedShots: blockedShots95.detect(rom),
+    boxScoreQr: boxScoreQr95.detect(rom),
     intermissionReport: intermissionReport95().detect(rom),
     realTime: realTime95.detect(rom),
     penaltySeconds: penaltySeconds95.detect(rom),
@@ -3175,6 +3205,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     ['giveaways', () => giveaways95.remove(work.rom), () => giveaways95.apply(work, want.giveaways)],
     // After giveaways, whose Game Stats row it leaves be.
     ['blockedShots', () => blockedShots95.remove(work.rom), () => blockedShots95.apply(work, want.blockedShots)],
+    // After giveaways, blocked shots and bodychecks, whose counts it carries.
+    ['boxScoreQr', () => boxScoreQr95.remove(work.rom), () => boxScoreQr95.apply(work, want.boxScoreQr)],
     // With giveaways or blocked shots on, their Player Stats pages take the time on ice page in too.
     [
       'timeOnIce',
@@ -3299,6 +3331,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   giveaways: "Each player's giveaways and takeaways are counted and shown on Player Stats pages of their own, and Game Stats shows each team's as Give/Takeaways. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line.",
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
+  boxScoreQr: "After the game, C on Player Stats shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   intermissionReport: 'Between periods, the menu box first shows a few facts about the game.',
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
@@ -3448,7 +3481,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'threeStars', 'intermissionReport'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['baseWeight', 'hotColdRange', 'clutchTime'] },
   {
     id: 'rules',

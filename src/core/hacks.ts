@@ -57,6 +57,8 @@ import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
+import { BOX_CAPACITY, genesisQrApply, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
+import { genesisBoxSpec, type BoxExtras } from './boxscore'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -279,6 +281,8 @@ export interface HackChoices {
   giveaways: boolean
   // Each skater's shots blocked (the other team's shots their body stops), and the teams' in Game Stats.
   blockedShots: boolean
+  // C on Player Stats after the game shows the box score as a QR code (Box scores page).
+  boxScoreQr: boolean
   // Today's NHL shootout: three rounds, then sudden death, over as soon as it is settled.
   nhlShootout: boolean
   // A Time On Ice page in Player Stats, from the time on ice the game counts.
@@ -420,6 +424,7 @@ export type HackPart =
   | 'choppyIce'
   | 'giveaways'
   | 'blockedShots'
+  | 'boxScoreQr'
   | 'nhlShootout'
   | 'timeOnIce'
   | 'fightsPage'
@@ -542,6 +547,7 @@ export const NO_HACKS: HackChoices = {
   choppyIce: false,
   giveaways: false,
   blockedShots: false,
+  boxScoreQr: false,
   nhlShootout: false,
   timeOnIce: false,
   fightsPage: false,
@@ -5524,6 +5530,32 @@ function blkIn(rom: Uint8Array): { base: number; length: number; rows: boolean }
   return { base, length: code.length, rows }
 }
 
+// ------------------------------------------------------------- box-score QR code
+// C on Player Stats after the game shows the box score as a QR code for the Box scores page (boxqr.ts,
+// docs/asm/boxqr68k.asm). The custom counts it carries are the ones in the ROM as it is built: applied after
+// giveaways, blocked shots and bodychecks.
+const boxScoreQr: Part<boolean> = {
+  detect(rom) {
+    const target = genesisQrTarget(rom, NHL94_QR)
+    return target === null ? false : target === undefined ? undefined : true
+  },
+  remove: (rom) => genesisQrRemove(rom, NHL94_QR),
+  apply(work, value) {
+    if (!value) return
+    const counted = giveaways.detect(work.rom) === true
+    const extras: BoxExtras = {
+      pimIsChecks: is(work.rom, PENALTY_AT, PENALTY.hacked),
+      ...(counted && { giveaways: { home: 0xffe810, away: 0xffe830 }, takeaways: { home: 0xffe850, away: 0xffe870 } }),
+      ...(blockedShots.detect(work.rom) === true && { blocks: { home: 0xffe890, away: 0xffe8b0 } }),
+    }
+    work.rom = genesisQrApply(work.rom, NHL94_QR, genesisBoxSpec('nhl94', BOX_CAPACITY, extras), (rom, size) => {
+      const claimed = claimSpace(rom, size, true)
+      if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(rom)}`)
+      return claimed
+    })
+  },
+}
+
 const blockedShots: Part<boolean> = {
   detect(rom) {
     if (blkIn(rom)) return true
@@ -5669,6 +5701,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     choppyIce: found('choppyIce', choppyIce.detect(rom), NO_HACKS.choppyIce),
     giveaways: found('giveaways', giveaways.detect(rom), NO_HACKS.giveaways),
     blockedShots: found('blockedShots', blockedShots.detect(rom), NO_HACKS.blockedShots),
+    boxScoreQr: found('boxScoreQr', boxScoreQr.detect(rom), NO_HACKS.boxScoreQr),
     nhlShootout: found('nhlShootout', nhlShootout.detect(rom), NO_HACKS.nhlShootout),
     timeOnIce: found('timeOnIce', timeOnIce.detect(rom), NO_HACKS.timeOnIce),
     fightsPage: found('fightsPage', fightsPage.detect(rom), NO_HACKS.fightsPage),
@@ -5839,6 +5872,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['giveaways', () => giveaways.remove(work.rom), () => giveaways.apply(work, wanted.giveaways)],
     // After giveaways, whose Game Stats row comes first.
     ['blockedShots', () => blockedShots.remove(work.rom), () => blockedShots.apply(work, wanted.blockedShots)],
+    // After giveaways, blocked shots and bodychecks, whose counts it carries.
+    ['boxScoreQr', () => boxScoreQr.remove(work.rom), () => boxScoreQr.apply(work, wanted.boxScoreQr)],
     ['fightsPage', () => fightsPage.remove(work.rom), () => fightsPage.apply(work, wanted.fightsPage)],
     // With giveaways, blocked shots or fights on, their Player Stats pages take the time on ice page in too.
     [
@@ -6194,6 +6229,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   choppyIce: 'Choppy ice',
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
+  boxScoreQr: 'Box-score QR code',
   nhlShootout: 'Three-round shootout',
   timeOnIce: 'Time on ice in Player Stats',
   fightsPage: 'Fights in Player Stats',
@@ -6311,6 +6347,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   choppyIce: 'choppyIce',
   giveaways: 'giveaways',
   blockedShots: 'blockedShots',
+  boxScoreQr: 'boxScoreQr',
   nhlShootout: 'nhlShootout',
   timeOnIce: 'timeOnIce',
   fightsPage: 'fightsPage',

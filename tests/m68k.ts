@@ -23,6 +23,12 @@ export class M68k {
   private readonly rom: Uint8Array
   // Routines not run but played by the test: at their address, the call does this and returns.
   private readonly stubs: Map<number, (cpu: M68k) => void>
+  // Writes to the Genesis's video ports ($C00000-$C0001F), where a test watches them; otherwise they throw.
+  io?: (at: number, size: Size, value: number) => void
+  // The status register's interrupt mask (move to / from SR), kept apart from the flags.
+  mask = 0x2700
+  // Each instruction's address before it runs, where a test wants it.
+  trace?: (pc: number) => void
 
   constructor(rom: Uint8Array, stubs: Record<number, (cpu: M68k) => void> = {}) {
     this.rom = rom
@@ -39,6 +45,7 @@ export class M68k {
   write(at: number, size: Size, value: number): void {
     at &= 0xffffff
     if (size > 1 && at & 1) throw new Error(`odd address ${at.toString(16)} written at ${this.pc.toString(16)}`)
+    if (this.io && at >= 0xc00000 && at < 0xc00020) return this.io(at, size, value >>> 0)
     if (at < 0xff0000) throw new Error(`write to ${at.toString(16)} at ${this.pc.toString(16)}`)
     if (at < this.stackTop && at >= this.stackTop - 0x800) this.lowestStack = Math.min(this.lowestStack, at)
     else this.written.add(at & 0xfffe)
@@ -147,7 +154,10 @@ export class M68k {
       if (stub) {
         stub(this)
         this.pc = this.pop()
-      } else this.step()
+      } else {
+        this.trace?.(this.pc)
+        this.step()
+      }
     }
   }
 
@@ -199,6 +209,20 @@ export class M68k {
     if (group === 4) {
       if (op === 0x4e75) this.pc = this.pop()
       else if (op === 0x4e71) return
+      else if ((op & 0xffc0) === 0x40c0) {
+        // move from SR: the mask and the flags
+        const flags = (this.x ? 16 : 0) | (this.n ? 8 : 0) | (this.z ? 4 : 0) | (this.v ? 2 : 0) | (this.c ? 1 : 0)
+        this.operand(mode, reg, 2).set(this.mask | flags)
+      } else if ((op & 0xffc0) === 0x46c0) {
+        // move to SR
+        const value = this.operand(mode, reg, 2).get()
+        this.mask = value & 0xff00
+        this.x = (value & 16) !== 0
+        this.n = (value & 8) !== 0
+        this.z = (value & 4) !== 0
+        this.v = (value & 2) !== 0
+        this.c = (value & 1) !== 0
+      }
       else if ((op & 0xffc0) === 0x4e80) {
         const to = this.operand(mode, reg, 4).at!
         this.push(this.pc)

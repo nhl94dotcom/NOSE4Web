@@ -46,6 +46,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   timeOnIce: 'A Time On Ice page in Player Stats, from the time on ice the game counts but never shows.',
   giveaways: "Counts each player's giveaways and takeaways, with Player Stats pages and a Game Stats row for them.",
   blockedShots: "Counts each skater's blocked shots, with a Player Stats page for them. Needs Skaters block the puck.",
+  boxScoreQr: "After the game, C on Player Stats shows the box score as a QR code for NOSE4Web's Box scores page.",
   intermissionReport: 'A few facts about the game, shown between periods and at the end.',
   realTime: 'The game, penalty and shootout clocks count true seconds.',
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
@@ -143,7 +144,7 @@ const FROM_94 = `The same fix as in NHL 94; it works on the WN95HL's ROMs too. $
 const SETTING_TESTED = `The same option as in NHL 94; it works on the WN95HL's ROMs too. ${TESTED}`
 const UNTESTED = "The same option as in NHL 94; it works on the WN95HL's ROMs too. Not yet tested in the game."
 // Those not played yet.
-const NOT_YET: Nhl95Hack[] = []
+const NOT_YET: Nhl95Hack[] = ['boxScoreQr']
 
 const OT3_MORE = (
   <p className="note">
