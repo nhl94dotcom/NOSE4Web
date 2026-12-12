@@ -5924,7 +5924,8 @@ const hex8 = (value: number) => value.toString(16).padStart(2, '0')
 // Entries at the same second for the same team are one call; one for the other team ends the run, and one of the run
 // at that same second was matching penalties. A call reaches the log only at the whistle, so while one is pending
 // (gmode $15D4 bit gmpendel, 8) the calls in PenBuf ($15DE, 32 words: penalty number, then the object with bit 7
-// once called; 0 ends it, $34 a pruned entry; objects 0-5 home, 6-11 visitors) are the latest: one team's adds to a
+// once called; 0 ends it, $34 a pruned entry, below $14 a stoppage such as a whistle or a goal, which is skipped, as is
+// an object past 11; objects 0-5 home, 6-11 visitors) are the latest: one team's adds to a
 // run against it or starts a new one, both teams' are matching penalties. The player's team: the byte at pfteam,x
 // ($1503, nonzero visitors). RAM is $6000 further on in the SA-1 builds (shift). Locals on the stack; x and y kept.
 const evenUpCode65 = (d0: number, s: number, random: Uint8Array) =>
@@ -5933,6 +5934,9 @@ const evenUpCode65 = (d0: number, s: number, random: Uint8Array) =>
     'DA 5A A9 0100 48 A9 0000 48 A9 FFFF 48',
     bytesOf('AD', word(0x163c + s)),
     { branch: BEQ, to: 'counted' },
+    // A full log ($41 entries) keeps no later calls: its run is not the latest, so it is not read.
+    'C9 4100',
+    { branch: BCS, to: 'counted' },
     '3A 0A 0A A8',
     bytesOf('B9', word(0x1640 + s), '29 8000 83 05'),
     { label: 'loop' },
@@ -5956,9 +5960,14 @@ const evenUpCode65 = (d0: number, s: number, random: Uint8Array) =>
     { label: 'pb' },
     bytesOf('B9', word(0x15de + s), '29 FF00'),
     { branch: BEQ, to: 'pbend' },
+    // Only penalties ($14 on); $34 pruned; whistles, icing, offside, goals ($02-$12) and the puck (object 14) not.
+    'C9 1400',
+    { branch: BCC, to: 'pbnext' },
     'C9 3400',
     { branch: BEQ, to: 'pbnext' },
-    bytesOf('B9', word(0x15de + s), 'EB 29 7F00 C9 0600'),
+    bytesOf('B9', word(0x15de + s), 'EB 29 7F00 C9 0C00'),
+    { branch: BCS, to: 'pbnext' },
+    'C9 0600',
     { branch: BCS, to: 'vis' },
     '8A 09 0100 AA',
     { branch: BRA, to: 'pbnext' },

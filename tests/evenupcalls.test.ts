@@ -214,14 +214,23 @@ describe.skipIf(SNES_ROMS.length === 0)('Even-up calls, on the SNES', () => {
       expect(run([[900, 5], [800, 5 | V], [800, 5], [700, 5]], false, 320)).toBe(320)
     })
     it('counts a call still pending in PenBuf as the latest', () => {
-      // A home player's call pending (object 2), a visitor's (object 8, called bit set), a pruned entry ($34).
-      expect(run([[900, 5]], false, 320, [0x0212])).toBe(480)
-      expect(run([[900, 5]], true, 320, [0x0034, 0x0212])).toBe(212)
-      expect(run([[900, 5], [800, 5]], false, 320, [0x8812])).toBe(320)
-      expect(run([[900, 5], [800, 5]], false, 320, [0x0212, 0x8812])).toBe(320)
+      // A home player's hooking pending (object 2), a visitor's (object 8, called bit set), a pruned entry ($34).
+      expect(run([[900, 5]], false, 320, [0x0220])).toBe(480)
+      expect(run([[900, 5]], true, 320, [0x0034, 0x0220])).toBe(212)
+      expect(run([[900, 5], [800, 5]], false, 320, [0x8820])).toBe(320)
+      expect(run([[900, 5], [800, 5]], false, 320, [0x0220, 0x8820])).toBe(320)
+      // Stoppages (a whistle $0A, icing $0C, offside $12) and the puck (object 14) are not calls.
+      expect(run([[900, 5]], false, 320, [0x020a, 0x030c, 0x0412])).toBe(320)
+      expect(run([[900, 5 | V]], false, 320, [0x0e1c])).toBe(320)
+      expect(run([[900, 5]], false, 320, [0x020a, 0x0214])).toBe(480)
+      // A full log ($41 entries) is not read; pending calls still are.
+      const full: [number, number][] = Array.from({ length: 0x41 }, (_, i) => [2000 - 10 * i, 5])
+      expect(run(full.slice(1), false, 320)).toBe(480)
+      expect(run(full, false, 320)).toBe(320)
+      expect(run(full, false, 320, [0x0220, 0x0322])).toBe(320)
       // Calls pending count as one, as on the Genesis (a bit for each team there).
-      expect(run([], true, 320, [0x8812, 0x0912])).toBe(320)
-      expect(run([[900, 5 | V]], true, 320, [0x8812, 0x0912])).toBe(480)
+      expect(run([], true, 320, [0x8820, 0x0922])).toBe(320)
+      expect(run([[900, 5 | V]], true, 320, [0x8820, 0x0922])).toBe(480)
     })
   })
 })
