@@ -97,7 +97,9 @@ export const boxScoreText = (code: Uint8Array) => BOX_PREFIX + toBase45(code)
 export function boxScoreFromText(text: string): Uint8Array {
   const at = text.toUpperCase().indexOf(BOX_PREFIX)
   if (at < 0) throw new Error('this is not a NOSE4Web box score')
-  return fromBase45(text.slice(at + BOX_PREFIX.length).replace(/[\r\n]+$/, '').toUpperCase())
+  // Line breaks and tabs a phone app may add, and spaces at the ends (a code never ends in a space: its last value
+  // would be over 65,535).
+  return fromBase45(text.slice(at + BOX_PREFIX.length).replace(/[\r\n\t]+/g, '').trim().toUpperCase())
 }
 // The most box-score bytes a QR code of this many characters holds.
 export const boxBytesFor = (characters: number) => {
@@ -257,7 +259,8 @@ const SNES_TEAM_STATS: [string, number][] = [
   ['shots', 0x177a], ['score', 0x178e], ['faceoffsWon', 0x1792], ['checks', 0x17b6], ['passesCompleted', 0x17ba], ['passes', 0x17be],
   ['breakaways', 0x17c2], ['breakawayGoals', 0x17c6], ['penaltyShots', 0x17ca], ['penaltyShotGoals', 0x17ce], ['oneTimers', 0x17d6], ['oneTimerGoals', 0x17da],
 ]
-export const SNES_TEAM_BLOCK = { from: 0x1742, to: 0x17dc }
+// To the visitors' one-timer goals at $17DC.
+export const SNES_TEAM_BLOCK = { from: 0x1742, to: 0x17de }
 
 export function readBoxScore(code: Uint8Array): BoxScore {
   if (code.length < 3 || code[0] !== 0x42 || code[1] !== 0x53) throw new Error('this is not a NOSE4Web box score')
@@ -441,7 +444,8 @@ export function snesBoxSpec(capacity: number, shift = 0, extras: BoxExtras = {})
     { tag: 'goals', kind: 'fixed', ...pair(0x18ee) },
     { tag: 'assists', kind: 'fixed', ...pair(0x1922) },
     { tag: 'shots', kind: 'fixed', ...pair(0x1956) },
-    { tag: 'scoring', kind: 'log', data: 0x7e313c, count: 0x7e313a, countIsEntries: false, entry: 6, most: 100 },
+    // The SA-1 builds keep this part of bank $7E in bank $40 (!GameRam7E).
+    { tag: 'scoring', kind: 'log', data: shift ? 0x40313c : 0x7e313c, count: shift ? 0x40313a : 0x7e313a, countIsEntries: false, entry: 6, most: 100 },
     { tag: 'penalties', kind: 'log', data: 0x163e + shift, count: 0x163c + shift, countIsEntries: true, entry: 4, most: 65 },
     ...(extras.pimIsChecks ? [] : [{ tag: 'pim', kind: 'fixed', ...pair(0x198a) } as BoxSection]),
     ...custom(extras),

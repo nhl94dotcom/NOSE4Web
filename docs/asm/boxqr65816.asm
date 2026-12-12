@@ -51,7 +51,7 @@ lorom
 
 ; Params (filled by NOSE4Web)
 !P_GSP = 0			; w gsp's address in bank 0
-!P_D1 = 2			; w d1's address in bank 0 (new presses)
+!P_D1 = 2			; w d1's place on the direct page (new presses)
 !P_HOME = 4			; l home team id
 !P_AWAY = 8			; l visitors' team id
 !P_CAP = 12			; w most box-score bytes
@@ -86,7 +86,9 @@ Hook:
 	rep #$30
 	pha
 	phx
-	lda.l Params+!P_D1
+	tdc			; d1 on the game's direct page (0; $3000 in the SA-1 builds)
+	clc
+	adc.l Params+!P_D1
 	tax
 	lda.l $000000,x
 	and.l Params+!P_OPEN
@@ -138,7 +140,9 @@ ShowCode:
 	jsl T_PADS
 	jsl T_JOY
 	rep #$30
-	lda.l Params+!P_D1
+	tdc
+	clc
+	adc.l Params+!P_D1
 	tax
 	lda.l $000000,x
 	and.w #$D0C0		; B, Y, Start, A, X

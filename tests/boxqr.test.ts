@@ -322,6 +322,19 @@ class Ppu {
   }
 }
 
+// Where two Genesis ROMs differ (the longer one's extra bytes counted unless blank; not the header's checksum and
+// ROM end, which follow the size), the first 10.
+function changedOffsets(a: Uint8Array, b: Uint8Array): number[] {
+  const out: number[] = []
+  for (let i = 0; i < Math.max(a.length, b.length) && out.length < 10; i++) {
+    if (i === 0x18e || i === 0x18f || (i >= 0x1a4 && i < 0x1a8)) continue
+    const x = i < a.length ? a[i] : 0xff
+    const y = i < b.length ? b[i] : 0xff
+    if (x !== y && !(i >= Math.min(a.length, b.length) && (x === 0 || y === 0))) out.push(i)
+  }
+  return out
+}
+
 const SNES_AT = 0x48123 // ROM offset: bank $89, not at its start (the code moved)
 
 // PlayerStatsScreen as the hook has it: a word pushed (a2), then the loop's jsl; the stub pulls the word and returns
@@ -347,7 +360,12 @@ function snesGame(shift: number, extras: BoxExtras, presses: number[]) {
   cpu.io = (port, value) => ppu.write(port, value)
   const base = ((0x80 | (SNES_AT >> 15)) << 16) | (0x8000 + (SNES_AT & 0x7fff))
   const calls: string[] = []
-  const d1 = () => cpu.setWord(0x00a9, presses.shift() ?? 0)
+  // The SA-1 builds' direct page is $3000 (d1 at $30A9); a stale $00A9 must not open the code.
+  if (shift) {
+    cpu.dp = 0x3000
+    cpu.setWord(0x00a9, 0x0040)
+  }
+  const d1 = () => cpu.setWord(cpu.dp + 0xa9, presses.shift() ?? 0)
   const hooks = new Map<number, () => void>([
     [base + 0, () => (calls.push('processInput'), d1())],
     [base + 4, () => calls.push('waitFrame')],
@@ -368,8 +386,13 @@ function snesGame(shift: number, extras: BoxExtras, presses: number[]) {
   }
   w(0x1742 + shift, 3)
   w(0x177a + shift + 2, 31)
-  w(0x7e313a, 12)
-  for (let i = 0; i < 12; i++) cpu.write(0x7e313c + i, 0x20 + i)
+  // The scoring summary: bank $40 in the SA-1 builds; bank $7E then holds junk the code must not take.
+  const scoring = shift ? 0x40313a : 0x7e313a
+  w(scoring, 12)
+  for (let i = 0; i < 12; i++) cpu.write(scoring + 2 + i, 0x20 + i)
+  if (shift) w(0x7e313a, 30)
+  // Visitors' one-timer goals, the team block's last word.
+  w(0x17dc + shift, 2)
   w(0x163c + shift, 3)
   for (let i = 0; i < 12; i++) cpu.write(0x163e + shift + i, 0x40 + i)
   if (extras.giveaways) {
@@ -413,6 +436,9 @@ describe('the 65816 code', () => {
     expect(box.players[1].giveaways).toBe(4)
     expect(box.players[26 + 1].takeaways).toBe(7)
     expect(box.players[26 + 3].blocks).toBe(2)
+    expect(box.teamStats.oneTimerGoals).toEqual([0, 2])
+    // 12 bytes, 2 entries (not bank $7E's 30 on the SA-1).
+    expect(box.scoring).toHaveLength(2)
   })
 
   const SNES_QR_ROMS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc'].filter((name) => existsSync(path(name)))
@@ -439,7 +465,9 @@ describe('the 65816 code', () => {
     const ppu = new Ppu()
     cpu.io = (port, value) => ppu.write(port, value)
     const presses = [0x0040, 0x0080]
-    const d1 = () => cpu.setWord(0x00a9, presses.shift() ?? 0)
+    // The SA-1 builds' direct page is $3000 (they set it with lda #$3000 / tcd).
+    if (shift) cpu.dp = 0x3000
+    const d1 = () => cpu.setWord(cpu.dp + 0xa9, presses.shift() ?? 0)
     const hooks = new Map<number, () => void>([[base, d1], [base + 4, () => {}], [base + 8, () => {}], [base + 12, d1], [base + 16, () => {}], [base + 20, () => {}]])
     cpu.setWord(0x1630 + shift, 4)
     cpu.setWord(0x1c98 + shift, 3)
@@ -521,6 +549,10 @@ describe.skipIf(NHL95_ROMS.length === 0)('in NHL 95', () => {
     const off = applyNhl95Hacks(on, { ...state, boxScoreQr: false, giveaways: false })
     expect(detectNhl95Hacks(off.bytes).choices).toEqual(without.choices)
     expect(Buffer.from(off.bytes.subarray(0x92690, 0x926b0))).toEqual(Buffer.from(rom.bytes.subarray(0x92690, 0x926b0)))
+    // The code's room blank again: the whole ROM as it was but for the giveaways option's own changes.
+    const giveawaysOnly = applyNhl95Hacks(rom, { ...without.choices, giveaways: true })
+    const offGiveaways = applyNhl95Hacks(giveawaysOnly, { ...without.choices, giveaways: false })
+    expect(changedOffsets(offGiveaways.bytes, off.bytes)).toEqual([])
   })
 })
 
@@ -545,6 +577,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('in NHL 94', () => {
     const off = applyHacks(on, { ...detectHacks(on.bytes).choices, boxScoreQr: false })
     expect(detectHacks(off.bytes).choices).toEqual(without.choices)
     expect(Buffer.from(off.bytes.subarray(0x9500, 0x9520))).toEqual(Buffer.from(rom.bytes.subarray(0x9500, 0x9520)))
+    // The code's room blank again: the whole ROM as it was (any growth left blank).
+    expect(changedOffsets(rom.bytes, off.bytes)).toEqual([])
   })
 
   it('carries giveaways, takeaways and blocked shots when those are on, and checks in place of PIM', () => {

@@ -7,6 +7,8 @@ export class Snes {
   x = 0
   y = 0
   dbr = 0x80
+  // The direct page: only tdc reads it (0; the SA-1 builds' $3000).
+  dp = 0
   n = 0
   z = 0
   c = 0
@@ -182,6 +184,8 @@ export class Snes {
         case 0x38: this.c = 1; pc += 1; continue
         case 0xea: pc += 1; continue
         case 0xeb: this.a = ((this.a & 0xff) << 8) | (this.a >> 8); flags(this.a, true); pc += 1; continue
+        // tdc: all 16 bits whatever m.
+        case 0x7b: flags((this.a = this.dp), false); pc += 1; continue
         case 0xc2: case 0xe2:
           if (b & 0x20) this.m8 = op === 0xe2
           if (b & 0x10) this.x8 = op === 0xe2
