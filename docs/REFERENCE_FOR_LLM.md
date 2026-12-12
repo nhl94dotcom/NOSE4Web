@@ -3177,7 +3177,9 @@ fights this game, counted from the Penalty Summary log when shown, so nothing ru
 - NHL '95 (`nhl95hacks.ts`, `evenUpCalls95`; added 2026-12-11): the same code (`evenUpCode(0xc196, 0xbf06)`) with
   NHL '95's addresses: PenSumLength `$FFC196` (PenSum after it, the same entries) and the pending calls in sflags9
   `$FFBF06` (bit 1 home, bit 2 visitors). Hook: checkagr's `btst #pfjoycon,pflags(a3)` at `$8997C`, after
-  `mulu.w #$D,d0` at `$89978` (referees changes its immediate). Not yet tested in the game.
+  `mulu.w #$D,d0` at `$89978` (referees changes its immediate). Tested in the game by Match Viewer 2026-12-11
+  (a third call in a row against one team 12-16 points less often). The sflags9 bit outlives the log entry by
+  116-267 frames with play stopped, so a call counts twice then; no roll happens then, so it was left.
 - SNES (`sneshacks.ts`, `evenUpPlaces`, `evenUpCode65`; added 2026-12-11): checkagr (abdulahmad NHL94SNES
   `checkagr.asm`) ends 56 bytes in with `jml randomd0`, which every branch before it reaches; it becomes a `jml` to
   new 65816 code (259 bytes, A and X 16-bit, x the player who may be called, d0 the range) that ends with the
@@ -3189,7 +3191,9 @@ fights this game, counted from the Penalty Summary log when shown, so nothing ru
   6-11 visitors, the puck 14 skipped); several pending for one team count as one call, as on the Genesis. The
   player's team: the byte at pfteam,x (`$1503`). RAM `$6000` further on in the SA-1 builds. Works with referee
   strictness (which changes the x16 earlier in checkagr). Tests: `tests/evenupcalls.test.ts` (the code run in
-  `tests/mini65816.ts` on the original game; in and out of eight SNES ROMs). Not yet tested in the game.
+  `tests/mini65816.ts` on the original game; in and out of eight SNES ROMs). Tested in the game by Match Viewer
+  2026-12-12: 20,238 rolls checked; in whole computer games on retail, SA-1 and World Cup a third call in a row
+  against one team fell from 46.4% to 34.8% (11.6 ± 4.6 points), calls a game about level.
 
 ## 18. All three games: the Real NHL season page (rosters from real seasons)
 
