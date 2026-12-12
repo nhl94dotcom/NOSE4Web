@@ -529,6 +529,25 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByRole('button', { name: "Every team the game's own music" })).toHaveCount(0)
   })
 
+  test('gives the teams ticked generic player pictures, and Undo puts the photos back', async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Bulk changes').click()
+    const tab = page.getByRole('tab', { name: 'Generic player pictures' })
+    if (await tab.isVisible()) await tab.click()
+    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Generic player pictures' }) })
+    const button = section.getByRole('button', { name: /^Use the generic picture for/ })
+    await expect(button).toBeDisabled()
+    // Anaheim has only generic pictures; Boston has its own.
+    await expect(section.getByText(/Anaheim.*\(generic already\)/)).toBeVisible()
+    await section.getByRole('checkbox', { name: 'Boston Bruins' }).check()
+    await expect(button).toBeEnabled()
+    await button.click()
+    await expect(section).toContainText('changed to the generic picture. Undo puts them back.')
+    await expect(section.getByText('Boston Bruins (generic already)')).toBeVisible()
+    await page.getByRole('button', { name: 'Undo' }).first().click()
+    await expect(section.getByText('Boston Bruins (generic already)')).toHaveCount(0)
+  })
+
   test('makes a schedule for the teams in the menu and saves it as a spreadsheet', async ({ page }) => {
     await openRom(page)
     await entry(page, 'League').click()

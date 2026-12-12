@@ -13,8 +13,11 @@ import {
   withPhotoMoved,
   withPhotoRemoved,
   withPhotoSlot,
+  withGenericPhotos,
+  genericPhotoChanges,
 } from '../src/core/photos'
 import { buildRom, openRom } from '../src/core/rom'
+import { goalieCount } from '../src/core/team'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
@@ -109,6 +112,31 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Genesis player photos', () => {
     const reopened = openRom(buildRom(grown))
     expect(teamPhotos(reopened, 0).map((photo) => photo.slot)).toEqual(teamPhotos(grown, 0).map((photo) => photo.slot))
     expect(teamPhotos(reopened, 1)[0].slot).toBe(9)
+  })
+
+  it('gives every featured player on chosen teams the generic picture, keeping the list and the other teams', () => {
+    const project = stock()
+    const layout = photoLayout(project.bytes, project.teams.length)!
+    const teams = [1, 13].map((team) => ({ team, goalies: goalieCount(project.teams[team]) }))
+    const own = teams.reduce((sum, { team }) => sum + teamPhotos(project, team).filter((photo) => !photo.generic).length, 0)
+    const { project: done, changed } = withGenericPhotos(project, teams)
+    // Every photo of their own, and a goalie on a skater's generic picture (or the other way round).
+    expect(changed).toBeGreaterThanOrEqual(own)
+    expect(changed).toBe(teams.reduce((sum, { team, goalies }) => sum + genericPhotoChanges(project, team, goalies), 0))
+    expect(done.bytes.length).toBe(project.bytes.length)
+    const after = photoLayout(done.bytes, done.teams.length)!
+    for (const { team, goalies } of teams) {
+      expect(after.lists[team].entries.map((e) => e.slot)).toEqual(layout.lists[team].entries.map((e) => e.slot))
+      for (const entry of after.lists[team].entries) expect((entry.slot < goalies ? [0, 1] : [2, 3]).map((i) => layout.generic[i])).toContain(entry.at)
+    }
+    // Only the two lists' picture addresses change.
+    const lists = teams.map(({ team }) => [layout.lists[team].at, layout.lists[team].at + layout.lists[team].entries.length * 6])
+    expect(changedBytes(project.bytes, done.bytes).every((i) => lists.some(([from, to]) => i >= from && i < to))).toBe(true)
+    // Again: nothing to do.
+    expect(withGenericPhotos(done, teams).changed).toBe(0)
+    const reopened = openRom(buildRom(done))
+    expect(teams.every(({ team }) => teamPhotos(reopened, team).every((photo) => photo.generic))).toBe(true)
+    expect(teamPhotos(reopened, 2).map((photo) => photo.generic)).toEqual(teamPhotos(project, 2).map((photo) => photo.generic))
   })
 
   it('makes a photo from an image of any size, in greys, shading by spreading the difference', () => {

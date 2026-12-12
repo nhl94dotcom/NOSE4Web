@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { applyBulk, BULK_ACTIONS, BULK_GROUPS, previewBulk } from './core/bulk'
 import { isRating, isWeight } from './core/attributes'
 import type { RomProject } from './core/rom'
 import { rosterAverage } from './core/shownrating'
-import { teamLabels } from './core/team'
+import { genericPhotoChanges, photosSupported, withGenericPhotos } from './core/photos'
+import { goalieCount, teamLabels } from './core/team'
 import { HomeAway, LineBuilder } from './EveryTeamSections'
 import { MoveTeamsSection } from './MoveTeamsSection'
 import { NumberField } from './NumberField'
@@ -228,9 +229,60 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
           </p>
         </section>
       )}
+      {photosSupported(project) && <GenericPhotos project={project} names={labels} onChange={onChange} />}
       <HomeAway project={project} names={labels} onChange={onChange} />
       <LineBuilder project={project} names={labels} onChange={onChange} />
       {project.game.edition !== 95 && <MoveTeamsSection project={project} onChange={onChange} />}
     </main>
+  )
+}
+
+// NHL 94 on the Genesis: the generic picture for every featured player on the teams ticked (core/photos.ts).
+function GenericPhotos({ project, names, onChange }: { project: RomProject; names: string[]; onChange: (project: RomProject) => void }) {
+  const [ticked, setTicked] = useState<Set<number>>(new Set())
+  const [notice, setNotice] = useState('')
+  const owned = useMemo(() => names.map((_, team) => genericPhotoChanges(project, team, goalieCount(project.teams[team]))), [project, names])
+  const own = (team: number) => owned[team]
+  const teams = [...ticked].sort((a, b) => a - b)
+  const changing = teams.reduce((sum, team) => sum + own(team), 0)
+  const tick = (team: number, on: boolean) => {
+    const next = new Set(ticked)
+    if (on) next.add(team)
+    else next.delete(team)
+    setTicked(next)
+    setNotice('')
+  }
+  function apply() {
+    const { project: changed, changed: count } = withGenericPhotos(project, teams.map((team) => ({ team, goalies: goalieCount(project.teams[team]) })))
+    onChange(changed)
+    setNotice(`${count === 1 ? '1 photo' : `${count} photos`} changed to the generic picture. Undo puts them back.`)
+  }
+  return (
+    <section>
+      <h2>Generic player pictures</h2>
+      <p className="note">
+        Gives every featured player on the teams you tick the generic goalie or skater picture, as everyone else on
+        the team already has. Each team keeps its cards on the team setup screen, with the generic picture. Their
+        own photos are no longer used; Undo brings them back.
+      </p>
+      <p>
+        <button onClick={() => (setTicked(new Set(names.map((_, i) => i))), setNotice(''))}>Tick every team</button>{' '}
+        <button onClick={() => (setTicked(new Set()), setNotice(''))}>Untick all</button>
+      </p>
+      <div className="fields">
+        {names.map((name, team) => (
+          <label key={team}>
+            <input type="checkbox" checked={ticked.has(team)} onChange={(e) => tick(team, e.target.checked)} /> {name}
+            {own(team) === 0 ? ' (generic already)' : ''}
+          </label>
+        ))}
+      </div>
+      <p>
+        <button disabled={changing === 0} onClick={apply}>
+          Use the generic picture for {changing === 1 ? '1 photo' : `${changing} photos`}
+        </button>{' '}
+        <span className="note">{notice}</span>
+      </p>
+    </section>
   )
 }

@@ -2171,6 +2171,10 @@ export function HelpPage() {
           <b>Overall shown</b> sets each team's shown overall to its roster's average.
         </li>
         <li>
+          <b>Generic player pictures</b> (NHL 94 on the Genesis) gives every featured player on the teams you tick
+          the generic goalie or skater picture, in place of their own photos.
+        </li>
+        <li>
           <b>Home and away</b> shows how the teams' Home and Away ratings differ (the home team adds its Home rating,
           and the away team takes its Away rating off, five of each player's ratings as they come on the ice), and
           sets one pair for every team: the same advantage in every game, or 0 and 0 for none. Undo takes it back.

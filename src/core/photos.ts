@@ -382,6 +382,33 @@ export function withPhotoAdded(project: RomProject, team: number, slot: number, 
   return withEntries(project, team, (entries, layout) => [...entries, { at: layout.generic[goalie ? 1 : 3], slot }])
 }
 
+// Every featured player on `teams` given the generic picture (goalies the goalie's, as withPhotoAdded), their
+// places on the list kept, so the setup screen still has its cards. `goalies` is each team's goalie count.
+// How many photos changed comes back with it; the real ones stay in the ROM, unused.
+export function withGenericPhotos(project: RomProject, teams: { team: number; goalies: number }[]): { project: RomProject; changed: number } {
+  const layout = layoutOf(project)
+  let rom: Uint8Array = project.bytes.slice()
+  let changed = 0
+  for (const { team, goalies } of teams) {
+    const entries = layout.lists[team].entries.map((entry) => {
+      // Either of the game's two goalie pictures (generic 0 and 1) or skater pictures (2 and 3) stays.
+      // A new one gets the picture withPhotoAdded gives (1 and 3).
+      const kind = entry.slot < goalies ? [0, 1] : [2, 3]
+      if (kind.some((i) => layout.generic[i] === entry.at)) return entry
+      changed++
+      return { ...entry, at: layout.generic[kind[1]] }
+    })
+    rom = writeList(rom, layout, team, entries)
+  }
+  return { project: changed ? withBytes(project, rom) : project, changed }
+}
+
+// How many photos withGenericPhotos would change, without changing them.
+export function genericPhotoChanges(project: RomProject, team: number, goalies: number): number {
+  const layout = layoutOf(project)
+  return layout.lists[team].entries.filter((entry) => !(entry.slot < goalies ? [0, 1] : [2, 3]).some((i) => layout.generic[i] === entry.at)).length
+}
+
 // ------------------------------------------------------------ images
 
 // The largest square in the middle of an image, made 48 by 48: each pixel the
