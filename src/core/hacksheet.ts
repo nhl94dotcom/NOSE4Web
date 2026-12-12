@@ -308,6 +308,7 @@ const SNES: Record<SnesHack, string> = {
   giveawayPages: "Player Stats has Giveaways and Takeaways pages (right past Penalties), sorted by each player's giveaways or takeaways, and the Goalies page shows each goalie's giveaways.",
   blockedShots: "Each skater's blocked shots (the other team's shots their body stops) are counted, for the stats pages below.",
   blockedShotsShown: "Game Stats shows each team's blocked shots as Blocked Shots.",
+  boxScoreQr: "After the game, X on Player Stats shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   blockedShotPages: "Player Stats has a Blocks page (after Giveaways and Takeaways, before Time On Ice), sorted by each skater's blocked shots.",
   timeOnIceShown: 'Player Stats has a Time On Ice page (right past Penalties), sorted by each player\'s time on ice.',
   postsFix: "A shot off the post counts in Game Stats' Posts for the shooter's team (McMarkis's 2 MB builds counted it for the wrong team).",

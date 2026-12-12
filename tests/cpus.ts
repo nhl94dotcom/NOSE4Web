@@ -22,6 +22,8 @@ export class Snes {
   private quotient = 0
   private divide = [0, 0]
   private factor = 0
+  // Writes to the video ports ($2100-$21FF), where a test watches them; otherwise they throw.
+  io?: (port: number, value: number) => void
 
   constructor(
     private rom: Uint8Array,
@@ -57,6 +59,7 @@ export class Snes {
     else if (low < 0x2000) this.wram[low] = value
     else if (this.sa1 && low >= 0x3000 && low < 0x3800) this.iram[low - 0x3000] = value
     else if (this.sa1 && low >= 0x6000 && low < 0x8000) this.bwram[low - 0x6000] = value
+    else if (this.io && (bank < 0x40 || (bank >= 0x80 && bank < 0xc0)) && low >= 0x2100 && low < 0x2200) this.io(low, value)
     else if (low === 0x4202) this.factor = value
     else if (low === 0x4203) this.product = this.factor * value
     else if (low === 0x4204 || low === 0x4205) this.divide[low & 1] = value
@@ -221,6 +224,7 @@ export class Snes {
           continue
         }
         case 0x8b: push(this.dbr, 1); pc += 1; continue
+        case 0xf4: push(w, 2); pc += 3; continue
         case 0xab: this.dbr = pull(1); pc += 1; continue
         case 0x4b: push(pc >> 16, 1); pc += 1; continue
         case 0x10: branch(!this.n); continue
@@ -257,6 +261,8 @@ export class Snes {
         case 0xae: flags((this.x = load(abs, this.x8)), this.x8); pc += 3; continue
         case 0xa4: flags((this.y = load(b, this.x8)), this.x8); pc += 2; continue
         case 0xac: flags((this.y = load(abs, this.x8)), this.x8); pc += 3; continue
+        case 0xec: compare(this.x, load(abs, this.x8), this.x8); pc += 3; continue
+        case 0xcc: compare(this.y, load(abs, this.x8), this.x8); pc += 3; continue
         case 0x86: store(b, this.x, this.x8); pc += 2; continue
         case 0x8e: store(abs, this.x, this.x8); pc += 3; continue
         case 0x84: store(b, this.y, this.x8); pc += 2; continue

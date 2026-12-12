@@ -6,7 +6,7 @@
 // black or white). A 4-bit tile shows four tiles of the code, one in each bit of its pixels, each shown through its
 // own palette line (black where its bit is set), so the 676 tiles of a 26 x 26 code take 169 in VRAM.
 
-import { BOX_GAME_CODE, boxBytesFor, TAG, type BoxSection, type BoxSpec } from './boxscore'
+import { BOX_GAME_CODE, boxBytesFor, TAG, type BoxExtras, type BoxSection, type BoxSpec } from './boxscore'
 import { alnumCapacity, blockCount, dataCodewords, eccPerBlock, GF_EXP, GF_LOG, maskBit, qrLayout, rawDataModules, rsGenerator } from './qr'
 
 export const QR_VERSION = 21
@@ -282,4 +282,222 @@ export function genesisQrBlob(at: number, game: GenesisQrGame, spec: BoxSpec): U
     offset += bytes.length
   }
   return blob
+}
+
+// ------------------------------------------------------------------------------------------------- 65816
+
+// docs/asm/boxqr65816.asm, assembled at $80:8000; SNES_WORDS are the offsets of the words that are addresses in it
+// ($8000 on), SNES_BANKS of their banks ($80), found by assembling it at $81:8123 too.
+export const BOXQR65816 = hex(`
+5C0000005C0000005C0000005C0000005C0000005C0000005C00000000000000000000000000000000000000000000000000000000000000000000002200808008C23048DAAF1E8080AABF0000002F2C
+8080F02FAF1C8080AABF000000C90400D021AF2E8080AABF000000291000D013FA682822878080C23068E22068C2205C188080FA68286B08C2308B22108080C230F47F7FABAB20C78020ED8220A78420
+5585AB8B221480802204808022088080220C8080C230AF1E8080AABF00000029C0D0F0E4AB286BA958298D002D9C022DA9420020DC82A9530020DC82A9010020DC82AF2A808020AF82AFDFFF0020AF82
+AFDEFF0020AF82AF2080808D0A2DAF2280808D0C2D20858220AF82AF2480808D0A2DAF2680808D0C2D20858220AF829C042DAE042DBFBDE58029FF00D0034C47828D102D209E828D282DAE042DAD102D
+C90100D048BFBFE5808D062D0A8D082D186903000ACD282DF00590034C3A82205782AE042DBFC3E5808D0A2DBFC5E5808D0C2D206E82AE042DBFC7E5808D0A2DBFC9E5808D0C2D206E824C3A82AD282D
+C90800B0034C3A82BFC3E5808D0A2DBFC5E5808D0C2D208C828D0E2DAE042DBFBFE5808D062DAD102DC90300F015AD0E2DA00000CD062D900738ED062DC880F48C0E2DAE042DBFC1E580CD0E2DB0038D
+0E2DAD062D0A8D082DAD282D38E90800A00000CD082D900738ED082DC880F4CC0E2DB0038C0E2DA90000AC0E2DF007186D062D88D0F98D062D1A8D082D205782AD0E2D20AF82AE042DBFC7E5808D0A2D
+BFC9E5808D0C2D206E82AD042D18690E008D042D4C2281AD022DF00320D082AD002D38E9582960AE042DBFBEE58020AF82AD082DEB20AF82AD082D4CAF82AD062DF0118D102D20858220AF82EE0A2DCE
+102DD0F260208C8229FF0060AC0A2D8BE220AD0C2D48ABC220B90000AB60AF2880801869582938ED002D38E904006029FF00D00FEE022DAD022DC9FF00D00320D0826048AD022DF00320D082684CDC82
+A9000020DC82AD022D9C022DDAAE002DE2209D0000C220E88E002DFA608D142DA958298D122DA980278D002D9C182D9C1A2D9C1C2DA9FFFF8D162DA90200A00400205484AD142D4A8D102D0A186D102D
+8D102DAD142D290100F00AAD102D186902008D102DAD102D18690900A00B00205484A20000BF9D848029FF00C9FF00F008DA202284FAE880ECAD142DC90200902DAE122DBD0000EBE8E88E122DCE142D
+CE142D20008448AD102D2022846820008448AD102D2022846820228480CBAD142DF017AE122DBD000029FF0020008448AD102D20228468202284AD162D3006A00600205484A9501638ED1C2DC9050090
+03A90400A8F006A90000205484AD1A2DF00EA9080038ED1A2DA8A90000205484A9EC008D102DAD002DC94A2AB011AD102D20DC82AD102D49FD008D102D80E7608F044200E220A92D8F064200C220EAEA
+EAEAEAEAEAEAAF1642008D102DAF14420060AE162D10048D162D608D342DAD162D0A0A8D1E2D0A8D202D0A0A186D202D6D1E2D6D162D6D342D48A9FFFF8D162D68A00B008D1E2D8C202DAD202DF03D3A
+8D202DA8AD1E2DC00000F0044A88D0FC2901008D282DAD182D0A0D282D8D182DEE1C2DEE1A2DAD1A2DC90800D0CC9C1A2DAD182D20DC829C182D80BE6017181C0E04200E0B2CFFA980278D122DA94A2A
+8D002DA911008D222DAE002DA01A00E2209E0000E888D0F9C220A92A008D242DAE122DBD0000E88E122DAE002D5D000029FF008D322DA01900E220BD01009D0000E888D0F69E0000C220AD322DF03EAA
+BF1D898029FF008D262DA00000BBBF1D8A8029FF00186D262DAABF1D878029FF008D1E2D98186D002DAAE220BD00004D1E2D9D0000C220C8C01A00D0D0CE242DD08EAD002D18691A008D002DCE222DF0
+034CB98460E220A9808F152100A9018F0521008F2C2100A9008F0721008F2D21008F2E21008F2F21008F2321008F2421008F2521008F3021008F3121008F0621008F3321008F0D21008F0D2100A9FF8F
+0E2100A9008F0E2100A9128F0B2100C220A900208F1621009C302D9C2A2D9C2C2D9C382D9C3A2D9C3C2D9C3E2DA904008D2E2DA0000020D28648980AAABD382D0A0A9D382D68F009BD382D0903009D38
+2DC8C00400D0DFCE2E2DD0D7AD2C2D0A0AAAE220AD382D9D402DAD3A2D9D412DAD3C2D9D422DAD3E2D9D432DC220EE2C2DAD2C2DC90400D098A20000BD402D8F1821008F182100E8E8E8E8E01000D0EC
+A20200BD402D8F1821008F182100E8E8E8E8E01200D0ECEE2A2DAD2A2DC9A900F0034CBE85A21000A900008F182100CAD0F9A900008F162100A20000BF3D8A808F182100E8E8E00007D0F1E220A9008F
+212100C220A200008A290F008D102D8A4A4A4A4AA8AD102DC00000F0044A88D0FC290100F005A900008003A9FF7FE2208F222100EB8F222100C220E8E04000D0C760AE302DBF3D9180E8E88E302D29FF
+FF30368D1E2D29FF3F4A4A4AAABD80278D102DAD1E2D290700AAAD102DE00000F0044ACAD0FC29010048AD1E2D290040F0056849010060686029010060`)
+const SNES_WORDS = [
+  0x3d, 0x46, 0x4f, 0x55, 0x63, 0x74, 0x80, 0x8c, 0x97, 0x9a, 0x9d, 0xa0, 0xa5, 0xa9, 0xad, 0xb1, 0xb7, 0xd4, 0xda, 0xe0, 0xe3, 0xe7, 0xee, 0xf5, 0xf8, 0xff,
+  0x106, 0x109, 0x10c, 0x113, 0x11a, 0x11d, 0x126, 0x12f, 0x135, 0x146, 0x15d, 0x160, 0x166, 0x16d, 0x174, 0x17a, 0x181, 0x188, 0x18b, 0x196, 0x199, 0x1a0,
+  0x1a7, 0x1b0, 0x1d7, 0x21e, 0x224, 0x22a, 0x231, 0x238, 0x245, 0x24d, 0x25b, 0x25f, 0x266, 0x26c, 0x277, 0x27a, 0x286, 0x29f, 0x2c0, 0x2ca, 0x2ce, 0x2d4,
+  0x312, 0x340, 0x346, 0x353, 0x374, 0x37b, 0x37f, 0x386, 0x38a, 0x39d, 0x3a4, 0x3a8, 0x3b3, 0x3cb, 0x3de, 0x3f2, 0x495, 0x501, 0x50f, 0x51b, 0x552, 0x5d7,
+  0x663, 0x67d, 0x6d6,
+]
+const SNES_BANKS = [
+  0x3f, 0x48, 0x51, 0x57, 0x65, 0x76, 0x82, 0x8e, 0xa7, 0xab, 0xaf, 0xb3, 0xb9, 0xe5, 0xfa, 0x101, 0x10e, 0x115, 0x128, 0x148, 0x168, 0x16f, 0x17c, 0x183,
+  0x19b, 0x1a2, 0x1b2, 0x1d9, 0x22c, 0x233, 0x25d, 0x2a1, 0x348, 0x503, 0x511, 0x51d, 0x67f, 0x6d8,
+]
+// The trampolines (jml, 4 bytes each), then Params, then Hook.
+const SNES_TRAMPOLINES = ['processInput', 'waitFrame', 'readPads', 'getpzjoy', 'forceblack', 'screenOn', 'exit'] as const
+const SNES_PARAMS = 0x1c
+export const SNES_HOOK = 0x3c
+const SNES_MAP_ROWS = 28
+
+// The game's routines and places the SNES code uses, found by the code around them (the same in every build tried:
+// retail, Classic, the 2 MB builds, the SA-1 builds, SDL16).
+export interface SnesQrSite {
+  // PlayerStatsScreen_loop's jsl ProcessInputWithRepeat (offset in the ROM).
+  site: number
+  original: Uint8Array
+  processInput: number
+  readPads: number
+  getpzjoy: number
+  waitFrame: number
+  forceblack: number
+  screenOn: number
+  exit: number
+  d1: number
+}
+
+const long = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
+const snesOffset = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + ((address & 0xffff) - 0x8000)
+const snesAddress = (offset: number) => ((0x80 | Math.floor(offset / 0x8000)) << 16) | (0x8000 + (offset % 0x8000))
+
+function findAll(rom: Uint8Array, pattern: string): number[] {
+  const bytes = pattern.replace(/\s/g, '').match(/../g)!.map((p) => (p === '..' ? -1 : parseInt(p, 16)))
+  const out: number[] = []
+  for (let at = 0; at + bytes.length <= rom.length; at++) {
+    if (rom[at] !== bytes[0]) continue
+    if (bytes.every((b, i) => b < 0 || rom[at + i] === b)) out.push(at)
+  }
+  return out
+}
+
+// ReadPads, getpzjoy, ProcessInputWithRepeat, then lda d3 / bit #$1000 / beq / jmp PlayerStatsScreen_exit, bit #$0800
+// (up), #$0400 (down), then lda d1 / bit #$0200 (left). Before it, jsl ScreenOn. forceblack from ExitStatsScreen
+// (jsl WaitFadeOut / forceblack / SpriteFrameStart / SpriteFrameEnd / setplayercolors / sep #$20 / lda #0 / sta
+// BG1SC), and WaitFrame from the jsl BlankScreen in forceblack (BlankScreen starts with jsl WaitFrame). The hook is
+// whatever the loop's third jsl calls now, so a ROM with the code in is found too.
+export function findSnesQrSite(rom: Uint8Array): SnesQrSite | null {
+  const loops = findAll(rom, '22 ...... 22 ...... 22 ...... a5 .. 890010 f003 4c .... 890008 f003 4c .... 890004 f003 4c .... a5 .. 890002')
+  if (loops.length !== 1) return null
+  const loop = loops[0]
+  if (rom[loop - 4] !== 0x22) return null
+  const site = loop + 8
+  const exits = findAll(rom, '22 ...... 22 ...... 22 ...... 22 ...... 22 ...... e220 a900 8d0721')
+  const blacks = [...new Set(exits.map((at) => long(rom, at + 5)))]
+  if (blacks.length !== 1) return null
+  const forceblack = blacks[0]
+  const body = snesOffset(forceblack)
+  let blank = -1
+  for (let i = body; i < body + 24; i++) if (rom[i] === 0x22 && rom[i + 3] === (forceblack >> 16) && rom[i + 4] === 0x4c) blank = snesOffset(long(rom, i + 1))
+  if (blank < 0 || rom[blank] !== 0x22) return null
+  const exitWord = rom[loop + 20] | (rom[loop + 21] << 8)
+  // With the code in, ProcessInputWithRepeat is its first trampoline's target.
+  const called = long(rom, site + 1)
+  const code = snesOffset(called) - SNES_HOOK
+  const processInput = snesCodeAt(rom, code) ? long(rom, code + 1) : called
+  return {
+    site,
+    original: Uint8Array.of(0x22, processInput & 0xff, (processInput >> 8) & 0xff, processInput >> 16),
+    processInput,
+    readPads: long(rom, loop + 1),
+    getpzjoy: long(rom, loop + 5),
+    waitFrame: long(rom, blank + 1),
+    forceblack,
+    screenOn: long(rom, loop - 3),
+    exit: (snesAddress(site) & 0xff0000) | exitWord,
+    d1: rom[loop + 39],
+  }
+}
+
+// Whether the code is at `at` (relocated, its trampolines and Params aside).
+function snesCodeAt(rom: Uint8Array, at: number): boolean {
+  if (at < 0 || at + BOXQR65816.length > rom.length) return false
+  const moved = new Set([...SNES_WORDS.flatMap((w) => [w, w + 1]), ...SNES_BANKS])
+  for (let i = SNES_HOOK; i < BOXQR65816.length; i++) if (!moved.has(i) && rom[at + i] !== BOXQR65816[i]) return false
+  return true
+}
+
+// Where the hook calls the code (its offset), null for the game's own jsl, undefined if neither.
+export function snesQrTarget(rom: Uint8Array, site: SnesQrSite): number | null | undefined {
+  if (site.original.every((b, i) => rom[site.site + i] === b)) return null
+  if (rom[site.site] !== 0x22) return undefined
+  const to = snesOffset(long(rom, site.site + 1)) - SNES_HOOK
+  if (snesCodeAt(rom, to)) return to
+  return undefined
+}
+
+// The code and its tables' length, at `at`: the spec's records end with a 0 type.
+const SNES_SPEC_AT = BOXQR65816.length + 512 + 256 + 32 + SNES_MAP_ROWS * 64 + QR_TILES * 128
+function snesBlobLength(rom: Uint8Array, at: number): number {
+  let o = at + SNES_SPEC_AT
+  while (o < rom.length && rom[o] !== 0) o += 14
+  return o + 2 - at
+}
+
+// The SNES's box-score spec's extras for NOSE4Web's counts in this build (shift $6000 in the SA-1 builds).
+export function snesQrExtras(shift: number, counts: { giveaways: boolean; blocks: boolean; pimIsChecks: boolean }): BoxExtras {
+  const gt = shift ? 0x405500 : 0x7efd10
+  const blk = shift ? 0x405600 : 0x7efe40
+  return {
+    pimIsChecks: counts.pimIsChecks,
+    ...(counts.giveaways && { giveaways: { home: gt + 4, away: gt + 4 + 0x34, words: true }, takeaways: { home: gt + 0x6c, away: gt + 0x6c + 0x34, words: true } }),
+    ...(counts.blocks && { blocks: { home: blk, away: blk + 0x1a } }),
+  }
+}
+
+// The code and its tables for ROM offset `at` (all in one bank).
+export function snesQrBlob(at: number, site: SnesQrSite, spec: BoxSpec, gsp: number): Uint8Array {
+  const address = snesAddress(at)
+  const code = BOXQR65816.slice()
+  for (const w of SNES_WORDS) {
+    const v = (code[w] | (code[w + 1] << 8)) + (address & 0xffff) - 0x8000
+    code[w] = v & 0xff
+    code[w + 1] = (v >> 8) & 0xff
+  }
+  for (const b of SNES_BANKS) code[b] = address >> 16
+  SNES_TRAMPOLINES.forEach((name, i) => code.set([site[name] & 0xff, (site[name] >> 8) & 0xff, site[name] >> 16], 4 * i + 1))
+  const p = new DataView(code.buffer, SNES_PARAMS, 32)
+  p.setUint16(0, gsp, true)
+  p.setUint16(2, site.d1, true)
+  p.setUint32(4, spec.homeTeam, true)
+  p.setUint32(8, spec.awayTeam, true)
+  p.setUint16(12, spec.capacity, true)
+  p.setUint16(14, BOX_GAME_CODE.snes, true)
+  p.setUint16(16, 0x0040, true)
+  // gmode: bit $10 while a highlight's stats are in RAM (Match Viewer).
+  p.setUint16(18, gsp - 0x1630 + 0x15d4, true)
+  const gen = new Uint8Array(32)
+  gen.set(generatorLogs())
+  // BG1's map: 28 rows of 32 cells, the code's 28 x 28 from column 2; palette in bits 10-12.
+  const map = new Uint8Array(SNES_MAP_ROWS * 64)
+  for (let r = 0; r < SNES_MAP_ROWS; r++) {
+    for (let c = 0; c < 32; c++) {
+      const cell = c >= 2 && c < 2 + QR_SCREEN ? screenCells()[r * QR_SCREEN + c - 2] : { tile: QR_TILES, line: 0 }
+      const w = (cell.line << 10) | cell.tile
+      map[(r * 32 + c) * 2] = w & 0xff
+      map[(r * 32 + c) * 2 + 1] = w >> 8
+    }
+  }
+  const render = renderTable()
+  const renderBytes = new Uint8Array(render.length * 2)
+  render.forEach((w, i) => {
+    renderBytes[2 * i] = w & 0xff
+    renderBytes[2 * i + 1] = w >> 8
+  })
+  const parts = [code, gfExp(), gfLog(), gen, map, renderBytes, specRecords(spec, true)]
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0))
+  let o = 0
+  for (const part of parts) {
+    out.set(part, o)
+    o += part.length
+  }
+  if (Math.floor(at / 0x8000) !== Math.floor((at + out.length - 1) / 0x8000)) throw new Error('the box-score code must be in one bank')
+  return out
+}
+
+// Puts the code in (room from `claim`, an offset in one bank) and the hook to it; returns the ROM.
+export function snesQrApply(rom: Uint8Array, site: SnesQrSite, spec: BoxSpec, gsp: number, claim: (rom: Uint8Array, size: number) => { rom: Uint8Array; at: number }): Uint8Array {
+  const size = snesQrBlob(0, site, spec, gsp).length
+  const claimed = claim(rom, size)
+  const out = claimed.rom
+  out.set(snesQrBlob(claimed.at, site, spec, gsp), claimed.at)
+  const hook = snesAddress(claimed.at) + SNES_HOOK
+  out.set([0x22, hook & 0xff, (hook >> 8) & 0xff, hook >> 16], site.site)
+  return out
+}
+
+// The game's own jsl back, and the code's room unused.
+export function snesQrRemove(rom: Uint8Array, site: SnesQrSite): void {
+  const at = snesQrTarget(rom, site)
+  if (at === null || at === undefined) return
+  rom.fill(0xff, at, at + snesBlobLength(rom, at))
+  rom.set(site.original, site.site)
 }

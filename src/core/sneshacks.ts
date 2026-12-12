@@ -30,6 +30,10 @@ import {
   SNES_INTREPORT_SA1_V2,
 } from './snesintreportcode'
 import { refreshSnesSettings } from './snessettings'
+import { BOX_CAPACITY, findSnesQrSite, snesQrApply, snesQrExtras, snesQrRemove, snesQrTarget } from './boxqr'
+import { snesBoxSpec, type BoxExtras } from './boxscore'
+import { freeSpace, keptBanks } from './snespictures'
+import { grownSnesRom, SNES_GROWN_SIZE } from './snes'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
 // NHL94SNESVault (github.com/Mhopkinsinc/NHL94SNESVault), whose patches were
@@ -112,6 +116,7 @@ export type SnesHack =
   | 'blockedShots'
   | 'blockedShotsShown'
   | 'blockedShotPages'
+  | 'boxScoreQr'
   | 'organResume'
   | 'intermissionReport'
   | 'realTime'
@@ -422,6 +427,7 @@ export const SNES_HACKS: SnesHack[] = [
   'blockedShots',
   'blockedShotsShown',
   'blockedShotPages',
+  'boxScoreQr',
   'organResume',
   'intermissionReport',
   'realTime',
@@ -522,6 +528,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   blockedShots: 'Blocked shots for each player',
   blockedShotsShown: 'Blocked shots in Game Stats',
   blockedShotPages: 'Blocked shots in Player Stats',
+  boxScoreQr: 'Box-score QR code',
   organResume: 'Organ music after a pause',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
@@ -5861,6 +5868,49 @@ export function snesIntermissionCode(code: string, nt3: number, at: number, ramM
   return bytes
 }
 
+// ------------------------------------------------------------------------------------- box-score QR code
+// As on the Genesis (hacks.ts, boxScoreQr): X on Player Stats after the game (gsp 4, not a highlight's stats)
+// shows the box score as a QR code for the Box scores page (boxqr.ts, docs/asm/boxqr65816.asm). Its place is
+// PlayerStatsScreen_loop's jsl ProcessInputWithRepeat, which becomes a jsl to the code; detected as in where that
+// calls the code. It carries the counts in the ROM as it is built, so it comes out before the other hacks change
+// and goes back in after them (applySnesHacks), in one bank's free room, the ROM grown to 2 MB where none has it.
+function boxQrPlaces(rom: Uint8Array): Placed[] | null {
+  const site = findSnesQrSite(rom)
+  if (!site) return null
+  const target = snesQrTarget(rom, site)
+  if (target === undefined) return null
+  const hacked = target === null ? bytesOf('22FFFFFF') : rom.slice(site.site, site.site + 4)
+  return [{ at: site.site, original: site.original, hacked }]
+}
+
+function boxQrExtras(rom: Uint8Array, s: number): BoxExtras {
+  const on = (hack: SnesHack) => {
+    const places = placesOf(rom, hack, null)
+    return !!places && places.every((place) => holds(rom, place, 'hacked'))
+  }
+  return {
+    ...snesQrExtras(s, { giveaways: on('giveaways'), blocks: on('blockedShots'), pimIsChecks: false }),
+    ...(on('bodychecks') && only(rom, CLEAR_PLAYER_CHECKS) < 0 && { checks: { home: BODYCHECKS_GIVEN + s, away: BODYCHECKS_GIVEN + s + 26 } }),
+  }
+}
+
+function withBoxQr(rom0: Uint8Array): Uint8Array {
+  const site = findSnesQrSite(rom0)
+  const s = shift(rom0)
+  if (!site || s === null) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} cannot be changed: this ROM's Player Stats are not as the game has them.`)
+  const spec = snesBoxSpec(BOX_CAPACITY, s, boxQrExtras(rom0, s))
+  return snesQrApply(rom0, site, spec, 0x1630 + s, (rom, size) => {
+    const kept = keptBanks(rom)
+    let at = freeSpace(rom, size, kept)
+    if (at < 0 && rom.length < SNES_GROWN_SIZE) {
+      rom = grownSnesRom(rom)
+      at = freeSpace(rom, size, kept)
+    }
+    if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+    return { rom: rom === rom0 ? rom.slice() : rom, at }
+  })
+}
+
 function intermissionReportPlaces(rom: Uint8Array): Placed[] | null {
   const found = irBuild(rom)
   if (!found) return null
@@ -6341,6 +6391,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   goalieLine: (rom, _source, amount) => goalieLinePlaces(rom, amount),
   organResume: (rom) => organPlaces(rom),
   intermissionReport: (rom) => intermissionReportPlaces(rom),
+  boxScoreQr: (rom) => boxQrPlaces(rom),
   // Put in before the fights (which go in last), it is the version without fightinj: recognised as that too.
   shootoutInjuries: (rom) => {
     const places = shootoutInjuryPlaces(rom)
@@ -7598,6 +7649,16 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     return back.length > 0 ? applySnesHacks(rest, Object.fromEntries(back.map((hack) => [hack, true])), false, theirs) : rest
   }
   let rom = project.bytes.slice()
+  // The box-score QR code out while the others change (it carries their counts), and back in last.
+  const qrWanted = wanted.boxScoreQr ?? choices.boxScoreQr
+  const qrRedo = !unknown.includes('boxScoreQr') && (choices.boxScoreQr || wanted.boxScoreQr === true)
+  if (wanted.boxScoreQr !== undefined && wanted.boxScoreQr !== choices.boxScoreQr && unknown.includes('boxScoreQr')) {
+    throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} cannot be changed: this ROM has other code in its place.`)
+  }
+  if (qrRedo && choices.boxScoreQr) {
+    const site = findSnesQrSite(rom)
+    if (site) snesQrRemove(rom, site)
+  }
   if (fightChanges && !fightWanted) {
     // The injured out of the shootout reads fightinj where the fights have it: out with it first, then in again
     // without it if it stays.
@@ -7612,7 +7673,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // until a goal share theirs); otherwise in the usual order.
   const order = [...SNES_HACKS.filter((hack) => wanted[hack] === false), ...SNES_HACKS.filter((hack) => wanted[hack] !== false)]
   for (const hack of order) {
-    if (hack === 'fighting') continue
+    if (hack === 'fighting' || hack === 'boxScoreQr') continue
     const want = wanted[hack]
     const update = updateVault && want === true && vaultVersions.includes(hack)
     const amount = isAmount(hack) ? amounts[hack] : undefined
@@ -7647,6 +7708,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // The injured out of the shootout, put in before the fights, again with their fightinj step.
   if (out !== rom) refreshShootoutInjuries(out)
   syncFightPairing(out)
+  if (qrRedo && qrWanted) out = withBoxQr(out) as typeof out
   // The 30-second periods add a choice to the menu's Period line, and the one-minute penalties change their lengths.
   return { ...project, bytes: out, settings: refreshSnesSettings(project.bytes, out, project.settings) }
 }
@@ -7697,7 +7759,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
+  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'boxScoreQr', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'evenUpCalls', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',

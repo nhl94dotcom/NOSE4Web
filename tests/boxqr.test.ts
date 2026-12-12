@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BOX_CAPACITY, genesisQrBlob, genesisQrTarget, NHL94_QR, NHL95_QR, QR_TILES, renderTable, RENDER_FIXED_BLACK, RENDER_FIXED_WHITE, type GenesisQrGame, type GenesisQrSite } from '../src/core/boxqr'
-import { boxScoreFromText, collectBoxScore, genesisBoxSpec, readBoxScore, type BoxExtras, type BoxSpec } from '../src/core/boxscore'
+import { BOX_CAPACITY, genesisQrBlob, genesisQrTarget, NHL94_QR, NHL95_QR, QR_TILES, renderTable, RENDER_FIXED_BLACK, RENDER_FIXED_WHITE, findSnesQrSite, SNES_HOOK, snesQrBlob, snesQrExtras, snesQrTarget, type GenesisQrGame, type GenesisQrSite, type SnesQrSite } from '../src/core/boxqr'
+import { boxScoreFromText, collectBoxScore, genesisBoxSpec, readBoxScore, snesBoxSpec, type BoxExtras, type BoxSpec } from '../src/core/boxscore'
+import { Snes } from './cpus'
+import { snesHomeTeamAddress } from '../src/core/snes'
+import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { applyHacks, detectHacks } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
@@ -263,6 +266,222 @@ describe('the 68000 code', () => {
 })
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
+
+// ------------------------------------------------------------------------------------------- the SNES
+
+class Ppu {
+  vram = new Uint8Array(0x10000)
+  cgram = new Uint16Array(256)
+  regs = new Uint8Array(256)
+  private vaddr = 0
+  private cgaddr = 0
+  private cglow: number | null = null
+  private scroll = new Map<number, number[]>()
+  write(port: number, value: number) {
+    const r = port & 0xff
+    this.regs[r] = value
+    if (r === 0x0d || r === 0x0e) this.scroll.set(r, [...(this.scroll.get(r) ?? []), value].slice(-2))
+    if (r === 0x16) this.vaddr = (this.vaddr & 0xff00) | value
+    if (r === 0x17) this.vaddr = (this.vaddr & 0xff) | (value << 8)
+    if (r === 0x18) this.vram[(this.vaddr * 2) & 0xffff] = value
+    if (r === 0x19) {
+      this.vram[(this.vaddr * 2 + 1) & 0xffff] = value
+      if (this.regs[0x15] & 0x80) this.vaddr = (this.vaddr + 1) & 0x7fff
+    }
+    if (r === 0x21) {
+      this.cgaddr = value
+      this.cglow = null
+    }
+    if (r === 0x22) {
+      if (this.cglow === null) this.cglow = value
+      else {
+        this.cgram[this.cgaddr++ & 0xff] = this.cglow | (value << 8)
+        this.cglow = null
+      }
+    }
+  }
+  scrollOf = (r: number) => {
+    const [low, high] = this.scroll.get(r) ?? [0, 0]
+    return low | (high << 8)
+  }
+  // BG1 (mode 1, 4bpp), its map and characters as the registers say; 0 black, 255 white, null anything else.
+  pixel(x: number, y: number): number | null {
+    const map = (this.regs[0x07] >> 2) * 0x400 * 2
+    const chars = (this.regs[0x0b] & 0x0f) * 0x1000 * 2
+    const line = (y + this.scrollOf(0x0e) + 1) & 0xff
+    const col = (x + this.scrollOf(0x0d)) & 0xff
+    const at = map + ((line >> 3) * 32 + (col >> 3)) * 2
+    const w = this.vram[at] | (this.vram[at + 1] << 8)
+    const tile = chars + (w & 0x3ff) * 32
+    const row = line & 7
+    const bit = 7 - (col & 7)
+    let v = 0
+    for (let p = 0; p < 4; p++) v |= ((this.vram[tile + (p >> 1) * 16 + row * 2 + (p & 1)] >> bit) & 1) << p
+    const colour = this.cgram[v ? ((w >> 10) & 7) * 16 + v : 0]
+    return colour === 0x7fff ? 255 : colour === 0 ? 0 : null
+  }
+}
+
+const SNES_AT = 0x48123 // ROM offset: bank $89, not at its start (the code moved)
+
+// PlayerStatsScreen as the hook has it: a word pushed (a2), then the loop's jsl; the stub pulls the word and returns
+// where the code does not take over, PlayerStatsScreen_exit (pla / rtl in the made-up ROM) where it does.
+function snesCaller(cpu: Snes, hook: number): number {
+  ;[0xf4, 0, 0, 0x22, hook & 0xff, (hook >> 8) & 0xff, hook >> 16, 0x68, 0x6b].forEach((b, i) => cpu.write(0x7e1f00 + i, b))
+  return 0x7e1f00
+}
+
+function snesGame(shift: number, extras: BoxExtras, presses: number[]) {
+  const rom = new Uint8Array(0x100000).fill(0xff)
+  rom[0x7fde] = 0x34
+  rom[0x7fdf] = 0x12
+  const site: SnesQrSite = {
+    site: 0, original: new Uint8Array(4), processInput: 0x9b852c, readPads: 0x9b8017, getpzjoy: 0x9b851f, waitFrame: 0x808583,
+    forceblack: 0x8086a9, screenOn: 0x8086bd, exit: 0x808100, d1: 0xa9,
+  }
+  rom.set([0x68, 0x6b], 0x100)
+  const spec = snesBoxSpec(BOX_CAPACITY, shift, extras)
+  rom.set(snesQrBlob(SNES_AT, site, spec, 0x1630 + shift), SNES_AT)
+  const cpu = new Snes(rom, shift !== 0)
+  const ppu = new Ppu()
+  cpu.io = (port, value) => ppu.write(port, value)
+  const base = ((0x80 | (SNES_AT >> 15)) << 16) | (0x8000 + (SNES_AT & 0x7fff))
+  const calls: string[] = []
+  const d1 = () => cpu.setWord(0x00a9, presses.shift() ?? 0)
+  const hooks = new Map<number, () => void>([
+    [base + 0, () => (calls.push('processInput'), d1())],
+    [base + 4, () => calls.push('waitFrame')],
+    [base + 8, () => calls.push('readPads')],
+    [base + 12, () => (calls.push('getpzjoy'), d1())],
+    [base + 16, () => calls.push('forceblack')],
+    [base + 20, () => calls.push('screenOn')],
+  ])
+  // A game: gsp 4, teams, stats, a summary.
+  const w = (at: number, v: number) => cpu.setWord(at, v)
+  w(0x1630 + shift, 4)
+  w(0x1c98 + shift, 12)
+  w(0x1c9a + shift, 25)
+  for (let p = 0; p < 26; p++) {
+    cpu.write(0x18ee + shift + p, p % 3)
+    cpu.write(0x1956 + shift + 26 + p, (p * 7) % 9)
+    cpu.write(0x198a + shift + p, (p * 2) % 5)
+  }
+  w(0x1742 + shift, 3)
+  w(0x177a + shift + 2, 31)
+  w(0x7e313a, 12)
+  for (let i = 0; i < 12; i++) cpu.write(0x7e313c + i, 0x20 + i)
+  w(0x163c + shift, 3)
+  for (let i = 0; i < 12; i++) cpu.write(0x163e + shift + i, 0x40 + i)
+  if (extras.giveaways) {
+    const g = extras.giveaways.home
+    cpu.write(g + 2, 4)
+    cpu.write(extras.takeaways!.away + 2, 7)
+  }
+  if (extras.blocks) cpu.write(extras.blocks.away + 3, 2)
+  return { cpu, ppu, spec, hooks, calls, start: snesCaller(cpu, base + SNES_HOOK) }
+}
+
+function snesScreenGrey(ppu: Ppu): Uint8Array {
+  const grey = new Uint8Array(256 * 224)
+  for (let y = 0; y < 224; y++) {
+    for (let x = 0; x < 256; x++) {
+      const p = ppu.pixel(x, y)
+      if (p === null) throw new Error(`pixel ${x},${y} neither black nor white`)
+      grey[y * 256 + x] = p
+    }
+  }
+  return grey
+}
+
+function snesScreenText(ppu: Ppu): string {
+  return new TextDecoder().decode(readQrPicture(snesScreenGrey(ppu), 256, 224))
+}
+
+describe('the 65816 code', () => {
+  it.each([0, 0x6000])('shows the box score as a QR code that reads back (shift %s), then leaves', (shift) => {
+    const extras = snesQrExtras(shift, { giveaways: true, blocks: true, pimIsChecks: false })
+    const { cpu, ppu, spec, hooks, calls, start } = snesGame(shift, extras, [0x0040, 0, 0, 0x0080])
+    const expected = collectBoxScore(spec, 0x1234, (at) => cpu.read(at))
+    cpu.run(start, hooks)
+    expect(calls).toEqual(['processInput', 'forceblack', 'screenOn', 'waitFrame', 'readPads', 'getpzjoy', 'waitFrame', 'readPads', 'getpzjoy', 'waitFrame', 'readPads', 'getpzjoy'])
+    expect(ppu.regs[0x2c]).toBe(1)
+    const text = snesScreenText(ppu)
+    expect([...boxScoreFromText(text)]).toEqual([...expected])
+    const box = readBoxScore(boxScoreFromText(text))
+    expect(box.game).toBe('snes')
+    expect(box.teams).toEqual([12, 25])
+    expect(box.players[1].giveaways).toBe(4)
+    expect(box.players[26 + 1].takeaways).toBe(7)
+    expect(box.players[26 + 3].blocks).toBe(2)
+  })
+
+  const SNES_QR_ROMS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc'].filter((name) => existsSync(path(name)))
+  it.skipIf(SNES_QR_ROMS.length === 0).each(SNES_QR_ROMS)('goes in and out of %s, and its code reads back', (name) => {
+    const rom = openRom(new Uint8Array(readFileSync(path(name))))
+    const before = detectSnesHacks(rom.bytes)
+    expect([before.choices.boxScoreQr, before.unknown.includes('boxScoreQr')]).toEqual([false, false])
+    const counts = before.unknown.includes('giveaways') || before.unknown.includes('blockedShots') ? {} : { giveaways: true, blockedShots: true }
+    const on = applySnesHacks(rom, { boxScoreQr: true, ...counts })
+    const state = detectSnesHacks(on.bytes)
+    expect(state.choices.boxScoreQr).toBe(true)
+    expect(state.unknown).toEqual(before.unknown)
+    const again = applySnesHacks(on, { boxScoreQr: true })
+    expect(Buffer.compare(again.bytes, on.bytes)).toBe(0)
+    // The code from the hacked ROM, the game's routines played by the test.
+    const site = findSnesQrSite(on.bytes)!
+    const code = snesQrTarget(on.bytes, site)!
+    const base = ((0x80 | (code >> 15)) << 16) | (0x8000 + (code & 0x7fff))
+    const shift = snesHomeTeamAddress(on.bytes)! - 0x1c98
+    // PlayerStatsScreen_exit is the test's (pla / rtl in snesCaller), as the game's goes on to redraw the screen.
+    const run = on.bytes.slice()
+    run.set([0x07, 0x1f, 0x7e], code + 25)
+    const cpu = new Snes(run, shift !== 0)
+    const ppu = new Ppu()
+    cpu.io = (port, value) => ppu.write(port, value)
+    const presses = [0x0040, 0x0080]
+    const d1 = () => cpu.setWord(0x00a9, presses.shift() ?? 0)
+    const hooks = new Map<number, () => void>([[base, d1], [base + 4, () => {}], [base + 8, () => {}], [base + 12, d1], [base + 16, () => {}], [base + 20, () => {}]])
+    cpu.setWord(0x1630 + shift, 4)
+    cpu.setWord(0x1c98 + shift, 3)
+    cpu.setWord(0x1c9a + shift, 9)
+    // Few stats: the code's fixed modules once came from the buffer, right only where its first byte happened to be.
+    for (let p = 0; p < 52; p += 9) cpu.write(0x18ee + shift + p, p % 4)
+    // Bodychecks on (SDL16 has the Vault's): their counts too, at $168E.
+    const extras: BoxExtras = {
+      ...snesQrExtras(shift, { giveaways: !!counts.giveaways, blocks: !!counts.blockedShots, pimIsChecks: false }),
+      ...(state.choices.bodychecks && { checks: { home: 0x168e + shift, away: 0x168e + shift + 26 } }),
+    }
+    if (extras.giveaways) cpu.write(extras.giveaways.home + 4, 6)
+    if (extras.blocks) cpu.write(extras.blocks.away + 2, 3)
+    const checksum = on.bytes[0x7fde] | (on.bytes[0x7fdf] << 8)
+    const expected = collectBoxScore(snesBoxSpec(BOX_CAPACITY, shift, extras), checksum, (at) => cpu.read(at))
+    cpu.run(snesCaller(cpu, base + SNES_HOOK), hooks)
+    const text = snesScreenText(ppu)
+    expect([...boxScoreFromText(text)]).toEqual([...expected])
+    const box = readBoxScore(boxScoreFromText(text))
+    expect(box.teams).toEqual([3, 9])
+    if (extras.giveaways) expect(box.players[2].giveaways).toBe(6)
+    if (extras.blocks) expect(box.players[26 + 2].blocks).toBe(3)
+    // Out again: the ROM as it was, but for any growth (left 2 MB, its header's size too).
+    const off = applySnesHacks(on, { boxScoreQr: false, ...(counts.giveaways && { giveaways: false, blockedShots: false }) })
+    expect(detectSnesHacks(off.bytes).choices.boxScoreQr).toBe(false)
+    const was = rom.bytes.slice()
+    if (off.bytes.length > was.length) was[0x7fd7] = off.bytes[0x7fd7]
+    expect(Buffer.compare(off.bytes.subarray(0, was.length), was)).toBe(0)
+    expect(off.bytes.subarray(rom.bytes.length).every((b) => b === 0xff)).toBe(true)
+  }, 120000)
+
+  it('does nothing without X, before the game is over or on a highlight', () => {
+    for (const change of ['noX', 'period', 'highlight'] as const) {
+      const { cpu, ppu, hooks, calls, start } = snesGame(0, {}, [change === 'noX' ? 0x4000 : 0x0040])
+      if (change === 'period') cpu.setWord(0x1630, 2)
+      if (change === 'highlight') cpu.setWord(0x15d4, 0x0010)
+      cpu.run(start, hooks)
+      expect(calls, change).toEqual(['processInput'])
+      expect(ppu.cgram.every((c) => c === 0), change).toBe(true)
+    }
+  })
+})
 
 // The hacked ROM with a call to the hook's target at its end, and the game's routines played by the test.
 function installed(bytes: Uint8Array, extras: BoxExtras, site: GenesisQrSite = NHL94_QR) {
