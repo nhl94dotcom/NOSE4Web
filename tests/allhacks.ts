@@ -111,6 +111,7 @@ export const ALL_HACKS: HackChoices = {
   noTitleLettering: true,
   noTitleShield: true,
   noTitleNhlpa: true,
+  whiteCredits: true,
   intermissionReport: true,
   clockwiseSprites: true,
   barrPick: true,

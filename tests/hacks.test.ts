@@ -488,6 +488,14 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect([detectHacks(logos).choices.noTitleShield, detectHacks(logos).choices.noTitleNhlpa]).toEqual([true, true])
     const logosBack = applyHacks({ ...opened, bytes: logos }, NO_HACKS).bytes
     expect([at(logosBack, 0xff170, 4), at(logosBack, 0xff19c, 4)]).toEqual(['4eb90001', '4eb90001'])
+    // White credits: the title's colour table for the small font, after its jsr at $FF20A, gives the letters' body
+    // row 1's colour 1 (white) and their edge colour 13 (black), the other way round from the original.
+    expect(at(opened.bytes, 0xff204, 12)).toBe('247c000aac5a4eb90001172c')
+    const white = applyHacks(opened, { ...NO_HACKS, whiteCredits: true }).bytes
+    expect(at(white, 0xff210, 8)).toBe('01d0456789abcdef')
+    expect(detectHacks(white).choices.whiteCredits).toBe(true)
+    expect([...white].filter((byte, i) => byte !== opened.bytes[i] && (i < 0x18e || i > 0x18f)).length).toBe(2)
+    expect(at(applyHacks({ ...opened, bytes: white }, NO_HACKS).bytes, 0xff210, 8)).toBe('0d10456789abcdef')
     // No title lettering: the block drawing TitleImg, $FF1C8-$FF1F3, is skipped by bra.w $FF1F4 (Match Viewer).
     expect(at(opened.bytes, 0xff1c8, 4)).toBe('4eb90001')
     const untitled = applyHacks(opened, { ...NO_HACKS, noTitleLettering: true }).bytes
@@ -989,7 +997,9 @@ describe.skipIf(!hasLeague)('hacks already in a league ROM', () => {
   it('are all recognised, and survive a change to one of them', () => {
     const opened = league()
     const state = hackState(opened)!
-    expect(state.unknown).toEqual([])
+    // Its credits have colours of their own (row 1's 14 and 15), which the white credits leave alone.
+    expect(state.unknown).toEqual(['whiteCredits'])
+    expect([opened.bytes[0xff210], opened.bytes[0xff211]]).toEqual([0x0e, 0xf0])
     expect(state.choices.secondAssist).toBe(true)
     expect(state.choices.plusMinus).toBe(true)
 
@@ -1020,7 +1030,7 @@ describe.skipIf(!hasLeague)('hacks already in a league ROM', () => {
     expect(hackState(kept)!.choices.bodychecks).toBe('earlier')
 
     const replaced = applyHacks(opened, { ...state.choices, bodychecks: 'on' })
-    expect(hackState(replaced)).toEqual({ choices: { ...state.choices, bodychecks: 'on' }, unknown: [] })
+    expect(hackState(replaced)).toEqual({ choices: { ...state.choices, bodychecks: 'on' }, unknown: ['whiteCredits'] })
     expect(hackState(openRom(buildRom(replaced)))!.choices.bodychecks).toBe('on')
     const removed = applyHacks(opened, { ...state.choices, bodychecks: 'off' })
     expect(readAscii(removed.bytes, 0x993f, 3)).toBe('PIM')

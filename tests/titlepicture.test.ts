@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { pictureToImage } from '../src/core/graphics'
 import { buildRom, openRom } from '../src/core/rom'
 import { colorRgb } from '../src/core/color'
-import { readTitlePicture, titleLogoAt, titlePictureBytes, titlePictureFromImage, titlePicturePalette, titlePictureWithLogo, withOriginalTitlePicture, withTitlePicture, withTitlePictureBytes } from '../src/core/titlepicture'
+import { readTitlePicture, titleLogoAt, titlePictureColours, titlePictureBytes, titlePictureFromImage, titlePicturePalette, titlePictureWithLogo, withOriginalTitlePicture, withTitlePicture, withTitlePictureBytes } from '../src/core/titlepicture'
 
 // The Genesis title screen's picture (titlepicture.ts), NHL 94 and NHL '95.
 
@@ -62,6 +62,23 @@ for (const [name, pointers, original] of [
     })
   })
 }
+
+// Many league ROMs print the credits in row 1's colours 14 and 15 (their colour table at $FF210 is 0EF0): a picture
+// keeps 14 as the ROM has it there, as it does the original's 1 and 13 (found 2026-12-13: 14 was the picture's).
+it.skipIf(!existsSync(path('nhl94.bin')))('keeps the colours the credits use', () => {
+  const project = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
+  const [w, h] = [320, 240]
+  const rgba = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba.set([(x * 255) / w, (y * 255) / h, (x ^ y) & 255, 255], (y * w + x) * 4)
+  const fixed = titlePicturePalette(project)!
+  expect(titlePictureFromImage(project, rgba, w, h, fixed).palette[16 + 14]).not.toBe(fixed[16 + 14])
+  const bytes = project.bytes.slice()
+  bytes.set([0x0e, 0xf0], 0xff210)
+  const league = { ...project, bytes }
+  expect(titlePictureColours(league)).toBe(titlePictureColours(project) - 1)
+  const made = titlePictureFromImage(league, rgba, w, h, fixed)
+  expect([made.palette[16 + 14], made.palette[16 + 15]]).toEqual([fixed[16 + 14], fixed[16 + 15]])
+})
 
 // A logo painted into the picture where the shield is: its solid pixels in a colour near its own, its see-through ones
 // the picture as it was; one too large refused (a league's request, 2026-11-30).

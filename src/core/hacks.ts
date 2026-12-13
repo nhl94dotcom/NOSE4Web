@@ -302,6 +302,8 @@ export interface HackChoices {
   // No NHL shield, no NHLPA logo on the title screen.
   noTitleShield: boolean
   noTitleNhlpa: boolean
+  // The title screen's credits in white letters with a black edge, not black with a white edge.
+  whiteCredits: boolean
   // Match Viewer's intermission report: facts about the game in the ticker box between periods (intreportcode.ts).
   intermissionReport: boolean
   // Clockwise's touch-ups to the player sprites (clockwise.ts).
@@ -435,6 +437,7 @@ export type HackPart =
   | 'noTitleLettering'
   | 'noTitleShield'
   | 'noTitleNhlpa'
+  | 'whiteCredits'
   | 'intermissionReport'
   | 'clockwiseSprites'
   | 'barrPick'
@@ -558,6 +561,7 @@ export const NO_HACKS: HackChoices = {
   noTitleLettering: false,
   noTitleShield: false,
   noTitleNhlpa: false,
+  whiteCredits: false,
   intermissionReport: false,
   clockwiseSprites: false,
   barrPick: false,
@@ -4695,6 +4699,15 @@ const noFans: Part<boolean> = {
 const noTitleShield = switchPart(0xff170, bytes('4EB9 0001 1B92 0006 BE01 0100 207C'), bytes('6000 002A 1B92 0006 BE01 0100 207C'))
 const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 207C'), bytes('6000 002A 1B92 0006 BE19 0100 207C'))
 
+// White credits on the title screen (a league's request, 2026-12-13): the credits print in the small font, loaded at
+// $FF204 (movea.l #SmallFontMap+8,a2; jsr DecompressGraphicsWithRemap) with its own colour table straight after the
+// jsr, at $FF210: a nibble a font colour. The font's colour 1 is a letter's body and 2 its edge; the title's table
+// gives them palette row 1's colours 13 (black) and 1 (white), so the credits are black letters edged in white.
+// Swapping the two nibbles gives white letters edged in black. Other screens load the same font with their own
+// tables, so only the title's credits change; a league's title picture keeps row 1's colours 1 and 13
+// (titlepicture.ts).
+const whiteCredits = switchPart(0xff20a, bytes('4EB9 0001 172C 0D10 4567 89AB CDEF'), bytes('4EB9 0001 172C 01D0 4567 89AB CDEF'))
+
 // ------------------------------------------------------ line changes Off plays Sc1
 // With line changes Off the game plays the team data's line 1 (NLC) all game: CopyTeamLines ($171CE) copies NLC and
 // lines 3-8 to tmlines unless OptLine is 0 (On), when it copies lines 2-8 (Sc1 first). Its tst.w (OptLine).w / beq.w
@@ -5712,6 +5725,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     noTitleLettering: found('noTitleLettering', noTitleLettering.detect(rom), NO_HACKS.noTitleLettering),
     noTitleShield: found('noTitleShield', noTitleShield.detect(rom), NO_HACKS.noTitleShield),
     noTitleNhlpa: found('noTitleNhlpa', noTitleNhlpa.detect(rom), NO_HACKS.noTitleNhlpa),
+    whiteCredits: found('whiteCredits', whiteCredits.detect(rom), NO_HACKS.whiteCredits),
     intermissionReport: found('intermissionReport', intermissionReport.detect(rom), NO_HACKS.intermissionReport),
     clockwiseSprites: found('clockwiseSprites', clockwiseState(rom), NO_HACKS.clockwiseSprites),
     barrPick: found('barrPick', barrPick.detect(rom), NO_HACKS.barrPick),
@@ -5894,6 +5908,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['noTitleLettering', () => noTitleLettering.remove(work.rom), () => noTitleLettering.apply(work, wanted.noTitleLettering)],
     ['noTitleShield', () => noTitleShield.remove(work.rom), () => noTitleShield.apply(work, wanted.noTitleShield)],
     ['noTitleNhlpa', () => noTitleNhlpa.remove(work.rom), () => noTitleNhlpa.apply(work, wanted.noTitleNhlpa)],
+    ['whiteCredits', () => whiteCredits.remove(work.rom), () => whiteCredits.apply(work, wanted.whiteCredits)],
     ['intermissionReport', () => intermissionReport.remove(work.rom), () => intermissionReport.apply(work, wanted.intermissionReport)],
     // Taken out only where the ROM has it all: a ROM with part of it keeps that part whatever else changes.
     // Left alone where it stays on and the ROM has none of NOSE4Web's tape (hasNoseTape): a league's own copy of
@@ -6240,6 +6255,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   noTitleLettering: 'No “NHL Hockey 94” on the title screen',
   noTitleShield: 'No NHL shield on the title screen',
   noTitleNhlpa: 'No NHLPA logo on the title screen',
+  whiteCredits: 'White credits on the title screen',
   intermissionReport: 'Intermission report',
   clockwiseSprites: "Clockwise's sprite edit",
   barrPick: "Ron Barr's pick every game",
@@ -6358,6 +6374,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   noTitleLettering: 'noTitleLettering',
   noTitleShield: 'noTitleShield',
   noTitleNhlpa: 'noTitleNhlpa',
+  whiteCredits: 'whiteCredits',
   intermissionReport: 'intermissionReport',
   clockwiseSprites: 'clockwiseSprites',
   barrPick: 'barrPick',

@@ -11,9 +11,10 @@
 //   Hockey" lettering (151), NHL '95's lettering (76), and the credits' font (94), all below plane B at tile $500.
 //   So a picture has room for 956 tiles (NHL '95: 1110), more than its 896 cells: it never needs squares merged.
 // - Palette: the picture loads rows 0 to 3, then the lettering loads row 3 over it, and colour 0 is black. The
-//   shield, logo and lettering draw in row 1 with the picture's colours, and the credits in row 1's colours 1 and 13.
+//   shield, logo and lettering draw in row 1 with the picture's colours, and the credits in row 1's colours 1 and 13
+//   (NHL 94: as the ROM's colour table for them says, 14 and 15 in many league ROMs).
 //   So a picture has all of rows 0 and 2, and of row 1 only the colours the screen's own pictures do not use (NHL 94:
-//   11, 12 and 14; NHL '95: all but 1, 7 and 13); row 1's others keep the ROM's. Row 3 on the screen is the
+//   11, 12 and 14, less any the credits use; NHL '95: all but 1, 7 and 13); row 1's others keep the ROM's. Row 3 on the screen is the
 //   lettering's (TitleImg, its pointer read too): a picture's squares may draw in it, with its colours as they are.
 // - Nothing else uses the picture.
 
@@ -54,6 +55,15 @@ const wordKey = (w: number) => levelKey([(w >> 1) & 7, (w >> 5) & 7, (w >> 9) & 
 
 const editionOf = (project: Pick<RomProject, 'game'>): Edition | null =>
   project.game.platform !== 'genesis' ? null : EDITIONS[project.game.edition === 95 ? 95 : 94]
+
+// NHL 94's credits take their two colours from the title's colour table for the small font, at $FF210 (hacks.ts,
+// whiteCredits): row 1's 13 and 1 in the original, but many league ROMs have 14 and 15 there. Those two are kept too.
+const CREDIT_TABLE_AT = 0xff210
+const row1FreeOf = (project: Pick<RomProject, 'game' | 'bytes'>, edition: Edition): number[] => {
+  if (edition !== EDITIONS[94] || project.bytes.length < CREDIT_TABLE_AT + 2) return edition.row1Free
+  const credits = [project.bytes[CREDIT_TABLE_AT] & 15, project.bytes[CREDIT_TABLE_AT + 1] >> 4]
+  return edition.row1Free.filter((i) => !credits.includes(i))
+}
 
 // Where both pointers point, if they are `movea.l #...,a0` and agree.
 function header(rom: Uint8Array, edition: Edition): number | null {
@@ -120,9 +130,9 @@ export function readTitlePicture(project: Pick<RomProject, 'game' | 'bytes'>): T
 }
 
 // How many colours of its own a picture can have (black is always there).
-export const titlePictureColours = (project: Pick<RomProject, 'game'>) => {
+export const titlePictureColours = (project: Pick<RomProject, 'game' | 'bytes'>) => {
   const edition = editionOf(project)
-  return edition ? 30 + edition.row1Free.length : 0
+  return edition ? 30 + row1FreeOf(project, edition).length : 0
 }
 
 // ----------------------------------------------------------------- making
@@ -154,9 +164,10 @@ function packed(tile: Tile): Uint8Array {
 // fixed colours there to use as well), each 8 x 8 square drawn in whichever of rows 0, 2 and 1 draws it nearest.
 // Row 3's colours (the lettering's) are there to use as they are. `fixed` is the screen's palette as titlePicturePalette
 // gives it: row 1's colours the screen's own pictures use, and row 3.
-export function titlePictureFromImage(project: Pick<RomProject, 'game'>, rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, fixed: number[]): TitleImage {
-  const edition = editionOf(project)
-  if (!edition) throw new Error('This is not a Genesis ROM.')
+export function titlePictureFromImage(project: Pick<RomProject, 'game' | 'bytes'>, rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, fixed: number[]): TitleImage {
+  const found = editionOf(project)
+  if (!found) throw new Error('This is not a Genesis ROM.')
+  const edition = { ...found, row1Free: row1FreeOf(project, found) }
   const keys = fitted(rgba, width, height, TITLE_WIDTH, TITLE_HEIGHT)
   // The rows a picture can draw in: their palette row, the colours it may set, and the colours already there.
   const rowNumbers = [0, 2, 1, 3]
