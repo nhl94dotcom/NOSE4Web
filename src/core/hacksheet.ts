@@ -195,7 +195,9 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   noFans: () => 'No fans or animations are drawn in the stands; the crowd is still heard.',
   noTitleShield: () => 'The title screen has no NHL shield.',
   noTitleNhlpa: () => 'The title screen has no NHLPA logo.',
-  whiteCredits: () => 'The title screen credits are white letters with a black edge.',
+  creditColour: (c) => `The title screen credits' letters are in the title screen's colour ${c.creditColour} (the original game's is 13, black).`,
+  creditEdge: (c) =>
+    c.creditEdge === 0 ? "The title screen credits' letters have no edge." : `The title screen credits' letters are edged in the title screen's colour ${c.creditEdge} (the original game's is 1, white).`,
   noTitleLettering: () => 'The title screen has no “NHL Hockey 94” lettering, for a title picture with the league’s own.',
   intermissionReport: () => 'Between periods, the ticker first shows a few facts about the game.',
   clockwiseSprites: () => "The players are drawn with Clockwise's touch-ups: stick tape, eye colour and other small details. NOSE4Web's own, in Clockwise's style, tape the sticks in frames Clockwise left untaped, in the faceoff close-up and in the fight frames, and colour three more eyes.",

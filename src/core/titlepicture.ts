@@ -57,7 +57,7 @@ const editionOf = (project: Pick<RomProject, 'game'>): Edition | null =>
   project.game.platform !== 'genesis' ? null : EDITIONS[project.game.edition === 95 ? 95 : 94]
 
 // NHL 94's credits take their two colours from the title's colour table for the small font, at $FF210 (hacks.ts,
-// whiteCredits): row 1's 13 and 1 in the original, but many league ROMs have 14 and 15 there. Those two are kept too.
+// creditColour, creditEdge): row 1's 13 and 1 in the original, 14 and 15 in many league ROMs. Those two are kept too.
 const CREDIT_TABLE_AT = 0xff210
 const row1FreeOf = (project: Pick<RomProject, 'game' | 'bytes'>, edition: Edition): number[] => {
   if (edition !== EDITIONS[94] || project.bytes.length < CREDIT_TABLE_AT + 2) return edition.row1Free

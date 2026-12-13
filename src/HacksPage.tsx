@@ -65,8 +65,9 @@ import {
   RECOMMENDED_HOLD_ENERGY,
   RECOMMENDED_INJURY_BONUS,
   RECOMMENDED_INJURY_CAP,
-  creditsOwnColours,
 } from './core/hacks'
+import { colorRgb } from './core/color'
+import { titlePicturePalette } from './core/titlepicture'
 import { emptyLineSlots } from './core/lines'
 import type { RomProject } from './core/rom'
 import { CopyHacksButton } from './CopyHacksButton'
@@ -262,11 +263,43 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'whiteCredits' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'boxScoreQr' | 'organResume') => (
+  const onOff = (key: 'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'boxScoreQr' | 'organResume') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
     </select>
+  )
+  // The title credits' colours: row 1 of the title screen's palette as it shows (the original's if it cannot be read).
+  const titlePalette = titlePicturePalette(project)
+  const titleColour = (i: number) => {
+    const [r, g, b] = colorRgb(titlePalette?.[16 + i] ?? 0)
+    return `rgb(${r}, ${g}, ${b})`
+  }
+  const creditSelect = (key: 'creditColour' | 'creditEdge') => (
+    <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key]} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+      {key === 'creditEdge' && <option value={0}>No edge</option>}
+      {Array.from({ length: 15 }, (_, n) => n + 1).map((i) => (
+        <option key={i} value={i} style={{ background: titleColour(i), color: colorRgb(titlePalette?.[16 + i] ?? 0).reduce((s, v) => s + v, 0) > 382 ? 'black' : 'white' }}>
+          {`Colour ${i}${i === NO_HACKS[key] ? " (the original game's)" : ''}`}
+        </option>
+      ))}
+    </select>
+  )
+  const creditPreview = (
+    <p
+      aria-label="How the credits look"
+      style={{
+        background: 'black',
+        color: titleColour(wanted.creditColour),
+        fontFamily: 'monospace',
+        fontWeight: 'bold',
+        padding: '4px 8px',
+        display: 'inline-block',
+        textShadow: wanted.creditEdge === 0 ? 'none' : [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => `${x}px ${y}px 0 ${titleColour(wanted.creditEdge)}`).join(', '),
+      }}
+    >
+      © 2026 Electronic Arts
+    </p>
   )
 
   function setBackAll() {
@@ -1748,14 +1781,16 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'The title screen shows no NHLPA logo. The NHL shield, the lettering and the credits still show, as their own options leave them. Tested in the game by the NHL94 Match Viewer project.',
 )}
         {hack(
-          'whiteCredits',
-          creditsOwnColours(project.bytes) ? (
-            <span className="note">This ROM's credits already have colours of their own, so they are left as they are.</span>
-          ) : (
-            onOff('whiteCredits')
-          ),
-          'The credits on the title screen are white letters with a black edge, easier to read than the original black letters with a white edge. Only the title screen changes: the same small letters elsewhere in the game keep their colours. Many league ROMs already have credit colours of their own (often white letters); those are left as they are. Not yet tested in the game.',
-)}
+          'creditColour',
+          creditSelect('creditColour'),
+          "The colour of the credits' letters on the title screen, from the title screen's own colours (the original game's letters are 13, black). Only the title screen changes: the same small letters elsewhere in the game keep their colours. A title picture put in later keeps the colours chosen here. Not yet tested in the game.",
+          creditPreview,
+        )}
+        {hack(
+          'creditEdge',
+          creditSelect('creditEdge'),
+          "The colour of the thin edge round each letter of the credits, from the title screen's own colours, or no edge (the original game's is 1, white). Not yet tested in the game.",
+        )}
         {hack(
           'clockwiseSprites',
           <>

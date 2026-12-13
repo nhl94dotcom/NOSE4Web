@@ -26,7 +26,6 @@ import {
   narrowRating,
   widenRating,
   withHacksOf,
-  creditsOwnColours,
   type Bonuses,
   type HackChoices,
 } from '../src/core/hacks'
@@ -489,14 +488,18 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect([detectHacks(logos).choices.noTitleShield, detectHacks(logos).choices.noTitleNhlpa]).toEqual([true, true])
     const logosBack = applyHacks({ ...opened, bytes: logos }, NO_HACKS).bytes
     expect([at(logosBack, 0xff170, 4), at(logosBack, 0xff19c, 4)]).toEqual(['4eb90001', '4eb90001'])
-    // White credits: the title's colour table for the small font, after its jsr at $FF20A, gives the letters' body
-    // row 1's colour 1 (white) and their edge colour 13 (black), the other way round from the original.
-    expect(at(opened.bytes, 0xff204, 12)).toBe('247c000aac5a4eb90001172c')
-    const white = applyHacks(opened, { ...NO_HACKS, whiteCredits: true }).bytes
+    // The credits' colours: the title's colour table for the small font, after its jsr at $FF20A, gives the letters'
+    // body row 1's colour 13 and their edge 1 in the original; each nibble is the choice.
+    expect(at(opened.bytes, 0xff204, 20)).toBe('247c000aac5a4eb90001172c0d10456789abcdef')
+    expect([detectHacks(opened.bytes).choices.creditColour, detectHacks(opened.bytes).choices.creditEdge]).toEqual([13, 1])
+    const white = applyHacks(opened, { ...NO_HACKS, creditColour: 1, creditEdge: 13 }).bytes
     expect(at(white, 0xff210, 8)).toBe('01d0456789abcdef')
-    expect(detectHacks(white).choices.whiteCredits).toBe(true)
     expect([...white].filter((byte, i) => byte !== opened.bytes[i] && (i < 0x18e || i > 0x18f)).length).toBe(2)
-    expect(at(applyHacks({ ...opened, bytes: white }, NO_HACKS).bytes, 0xff210, 8)).toBe('0d10456789abcdef')
+    const plain = applyHacks(opened, { ...NO_HACKS, creditColour: 12, creditEdge: 0 }).bytes
+    expect(at(plain, 0xff210, 2)).toBe('0c00')
+    expect([detectHacks(plain).choices.creditColour, detectHacks(plain).choices.creditEdge]).toEqual([12, 0])
+    expect(at(applyHacks({ ...opened, bytes: plain }, NO_HACKS).bytes, 0xff210, 8)).toBe('0d10456789abcdef')
+    expect(() => applyHacks(opened, { ...NO_HACKS, creditColour: 0 })).toThrow(/from 1 to 15/)
     // No title lettering: the block drawing TitleImg, $FF1C8-$FF1F3, is skipped by bra.w $FF1F4 (Match Viewer).
     expect(at(opened.bytes, 0xff1c8, 4)).toBe('4eb90001')
     const untitled = applyHacks(opened, { ...NO_HACKS, noTitleLettering: true }).bytes
@@ -999,10 +1002,11 @@ describe.skipIf(!hasLeague)('hacks already in a league ROM', () => {
     const opened = league()
     const state = hackState(opened)!
     expect(state.unknown).toEqual([])
-    // Its credits have colours of their own (row 1's 14 and 15): read as off, and left alone whatever is chosen.
+    // Its credits have colours of their own, row 1's 14 and 15, read as they are and kept.
     expect([opened.bytes[0xff210], opened.bytes[0xff211]]).toEqual([0x0e, 0xf0])
-    expect([creditsOwnColours(opened.bytes), state.choices.whiteCredits]).toEqual([true, false])
-    for (const whiteCredits of [true, false]) expect([...applyHacks(opened, { ...state.choices, whiteCredits }).bytes.subarray(0xff210, 0xff212)]).toEqual([0x0e, 0xf0])
+    expect([state.choices.creditColour, state.choices.creditEdge]).toEqual([14, 15])
+    expect([...applyHacks(opened, state.choices).bytes.subarray(0xff210, 0xff212)]).toEqual([0x0e, 0xf0])
+    expect([...applyHacks(opened, { ...state.choices, creditEdge: 0 }).bytes.subarray(0xff210, 0xff212)]).toEqual([0x0e, 0x00])
     expect(state.choices.secondAssist).toBe(true)
     expect(state.choices.plusMinus).toBe(true)
 

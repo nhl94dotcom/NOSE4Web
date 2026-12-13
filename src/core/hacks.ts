@@ -302,8 +302,9 @@ export interface HackChoices {
   // No NHL shield, no NHLPA logo on the title screen.
   noTitleShield: boolean
   noTitleNhlpa: boolean
-  // The title screen's credits in white letters with a black edge, not black with a white edge.
-  whiteCredits: boolean
+  // The title screen credits' colours: palette row 1's colour for the letters (1-15) and for their edge (0: none).
+  creditColour: number
+  creditEdge: number
   // Match Viewer's intermission report: facts about the game in the ticker box between periods (intreportcode.ts).
   intermissionReport: boolean
   // Clockwise's touch-ups to the player sprites (clockwise.ts).
@@ -437,7 +438,8 @@ export type HackPart =
   | 'noTitleLettering'
   | 'noTitleShield'
   | 'noTitleNhlpa'
-  | 'whiteCredits'
+  | 'creditColour'
+  | 'creditEdge'
   | 'intermissionReport'
   | 'clockwiseSprites'
   | 'barrPick'
@@ -561,7 +563,8 @@ export const NO_HACKS: HackChoices = {
   noTitleLettering: false,
   noTitleShield: false,
   noTitleNhlpa: false,
-  whiteCredits: false,
+  creditColour: 13,
+  creditEdge: 1,
   intermissionReport: false,
   clockwiseSprites: false,
   barrPick: false,
@@ -599,6 +602,8 @@ export const HACK_RANGES = {
   fightLimit: [0, 5],
   fightMisconduct: [0, 5],
   lineBoxSeconds: [0, 10],
+  creditColour: [1, 15],
+  creditEdge: [0, 15],
 } satisfies Partial<Record<keyof HackChoices, [number, number]>>
 
 export class HackError extends Error {}
@@ -4699,33 +4704,27 @@ const noFans: Part<boolean> = {
 const noTitleShield = switchPart(0xff170, bytes('4EB9 0001 1B92 0006 BE01 0100 207C'), bytes('6000 002A 1B92 0006 BE01 0100 207C'))
 const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 207C'), bytes('6000 002A 1B92 0006 BE19 0100 207C'))
 
-// White credits on the title screen (a league's request, 2026-12-13): the credits print in the small font, loaded at
-// $FF204 (movea.l #SmallFontMap+8,a2; jsr DecompressGraphicsWithRemap) with its own colour table straight after the
-// jsr, at $FF210: a nibble a font colour. The font's colour 1 is a letter's body and 2 its edge; the title's table
-// gives them palette row 1's colours 13 (black) and 1 (white), so the credits are black letters edged in white.
-// Swapping the two nibbles gives white letters edged in black. Other screens load the same font with their own
-// tables, so only the title's credits change; a league's title picture keeps row 1's colours 1 and 13
-// (titlepicture.ts). Many league ROMs have colours of their own there (0EF0, row 1's 14 and 15, often white letters):
-// read as off, and left as they are whatever is chosen (the Hacks page does not offer it for them).
+// The title credits' colours (a league's request, 2026-12-13): the credits print in the small font, loaded at $FF204
+// (movea.l #SmallFontMap+8,a2; jsr DecompressGraphicsWithRemap) with its own colour table straight after the jsr, at
+// $FF210: a nibble a font colour, 0D10 4567 89AB CDEF in the original. The font's colour 1 is a letter's body and 2
+// its one-pixel edge (3 is unused, 0 see-through); the table gives them palette row 1's colours 13 ($000) and 1
+// ($EEE), so the original credits are black letters edged in white. Each of the two nibbles may be any of row 1's
+// colours (the edge 0 too: no edge). Other screens load the same font with tables of their own, so only the title's
+// credits change. Many league ROMs have 0EF0 (row 1's 14 and 15). A title picture keeps the row 1 colours the table
+// names (titlepicture.ts).
 const CREDITS_AT = 0xff20a
 const CREDITS_JSR = bytes('4EB9 0001 172C')
 const CREDITS_REST = bytes('4567 89AB CDEF')
-const CREDITS_ORIGINAL = bytes('0D10')
-const CREDITS_WHITE = bytes('01D0')
-const creditsTable = (rom: Uint8Array): Uint8Array | undefined =>
+const creditsKnown = (rom: Uint8Array) =>
   is(rom, CREDITS_AT, CREDITS_JSR) && is(rom, CREDITS_AT + 8, CREDITS_REST) && (rom[CREDITS_AT + 6] & 0xf0) === 0 && (rom[CREDITS_AT + 7] & 0x0f) === 0
-    ? rom.subarray(CREDITS_AT + 6, CREDITS_AT + 8)
-    : undefined
-// Whether the ROM's credits have colours of their own, neither the original's nor white.
-export const creditsOwnColours = (rom: Uint8Array): boolean => {
-  const table = creditsTable(rom)
-  return table !== undefined && !is(table, 0, CREDITS_ORIGINAL) && !is(table, 0, CREDITS_WHITE)
-}
-const whiteCredits: Part<boolean> = {
-  detect: (rom) => (creditsTable(rom) ? is(rom, CREDITS_AT + 6, CREDITS_WHITE) : undefined),
-  remove: (rom) => void (creditsTable(rom) && is(rom, CREDITS_AT + 6, CREDITS_WHITE) && rom.set(CREDITS_ORIGINAL, CREDITS_AT + 6)),
-  apply: (work, value) => void (value && creditsTable(work.rom) && is(work.rom, CREDITS_AT + 6, CREDITS_ORIGINAL) && work.rom.set(CREDITS_WHITE, CREDITS_AT + 6)),
-}
+// The letters' colour, the low nibble at $FF210; the edge's, the high nibble at $FF211.
+const creditNibble = (at: number, shift: number, original: number): Part<number> => ({
+  detect: (rom) => (creditsKnown(rom) ? (rom[at] >> shift) & 15 : undefined),
+  remove: (rom) => void (creditsKnown(rom) && (rom[at] = (rom[at] & ~(15 << shift)) | (original << shift))),
+  apply: (work, value) => void (creditsKnown(work.rom) && (work.rom[at] = (work.rom[at] & ~(15 << shift)) | (value << shift))),
+})
+const creditColour = creditNibble(CREDITS_AT + 6, 0, 13)
+const creditEdge = creditNibble(CREDITS_AT + 7, 4, 1)
 
 // ------------------------------------------------------ line changes Off plays Sc1
 // With line changes Off the game plays the team data's line 1 (NLC) all game: CopyTeamLines ($171CE) copies NLC and
@@ -5744,7 +5743,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     noTitleLettering: found('noTitleLettering', noTitleLettering.detect(rom), NO_HACKS.noTitleLettering),
     noTitleShield: found('noTitleShield', noTitleShield.detect(rom), NO_HACKS.noTitleShield),
     noTitleNhlpa: found('noTitleNhlpa', noTitleNhlpa.detect(rom), NO_HACKS.noTitleNhlpa),
-    whiteCredits: found('whiteCredits', whiteCredits.detect(rom), NO_HACKS.whiteCredits),
+    creditColour: found('creditColour', creditColour.detect(rom), NO_HACKS.creditColour),
+    creditEdge: found('creditEdge', creditEdge.detect(rom), NO_HACKS.creditEdge),
     intermissionReport: found('intermissionReport', intermissionReport.detect(rom), NO_HACKS.intermissionReport),
     clockwiseSprites: found('clockwiseSprites', clockwiseState(rom), NO_HACKS.clockwiseSprites),
     barrPick: found('barrPick', barrPick.detect(rom), NO_HACKS.barrPick),
@@ -5927,7 +5927,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['noTitleLettering', () => noTitleLettering.remove(work.rom), () => noTitleLettering.apply(work, wanted.noTitleLettering)],
     ['noTitleShield', () => noTitleShield.remove(work.rom), () => noTitleShield.apply(work, wanted.noTitleShield)],
     ['noTitleNhlpa', () => noTitleNhlpa.remove(work.rom), () => noTitleNhlpa.apply(work, wanted.noTitleNhlpa)],
-    ['whiteCredits', () => whiteCredits.remove(work.rom), () => whiteCredits.apply(work, wanted.whiteCredits)],
+    ['creditColour', () => creditColour.remove(work.rom), () => creditColour.apply(work, wanted.creditColour)],
+    ['creditEdge', () => creditEdge.remove(work.rom), () => creditEdge.apply(work, wanted.creditEdge)],
     ['intermissionReport', () => intermissionReport.remove(work.rom), () => intermissionReport.apply(work, wanted.intermissionReport)],
     // Taken out only where the ROM has it all: a ROM with part of it keeps that part whatever else changes.
     // Left alone where it stays on and the ROM has none of NOSE4Web's tape (hasNoseTape): a league's own copy of
@@ -6274,7 +6275,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   noTitleLettering: 'No “NHL Hockey 94” on the title screen',
   noTitleShield: 'No NHL shield on the title screen',
   noTitleNhlpa: 'No NHLPA logo on the title screen',
-  whiteCredits: 'White credits on the title screen',
+  creditColour: 'Colour of the title screen credits',
+  creditEdge: 'Edge of the title screen credits',
   intermissionReport: 'Intermission report',
   clockwiseSprites: "Clockwise's sprite edit",
   barrPick: "Ron Barr's pick every game",
@@ -6393,7 +6395,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   noTitleLettering: 'noTitleLettering',
   noTitleShield: 'noTitleShield',
   noTitleNhlpa: 'noTitleNhlpa',
-  whiteCredits: 'whiteCredits',
+  creditColour: 'creditColour',
+  creditEdge: 'creditEdge',
   intermissionReport: 'intermissionReport',
   clockwiseSprites: 'clockwiseSprites',
   barrPick: 'barrPick',
@@ -6492,6 +6495,8 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'fightMisconduct') return choices.fightMisconduct === 0 ? 'off' : `from a player's ${['1st', '2nd', '3rd', '4th', '5th'][choices.fightMisconduct - 1]} fight of a game`
   if (key === 'lineBoxSeconds')
     return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} seconds`
+  if (key === 'creditColour') return `the title screen's colour ${choices.creditColour}`
+  if (key === 'creditEdge') return choices.creditEdge === 0 ? 'none' : `the title screen's colour ${choices.creditEdge}`
   if (typeof value === 'number') return String(value)
   if (key === 'checkFix') return choices.checkFix === 'all120' ? 'everyone checks as the computer' : choices.checkFix === 'all240' ? 'everyone checks as a person' : 'off'
   if (value === 'simple') return 'the earlier, simpler fix'
