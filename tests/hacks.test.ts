@@ -26,6 +26,7 @@ import {
   narrowRating,
   widenRating,
   withHacksOf,
+  creditsOwnColours,
   type Bonuses,
   type HackChoices,
 } from '../src/core/hacks'
@@ -997,9 +998,11 @@ describe.skipIf(!hasLeague)('hacks already in a league ROM', () => {
   it('are all recognised, and survive a change to one of them', () => {
     const opened = league()
     const state = hackState(opened)!
-    // Its credits have colours of their own (row 1's 14 and 15), which the white credits leave alone.
-    expect(state.unknown).toEqual(['whiteCredits'])
+    expect(state.unknown).toEqual([])
+    // Its credits have colours of their own (row 1's 14 and 15): read as off, and left alone whatever is chosen.
     expect([opened.bytes[0xff210], opened.bytes[0xff211]]).toEqual([0x0e, 0xf0])
+    expect([creditsOwnColours(opened.bytes), state.choices.whiteCredits]).toEqual([true, false])
+    for (const whiteCredits of [true, false]) expect([...applyHacks(opened, { ...state.choices, whiteCredits }).bytes.subarray(0xff210, 0xff212)]).toEqual([0x0e, 0xf0])
     expect(state.choices.secondAssist).toBe(true)
     expect(state.choices.plusMinus).toBe(true)
 
@@ -1030,7 +1033,7 @@ describe.skipIf(!hasLeague)('hacks already in a league ROM', () => {
     expect(hackState(kept)!.choices.bodychecks).toBe('earlier')
 
     const replaced = applyHacks(opened, { ...state.choices, bodychecks: 'on' })
-    expect(hackState(replaced)).toEqual({ choices: { ...state.choices, bodychecks: 'on' }, unknown: ['whiteCredits'] })
+    expect(hackState(replaced)).toEqual({ choices: { ...state.choices, bodychecks: 'on' }, unknown: [] })
     expect(hackState(openRom(buildRom(replaced)))!.choices.bodychecks).toBe('on')
     const removed = applyHacks(opened, { ...state.choices, bodychecks: 'off' })
     expect(readAscii(removed.bytes, 0x993f, 3)).toBe('PIM')

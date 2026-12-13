@@ -134,6 +134,14 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Genesis player photos', () => {
     expect(changedBytes(project.bytes, done.bytes).every((i) => lists.some(([from, to]) => i >= from && i < to))).toBe(true)
     // Again: nothing to do.
     expect(withGenericPhotos(done, teams).changed).toBe(0)
+    // A team with nothing to change is not rewritten, even with every team ticked (a shared list would be moved).
+    const all = done.teams.map((t, team) => ({ team, goalies: goalieCount(t) }))
+    const everyone = withGenericPhotos(done, all)
+    const untouched = all.filter(({ team, goalies }) => genericPhotoChanges(done, team, goalies) === 0)
+    expect(untouched.length).toBeGreaterThan(0)
+    const everyAfter = photoLayout(everyone.project.bytes, everyone.project.teams.length)!
+    for (const { team } of untouched) expect(everyAfter.lists[team]).toEqual(after.lists[team])
+    expect(withGenericPhotos(everyone.project, all).project).toBe(everyone.project)
     const reopened = openRom(buildRom(done))
     expect(teams.every(({ team }) => teamPhotos(reopened, team).every((photo) => photo.generic))).toBe(true)
     expect(teamPhotos(reopened, 2).map((photo) => photo.generic)).toEqual(teamPhotos(project, 2).map((photo) => photo.generic))

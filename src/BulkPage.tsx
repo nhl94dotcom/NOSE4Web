@@ -253,9 +253,13 @@ function GenericPhotos({ project, names, onChange }: { project: RomProject; name
     setNotice('')
   }
   function apply() {
-    const { project: changed, changed: count } = withGenericPhotos(project, teams.map((team) => ({ team, goalies: goalieCount(project.teams[team]) })))
-    onChange(changed)
-    setNotice(`${count === 1 ? '1 photo' : `${count} photos`} changed to the generic picture. Undo puts them back.`)
+    try {
+      const { project: changed, changed: count } = withGenericPhotos(project, teams.map((team) => ({ team, goalies: goalieCount(project.teams[team]) })))
+      onChange(changed)
+      setNotice(`${count === 1 ? '1 photo' : `${count} photos`} changed to the generic picture. Undo puts them back.`)
+    } catch (e) {
+      setNotice(`Nothing was changed: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
   return (
     <section>

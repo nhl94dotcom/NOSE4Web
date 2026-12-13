@@ -167,9 +167,10 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
   const penaltyName = (code: number) => (box.game === 'snes' ? SNES_PENALTIES : GENESIS_PENALTIES)[code] ?? `Penalty ${code}`
   const periods = box.goalsByPeriod?.some((g) => g[3]) || box.shotsByPeriod?.some((s) => s[3]) ? 4 : 3
   const has = (key: keyof BoxPlayerLine) => box.players.some((p) => p[key] !== undefined)
-  // The game leaves out a section it might not have room for, by its largest size packed (3 + twice its bytes):
-  // one of a byte a player (52 bytes) may be missing once the code is within that of full (Match Viewer, 2026-12-12).
-  const full = box.bytes > BOX_CAPACITY - (3 + 4 * ROSTER_PLACES)
+  // The game leaves out a section it might not have room for, by its largest size packed (3 + twice its bytes) plus a
+  // margin of 4: one of a word a player (time on ice, giveaways on some builds; 104 bytes for the two teams) may be
+  // missing once the code is within 218 bytes of full (Match Viewer, 2026-12-12; review 2026-12-13).
+  const full = box.bytes > BOX_CAPACITY - (4 + 2 * (3 + 4 * ROSTER_PLACES))
   const columns: [keyof BoxPlayerLine, string][] = [
     ['goals', 'G'], ['assists', 'A'], ['shots', 'S'], ['pim', 'PIM'], ['checks', 'Chk'], ['checksTaken', 'Chk taken'], ['toi', 'TOI'], ['giveaways', 'GV'], ['takeaways', 'TK'], ['blocks', 'BLK'],
   ]

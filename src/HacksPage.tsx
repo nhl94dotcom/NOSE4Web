@@ -65,6 +65,7 @@ import {
   RECOMMENDED_HOLD_ENERGY,
   RECOMMENDED_INJURY_BONUS,
   RECOMMENDED_INJURY_CAP,
+  creditsOwnColours,
 } from './core/hacks'
 import { emptyLineSlots } from './core/lines'
 import type { RomProject } from './core/rom'
@@ -1748,7 +1749,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
 )}
         {hack(
           'whiteCredits',
-          onOff('whiteCredits'),
+          creditsOwnColours(project.bytes) ? (
+            <span className="note">This ROM's credits already have colours of their own, so they are left as they are.</span>
+          ) : (
+            onOff('whiteCredits')
+          ),
           'The credits on the title screen are white letters with a black edge, easier to read than the original black letters with a white edge. Only the title screen changes: the same small letters elsewhere in the game keep their colours. Many league ROMs already have credit colours of their own (often white letters); those are left as they are. Not yet tested in the game.',
 )}
         {hack(

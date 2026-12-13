@@ -390,14 +390,18 @@ export function withGenericPhotos(project: RomProject, teams: { team: number; go
   let rom: Uint8Array = project.bytes.slice()
   let changed = 0
   for (const { team, goalies } of teams) {
+    let teamChanged = 0
     const entries = layout.lists[team].entries.map((entry) => {
       // Either of the game's two goalie pictures (generic 0 and 1) or skater pictures (2 and 3) stays.
       // A new one gets the picture withPhotoAdded gives (1 and 3).
       const kind = entry.slot < goalies ? [0, 1] : [2, 3]
       if (kind.some((i) => layout.generic[i] === entry.at)) return entry
-      changed++
+      teamChanged++
       return { ...entry, at: layout.generic[kind[1]] }
     })
+    // A team with nothing to change is left as it is (writeList would move a shared list, or refuse a short one).
+    if (teamChanged === 0) continue
+    changed += teamChanged
     rom = writeList(rom, layout, team, entries)
   }
   return { project: changed ? withBytes(project, rom) : project, changed }

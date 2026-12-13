@@ -4705,8 +4705,27 @@ const noTitleNhlpa = switchPart(0xff19c, bytes('4EB9 0001 1B92 0006 BE19 0100 20
 // gives them palette row 1's colours 13 (black) and 1 (white), so the credits are black letters edged in white.
 // Swapping the two nibbles gives white letters edged in black. Other screens load the same font with their own
 // tables, so only the title's credits change; a league's title picture keeps row 1's colours 1 and 13
-// (titlepicture.ts).
-const whiteCredits = switchPart(0xff20a, bytes('4EB9 0001 172C 0D10 4567 89AB CDEF'), bytes('4EB9 0001 172C 01D0 4567 89AB CDEF'))
+// (titlepicture.ts). Many league ROMs have colours of their own there (0EF0, row 1's 14 and 15, often white letters):
+// read as off, and left as they are whatever is chosen (the Hacks page does not offer it for them).
+const CREDITS_AT = 0xff20a
+const CREDITS_JSR = bytes('4EB9 0001 172C')
+const CREDITS_REST = bytes('4567 89AB CDEF')
+const CREDITS_ORIGINAL = bytes('0D10')
+const CREDITS_WHITE = bytes('01D0')
+const creditsTable = (rom: Uint8Array): Uint8Array | undefined =>
+  is(rom, CREDITS_AT, CREDITS_JSR) && is(rom, CREDITS_AT + 8, CREDITS_REST) && (rom[CREDITS_AT + 6] & 0xf0) === 0 && (rom[CREDITS_AT + 7] & 0x0f) === 0
+    ? rom.subarray(CREDITS_AT + 6, CREDITS_AT + 8)
+    : undefined
+// Whether the ROM's credits have colours of their own, neither the original's nor white.
+export const creditsOwnColours = (rom: Uint8Array): boolean => {
+  const table = creditsTable(rom)
+  return table !== undefined && !is(table, 0, CREDITS_ORIGINAL) && !is(table, 0, CREDITS_WHITE)
+}
+const whiteCredits: Part<boolean> = {
+  detect: (rom) => (creditsTable(rom) ? is(rom, CREDITS_AT + 6, CREDITS_WHITE) : undefined),
+  remove: (rom) => void (creditsTable(rom) && is(rom, CREDITS_AT + 6, CREDITS_WHITE) && rom.set(CREDITS_ORIGINAL, CREDITS_AT + 6)),
+  apply: (work, value) => void (value && creditsTable(work.rom) && is(work.rom, CREDITS_AT + 6, CREDITS_ORIGINAL) && work.rom.set(CREDITS_WHITE, CREDITS_AT + 6)),
+}
 
 // ------------------------------------------------------ line changes Off plays Sc1
 // With line changes Off the game plays the team data's line 1 (NLC) all game: CopyTeamLines ($171CE) copies NLC and
