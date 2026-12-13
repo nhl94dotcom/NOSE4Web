@@ -1783,13 +1783,13 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'creditColour',
           creditSelect('creditColour'),
-          "The colour of the credits' letters on the title screen, from the title screen's own colours (the original game's letters are 13, black). Only the title screen changes: the same small letters elsewhere in the game keep their colours. A title picture put in later keeps the colours chosen here. Not yet tested in the game.",
+          "The colour of the credits' letters on the title screen, from the title screen's own colours (the original game's letters are 13, black). Only the title screen changes: the same small letters elsewhere in the game keep their colours. A title picture put in later keeps the colours chosen here. Tested in the game by the NHL94 Match Viewer project.",
           creditPreview,
         )}
         {hack(
           'creditEdge',
           creditSelect('creditEdge'),
-          "The colour of the thin edge round each letter of the credits, from the title screen's own colours, or no edge (the original game's is 1, white). Not yet tested in the game.",
+          "The colour of the thin edge round each letter of the credits, from the title screen's own colours, or no edge (the original game's is 1, white). Letters with no edge can be faint over a pale picture. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'clockwiseSprites',
