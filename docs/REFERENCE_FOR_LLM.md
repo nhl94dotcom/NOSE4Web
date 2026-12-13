@@ -3459,6 +3459,8 @@ whose bytes match but for the moved words (`snesQrTarget`). Off: the game's own 
 
 ### Gotchas
 
+- SA-1 builds: the direct page is `$3000` (d1 at `$00:30A9`; the code adds `tdc`) and the scoring summary is in bank
+  `$40` (`$40:313A`), not `$7E`. Both missed by the first SNES build; found by a code review, 2026-12-12.
 - 65816: `inx` sets N and Z, so a test of a table entry must come before it or redo the flags (the first SNES build
   read the fixed modules from buffer byte 0 and passed only with lucky data; the tests now use a game with few stats).
 - NHL '95's Player Stats uses tiles in `$A0-$149` (Match Viewer): harmless, as the code leaves through ExitStatsScreen,
@@ -3477,7 +3479,19 @@ code; `tests/boxscore.test.ts`, `tests/qr.test.ts`.
 
 Built 2026-12-12. Genesis tested by Match Viewer 2026-12-12 (BCADECD2, DB47E16F, A79F0B75, 7092A8D4): every code
 decodes, every section equal to RAM, nothing stray on screen, the menu after it pixel for pixel as without, C elsewhere
-does nothing, about 1 second from the press. SNES not yet tested in the game.
+does nothing, about 1 second from the press. SNES tested by Match Viewer 2026-12-12 on six builds (001A21A5, 4BE28AEE,
+37E04D7D, 698E249C, 355D959B, 48CFF85F; 90 games): every code opened by X and equal to RAM, nothing at a pause or an
+intermission, the screen after it as without, about 2.5 seconds (frames 150-158) from the press; B, Y, A, X or Start
+leaves. The rebuilt NHL 94 bodycheck build (197C6D67) too: section $0A is checks taken.
+
+Match Viewer's checks on the `cut` note (2026-12-12, 100 Genesis and 90 SNES games): the summaries and the team totals
+always agreed: overtime goals, fights (both majors, instigator, misconducts) and penalty shots (in neither) included.
+A season shootout puts the summaries back as before it and adds 1 to the winner's score only, so the note stays quiet
+(the score is one more than the goals by period). The note fires when the game's own log is full: Genesis scoring 60,
+penalties 59; SNES penalties 65, scoring 100. The SNES team penalties words are `$174A` (home) and `$174C` (away).
+
+A whole section left out (no room at its worst) leaves no mark; the page says so once the code is within 107 bytes of
+full (`BoxScorePage`, `full`).
 
 ## 20. Feature status
 

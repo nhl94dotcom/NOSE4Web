@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { boxScoreFromText, readBoxScore, type BoxPlayerLine, type BoxScore } from './core/boxscore'
+import { BOX_CAPACITY } from './core/boxqr'
+import { boxScoreFromText, readBoxScore, ROSTER_PLACES, type BoxPlayerLine, type BoxScore } from './core/boxscore'
 import { formatCsv, type Cell } from './core/csv'
 import { readQrPicture } from './core/qr'
 import type { RomProject } from './core/rom'
@@ -166,6 +167,9 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
   const penaltyName = (code: number) => (box.game === 'snes' ? SNES_PENALTIES : GENESIS_PENALTIES)[code] ?? `Penalty ${code}`
   const periods = box.goalsByPeriod?.some((g) => g[3]) || box.shotsByPeriod?.some((s) => s[3]) ? 4 : 3
   const has = (key: keyof BoxPlayerLine) => box.players.some((p) => p[key] !== undefined)
+  // The game leaves out a section it might not have room for, by its largest size packed (3 + twice its bytes):
+  // one of a byte a player (52 bytes) may be missing once the code is within that of full (Match Viewer, 2026-12-12).
+  const full = box.bytes > BOX_CAPACITY - (3 + 4 * ROSTER_PLACES)
   const columns: [keyof BoxPlayerLine, string][] = [
     ['goals', 'G'], ['assists', 'A'], ['shots', 'S'], ['pim', 'PIM'], ['checks', 'Chk'], ['checksTaken', 'Chk taken'], ['toi', 'TOI'], ['giveaways', 'GV'], ['takeaways', 'TK'], ['blocks', 'BLK'],
   ]
@@ -209,9 +213,10 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
               : 'Names from the ROM open here, which may not be the ROM the game was played on (its checksum differs): check them.'}
         {box.unknownTags.length > 0 && ' Some of the code is newer than this page: reload the page to read all of it.'}
       </p>
-      {box.cut.length > 0 && (
+      {(box.cut.length > 0 || full) && (
         <p className="note">
-          <b>Not all of this game fit in the code.</b> {box.cut.join(' ')}
+          <b>{box.cut.length > 0 ? 'Not all of this game fit in the code.' : 'The code was nearly full.'}</b> {box.cut.join(' ')}
+          {full && ' A whole section may have been left out: a column missing here was not sent, which is not the same as zero.'}
         </p>
       )}
       <p>

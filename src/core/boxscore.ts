@@ -246,6 +246,8 @@ export interface BoxScore {
   unknownTags: number[]
   // What the code had no room for (a game with long summaries): the summaries' entries against the team totals.
   cut: string[]
+  // The code's size in bytes, packed: near the most, a whole section may have been left out (BoxScorePage).
+  bytes: number
 }
 
 const GAME_OF_CODE: BoxGame[] = ['nhl94', 'nhl95', 'snes']
@@ -269,7 +271,7 @@ export function readBoxScore(code: Uint8Array): BoxScore {
   const game = GAME_OF_CODE[raw[0]]
   if (!game) throw new Error('unknown game in the box score')
   const le = game === 'snes'
-  const result: BoxScore = { game, checksum: (raw[1] << 8) | raw[2], teams: [raw[3], raw[4]], teamStats: {}, players: [], unknownTags: [], cut: [] }
+  const result: BoxScore = { game, checksum: (raw[1] << 8) | raw[2], teams: [raw[3], raw[4]], teamStats: {}, players: [], unknownTags: [], cut: [], bytes: code.length }
   for (let team = 0 as 0 | 1; team < 2; team++) {
     for (let place = 0; place < ROSTER_PLACES; place++) result.players.push({ team, place, goals: 0, assists: 0, shots: 0 })
   }
