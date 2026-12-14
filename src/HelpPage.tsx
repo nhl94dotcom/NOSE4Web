@@ -1406,7 +1406,7 @@ export function HelpPage() {
         <li>
           <b>Posts</b> (NHL 94 Genesis): counts each team's shots off the post or the crossbar and shows them in Game
           Stats as Posts, after Shots. With it on, Game Stats can also show Give/Takeaways and Blocked Shots together.
-          The box-score QR code and save states hold the counts. Not yet tested in the game.
+          The box-score QR code and save states hold the counts. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Three stars:</b> a fuller way of choosing them, in one version for playing with line changes off and
@@ -1416,7 +1416,7 @@ export function HelpPage() {
           <b>Intermission report</b> (all three games): between periods and at the end of the game, the ticker box
           shows up to three pages of facts about the game in NHL 94 on the Genesis (six facts), two pages (four facts)
           in NHL '95 and on the SNES. NHL '95 has no ticker, so there the menu's box shows them before the menu. Not
-          shown in a shootout. Tested in the game by the NHL94 Match Viewer project, apart from NHL 94's six facts.
+          shown in a shootout. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Penalty minutes and checks on the player cards</b> (Genesis NHL 94): a skater's card also shows their
