@@ -281,6 +281,8 @@ export interface HackChoices {
   giveaways: boolean
   // Each skater's shots blocked (the other team's shots their body stops), and the teams' in Game Stats.
   blockedShots: boolean
+  // Each team's shots off the post or the crossbar, counted, and a Posts row in Game Stats.
+  posts: boolean
   // C on Player Stats after the game shows the box score as a QR code (Box scores page).
   boxScoreQr: boolean
   // Today's NHL shootout: three rounds, then sudden death, over as soon as it is settled.
@@ -427,6 +429,7 @@ export type HackPart =
   | 'choppyIce'
   | 'giveaways'
   | 'blockedShots'
+  | 'posts'
   | 'boxScoreQr'
   | 'nhlShootout'
   | 'timeOnIce'
@@ -552,6 +555,7 @@ export const NO_HACKS: HackChoices = {
   choppyIce: false,
   giveaways: false,
   blockedShots: false,
+  posts: false,
   boxScoreQr: false,
   nhlShootout: false,
   timeOnIce: false,
@@ -5312,7 +5316,9 @@ function gtIn(rom: Uint8Array): { base: number; length: number; hooks: number; v
     const code = gtCode(rom, version)
     if (!code || base + code.length > rom.length || !is(rom, base, code)) continue
     const hooks = GT_HOOKS.slice(0, version.hooks)
-    for (const [hook, entry] of hooks) {
+    for (const [i, [hook, entry]] of hooks.entries()) {
+      // The posts code may hold DisplayStats' table places, with this row in its tables.
+      if (postsOwns(rom, i)) continue
       if (readU16(rom, hook.at) !== OP_JSR || readU32(rom, hook.at + 2) !== base + entry) return null
       for (let o = 6; o < hook.original.length; o += 2) if (readU16(rom, hook.at + o) !== OP_NOP) return null
     }
@@ -5438,7 +5444,7 @@ const giveaways: Part<boolean> = {
     // The Game Stats places (GT_HOOKS 6 and 7, and the scroll limits) may hold blocked shots' row.
     const row = blkIn(rom)?.rows === true
     const original =
-      GT_HOOKS.every(([hook], i) => is(rom, hook.at, hook.original) || (row && GT_TABLE_HOOKS.includes(i))) &&
+      GT_HOOKS.every(([hook], i) => is(rom, hook.at, hook.original) || (row && GT_TABLE_HOOKS.includes(i)) || postsOwns(rom, i)) &&
       (row || GT_LIMITS.every((l) => readU16(rom, l.at) === l.original))
     return original && gtCode(rom) !== null ? false : undefined
   },
@@ -5561,6 +5567,129 @@ function blkIn(rom: Uint8Array): { base: number; length: number; rows: boolean }
   return { base, length: code.length, rows }
 }
 
+// ------------------------------------------------------------------- posts
+// Each team's posts: a puck off the post or the crossbar (checkgoal's
+// .deflectsf, which plays the post sound and counts it as a shot), with the
+// clock running, not in a highlight or a shootout (gmode2 bit 0), for the team
+// of lastplayer ($FFBEDA: the last player to shoot, pass or lose the puck, so
+// the shooter of a shot, even one that touched someone on its way). The count,
+// a word a team at its team struct + $2238 (home $FFE906, visitors $FFEC6A),
+// past blocked shots' totals (+$2236), for save-state readers and the box-score
+// QR code. Cleared at each game's start: StartGame's clr.l ($DEA4).w /
+// clr.l ($DEAC).w ($7746), the code doing both first.
+// - Game Stats gets a Posts row after Shots. The rows are on plane B, 32
+//   cells high, so the game draws 16 rows at most (giveaways' or blocked
+//   shots' row was the 16th). This code draws Game Stats' rows itself past
+//   16: DisplayStats' two table places (GT_HOOKS 6 and 7) take its own tables
+//   (the ROM's two, with Posts, and Give/Takeaways and Blocked Shots when
+//   those are on, both together too), the first 16 rows are drawn at the start
+//   and the scroll limit is set for all of them ((rows - 8) * 16; the retail
+//   $70 for 15 rows), and the game's empty StatScrollRow / StatScrollRowEnd
+//   ($FDD92, $FDD9C: called as a scroll up or down starts) draw the row the
+//   scroll is about to show in its place (row mod 16): the row above, or the
+//   row 9 below the top. Giveaways' and blocked shots' own scroll limits are
+//   not needed then (the code sets the limit), so blocked shots' are put back.
+// The code: docs/asm/posts68k.asm, then the two tables, each ended by a 0 word.
+const POSTS_CODE = bytes(
+  '6000 0016 6000 0068 6000 0090 6000 008C 6000 00AE 6000 00B2 4EB9 0001 2F30 0838 0000 C2EA 663A 0838 0004 C2EA 6632 0838 0000 C2FA 662A 48E7 8080 3038 BEDA 0C40 000B 6218 EF48 41F8 B04A 0830 0006 0062 41F8 E906 6704 41F8 EC6A 5250 4CDF 0101 558F 2EAF 0002 3F7C 0025 0004 4E75 42B8 DEA4 42B8 DEAC 4278 E906 4278 EC6A 4E75 43FA 00EE 4A78 D056 660E 3011 5489 4A40 6706 43F1 0002 60F2 4E75 61E4 2049 7CFF 3010 6708 D0C0 5888 5246 60F4 3006 5F40 E948 31C0 D59E 0C46 000F 6F02 7C0F 4E75 3638 D5AE E84B 600A 3638 D5AE E84B 0643 0009 48E7 FFFE 61A8 2049 7200 3010 6708 D0C0 5888 5241 60F4 0C41 0010 6F4C B641 6448 3403 6006 3011 D2C0 5889 51CA FFF8 0243 000F D643 48E7 1040 4EB9 0001 1B92 0006 BE00 0000 2617 4278 B028 31C3 B02A 43FA 0024 4EB9 0001 1BA4 4CDF 0208 31C3 B02A 7C00 4EB9 000F DE74 4CDF 7FFF 3638 D5AE E84B 4E75 002A' +
+    ' 2020'.repeat(20),
+)
+const POSTS_HOOKS: [Hook, number][] = [
+  [{ at: 0x14724, original: bytes('6100 E80A 3F3C 0025') }, 0],
+  [{ at: 0x7746, original: bytes('42B8 DEA4 42B8 DEAC') }, 4],
+  [GT_HOOKS[6][0], 8],
+  [GT_HOOKS[7][0], 0xc],
+  [{ at: 0xfdd92, original: bytes('3638 D5AE E84B') }, 0x10],
+  [{ at: 0xfdd9c, original: bytes('3638 D5AE E84B') }, 0x14],
+]
+// Its places in POSTS_HOOKS that are DisplayStats' table places (GT_HOOKS 6 and 7).
+const POSTS_TABLE_HOOKS = [2, 3]
+export const POSTS_RAM = { home: 0xffe906, away: 0xffec6a }
+const POSTS_ROW = bytes('0008' + [...'Posts '].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('') + '2238 FFFF')
+// A ROM table's rows, each its label and two offsets.
+function tableRows(table: Uint8Array): Uint8Array[] {
+  const rows: Uint8Array[] = []
+  for (let at = 0; at < table.length; at += readU16(table, at) + 4) rows.push(table.slice(at, at + readU16(table, at) + 4))
+  return rows
+}
+// The code with its tables: the ROM's, with Posts after Shots (the first row of tmshots alone, 0000 FFFF; at the end
+// if there is none), then Give/Takeaways and Blocked Shots as asked.
+function postsCode(rom: Uint8Array, gv: boolean, blk: boolean): Uint8Array | null {
+  const withPen = gtTable(rom, GT_TABLE, 15)
+  const noPen = gtTable(rom, GT_TABLE_NO_PEN, 11)
+  if (!withPen || !noPen) return null
+  const parts: Uint8Array[] = [POSTS_CODE]
+  for (const table of [withPen, noPen]) {
+    const rows = tableRows(table)
+    const shots = rows.findIndex((r) => readU32(r, r.length - 4) === 0x0000ffff)
+    rows.splice(shots < 0 ? rows.length : shots + 1, 0, POSTS_ROW)
+    if (gv) rows.push(GT_ROW)
+    if (blk) rows.push(BLK_ROW)
+    parts.push(...rows, new Uint8Array(2))
+  }
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const p of parts) {
+    out.set(p, at)
+    at += p.length
+  }
+  return out
+}
+// Where the code points DisplayStats' two table places (for giveaways and blocked shots, which share them).
+function postsTableTargets(rom: Uint8Array): number[] {
+  const [count] = POSTS_HOOKS[0]
+  if (readU16(rom, count.at) !== OP_JSR) return []
+  const base = readU32(rom, count.at + 2)
+  return POSTS_TABLE_HOOKS.map((i) => base + POSTS_HOOKS[i][1])
+}
+const postsOwns = (rom: Uint8Array, gtIndex: number) => {
+  const targets = postsTableTargets(rom)
+  const i = GT_TABLE_HOOKS.indexOf(gtIndex)
+  return i >= 0 && targets.length > 0 && jsrTo(rom, GT_HOOKS[gtIndex][0], targets[i])
+}
+// Where the code is, how long, and whether every place reaches it (the table places may have been put back already
+// by giveaways or blocked shots taking theirs out).
+function postsIn(rom: Uint8Array): { base: number; length: number; whole: boolean } | null {
+  const [count] = POSTS_HOOKS[0]
+  if (readU16(rom, count.at) !== OP_JSR) return null
+  const base = readU32(rom, count.at + 2)
+  for (const gv of [false, true]) {
+    for (const blk of [false, true]) {
+      const code = postsCode(rom, gv, blk)
+      if (!code || base + code.length > rom.length || !is(rom, base, code)) continue
+      const reached = POSTS_HOOKS.map(([hook, entry]) => jsrTo(rom, hook, base + entry))
+      if (!reached.every((r, i) => r || POSTS_TABLE_HOOKS.includes(i))) return null
+      return { base, length: code.length, whole: reached.every(Boolean) }
+    }
+  }
+  return null
+}
+const posts: Part<boolean> = {
+  detect(rom) {
+    const found = postsIn(rom)
+    if (found) return found.whole ? true : undefined
+    // Off: its own places as the game has them (the table places are giveaways' and blocked shots' to say).
+    const own = POSTS_HOOKS.every(([hook], i) => POSTS_TABLE_HOOKS.includes(i) || is(rom, hook.at, hook.original))
+    return own && postsCode(rom, false, false) !== null ? false : undefined
+  },
+  remove(rom) {
+    const found = postsIn(rom)
+    if (!found) return
+    erase(rom, found.base, found.length)
+    for (const [hook, entry] of POSTS_HOOKS) if (jsrTo(rom, hook, found.base + entry)) rom.set(hook.original, hook.at)
+  },
+  // After giveaways and blocked shots, with their rows.
+  apply(work, value) {
+    if (!value) return
+    const gv = gtIn(work.rom) !== null
+    const blk = blkIn(work.rom) !== null
+    const base = place(work, postsCode(work.rom, gv, blk)!)
+    for (const [hook, entry] of POSTS_HOOKS) writeHook(work.rom, hook, base + entry)
+    // The code sets the scroll limit; giveaways reads its own as hacked, blocked shots its as back.
+    if (!gv) for (const l of GT_LIMITS) writeU16(work.rom, l.at, l.original)
+  },
+}
+
 // ------------------------------------------------------------- box-score QR code
 // C on Player Stats after the game shows the box score as a QR code for the Box scores page (boxqr.ts,
 // docs/asm/boxqr68k.asm). The custom counts it carries are the ones in the ROM as it is built: applied after
@@ -5578,6 +5707,7 @@ const boxScoreQr: Part<boolean> = {
       pimIsChecks: is(work.rom, PENALTY_AT, PENALTY.hacked),
       ...(counted && { giveaways: { home: 0xffe810, away: 0xffe830 }, takeaways: { home: 0xffe850, away: 0xffe870 } }),
       ...(blockedShots.detect(work.rom) === true && { blocks: { home: 0xffe890, away: 0xffe8b0 } }),
+      ...(posts.detect(work.rom) === true && { posts: POSTS_RAM }),
     }
     work.rom = genesisQrApply(work.rom, NHL94_QR, genesisBoxSpec('nhl94', BOX_CAPACITY, extras), (rom, size) => {
       const claimed = claimSpace(rom, size, true)
@@ -5732,6 +5862,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     choppyIce: found('choppyIce', choppyIce.detect(rom), NO_HACKS.choppyIce),
     giveaways: found('giveaways', giveaways.detect(rom), NO_HACKS.giveaways),
     blockedShots: found('blockedShots', blockedShots.detect(rom), NO_HACKS.blockedShots),
+    posts: found('posts', posts.detect(rom), NO_HACKS.posts),
     boxScoreQr: found('boxScoreQr', boxScoreQr.detect(rom), NO_HACKS.boxScoreQr),
     nhlShootout: found('nhlShootout', nhlShootout.detect(rom), NO_HACKS.nhlShootout),
     timeOnIce: found('timeOnIce', timeOnIce.detect(rom), NO_HACKS.timeOnIce),
@@ -5905,6 +6036,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['giveaways', () => giveaways.remove(work.rom), () => giveaways.apply(work, wanted.giveaways)],
     // After giveaways, whose Game Stats row comes first.
     ['blockedShots', () => blockedShots.remove(work.rom), () => blockedShots.apply(work, wanted.blockedShots)],
+    // After giveaways and blocked shots: its Game Stats rows take theirs in.
+    ['posts', () => posts.remove(work.rom), () => posts.apply(work, wanted.posts)],
     // After giveaways, blocked shots and bodychecks, whose counts it carries.
     ['boxScoreQr', () => boxScoreQr.remove(work.rom), () => boxScoreQr.apply(work, wanted.boxScoreQr)],
     ['fightsPage', () => fightsPage.remove(work.rom), () => fightsPage.apply(work, wanted.fightsPage)],
@@ -6264,6 +6397,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   choppyIce: 'Choppy ice',
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
+  posts: 'Posts',
   boxScoreQr: 'Box-score QR code',
   nhlShootout: 'Three-round shootout',
   timeOnIce: 'Time on ice in Player Stats',
@@ -6384,6 +6518,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   choppyIce: 'choppyIce',
   giveaways: 'giveaways',
   blockedShots: 'blockedShots',
+  posts: 'posts',
   boxScoreQr: 'boxScoreQr',
   nhlShootout: 'nhlShootout',
   timeOnIce: 'timeOnIce',

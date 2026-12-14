@@ -3123,6 +3123,52 @@ SNES: `src/core/sneshacks.ts`, `SnesHacksPage.tsx`; `tests/snesblocks.test.ts`.
 
 Tested in the game by Match Viewer on all three games (2026-11-20).
 
+### Posts (NHL 94 Genesis, `posts`; added 2026-12-14 at the commissioner's request, as McMarkis's SNES builds count them; not yet tested in the game)
+
+Each team's shots off the post or the crossbar, a Posts row in Game Stats after Shots, the counts in RAM for
+save-state readers and in the box-score QR code (tag `$13`, a word a team, home first, right after the periods).
+Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 word: with penalties, without).
+
+- Count: checkgoal's `.deflectsf` (`$14724`, `6100 E80A 3F3C 0025`: `bsr.w ChkShotStat / move.w #$25,-(sp)`, the
+  post sound; also reached for the crossbar, `Zpos` = `$D`) becomes `jsr` +0 + nop. The code calls ChkShotStat
+  (`$12F30`; the game already counts a post as a shot on goal, and still does), then, with the clock running (gmode
+  `$FFC2EA` bit 0 clear), not in a highlight (bit 4) or a shootout (gmode2 `$FFC2FA` bit 0), adds 1 for the team of
+  lastplayer (`$FFBEDA`, an object number 0-11: the last player to shoot (doshot), pass (dopass), or lose the puck
+  to a steal or a check; not changed by a deflection off a body, a stick or the goalie, so a deflected shot counts
+  for the shooter's team; pflags `$62` bit 6 = visitors). Last, the pushed word goes under the return address
+  (`subq.l #2,sp / move.l 2(sp),(sp) / move.w #$25,4(sp) / rts`).
+- RAM: a word a team at team struct `+$2238`: home `$FFE906`, visitors `$FFEC6A` (`POSTS_RAM`), past blocked shots'
+  totals. Cleared at StartGame: `$7746` (`42B8 DEA4 42B8 DEAC`, the first two clr.l of StartGame) becomes `jsr` +4
+  + nop, which does those two clears and the counts. (`$778C`-`$77D8` are all other hacks' places.)
+- Game Stats' rows are on plane B (map 2, priority), 64 x 32 cells: 16 rows of 2 cells at most, the window plane
+  (map 3, full screen) covers all but screen lines 72-215 (the stats box, drawn without priority). With the scroll
+  `s` (VertLineScrolling `$FFD5AE`; VSRAM = `s - $50`), row `r` shows at screen line `16r - s + 80`. The posts code
+  takes DisplayStats' two table places (`$FDE5E` +8, `$FDE6C` +`$C`: both pick the table by OptPen `$FFD056`, so the
+  second, reached only with OptPen 0, does what the first did): d6 = min(rows, 16) - 1, a1 = its table, and the
+  scroll limit matchupvis `$FFD59E` = (rows - 8) * 16 (retail: `$70` for 15 rows, `$30` for 11). The game's empty
+  StatScrollRow (`$FDD92`, called as a scroll up starts, VertLineScrolling already moved 2) and StatScrollRowEnd
+  (`$FDD9C`, a scroll down) each have their first 6 bytes (`3638 D5AE E84B`) made `jsr` +`$10` / +`$14`: with more
+  than 16 rows, the row about to show (row t - 1 up, t + 9 down, t the top row before the move) is drawn in its
+  place, printy = (row mod 16) * 2: printz `CC_Font2Pri,0,0` as DisplayStats, 40 spaces over the line, then
+  DisplayStats' own `.row` (`$FDE74`) with d6 = 0, which prints the row and returns through its dbf / rts. All
+  registers kept; d3 = the scroll / 16 as the game's left it. Visible rows at top row t: t to t + 8; drawing t + 9
+  overwrites row t - 7, drawing t - 1 row t + 15, neither shown.
+- Tables: the ROM's two (as giveaways reads them at `$FDFAA`, 15 rows, and `$FE098`, 11), with `0008` "Posts "
+  `2238 FFFF` after the first row of offsets `0000 FFFF` (Shots), then giveaways' and blocked shots' rows when those
+  are on, both together (16 + 1 rows past the game's limit). Giveaways' and blocked shots' detection accept their
+  table places held by the posts code (`postsOwns`); with giveaways off, the posts code puts the scroll limit
+  immediates (`$FDCBC`, `$FDCCA`) back, as it sets the limit itself and blocked shots reads them back when its row is
+  not shown.
+- Steps: after giveaways and blocked shots (removed after them, so their removal finds their places), before the
+  box-score QR code (which carries the posts when this is on).
+- Tests: `tests/posts.test.ts` runs the code in `tests/m68k.ts`: counts and the stack, the whistle / highlight /
+  shootout / no-player cases, the StartGame clears, the tables (18 rows with penalties and all three rows, 14
+  without), and which row is drawn where for each scroll.
+- For Match Viewer to check in the game: posts counted for the right team (shots, deflections, the crossbar), none
+  after the whistle; Game Stats with 16, 17 and 18 rows (posts with giveaways, blocked shots, both): every row right
+  scrolling down and back up, nothing over the header or under the box, the arrows; penalties off (14 rows); the
+  counts cleared each game; the QR code's posts.
+
 ### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 
 A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's

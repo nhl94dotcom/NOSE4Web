@@ -1404,6 +1404,11 @@ export function HelpPage() {
           three options. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
+          <b>Posts</b> (NHL 94 Genesis): counts each team's shots off the post or the crossbar and shows them in Game
+          Stats as Posts, after Shots. With it on, Game Stats can also show Give/Takeaways and Blocked Shots together.
+          The box-score QR code and save states hold the counts. Not yet tested in the game.
+        </li>
+        <li>
           <b>Three stars:</b> a fuller way of choosing them, in one version for playing with line changes off and
           one for line changes on. It counts checks only with bodycheck statistics on.
         </li>

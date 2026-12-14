@@ -28,6 +28,8 @@ export const TAG = {
   teamStats: 0x10,
   periods: 0x11,
   teamExtras: 0x12,
+  // Each team's shots off the post or the crossbar: a word each, home first.
+  posts: 0x13,
   scoring: 0x20,
   penalties: 0x21,
 } as const
@@ -336,6 +338,9 @@ export function readBoxScore(code: Uint8Array): BoxScore {
       case 'teamExtras':
         for (let k = 0; 2 * k + 1 < half; k++) result.teamStats[`extra${k}`] = [word(body, 2 * k), word(body, half + 2 * k)]
         break
+      case 'posts':
+        if (length >= 4) result.teamStats.posts = [word(body, 0), word(body, half)]
+        break
       case 'scoring': {
         result.scoring = []
         for (let e = 0; e < body[0]; e++) {
@@ -413,6 +418,8 @@ export interface BoxExtras {
   blocks?: { home: number; away: number }
   toi?: { home: number; away: number }
   checks?: { home: number; away: number }
+  // Each team's posts, a word (NHL 94 Genesis, the posts option).
+  posts?: { home: number; away: number }
   // The PIM array holds checks (the bodychecks options): no PIM section (the penalty summary has them).
   pimIsChecks?: boolean
 }
@@ -423,6 +430,8 @@ export function genesisBoxSpec(game: 'nhl94' | 'nhl95', capacity: number, extras
   const sections: BoxSection[] = [
     { tag: 'teamStats', kind: 'fixed', ...team(0, 0x16) },
     { tag: 'periods', kind: 'fixed', ...team(r.periods, 0x10) },
+    // Small: before the long sections, which may not fit.
+    ...(extras.posts ? [{ tag: 'posts', kind: 'fixed', ...extras.posts, length: 2 } as BoxSection] : []),
     { tag: 'goals', kind: 'fixed', ...team(r.goals, ROSTER_PLACES) },
     { tag: 'assists', kind: 'fixed', ...team(r.assists, ROSTER_PLACES) },
     { tag: 'shots', kind: 'fixed', ...team(r.shots, ROSTER_PLACES) },

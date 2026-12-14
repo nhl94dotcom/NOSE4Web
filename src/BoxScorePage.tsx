@@ -29,6 +29,7 @@ const STAT_NAMES: Record<string, string> = {
   penaltyMinutes: 'Penalty minutes', attackZoneSeconds: 'Attack zone time', faceoffsWon: 'Faceoffs won', checks: 'Checks',
   passesCompleted: 'Passes completed', passes: 'Passes', breakaways: 'Breakaways', breakawayGoals: 'Breakaway goals',
   penaltyShots: 'Penalty shots', penaltyShotGoals: 'Penalty-shot goals', oneTimers: 'One-timers', oneTimerGoals: 'One-timer goals',
+  posts: 'Posts',
 }
 
 // The checksum the game puts in its code: the Genesis header's word at $18E, the SNES header's at $7FDE.
