@@ -1414,8 +1414,9 @@ export function HelpPage() {
         </li>
         <li>
           <b>Intermission report</b> (all three games): between periods and at the end of the game, the ticker box
-          shows up to two pages of facts about the game. NHL '95 has no ticker, so there the menu's box shows them before
-          the menu. Not shown in a shootout. Tested in the game by the NHL94 Match Viewer project.
+          shows up to three pages of facts about the game in NHL 94 on the Genesis (six facts), two pages (four facts)
+          in NHL '95 and on the SNES. NHL '95 has no ticker, so there the menu's box shows them before the menu. Not
+          shown in a shootout. Tested in the game by the NHL94 Match Viewer project, apart from NHL 94's six facts.
         </li>
         <li>
           <b>Penalty minutes and checks on the player cards</b> (Genesis NHL 94): a skater's card also shows their

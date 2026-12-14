@@ -5048,9 +5048,15 @@ const noTitleLettering: Part<boolean> = {
 // to the code and a nop; the code does those two steps at its end. It calls eight of the game's routines by their
 // retail addresses, so it is offered only where each starts as retail's does (EVO, for one, hooks the same place).
 const INTERMISSION_HOOK: Hook = { at: 0x1315c, original: bytes('6100 512C 31C1 CF2C') }
-const INTERMISSION_CODE = bytes(INTERMISSION_REPORT_CODE)
-// Earlier versions (28 November 2026): version 2, whose 'scored N in <period>' and period word could name different
-// periods, and version 1, before the period word knew overtime and with per-period goals read as bytes.
+// Match Viewer's version 3 with three pages, so six facts (the commissioner, 2026-12-14): its moveq #1,d6 (two pages)
+// at +$22 becomes moveq #2,d6. The code already ranks every fact it finds (up to 20) and takes the best for each line.
+const INTERMISSION_PAGES_AT = 0x22
+const INTERMISSION_CODE_V3 = bytes(INTERMISSION_REPORT_CODE)
+const INTERMISSION_CODE = INTERMISSION_CODE_V3.slice()
+INTERMISSION_CODE.set([0x7c, 0x02], INTERMISSION_PAGES_AT)
+// Earlier versions: version 3 with four facts (28 November 2026), version 2, whose 'scored N in <period>' and period
+// word could name different periods, and version 1, before the period word knew overtime and with per-period goals
+// read as bytes.
 const INTERMISSION_CODE_V2 = bytes(INTERMISSION_REPORT_CODE_V2)
 const INTERMISSION_CODE_V1 = bytes(INTERMISSION_REPORT_CODE_V1)
 const INTERMISSION_CALLS: [number, string][] = [
@@ -5063,9 +5069,9 @@ const INTERMISSION_CALLS: [number, string][] = [
   [0x1828a, '2f0074f072103038'], // GetShifter
   [0x18bc8, '206a001ed0d06000'], // GetPlayerNamePointer
 ]
-// The code the hook calls, version 3, 2 or 1, and where.
+// The code the hook calls, the current one or an earlier version, and where.
 function intermissionCodeIn(rom: Uint8Array): { at: number; code: Uint8Array } | null {
-  for (const code of [INTERMISSION_CODE, INTERMISSION_CODE_V2, INTERMISSION_CODE_V1]) {
+  for (const code of [INTERMISSION_CODE, INTERMISSION_CODE_V3, INTERMISSION_CODE_V2, INTERMISSION_CODE_V1]) {
     const at = hooked(rom, INTERMISSION_HOOK, code)
     if (at !== null) return { at, code }
   }

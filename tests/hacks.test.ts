@@ -533,17 +533,20 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect(at(report, 0x13162, 2)).toBe('4e71')
     const code = (report[0x1315e] << 24) | (report[0x1315f] << 16) | (report[0x13160] << 8) | report[0x13161]
     expect(code % 2).toBe(0)
-    expect(at(report, code, 1978)).toBe(INTERMISSION_REPORT_CODE)
+    // Six facts (2026-12-14): version 3's moveq #1,d6 (two pages) at +$22 is moveq #2,d6 (three); the rest as it is.
+    expect(INTERMISSION_REPORT_CODE.slice(0x44, 0x48)).toBe('7c01')
+    const sixFacts = INTERMISSION_REPORT_CODE.slice(0, 0x44) + '7c02' + INTERMISSION_REPORT_CODE.slice(0x48)
+    expect(at(report, code, 1978)).toBe(sixFacts)
     expect(detectHacks(report).choices.intermissionReport).toBe(true)
     expect(intermissionReportOutdated(report)).toBe(false)
     const back = applyHacks({ ...opened, bytes: report }, { ...detectHacks(report).choices, intermissionReport: false }).bytes
     expect(Buffer.compare(Buffer.from(back.subarray(0, opened.bytes.length)), Buffer.from(opened.bytes))).toBe(0)
-    // Versions 1 (1,934 bytes) and 2 (1,986 bytes, CRC32 737F4E5E) where version 3 is, as ROMs made with them have
-    // them: on, and outdated; applying the hacks puts version 3 in their place (the earlier version's room given back),
-    // and off gives the ROM back byte for byte.
+    // Versions 1 (1,934 bytes), 2 (1,986 bytes, CRC32 737F4E5E) and 3 with four facts where the current one is, as
+    // ROMs made with them have them: on, and outdated; applying the hacks puts the current one in their place (the
+    // earlier version's room given back), and off gives the ROM back byte for byte.
     expect(INTERMISSION_REPORT_CODE_V2.length / 2).toBe(1986)
     expect(crc32(Buffer.from(INTERMISSION_REPORT_CODE_V2, 'hex'))).toBe(0x737f4e5e)
-    for (const earlier of [INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2]) {
+    for (const earlier of [INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2, INTERMISSION_REPORT_CODE]) {
       const length = earlier.length / 2
       const old = new Uint8Array(Math.max(report.length, code + length)).fill(0xff)
       old.set(report)
