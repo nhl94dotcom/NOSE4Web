@@ -129,7 +129,7 @@ describe('an NHL 94 box score', () => {
   it('shows on the Box scores page, with names from the ROM where one is open', () => {
     const box = readBoxScore(collectBoxScore(spec, 0xabcd, ram.read))
     const html = renderToStaticMarkup(createElement(BoxScoreView, { box, text: 'NOSE4WEB:X' }))
-    expect(html).toContain('Team 18 2, at Team 4 4')
+    expect(html).toContain('Team 18 2 at Team 4 4')
     expect(html).toContain('Roster place 6')
     expect(html).toContain('Open the ROM')
     expect(html).toContain('20:34')

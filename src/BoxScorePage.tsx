@@ -202,7 +202,7 @@ export function BoxScoreView({ box, text, project }: { box: BoxScore; text: stri
   return (
     <section>
       <h3>
-        {team(1)} {score[1]}, at {team(0)} {score[0]}
+        {team(1)} {score[1]} at {team(0)} {score[0]}
       </h3>
       <p className="note">
         {GAME_NAMES[box.game]}.{' '}
