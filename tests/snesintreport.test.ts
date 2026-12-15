@@ -168,7 +168,12 @@ for (const [name, build] of Object.entries(BUILDS)) {
       // And the other way round: the report first, then everything else, and everything out again.
       const first = applySnesHacks(applySnesHacks(project, { intermissionReport: true }), Object.fromEntries(others.map((hack) => [hack, true])))
       expect(detectSnesHacks(first.bytes).choices).toEqual(read.choices)
-      expectSameBytes(applySnesHacks(first, before.choices).bytes, project.bytes)
+      // (But for growth to 2 MB, which the shot map's room may need: the header's size, the new half blank.)
+      const back = applySnesHacks(first, before.choices).bytes
+      const was = project.bytes.slice()
+      if (back.length > was.length) was[0x7fd7] = back[0x7fd7]
+      expect(back.subarray(was.length).every((b) => b === 0xff)).toBe(true)
+      expectSameBytes(back.subarray(0, was.length), was)
     })
   })
 }
