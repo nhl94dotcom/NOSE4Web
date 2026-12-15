@@ -3474,8 +3474,8 @@ The section exports the 8 frames side by side and, on import (same size only), w
 from the frames now: a colour goes into the first piece with a pixel there (else the first piece covering it),
 nearest among that piece's line 1-15; see-through clears every piece under it. Before the first change the original
 81 tiles are kept in free room behind `NOSECUPF` (count, tile numbers, bytes) for Put back and to mark the frames as the
-league's own. Project file key `cupFrames` (the 81 tiles). Tests: `tests/cupframes.test.ts`. Built 2026-12-15, not yet
-tested in the game.
+league's own. Project file key `cupFrames` (the 81 tiles). Tests: `tests/cupframes.test.ts`. Built 2026-12-15; Match Viewer
+confirmed it in the game 2026-12-15 (frames 217-224 change, every other sprite frame and screen identical).
 
 ## 19b. All three games: the box-score QR code
 
@@ -3674,7 +3674,7 @@ line; check there.
 | Giveaways and takeaways, the pass at the net | `hacks.ts` (`GT_VERSIONS`, `GT_HOOKS`) | **Yes (16)** |
 | Blocked shots (tested in the game by MV 2026-11-20) | `hacks.ts` (`BLK_CODE`, `BLK_HOOKS`, `GP_CODES`) | **Yes (17)** |
 | Stanley Cup screen: background and cup of the league's own (tested in the game 2026-12-02) | `cupscreen.ts`, `playofftree.ts`, `CupScreenSection.tsx` | **Yes (19)** |
-| The cup in the game: the 8 frames of a player skating with it, redrawn in place (not yet tested in the game) | `cupframes.ts`, `CupScreenSection.tsx` | **Yes (19)** |
+| The cup in the game: the 8 frames of a player skating with it, redrawn in place (tested in the game) | `cupframes.ts`, `CupScreenSection.tsx` | **Yes (19)** |
 | Hacks (fixes, statistics, rules, energy, goalies, skating, ...) | `hacks.ts`, `hackgroups.ts` | No |
 | Computer centres' defence fix (tested in the game) | `hacks.ts` (`centreDefenceFix`) | **Yes (9)** |
 | Goalie turning fix (tested in the game) | `hacks.ts` (`goalieTurnFix`) | **Yes (9)** |

@@ -1059,7 +1059,7 @@ export function HelpPage() {
               The <b>cup in the game</b> is the one a player of the winning team skates with after the last game of the
               finals: 8 small pictures, one for each way they face. Export them, draw over them and import the picture
               again, the same size. The new drawing stays inside the 8 by 8 squares the old one uses. The cup is drawn in
-              the ice colours, the player in the team&apos;s. Not yet tested in the game.
+              the ice colours, the player in the team&apos;s. Tested in the game by the NHL94 Match Viewer project.
             </li>
           </ul>
         </li>

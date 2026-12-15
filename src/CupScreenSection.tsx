@@ -202,7 +202,7 @@ export function CupScreenSection({ project, onChange }: Props) {
             the 8 pictures of it, one for each way they face. Export them, draw over them and import the picture again.
             It must keep its size, and the new drawing must stay inside the 8 by 8 squares the old pictures use. The cup
             uses the ice colours, the player the team&apos;s. Pictures that are mirror images share their squares, so
-            changing one changes the other. Not yet tested in the game.
+            changing one changes the other. Tested in the game by the NHL94 Match Viewer project.
           </p>
           <p>
             <label>
