@@ -3445,6 +3445,22 @@ its 630 tiles): background and cup match the PNGs pixel for pixel in rounds 1-4 
 font, arrows and page text are as before, the GLHL's cup ends at tile 1404, and 144 pictures of the other screens a
 build are identical.
 
+### The cup in the game (`cupframes.ts`)
+
+After the final, `assstanley` (logic94) sets `SPAstanley`: frames `SPFcup` 217-224, one per facing direction, drawn by
+`addframe2` from the sprite header's frame table (pieces: x, y, first tile, attributes; size in the low byte, columns
+`(b>>2)&3`+1, rows `b&3`+1, tiles down the columns; the first piece is on top). The cup is in palette line 0 (the
+rink palette's first 16, the ice colours), one piece in line 1 (arena), the player in line 2 (line 3 for the visitors).
+In retail the frames use tiles 2134-2215; 2209 is also in goalie frames 674, 690 and 728, so it is never written.
+Frames 218/224, 219/223 and 220/222 mirror each other and share tiles (2149 also 218 and 220).
+
+The section exports the 8 frames side by side and, on import (same size only), writes only the pixels that differ
+from the frames now: a colour goes into the first piece with a pixel there (else the first piece covering it),
+nearest among that piece's line 1-15; see-through clears every piece under it. Before the first change the original
+81 tiles are kept in free room behind `NOSECUPF` (count, tile numbers, bytes) for Put back and to mark the frames as the
+league's own. Project file key `cupFrames` (the 81 tiles). Tests: `tests/cupframes.test.ts`. Built 2026-12-15, not yet
+tested in the game.
+
 ## 19b. All three games: the box-score QR code
 
 ### What it does (for the player)
@@ -3642,6 +3658,7 @@ line; check there.
 | Giveaways and takeaways, the pass at the net | `hacks.ts` (`GT_VERSIONS`, `GT_HOOKS`) | **Yes (16)** |
 | Blocked shots (tested in the game by MV 2026-11-20) | `hacks.ts` (`BLK_CODE`, `BLK_HOOKS`, `GP_CODES`) | **Yes (17)** |
 | Stanley Cup screen: background and cup of the league's own (tested in the game 2026-12-02) | `cupscreen.ts`, `playofftree.ts`, `CupScreenSection.tsx` | **Yes (19)** |
+| The cup in the game: the 8 frames of a player skating with it, redrawn in place (not yet tested in the game) | `cupframes.ts`, `CupScreenSection.tsx` | **Yes (19)** |
 | Hacks (fixes, statistics, rules, energy, goalies, skating, ...) | `hacks.ts`, `hackgroups.ts` | No |
 | Computer centres' defence fix (tested in the game) | `hacks.ts` (`centreDefenceFix`) | **Yes (9)** |
 | Goalie turning fix (tested in the game) | `hacks.ts` (`goalieTurnFix`) | **Yes (9)** |

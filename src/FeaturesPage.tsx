@@ -88,7 +88,7 @@ export function FeaturesPage() {
         <li>The playoff draws.</li>
         <li>Ron Barr's matchup screen text, the title screen credits and the rule messages.</li>
         <li>The announcer picture, the splash screen and the menu picture.</li>
-        <li>The Stanley Cup screen: a background and a cup of your own (Genesis NHL 94).</li>
+        <li>The Stanley Cup screen: a background and a cup of your own, and the cup the winners skate with in the game (Genesis NHL 94).</li>
         <li>Organ songs from your own MIDI files, and the game's other music: play, export and replace.</li>
         <li>A music editor: change any piece's notes on a piano roll.</li>
         <li>Pre-game songs: each home team's matchup screen music (Genesis).</li>

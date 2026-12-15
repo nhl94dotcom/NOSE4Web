@@ -11,7 +11,9 @@ import {
   withOriginalCup,
   withOriginalCupBackground,
 } from './core/cupscreen'
+import { readCupFrames, withCupFramesImage, withOriginalCupFrames } from './core/cupframes'
 import type { Picture } from './core/graphics'
+import { teamDisplayName } from './core/team'
 import type { RomProject } from './core/rom'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
@@ -27,9 +29,11 @@ interface Props {
 export function CupScreenSection({ project, onChange }: Props) {
   const [notice, setNotice] = useState('')
   const [failed, setFailed] = useState(false)
+  const [team, setTeam] = useState(0)
   const background = readCupBackground(project)
   const cup = readCup(project.bytes)
-  if (!background && !cup) return null
+  const frames = readCupFrames(project, Math.min(team, project.teams.length - 1))
+  if (!background && !cup && !frames) return null
 
   const say = (text: string) => {
     setNotice(text)
@@ -72,6 +76,30 @@ export function CupScreenSection({ project, onChange }: Props) {
       onChange(withCup(project, made))
       const colours = made.colours > made.kept ? ` Its ${made.colours} colours were brought down to ${made.kept}.` : ''
       say(`${file.name} is now the cup.${colours} Undo takes it back.`)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
+  async function importFrames(file: File) {
+    try {
+      const image = await read(file)
+      const made = withCupFramesImage(project, image.rgba, image.width, image.height, frames!.palette)
+      if (made.changed === 0) {
+        const why =
+          made.missed > 0
+            ? ` Its ${made.missed} changed pixels are outside the pictures' squares, in a square the goalie also uses, or closest to the colours already there.`
+            : ''
+        say(`${file.name} changes nothing in the cup in the game.${why}`)
+        return
+      }
+      onChange(made.project)
+      const missed =
+        made.missed > 0
+          ? ` ${made.missed} pixels could not be shown as drawn: they are outside the pictures' squares, in a square the goalie also uses, or drawn differently in two pictures that share a square.`
+          : ''
+      const shared = made.alsoChanged > 0 ? ` ${made.alsoChanged} pixels of other pictures changed with them, as they share squares.` : ''
+      say(`${file.name} is now the cup in the game.${missed}${shared} Undo takes it back.`)
     } catch (e) {
       fail(e)
     }
@@ -166,7 +194,40 @@ export function CupScreenSection({ project, onChange }: Props) {
           </p>
         </>
       )}
-      {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}
+      {frames && (
+        <>
+          <h3>Cup in the game</h3>
+          <p className="note">
+            After the last game of the finals, a player of the winning team skates with the cup over their head. These are
+            the 8 pictures of it, one for each way they face. Export them, draw over them and import the picture again.
+            It must keep its size, and the new drawing must stay inside the 8 by 8 squares the old pictures use. The cup
+            uses the ice colours, the player the team&apos;s. Pictures that are mirror images share their squares, so
+            changing one changes the other. Not yet tested in the game.
+          </p>
+          <p>
+            <label>
+              Team colours shown{' '}
+              <select value={team} onChange={(e) => setTeam(Number(e.target.value))}>
+                {project.teams.map((t, i) => (
+                  <option key={i} value={i}>
+                    {teamDisplayName(t)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </p>
+          <PictureView picture={frames.picture} palette={frames.palette} scale={3} />
+          <p>
+            {importButton('Import the cup in the game', 'Import the cup in the game', importFrames)}{' '}
+            <button onClick={() => exportPng(frames.picture, frames.palette, 'stanley_cup_in_game.png')}>Export the cup in the game as PNG</button>{' '}
+            <button disabled={frames.original} onClick={() => putBack(withOriginalCupFrames, "The original game's cup in the game is back. Undo takes it back.")}>
+              Put back the original cup in the game
+            </button>{' '}
+            <span className="note">{frames.original ? "The original game's pictures." : 'Pictures of its own.'}</span>
+          </p>
+        </>
+      )}
+      {notice &&<p className={failed ? 'error' : 'note'}>{notice}</p>}
     </section>
   )
 }

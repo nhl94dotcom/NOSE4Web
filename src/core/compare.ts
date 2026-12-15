@@ -1,4 +1,5 @@
 import { attributeText } from './attributes'
+import { cupFramesBytes } from './cupframes'
 import { readCup, readCupBackground, sameShown } from './cupscreen'
 import { readMenuPicture } from './menupicture'
 import { readTitlePicture } from './titlepicture'
@@ -210,6 +211,9 @@ function compareSettings(before: RomProject, after: RomProject): Difference[] {
         ? [cupScreenNow.original ? 'The same background as the other screens.' : 'A background of its own.']
         : []),
       ...(cupWas && cupNow && !sameShown(cupWas, cupNow) ? [cupNow.original ? "The original game's cup again." : 'A cup of its own.'] : []),
+      ...(String(cupFramesBytes(before.bytes)) !== String(cupFramesBytes(after.bytes))
+        ? [cupFramesBytes(after.bytes) ? 'A cup in the game of its own.' : "The original game's cup in the game again."]
+        : []),
     ])
     const [titleWas, titleNow] = [readTitlePicture(before), readTitlePicture(after)]
     const titleSame = titleWas && titleNow && titleWas.palette.every((c, i) => c === titleNow.palette[i]) && titleWas.picture.pixels.every((p, i) => p === titleNow.picture.pixels[i])

@@ -3,6 +3,7 @@
 // ROM, it puts that work back. It moves work between computers, keeps a copy
 // of a season as it stood, and passes changes to someone with their own ROM.
 
+import { cupFramesBytes, withCupFramesBytes, withOriginalCupFrames } from './cupframes'
 import { cupBackgroundBytes, cupBytes, withCupBackgroundBytes, withCupBytes, withOriginalCup, withOriginalCupBackground } from './cupscreen'
 import { menuPictureBytes, withMenuPictureBytes, withOriginalMenuPicture } from './menupicture'
 import { titlePictureBytes, withOriginalTitlePicture, withTitlePictureBytes } from './titlepicture'
@@ -110,6 +111,8 @@ interface ProjectFile {
     // The Stanley Cup screen's background and cup (NHL 94, cupscreen.ts).
     cupBackground?: { original: true } | { bytes: string }
     cup?: { original: true } | { bytes: string }
+    // The frames of a player skating with the cup, their own tiles (NHL 94, cupframes.ts).
+    cupFrames?: { original: true } | { bytes: string }
     titlePicture?: { original: true } | { bytes: string }
     // NHL 94's title lettering, where the league has its own (titlelettering.ts).
     titleLettering?: { original: true } | { bytes: string }
@@ -660,6 +663,8 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
   if (!sameBytes(cupBackground, cupBackgroundBytes(opened.bytes))) screens.cupBackground = cupBackground ? { bytes: pack(cupBackground) } : { original: true }
   const cup = cupBytes(project.bytes)
   if (!sameBytes(cup, cupBytes(opened.bytes))) screens.cup = cup ? { bytes: pack(cup) } : { original: true }
+  const cupFrames = cupFramesBytes(project.bytes)
+  if (!sameBytes(cupFrames, cupFramesBytes(opened.bytes))) screens.cupFrames = cupFrames ? { bytes: pack(cupFrames) } : { original: true }
   const title = titlePictureBytes(project)
   if (!sameBytes(title, titlePictureBytes(opened))) screens.titlePicture = title ? { bytes: pack(title) } : { original: true }
   const lettering = titleLetteringSaved(project)
@@ -682,7 +687,7 @@ function savedScreens(project: RomProject, opened: RomProject): ProjectFile['scr
   }
   const fans = fanChanges(project, opened)
   if (fans) screens.fans = fans
-  return screens.splash || screens.menuPicture || screens.cupBackground || screens.cup || screens.titlePicture || screens.titleLettering || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
+  return screens.splash || screens.menuPicture || screens.cupBackground || screens.cup || screens.cupFrames || screens.titlePicture || screens.titleLettering || screens.horBoard || screens.rinks || screens.benchFloor !== undefined || screens.fans || screens.announcer ? screens : undefined
 }
 
 // The project's splash screen and main menu background put in, where this ROM can take them.
@@ -769,6 +774,19 @@ function withSavedScreens(project: RomProject, screens: ProjectFile['screens'], 
       }
     } catch {
       left.push('cup')
+    }
+  }
+  const cupFrames = screens.cupFrames
+  if (cupFrames) {
+    try {
+      if ('original' in cupFrames) {
+        if (cupFramesBytes(project.bytes)) project = withOriginalCupFrames(project)
+      } else {
+        const bytes = unpack(cupFrames.bytes)
+        if (!sameBytes(cupFramesBytes(project.bytes), bytes)) project = withCupFramesBytes(project, bytes)
+      }
+    } catch {
+      left.push('cup in the game')
     }
   }
   // The lettering before the picture: the picture was saved fitted to it.

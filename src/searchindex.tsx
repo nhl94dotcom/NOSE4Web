@@ -74,7 +74,7 @@ export const PAGE_SECTIONS: { page: string; words: string; sections: Section[]; 
       ['Title screen picture', 'title logo intro image', genesis],
       ['Main menu background', 'menu picture image', (p) => genesis94(p) || snes(p)],
       ['Splash screen', 'intro image start ea', genesis94],
-      ['Stanley Cup screen', 'cup trophy champion winner image', genesis94],
+      ['Stanley Cup screen', 'cup trophy champion winner image in game skating sprite', genesis94],
       ['Announcer picture', 'ron barr photo face', not95],
     ],
   },
