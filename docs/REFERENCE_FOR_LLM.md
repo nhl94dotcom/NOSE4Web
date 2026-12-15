@@ -3194,7 +3194,7 @@ Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 
   scrolling down and back up, nothing over the header or under the box, the arrows; penalties off (14 rows); the
   counts cleared each game; the QR code's posts.
 
-### Shot map (NHL 94 Genesis, `shotMap`; added 2026-12-15 at the commissioner's request; not yet tested in the game)
+### Shot map (NHL 94 Genesis, `shotMap`; added 2026-12-15 at the commissioner's request; MV-confirmed in the game 2026-12-15 (second trial A5787204, 422F813D, F85BEC75, 4DEDA5D5; with posts A3EF5C34): screen, views, leaving, shots on goal and goals matching Game Stats in 12 + 6 games, empty map after a new game or reset, QR code with it; with posts both counted and cleared, 11 scripted post shots shown as saves and counted by Game Stats)
 
 Every shot noted where it was taken, and a "Shot Map" item at the end of the menus between periods and after the
 game (Intermission's `.sslist` slots 1-4 and 6-9, regular season and playoffs; not the game's start) that draws them

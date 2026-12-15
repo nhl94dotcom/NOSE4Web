@@ -1417,7 +1417,7 @@ export function HelpPage() {
         <li>
           <b>Shot map</b> (NHL 94 Genesis): Shot Map in the menu between periods and after the game shows where each
           shot was taken: goals, saves, missed and blocked shots, with each team's counts. Left and Right step through
-          the periods. Not yet tested in the game.
+          the periods. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Three stars:</b> a fuller way of choosing them, in one version for playing with line changes off and
