@@ -380,7 +380,7 @@ describe('the code', () => {
 // --------------------------------------------------------------------------------------------- the ROMs
 const ROMS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94_2026_classic.sfc', 'nhl94snes_SA1.sfc', 'nhl94snes_SA1_2026-12.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', 'NHL94-2on2-xstioph-fix2.smc', 'pond_hockey_nhl94_1min.smc', '1996 World Cup of Hockey.smc'].filter((name) => existsSync(path(name)))
 
-describe('the ROMs', () => {
+describe.skipIf(ROMS.length === 0)('the ROMs', () => {
   it.skipIf(ROMS.length === 0).each(ROMS)('%s: in and out, with the QR code in either order', (name) => {
     const rom = openRom(new Uint8Array(readFileSync(path(name))))
     const before = detectSnesHacks(rom.bytes)
