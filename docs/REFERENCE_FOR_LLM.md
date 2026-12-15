@@ -3285,6 +3285,47 @@ The same code at NHL '95's places: `docs/asm/shotmap95.asm` (bytes `src/core/sho
   d1 `$18`), and runs the ROMs' own SetStatsMenuItems on the test CPU for the tab's items at gsp 1-4, alone and with
   the QR code in both orders; `tests/nhl95alltogether.test.ts` with every option.
 
+### Shot map (NHL '94 SNES, `shotMap`; ported from the Genesis 2026-12-15; not yet tested in the game)
+
+The same notes and screen as the Genesis's, with "Shot Map" last in the pause menu's lists 0 (between periods, and in
+play with no time-out left), 5 (a pause with a time-out) and 1 (game over). B, Y, A, X or Start goes back. Offered on
+the 1 MB game and the builds with its code (NHL94.smc, Classic, SDL16, 2on2, pond hockey, the World Cup ROM) and
+McMarkis's 2 MB LoROM and SA-1 builds; otherwise `notOffered` (any build whose RAM layout `shift()` cannot place).
+Source `docs/asm/shotmap65816.asm` (asar 1.91, `-DSA1=0|1`, assembled at `$80:8000` and `$81:8123` to find the
+words and banks to move; bytes `src/core/shotmap65816.ts`); `src/core/snesshotmap.ts` makes the rink (256×224),
+the tiles (4 bits a pixel, mirror flips), the colours (BGR555 of the Genesis's) and fills Params; `sneshacks.ts`
+(`shotMapSites`, `shotMapApply`, `shotMapRemove`) finds the sites and writes the menu.
+
+- Hooks (each a `jsl` to the code, then `nop`s), found by the code around them: doshot's `lda #sf2shot / tsb sflags`
+  (after `lda #1 / sta 1,s`; retail `$9E:E241`), ChkShotStat's first `lda #sf2shot / trb sflags` (retail `$9E:F213`;
+  the code does the trb last, so the `bne` after sees its Z), a2touchpuck's `lda #sf2shot / trb sflags` (before `jsl
+  a2offsides / ldy a2`), Goal's `jsl ChkShotStat` (the one followed by `jsl freezewindow / lda #$1E / sta`; the code
+  sets a goal flag and calls ChkShotStat itself), ScoutingReport's `lda #1 / sta.l matchupphotos` (each game's start:
+  the notes are cleared there). Blocked shots' and stick shots' own searches take the hooked forms too.
+- Kinds: doshot notes a missed shot; ChkShotStat (sf2shot, clock running) makes it a save, or a goal with the flag; a2
+  touching a pending shot: a skater of the other team (object `$0C` up visitors, position not 0) blocked, a teammate
+  or the goalie leaves it missed. A goal with no shot pending (a tip): lastplayer's, uncounted (info bit 5), if they
+  are of the scoring team (pfgoal of object 0 against pucky's sign); else the scoring team's last note within 3
+  seconds becomes the goal (a save stays counted). Shots column = saves + goals − uncounted, as Game Stats counts.
+- RAM: the notes at `$7E:EA00-$ECFB` (LoROM builds) or `$40:5D00-$5FFB` (SA-1 BW-RAM; MV: `$40:46F4-$60FF` never
+  written): count, pending, shooter, gsp, clock, `SM` mark, goal flag; 184 shots of 4 bytes (x word, y byte, info:
+  kind bits 0-1, visitors bit 2, period bits 3-4, uncounted bit 5); last note and clock, work words. The screen's
+  work in `$7F:2780-$37FF` (MV: the stats pages' scratch, `$7F:2780-$74FF`).
+- Screen (after StatsReport's start / SetupScreen, as the QR code's item): mode 1, BG2 the rink (map `$0400` words),
+  BG1 marks and text (map 0), both characters at `$2000` words (rink tiles, font, then marks' tiles up to 512),
+  palettes 0 (rink) and 1 (marks, text), TM `$03`; leaving goes through ExitStatsScreen, which redraws the game's
+  screen.
+- Menu: the code's block ends with a record of the three lists' original handlers, texts and counts (30 bytes), the
+  copies with Shot Map added, and the item (PauseGameStats' shape: A or B opens, else PauseMenuPoll). The QR code's
+  copies go on top: `applySnesHacks` takes the QR code out before the shot map changes and puts it back after. The
+  code goes in the smallest free run that fits, leaving the big ones for the QR code (26 KB in one bank); a 1 MB ROM
+  without room grows to 2 MB.
+- Tests: `tests/snesshotmap.test.ts` (the code in `tests/cpus.ts`'s Snes, both layouts: kinds, positions, tips, the
+  clock / highlight / shootout / new-game / cap cases, the screen's text, counts and marks, period stepping; then the
+  test ROMs on and off, with the QR code and with stick / blocked shots in either order).
+- For Match Viewer to check in the game: as the Genesis's list, plus the pause menu item in play (with and without a
+  time-out left), the rink and scoreboard after leaving, the RAM above on each build.
+
 ### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 
 A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's
@@ -3816,6 +3857,7 @@ line; check there.
 | Goalie hold after a dive catch (`diveHold`, SnesAmount, off 5, 1-3600 frames; added 2026-11-20, MV-tested 2026-11-20 (whistle at 33 frames on 30; the count waits for pfalock, 150 frames after a dive)): puckglue's `lda #5` after `cmp #SPAgdive / bne` (pattern `a491a9....99....b9....c9....d006a9....`, once in every build; retail `$9E:9AE7`, file `0xF1AE7`, the word at `0xF1AE8`; Classic/SDL16 `0xF1CE8`; SA-1/2026 builds `0xF1AF3`). goalieEnv's pattern now leaves this word open, so the other goalie settings still find their places with it changed. With `goalieHold` 0 the assgoalie .15 hook leaves a person's goalie's count alone while above 5, so a dive hold over 5 is never whistled for him; the computer's goalie counts it down | `sneshacks.ts` (`diveHoldPlaces`), `tests/snesdivehold.test.ts` | Yes (here) |
 | Skating and the puck (added 2026-11-19, MV-tested 2026-11-26; Skating and the puck group, choppyIce moved there from Rules as on the Genesis), amounts (`SnesAmount`), found by code in every build. `turnRate` (off 112, 1-225): stopna's `lda #$0070 / clc / adc legstr,x / ldx timestep / jsl Mul8U` (`$9E:A55E` retail, `A9 7000`), the operand becomes the number; Mul8U is 8-bit, so number + a goalie's doubled legstr (30) < 256. `speedBurst` (off 0, 1-95, same scale as the Genesis: push x dirtab 200): burst's `jsl Mul16U` (`$9E:8228`, energy x $233 >> 16, 35 at full) becomes jsl to `A9 nn00 85 0A 6B 5C <Mul16U>` (r2+2 = the push; the jml is never run, it keeps the address). `puckFriction` (off 9, 1-12, the Genesis's scale: 1/2^n of speed a frame; SNES .22 table $FF a 2-frame step = n 9): updateplayers' `lda.l .22-1,x` (`$9F:8774`, `BF 6E8B9F`) becomes jsl to 41 bytes: `lda.l own table-1,x / pha / lda gameframes / and #mask / beq keep / pla / pla / sep / pla / rep / tyx / jml .10 / keep: pla / rtl`, then the 10-byte table (n < 9: 256 x (1 - 2^-n)^t; n > 9: the original), the lda.l operand and n; n 10-12 skip .1xx's slowing on all but 1 update in 2, 4, 8 (gameframes `$1D6D`, `$7D6D` SA-1, read from Gameloop's `inc`). Choppy ice (hooks .1xx) adds on top. | `sneshacks.ts` (`turnRatePlaces`, `speedBurstPlaces`, `puckFrictionPlaces`), `tests/snesskating.test.ts` | Yes (here) |
 | Genesis fixes the SNES does NOT need (Match Viewer's reading, 2026-11-19): pulled-goalie sniping (doshot `$9E:E220` has no goalie test), computer goalie pull (CPgoalie `$9E:D130` already pulls at 1 or 2 behind), rocket pass (dopass `$9E:E9BF`: speed from distance), gliding skater, repeated checks (FallDown `$9E:9B52` has no pair test), crowd bonus (crowd never affects play), Aggression wrap (checkagr `$9E:C124` is 16-bit), five-hole blind spot (checkpuckcoll_ccx `$9E:97DD`), penalty shot foul names (no table), one-timer assist; '95's stick reach and body y bugs are right on the SNES | (none) | Yes (here) |
+| Shot map (`shotMap`, added 2026-12-15, ported from the Genesis; not yet tested in the game) | `sneshacks.ts` (`shotMapSites`, `shotMapApply`), `snesshotmap.ts`, `shotmap65816.ts`, `docs/asm/shotmap65816.asm`, `tests/snesshotmap.test.ts` | Yes (here) |
 
 ### Editor-wide tools (added 2026-11-26)
 

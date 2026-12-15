@@ -394,7 +394,12 @@ describe.skipIf(names.length === 0)('SNES hacks', () => {
       expect(detectSnesHacks(reopened.bytes).choices).toEqual({ ...allOff, ...wanted })
       expect(teamsOf(reopened)).toEqual(teamsOf(project))
       // Back to what it had, byte for byte.
-      expectSameBytes(applySnesHacks(on, before.choices).bytes, project.bytes)
+      // (But for growth to 2 MB, which the shot map's room may need: the header's size, the new half blank.)
+      const back = applySnesHacks(on, before.choices).bytes
+      const was = project.bytes.slice()
+      if (back.length > was.length) was[0x7fd7] = back[0x7fd7]
+      expect(back.subarray(was.length).every((b) => b === 0xff)).toBe(true)
+      expectSameBytes(back.subarray(0, was.length), was)
       if (snesCodeInPlace(project.bytes)) return
       // Where the code has moved, the call an intro skip takes out is found from the ROM as opened; a ROM opened
       // with the skip in cannot have it taken out.

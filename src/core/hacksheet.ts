@@ -320,6 +320,7 @@ const SNES: Record<SnesHack, string> = {
   boxScoreQr: "After the game, QR Code in the menu, or X on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   boxScoreQrAfter: 'The box-score QR code also comes up by itself after the three stars, before the end-of-game menu.',
   blockedShotPages: "Player Stats has a Blocks page (after Giveaways and Takeaways, before Time On Ice), sorted by each skater's blocked shots.",
+  shotMap: 'Shot Map, in the pause menu, between periods and after the game, shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.',
   timeOnIceShown: 'Player Stats has a Time On Ice page (right past Penalties), sorted by each player\'s time on ice.',
   postsFix: "A shot off the post counts in Game Stats' Posts for the shooter's team (McMarkis's 2 MB builds counted it for the wrong team).",
   timeOnIce: "Each player's time on ice is counted, as on the Genesis, for the Time On Ice page and for websites that read save states.",
