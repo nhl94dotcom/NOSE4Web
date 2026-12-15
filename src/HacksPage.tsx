@@ -693,7 +693,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('boxScoreQr')}
             {boxScoreQrOutdated(project.bytes) && putInCurrent}
           </>,
-          "After the game, choose QR Code in the menu (the last item), or press C on Player Stats, to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. With bodycheck statistics on, it holds each player's checks and the checks they took instead of penalty minutes, which that option stops counting (the penalty summary still has every penalty). A game with very long summaries may not all fit: the Box scores page says what was left out. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project, apart from the QR Code menu item, which is not yet tested in the game.",
+          "After the game, choose QR Code in the menu (the last item), or press C on Player Stats, to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. With bodycheck statistics on, it holds each player's checks and the checks they took instead of penalty minutes, which that option stops counting (the penalty summary still has every penalty). A game with very long summaries may not all fit: the Box scores page says what was left out. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'boxScoreQrAfter',
@@ -706,7 +706,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="off">Off</option>
             <option value="on">On</option>
           </select>,
-          'With the box-score QR code on: the QR code comes up by itself after the three stars, before the end-of-game menu. Any button goes on to the menu. Not after a Shootout mode game. Not yet tested in the game.',
+          'With the box-score QR code on: the QR code comes up by itself after the three stars, before the end-of-game menu. A, B, C or Start on the controller that last used a menu goes on to the menu. Not after a Shootout mode game. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'fightsPage',
@@ -749,7 +749,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('intermissionReport')}
             {intermissionReportOutdated(project.bytes) && putInCurrent}
           </>,
-          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to three pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the six that stand out most. The pages turn by themselves, about 3 seconds each. START skips the report, the ticker and the highlights, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Match Viewer's earlier versions (28 November 2026) could get the period wrong, at the end of the game and between playoff overtimes, and showed four facts; Put in the current version gives six. Since 14 December 2026 some facts are worded shorter so no line is cut off (\"outshoots\" in place of \"outshooting\"); that wording is not yet tested in the game. Match Viewer's routine. Tested in the game by the NHL94 Match Viewer project.",
+          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to three pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the six that stand out most. The pages turn by themselves, about 3 seconds each. START skips the report, the ticker and the highlights, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Match Viewer's earlier versions (28 November 2026) could get the period wrong, at the end of the game and between playoff overtimes, and showed four facts; Put in the current version gives six. Since 14 December 2026 some facts are worded shorter so no line is cut off (\"outshoots\" in place of \"outshooting\"). Match Viewer's routine. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'cardStats',
