@@ -137,7 +137,7 @@ export function specRecords(spec: BoxSpec, littleEndian: boolean): Uint8Array {
 const hex = (text: string) => Uint8Array.from(text.replace(/\s/g, '').match(/../g)!.map((pair) => parseInt(pair, 16)))
 // docs/asm/boxqr68k.asm, assembled; Params follows it (BOXQR68K_PARAMS bytes on).
 export const BOXQR68K = hex(`
-207A04EE4E900801000567264A476622207A04D60C5000046618207A04D0082800040001660C6100001A588F207A04C64ED041FA04B04A68004C6704080300074E7548E7FFFE4DFA049C2A6E0000206E
+207A04EE4E900801000567264A476622207A04D60C5000046618207A04D0082800040000660C6100001A588F207A04C64ED041FA04B04A68004C6704080300074E7548E7FFFE4DFA049C2A6E0000206E
 00144E904DFA048E6100003A6100017661000290610002F6206E00184E90206E000C4E904DFA046E024100F067EA206E001C43ED0484701F20D951C8FFFC4CDF7FFF4E7549ED01D818FC004218FC0053
 18FC00017C00302E004A61000106307C018E1018610000FC1010610000F6206E00241010610000EC206E00281010610000E2266E002C101367000094610000C20C000001662C342B00023602D6433003
 5640D040B0416E00006E61000084206B00066100008C206B000A61000084600000560C4100086D00004E206B000670003010342B00020C130003670280C2B06B00046304302B00047800380151443A02
@@ -155,6 +155,13 @@ D8442F00D0446130201F78003A02B2FC0000670E0C4400066D080C4400226C023A19348552440C44
 0004201F4E7530196B24340002423FFF7207C242E64A14352000E22A024200010800000E67040A42000130024E75024000014E75`)
 export const BOXQR68K_PARAMS = BOXQR68K.length
 const PARAMS_SIZE = 80
+// The first version (2026-12-12) tested bit 4 of gmode's second byte for a highlight, where the game keeps it in the
+// first; it is recognised, as on and earlier.
+const HIGHLIGHT_TEST_AT = 0x22
+export const BOXQR68K_V1 = BOXQR68K.slice()
+BOXQR68K_V1[HIGHLIGHT_TEST_AT + 1] = 1
+// The code that shows the box score (ShowCode), for the end-of-game menu's QR Code item.
+export const BOXQR68K_SHOW = 0x42
 
 // What the 68000 code needs of a game and ROM: RAM and routine addresses, and where its tiles go.
 export interface GenesisQrGame {
@@ -206,7 +213,13 @@ export function genesisQrTarget(rom: Uint8Array, site: GenesisQrSite): number | 
   for (let o = 6; o < site.original.length; o += 2) if (u16(rom, site.hook + o) !== 0x4e71) return undefined
   const target = u32(rom, site.hook + 2)
   if (target + BOXQR68K_PARAMS > rom.length) return undefined
-  return BOXQR68K.every((b, i) => rom[target + i] === b) ? target : undefined
+  return [BOXQR68K, BOXQR68K_V1].some((code) => code.every((b, i) => rom[target + i] === b)) ? target : undefined
+}
+
+// Whether the code is the first version's.
+export function genesisQrEarlier(rom: Uint8Array, site: GenesisQrSite): boolean {
+  const target = genesisQrTarget(rom, site)
+  return typeof target === 'number' && BOXQR68K_V1.every((b, i) => rom[target + i] === b)
 }
 
 // The game's own hook back, and the code's room unused.

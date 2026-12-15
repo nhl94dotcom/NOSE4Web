@@ -6,7 +6,7 @@ import { boxScoreFromText, collectBoxScore, genesisBoxSpec, readBoxScore, snesBo
 import { Snes } from './cpus'
 import { snesHomeTeamAddress } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
-import { applyHacks, detectHacks } from '../src/core/hacks'
+import { applyHacks, boxScoreQrOutdated, detectHacks } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { encodeQr, readQrPicture } from '../src/core/qr'
@@ -135,13 +135,16 @@ function madeUpRom() {
   return { rom, spec, routines: { joy: JOY, wait: WAIT, black: BLACK, exit: EXIT } }
 }
 
-function makeGame(made: { rom: Uint8Array; spec: BoxSpec; routines: { joy: number; wait: number; black: number; exit: number }; game?: GenesisQrGame } = madeUpRom()) {
+function makeGame(
+  made: { rom: Uint8Array; spec: BoxSpec; routines: { joy: number; wait: number; black: number; exit: number }; game?: GenesisQrGame; stubs?: Record<number, (cpu: M68k) => void> } = madeUpRom(),
+) {
   const { rom, spec, routines } = made
   const g = made.game ?? NHL94_QR.game
   const vdp = new Vdp()
   const presses: number[] = []
   let exited = 0
   const cpu = new M68k(rom, {
+    ...made.stubs,
     [routines.joy]: (c) => void (c.d[1] = presses.shift() ?? 0x80),
     [routines.wait]: () => {},
     [routines.black]: () => {},
@@ -254,7 +257,8 @@ describe('the 68000 code', () => {
       presses.push(change === 'noC' ? 0x40 : 0x20)
       if (change === 'period') cpu.write(0xffc466, 2, 2)
       if (change === 'playoff') cpu.d[7] = 1
-      if (change === 'highlight') cpu.write(0xffc2ea, 2, 0x10)
+      // gmhl: bit 4 of gmode's first byte, as the game tests it (btst #gmhl,(gmode).w).
+      if (change === 'highlight') cpu.write(0xffc2ea, 1, 0x10)
       cpu.d[3] = 0x80
       cpu.call(LOOP)
       expect(exited(), change).toBe(0)
@@ -511,16 +515,16 @@ describe('the 65816 code', () => {
   })
 })
 
-// The hacked ROM with a call to the hook's target at its end, and the game's routines played by the test.
-function installed(bytes: Uint8Array, extras: BoxExtras, site: GenesisQrSite = NHL94_QR) {
-  const target = genesisQrTarget(bytes, site)
+// The hacked ROM with a call to the hook's target (or `target`) at its end, and the game's routines played by the test.
+function installed(bytes: Uint8Array, extras: BoxExtras, site: GenesisQrSite = NHL94_QR, call?: number, stubs?: Record<number, (cpu: M68k) => void>) {
+  const target = call ?? genesisQrTarget(bytes, site)
   if (typeof target !== 'number') throw new Error('no box-score code')
   const rom = new Uint8Array(bytes.length + 16).fill(0xff)
   rom.set(bytes)
   const at = bytes.length
   rom.set([0x4e, 0xb9, target >>> 24, (target >> 16) & 0xff, (target >> 8) & 0xff, target & 0xff, 0x4e, 0x75], at)
   const g = site.game
-  const game = makeGame({ rom, spec: genesisBoxSpec(g.game, BOX_CAPACITY, extras), routines: { joy: g.joy, wait: g.wait, black: g.black, exit: g.exit }, game: g })
+  const game = makeGame({ rom, spec: genesisBoxSpec(g.game, BOX_CAPACITY, extras), routines: { joy: g.joy, wait: g.wait, black: g.black, exit: g.exit }, game: g, stubs })
   return { ...game, at, checksum: (bytes[0x18e] << 8) | bytes[0x18f] }
 }
 
@@ -597,5 +601,119 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('in NHL 94', () => {
     expect(box.players[4].giveaways).toBe(3)
     expect(box.players[26 + 5].takeaways).toBe(2)
     expect(box.players[26 + 1].blocks).toBe(5)
+  })
+
+  // The end-of-game menus' item lists (Intermission's list of lists, regular games then playoffs) and the code's.
+  const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0
+  const LISTS = [
+    [0x131dc, 0x19d60],
+    [0x131f0, 0x19e74],
+  ]
+  const listEnd = (b: Uint8Array, at: number) => at + Buffer.from(b.subarray(at, at + 0x200)).indexOf(Buffer.from('0004ff00', 'hex'))
+  const menuBase = (b: Uint8Array) => {
+    const list = u32(b, LISTS[0][0])
+    return u32(b, listEnd(b, list) - 4)
+  }
+  const SETUP = 0x9bd8
+  const UPDATE_RECORDS = 0xf9cde
+
+  it('puts QR Code last in both end-of-game menus, which shows the code from the stats screens\' start', () => {
+    const rom = open()
+    const without = detectHacks(rom.bytes).choices
+    const on = openRom(buildRom(applyHacks(rom, { ...without, boxScoreQr: true })))
+    expect(boxScoreQrOutdated(on.bytes)).toBe(false)
+    const base = menuBase(on.bytes)
+    for (const [pointer, original] of LISTS) {
+      const list = u32(on.bytes, pointer)
+      expect(list).not.toBe(original)
+      const items = rom.bytes.subarray(original, listEnd(rom.bytes, original))
+      expect(Buffer.from(on.bytes.subarray(list, list + items.length))).toEqual(Buffer.from(items))
+      const item = on.bytes.subarray(list + items.length, list + items.length + 0x18 + 4)
+      expect(Buffer.from(item.subarray(0, 2)).toString('hex')).toBe('0014')
+      expect(Buffer.from(item.subarray(2, 0x14)).toString('latin1')).toBe('     QR Code      ')
+      expect(u32(item, 0x14)).toBe(base)
+      expect(Buffer.from(item.subarray(0x18)).toString('hex')).toBe('0004ff00')
+    }
+    expect(Buffer.from(on.bytes.subarray(base, base + 8)).toString('hex')).toBe('6000000660000018')
+    // Only "QR code after the game" uses UpdateRecords' call.
+    expect(Buffer.from(on.bytes.subarray(0x130f6, 0x130fc)).toString('hex')).toBe('4eb9000f9cde')
+    let setups = 0
+    const { cpu, vdp, spec, presses, exited, at, checksum } = installed(on.bytes, {}, NHL94_QR, base, {
+      [SETUP]: (c) => {
+        expect([c.d[0], c.d[1]]).toEqual([0xd, 0x16])
+        setups++
+      },
+    })
+    presses.push(0x10)
+    const expected = collectBoxScore(spec, checksum, (a) => cpu.read(a, 1))
+    cpu.call(at)
+    expect([setups, exited()]).toEqual([1, 1])
+    expect([...boxScoreFromText(screenText(vdp))]).toEqual([...expected])
+    // Off: every byte back.
+    const off = applyHacks(on, { ...detectHacks(on.bytes).choices, boxScoreQr: false })
+    expect(detectHacks(off.bytes).choices).toEqual(without)
+    expect(changedOffsets(rom.bytes, off.bytes)).toEqual([])
+  })
+
+  it('with "QR code after the game" on, shows it after UpdateRecords at the end of the game, not after a Shootout mode game', () => {
+    const rom = open()
+    const without = detectHacks(rom.bytes).choices
+    // Not without the QR code.
+    expect(detectHacks(applyHacks(rom, { ...without, boxScoreQrAfter: true }).bytes).choices).toEqual(without)
+    const on = openRom(buildRom(applyHacks(rom, { ...without, boxScoreQr: true, boxScoreQrAfter: true })))
+    expect(detectHacks(on.bytes).choices).toEqual({ ...without, boxScoreQr: true, boxScoreQrAfter: true })
+    const base = menuBase(on.bytes)
+    expect(u32(on.bytes, 0x130f8)).toBe(base + 4)
+    for (const shootout of [false, true]) {
+      let setups = 0
+      let updates = 0
+      const { cpu, vdp, spec, presses, exited, at, checksum } = installed(on.bytes, {}, NHL94_QR, base + 4, {
+        [SETUP]: () => void setups++,
+        [UPDATE_RECORDS]: () => void updates++,
+      })
+      if (shootout) cpu.write(0xffc2fa, 1, 1)
+      presses.push(0x40)
+      cpu.d[2] = 0x1234
+      cpu.a[2] = 0xffc6ce
+      const sp = cpu.a[7]
+      const expected = collectBoxScore(spec, checksum, (a) => cpu.read(a, 1))
+      cpu.call(at)
+      expect([updates, setups, exited()]).toEqual(shootout ? [1, 0, 0] : [1, 1, 1])
+      expect([cpu.d[2], cpu.a[2], cpu.a[7]]).toEqual([0x1234, 0xffc6ce, sp])
+      if (!shootout) expect([...boxScoreFromText(screenText(vdp))]).toEqual([...expected])
+    }
+    // Its own off leaves the menu item; the QR code's off takes both out.
+    const afterOff = applyHacks(on, { ...without, boxScoreQr: true, boxScoreQrAfter: false })
+    expect(detectHacks(afterOff.bytes).choices).toEqual({ ...without, boxScoreQr: true })
+    expect(Buffer.from(afterOff.bytes.subarray(0x130f6, 0x130fc)).toString('hex')).toBe('4eb9000f9cde')
+    expect(menuBase(afterOff.bytes)).toBe(menuBase(on.bytes))
+    const off = applyHacks(on, { ...without, boxScoreQr: false, boxScoreQrAfter: true })
+    expect(detectHacks(off.bytes).choices).toEqual(without)
+    expect(changedOffsets(rom.bytes, off.bytes)).toEqual([])
+  })
+
+  it('knows the first version (highlight test on the wrong byte, no menu item) and puts in the current one', () => {
+    const rom = open()
+    const without = detectHacks(rom.bytes).choices
+    const on = openRom(buildRom(applyHacks(rom, { ...without, boxScoreQr: true })))
+    // The first version: the code's highlight test reads gmode's second byte, and the menus are the game's own.
+    const first = on.bytes.slice()
+    const base = menuBase(first)
+    for (const [pointer, original] of LISTS) first.set([original >>> 24, (original >> 16) & 0xff, (original >> 8) & 0xff, original & 0xff], pointer)
+    first.fill(0xff, base, listEnd(first, listEnd(first, base + 0x44) + 4) + 4)
+    const code = genesisQrTarget(first, NHL94_QR) as number
+    expect(first[code + 0x23]).toBe(0)
+    first[code + 0x23] = 1
+    const firstProject = openRom(first)
+    expect(detectHacks(first).choices).toEqual({ ...without, boxScoreQr: true })
+    expect(boxScoreQrOutdated(first)).toBe(true)
+    const current = applyHacks(firstProject, detectHacks(first).choices)
+    expect(boxScoreQrOutdated(current.bytes)).toBe(false)
+    expect(genesisQrTarget(current.bytes, NHL94_QR)).not.toBeUndefined()
+    expect(current.bytes[(genesisQrTarget(current.bytes, NHL94_QR) as number) + 0x23]).toBe(0)
+    expect(u32(current.bytes, LISTS[0][0])).not.toBe(LISTS[0][1])
+    // Off from the first version: the game's own again.
+    const off = applyHacks(firstProject, { ...without, boxScoreQr: false })
+    expect(changedOffsets(rom.bytes, off.bytes)).toEqual([])
   })
 })

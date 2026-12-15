@@ -3491,8 +3491,25 @@ shown through four palette lines (black where the line's bit is set), so the 26 
 
 - Genesis (`docs/asm/boxqr68k.asm`, `BOXQR68K`): hook NHL 94 `$9508` (a `jsr` to the menu's joypad read), NHL '95
   `$9269A`; RAM `$FFE000-$FFE503`; tiles `$A0-$149`; a 28 x 28 map on plane B from column 6, the window over plane A,
-  palettes 0-3. Leaves through ExitStatsScreen. Gate: C, gsp = game over, period 4, not Playoff Stats, gmode bit 4
-  (highlights) clear.
+  palettes 0-3. Leaves through ExitStatsScreen. Gate: C, gsp = game over, period 4, not Playoff Stats, gmhl (bit 4 of
+  gmode's FIRST byte, `btst #gmhl,(gmode).w`) clear. The first version (2026-12-12, `BOXQR68K_V1`) tested `1(a0)`,
+  gmode's second byte, so a highlight's stats were not kept out; found by a review 2026-12-14, fixed at code + $23
+  (`0828 0004 0000`), V1 recognised as on and earlier (`boxScoreQrOutdated`, the Put in the current version button).
+- NHL 94 end-of-game menu (added 2026-12-14, the commissioner's request; `docs/asm/boxqrmenu68k.asm`, `QR_MENU_CODE`
+  in `hacks.ts`, not yet tested in the game). Menus are item lists (`String` = a length word then the text; control
+  strings `0004 FExx`, items `0014` + 18 characters + a long routine, ended by `0004 FF00`). Intermission picks its
+  list from `.sslist` (`$131CC`, 10 longs after Intermission's rts at `$131CA`): gsp 4's ExitGameText `$19D60`
+  (pointer at `$131DC`) and ExitGameTextPO `$19E74` (`$131F0`). With the QR code on (where those two lists parse
+  and SetupScreen `$9BD8`, ExitStatsScreen `$9CD8` start as retail's), NOSE4Web places the code (`bra.w menu`,
+  `bra.w after`), ShowCode's address (BOXQR68K + `$42`), the two lists' original addresses and copies of both lists
+  with `     QR Code      ` last, and points `.sslist` at the copies. menu: `moveq #$D,d0 / moveq #$16,d1 / jsr
+  SetupScreen` (as PlayerStatsList: 40 cells, the scroll table at 0), ShowCode, `jmp ExitStatsScreen` (its rts goes
+  back to the menu, as every stats screen). "QR code after the game" (`boxScoreQrAfter`, needs the QR code):
+  Intermission's `jsr UpdateRecords` (`$130F6`, `4EB9 000F9CDE`), which runs only at gsp 4, becomes `jsr after`:
+  UpdateRecords, then, unless gmode2 (`$FFC2FA`) bit 0 (a Shootout mode game; a season shootout clears it before its
+  Final), every register kept, menu. So the order at the end of a game is the three stars, the QR code (any of A, B,
+  C, Start), then the menu with the intermission report, the other scores and the highlights. The QR code's remove
+  also restores the after hook (its step comes after the QR code's so it can find the code).
 - SNES (`docs/asm/boxqr65816.asm`, `BOXQR65816`): PlayerStatsScreen_loop's `jsl ProcessInputWithRepeat` (`$9C:864C`
   retail, `$9C:868C` 2 MB builds) becomes `jsl` the code's Hook; jml trampolines to ProcessInputWithRepeat, WaitFrame,
   ReadPads, getpzjoy, forceblack, ScreenOn and PlayerStatsScreen_exit, all found by their code (`findSnesQrSite`). Gate:

@@ -125,9 +125,10 @@ export function BoxScorePage({ project }: { project?: RomProject }) {
     }}>
       <h2>Box scores</h2>
       <p className="note">
-        Turns a game's box-score QR code back into its box score, to save for the league's site. The code is on the
-        game's own box-score page among the Player Stats after a game, where the ROM has the Box-score QR code option
-        (on the Hacks page). Open the league's ROM first to see players' and teams' names.
+        Turns a game's box-score QR code back into its box score, to save for the league's site. The game shows the
+        code after a game where the ROM has the Box-score QR code option (on the Hacks page): press C on Player Stats
+        (X on the SNES), or, in NHL 94 on the Genesis, choose QR Code in the end-of-game menu. Open the league's ROM
+        first to see players' and teams' names.
       </p>
       <p>
         <label className="button">

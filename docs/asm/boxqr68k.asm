@@ -48,7 +48,8 @@ Hook
 	cmpi.w	#4,(a0)			; game over?
 	bne.s	.out
 	movea.l	Params+P_GMODE(pc),a0
-	btst	#4,1(a0)		; a highlight's stats swapped in?
+	btst	#4,0(a0)		; a highlight's stats swapped in? (gmhl: bit 4 of gmode's first byte, as the game tests it;
+				; NOSE4Web's first version tested the second byte, 1(a0))
 	bne.s	.out
 	bsr.w	ShowCode
 	addq.l	#4,sp

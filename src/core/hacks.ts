@@ -57,7 +57,7 @@ import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
-import { BOX_CAPACITY, genesisQrApply, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
+import { BOX_CAPACITY, BOXQR68K_SHOW, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
@@ -285,6 +285,8 @@ export interface HackChoices {
   posts: boolean
   // C on Player Stats after the game shows the box score as a QR code (Box scores page).
   boxScoreQr: boolean
+  // The QR code straight after the three stars too, before the end-of-game menu (which has a QR Code item).
+  boxScoreQrAfter: boolean
   // Today's NHL shootout: three rounds, then sudden death, over as soon as it is settled.
   nhlShootout: boolean
   // A Time On Ice page in Player Stats, from the time on ice the game counts.
@@ -431,6 +433,7 @@ export type HackPart =
   | 'blockedShots'
   | 'posts'
   | 'boxScoreQr'
+  | 'boxScoreQrAfter'
   | 'nhlShootout'
   | 'timeOnIce'
   | 'fightsPage'
@@ -557,6 +560,7 @@ export const NO_HACKS: HackChoices = {
   blockedShots: false,
   posts: false,
   boxScoreQr: false,
+  boxScoreQrAfter: false,
   nhlShootout: false,
   timeOnIce: false,
   fightsPage: false,
@@ -5705,21 +5709,160 @@ const boxScoreQr: Part<boolean> = {
     const target = genesisQrTarget(rom, NHL94_QR)
     return target === null ? false : target === undefined ? undefined : true
   },
-  remove: (rom) => genesisQrRemove(rom, NHL94_QR),
+  remove(rom) {
+    genesisQrRemove(rom, NHL94_QR)
+    qrMenuRemove(rom)
+  },
   apply(work, value) {
     if (!value) return
-    const counted = giveaways.detect(work.rom) === true
-    const extras: BoxExtras = {
-      pimIsChecks: is(work.rom, PENALTY_AT, PENALTY.hacked),
-      ...(counted && { giveaways: { home: 0xffe810, away: 0xffe830 }, takeaways: { home: 0xffe850, away: 0xffe870 } }),
-      ...(blockedShots.detect(work.rom) === true && { blocks: { home: 0xffe890, away: 0xffe8b0 } }),
-      ...(posts.detect(work.rom) === true && { posts: POSTS_RAM }),
+    boxScoreQrCode(work)
+    const show = genesisQrTarget(work.rom, NHL94_QR)
+    if (typeof show === 'number' && qrMenuSite(work.rom)) qrMenuApply(work, show + BOXQR68K_SHOW)
+  },
+}
+
+// The code that shows the box score, carrying the counts in the ROM as it is built.
+function boxScoreQrCode(work: Work): void {
+  const counted = giveaways.detect(work.rom) === true
+  const extras: BoxExtras = {
+    pimIsChecks: is(work.rom, PENALTY_AT, PENALTY.hacked),
+    ...(counted && { giveaways: { home: 0xffe810, away: 0xffe830 }, takeaways: { home: 0xffe850, away: 0xffe870 } }),
+    ...(blockedShots.detect(work.rom) === true && { blocks: { home: 0xffe890, away: 0xffe8b0 } }),
+    ...(posts.detect(work.rom) === true && { posts: POSTS_RAM }),
+  }
+  work.rom = genesisQrApply(work.rom, NHL94_QR, genesisBoxSpec('nhl94', BOX_CAPACITY, extras), (rom, size) => {
+    const claimed = claimSpace(rom, size, true)
+    if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(rom)}`)
+    return claimed
+  })
+}
+
+// The QR code from the end-of-game menu: a QR Code item, last in copies of the menu's two item lists (regular and
+// playoff games) that Intermission's list of lists points to, and, with "Show after the game" on, straight after the
+// three stars, from Intermission's jsr UpdateRecords, which runs only at the end of the game (docs/asm/boxqrmenu68k.asm).
+// The copies follow the code, the ShowCode address it calls and the two lists' original addresses.
+const QR_MENU_CODE = bytes(`
+6000 0006 6000 0018 700D 7216 4EB9 0000 9BD8 207A 0024 4E90 4EF9 0000 9CD8 4EB9 000F 9CDE 0838 0000 C2FA 660A
+48E7 FFFE 61D6 4CDF 7FFF 4E75`)
+const QR_MENU_SHOW = QR_MENU_CODE.length
+const QR_MENU_ORIGINALS = QR_MENU_SHOW + 4
+const QR_MENU_LISTS = QR_MENU_ORIGINALS + 8
+// Intermission's list of lists: the end of the game's lists (regular, playoffs), after the rts that ends Intermission.
+const QR_LIST_POINTERS = [0x131dc, 0x131f0]
+const QR_LIST_TABLE_BEFORE: [number, Uint8Array] = [0x131ca, bytes('4E75')]
+// What the code calls: SetupScreen ($9BD8), ExitStatsScreen ($9CD8), UpdateRecords ($F9CDE, through the hook).
+const QR_MENU_CALLS: [number, Uint8Array][] = [
+  [0x9bd8, bytes('48E7 C020 6100 7354')],
+  [0x9cd8, bytes('6100 7258 3F38 BF78')],
+]
+const QR_AFTER_HOOK: Hook = { at: 0x130f6, original: bytes('4EB9 000F 9CDE') }
+const QR_MENU_ENTRY = 0
+const QR_AFTER_ENTRY = 4
+const MENU_ITEM = 0x14
+const MENU_LIST_END = bytes('0004 FF00')
+const QR_ITEM_TEXT = '     QR Code      '
+
+// A menu item list at `at`: its control strings and items, without the end; null if it is not one.
+function menuList(rom: Uint8Array, at: number): Uint8Array | null {
+  let p = at
+  while (p + 4 <= rom.length && readU16(rom, p) === 4 && rom[p + 2] === 0xfe) p += 4
+  if (p === at) return null
+  let items = 0
+  while (p + MENU_ITEM + 4 <= rom.length && readU16(rom, p) === MENU_ITEM) {
+    p += MENU_ITEM + 4
+    items++
+  }
+  // The pause menu shows 16 items; the end-of-game menu has 11 or 12.
+  return items > 0 && items < 16 && is(rom, p, MENU_LIST_END) ? rom.slice(at, p) : null
+}
+
+// Where the end-of-game lists can take the item: the code it calls is the original game's.
+function qrMenuSite(rom: Uint8Array): boolean {
+  return (
+    is(rom, ...QR_LIST_TABLE_BEFORE) &&
+    QR_MENU_CALLS.every(([at, code]) => is(rom, at, code)) &&
+    QR_LIST_POINTERS.every((p) => p + 4 <= rom.length && readU32(rom, p) < rom.length && menuList(rom, readU32(rom, p)) !== null)
+  )
+}
+
+// Where the copies' code is, if the lists point to it.
+function qrMenuBase(rom: Uint8Array): number | null {
+  if (!is(rom, ...QR_LIST_TABLE_BEFORE) || QR_LIST_POINTERS[0] + 4 > rom.length) return null
+  const base = readU32(rom, QR_LIST_POINTERS[0]) - QR_MENU_LISTS
+  return base >= 0 && is(rom, base, QR_MENU_CODE) ? base : null
+}
+
+function qrMenuRemove(rom: Uint8Array): void {
+  const base = qrMenuBase(rom)
+  if (base === null) return
+  // "Show after the game" goes with it (its step comes after this one's, to be applied after it).
+  if (readU16(rom, QR_AFTER_HOOK.at) === OP_JSR && readU32(rom, QR_AFTER_HOOK.at + 2) === base + QR_AFTER_ENTRY) {
+    rom.set(QR_AFTER_HOOK.original, QR_AFTER_HOOK.at)
+  }
+  let end = base + QR_MENU_LISTS
+  QR_LIST_POINTERS.forEach((p, i) => {
+    end += (menuList(rom, end)?.length ?? 0) + MENU_LIST_END.length
+    writeU32(rom, p, readU32(rom, base + QR_MENU_ORIGINALS + 4 * i))
+  })
+  erase(rom, base, end - base)
+}
+
+function qrMenuApply(work: Work, show: number): void {
+  const lists = QR_LIST_POINTERS.map((p) => menuList(work.rom, readU32(work.rom, p))!)
+  const size = QR_MENU_LISTS + lists.reduce((sum, list) => sum + list.length + MENU_ITEM + 4 + MENU_LIST_END.length, 0)
+  const claimed = claimSpace(work.rom, size, true)
+  if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(work.rom)}`)
+  work.rom = claimed.rom
+  const base = claimed.at
+  const blob = new Uint8Array(size)
+  blob.set(QR_MENU_CODE)
+  const view = new DataView(blob.buffer)
+  view.setUint32(QR_MENU_SHOW, show)
+  let at = QR_MENU_LISTS
+  lists.forEach((list, i) => {
+    view.setUint32(QR_MENU_ORIGINALS + 4 * i, readU32(work.rom, QR_LIST_POINTERS[i]))
+    writeU32(work.rom, QR_LIST_POINTERS[i], base + at)
+    blob.set(list, at)
+    at += list.length
+    view.setUint16(at, MENU_ITEM)
+    blob.set(ascii(QR_ITEM_TEXT), at + 2)
+    view.setUint32(at + MENU_ITEM, base + QR_MENU_ENTRY)
+    at += MENU_ITEM + 4
+    blob.set(MENU_LIST_END, at)
+    at += MENU_LIST_END.length
+  })
+  work.rom.set(blob, base)
+}
+
+// Whether the ROM has an earlier version of the QR code: the first one's highlight test, or no QR Code item where the
+// lists could take it.
+export function boxScoreQrOutdated(rom: Uint8Array): boolean {
+  if (boxScoreQr.detect(rom) !== true) return false
+  return genesisQrEarlier(rom, NHL94_QR) || (qrMenuBase(rom) === null && qrMenuSite(rom))
+}
+
+// "Show after the game": the QR code straight after the three stars, before the end-of-game menu.
+const boxScoreQrAfter: Part<boolean> = {
+  detect(rom) {
+    if (is(rom, QR_AFTER_HOOK.at, QR_AFTER_HOOK.original)) return false
+    const base = qrMenuBase(rom)
+    if (base === null || readU16(rom, QR_AFTER_HOOK.at) !== OP_JSR) return undefined
+    return readU32(rom, QR_AFTER_HOOK.at + 2) === base + QR_AFTER_ENTRY ? true : undefined
+  },
+  remove(rom) {
+    if (boxScoreQrAfter.detect(rom) === true) rom.set(QR_AFTER_HOOK.original, QR_AFTER_HOOK.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const base = qrMenuBase(work.rom)
+    if (base === null) {
+      throw new HackError(
+        boxScoreQr.detect(work.rom) === true
+          ? "This ROM's end-of-game menu is not the original game's, so the QR code cannot be shown after the game."
+          : 'Showing the QR code after the game needs the box-score QR code on.',
+      )
     }
-    work.rom = genesisQrApply(work.rom, NHL94_QR, genesisBoxSpec('nhl94', BOX_CAPACITY, extras), (rom, size) => {
-      const claimed = claimSpace(rom, size, true)
-      if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(rom)}`)
-      return claimed
-    })
+    writeHook(work.rom, QR_AFTER_HOOK, base + QR_AFTER_ENTRY)
   },
 }
 
@@ -5870,6 +6013,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     blockedShots: found('blockedShots', blockedShots.detect(rom), NO_HACKS.blockedShots),
     posts: found('posts', posts.detect(rom), NO_HACKS.posts),
     boxScoreQr: found('boxScoreQr', boxScoreQr.detect(rom), NO_HACKS.boxScoreQr),
+    boxScoreQrAfter: found('boxScoreQrAfter', boxScoreQrAfter.detect(rom), NO_HACKS.boxScoreQrAfter),
     nhlShootout: found('nhlShootout', nhlShootout.detect(rom), NO_HACKS.nhlShootout),
     timeOnIce: found('timeOnIce', timeOnIce.detect(rom), NO_HACKS.timeOnIce),
     fightsPage: found('fightsPage', fightsPage.detect(rom), NO_HACKS.fightsPage),
@@ -6046,6 +6190,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['posts', () => posts.remove(work.rom), () => posts.apply(work, wanted.posts)],
     // After giveaways, blocked shots and bodychecks, whose counts it carries.
     ['boxScoreQr', () => boxScoreQr.remove(work.rom), () => boxScoreQr.apply(work, wanted.boxScoreQr)],
+    ['boxScoreQrAfter', () => boxScoreQrAfter.remove(work.rom), () => boxScoreQrAfter.apply(work, wanted.boxScoreQr && wanted.boxScoreQrAfter)],
     ['fightsPage', () => fightsPage.remove(work.rom), () => fightsPage.apply(work, wanted.fightsPage)],
     // With giveaways, blocked shots or fights on, their Player Stats pages take the time on ice page in too.
     [
@@ -6405,6 +6550,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   blockedShots: 'Blocked shots',
   posts: 'Posts',
   boxScoreQr: 'Box-score QR code',
+  boxScoreQrAfter: 'QR code after the game',
   nhlShootout: 'Three-round shootout',
   timeOnIce: 'Time on ice in Player Stats',
   fightsPage: 'Fights in Player Stats',
@@ -6526,6 +6672,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   blockedShots: 'blockedShots',
   posts: 'posts',
   boxScoreQr: 'boxScoreQr',
+  boxScoreQrAfter: 'boxScoreQrAfter',
   nhlShootout: 'nhlShootout',
   timeOnIce: 'timeOnIce',
   fightsPage: 'fightsPage',
