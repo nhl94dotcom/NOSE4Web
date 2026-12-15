@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readU16, readU32 } from '../src/core/bytes'
-import { detectHacks, FACEOFF_CODE, hackRom, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, FACEOFF_CODE, hackRom, NO_HACKS, paintedCode } from '../src/core/hacks'
 import { openRom } from '../src/core/rom'
 import { loRomOffset } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks, relocatedSnesHack, snesFaceoffCode } from '../src/core/sneshacks'
@@ -209,6 +209,15 @@ describe('the faceoff spot fix, Genesis', () => {
     expect(runGenesis(FACEOFF_CODE, 64, -76, 0x14, 4, false)).toMatchObject({ fox: 70, foy: -65 })
     // An empty PenBuf is an ordinary whistle.
     expect(runGenesis(FACEOFF_CODE, -20, 30, 0, 4, false)).toMatchObject({ fox: -70, foy: 65 })
+  })
+
+  it('puts the same faceoffs on the painted dots with Faceoffs on the painted dots', () => {
+    const painted = paintedCode(FACEOFF_CODE)
+    expect(runGenesis(painted, 20, 30, 0x12, 4, true)).toMatchObject({ fox: 72, foy: -208 })
+    expect(runGenesis(painted, -20, 30, 0x12, 4, false)).toMatchObject({ fox: -72, foy: 208 })
+    expect(runGenesis(painted, 64, -76, 0x14, 4, false)).toMatchObject({ fox: 72, foy: -72 })
+    expect(runGenesis(painted, -20, 30, 0, 4, false)).toMatchObject({ fox: -72, foy: 72 })
+    expect(runGenesis(painted, 5, 300, 0, 4, false)).toMatchObject({ fox: 72, foy: 208 })
   })
 })
 
