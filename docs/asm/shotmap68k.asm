@@ -4,15 +4,19 @@
 ; The bytes are src/core/shotmap68k.ts; src/core/shotmap.ts makes Params and what they point to.
 ;
 ; Every shot is noted where it was taken: doshot notes it as missed, then it becomes a save or a goal where
-; ChkShotStat counts it, blocked where a skater of the other team touches it first (a2touchpuck), a save where the
-; other team's goalie touches it. A goal ChkShotStat credits to its scorer without a shot (a deflection) is noted
-; where the scorer is. Nothing is noted with the clock stopped, in a highlight or in a shootout.
+; ChkShotStat counts it, blocked where a skater of the other team touches it first (a2touchpuck). A goal
+; ChkShotStat credits to its scorer without a shot (a deflection) is noted where the scorer is. Nothing is noted with
+; the clock stopped, in a highlight or in a shootout. Each game's start empties the notes.
 ; Entries (each a bra.w):
 ;   +0  doshot's cmpi.w #$092E,$58(a3) ($C346), after bset #sf2shot: a3 = the shooter
 ;   +4  ChkShotStat's bclr #sf2shot,(sflags2).w ($12F44), before bne.w .Cwdupdate: Z as the bclr leaves it
 ;   +8  ChkShotStat's .foundplayer move.w SCnum(a2),d0 ($12FB4): the jsr is followed by bra.s .addShot
 ;   +12 a2touchpuck's bclr #sf2shot,(sflags2).w ($101A4): a2 = the player touching the puck
 ;   +16 the menu item "Shot Map" (between periods and after the game)
+;   +20 StartGame's clr.l (homedirpresses).w / clr.l (awaydirpresses).w ($774E; the jsr is followed by a nop)
+;
+; The screen is drawn on the window, which the menu leaves over all 28 rows (VDP register 18 = $1C), with the rink
+; on plane B; plane A, under the window, is blanked.
 ;
 ; The notes, at LOG: count, the shot not yet settled (-1 none), its shooter's SCnum, gsp and clock at the last note,
 ; the view, a mark; from LOG+16 4 bytes a shot: x on the screen (word), y (byte), and kind (bits 0-1: 0 missed,
@@ -71,8 +75,15 @@ P_LAST		equ	46	; w the tile after the last one the drawing may use
 		bra.w	Second
 		bra.w	Touch
 		bra.w	Menu
+		bra.w	Start
 
 ; ------------------------------------------------------------------------------------------- noting
+Start
+		clr.l	($FFFFDEA8).w
+		clr.l	($FFFFDEB0).w
+		clr.w	(LOG).w
+		rts
+
 Shot
 		movem.l	d0-d2/a0,-(sp)
 		movea.l	a3,a0
@@ -143,11 +154,9 @@ Touch
 		eor.b	d2,d1
 		btst	#6,d1
 		beq.s	.clear			; a teammate: it stays missed
+		tst.w	$34(a2)			; their goalie: missed too (ChkShotStat never counts this shot)
+		beq.s	.clear
 		moveq	#2,d2			; a skater of the other team: blocked
-		tst.w	$34(a2)
-		bne.s	.set
-		moveq	#1,d2			; their goalie: a save
-.set
 		bsr.w	SetKind
 .clear
 		move.w	#-1,L_PEND(a1)
@@ -294,8 +303,8 @@ ShowMap
 		move.w	6(a4),d1
 		movea.l	P_MAPB(a6),a1
 		bsr.w	MapRows
-		move.w	$C(a4),d0		; the window: blank
-		move.w	$E(a4),d1
+		move.w	4(a4),d0		; plane A, under the window: blank
+		move.w	6(a4),d1
 		bsr.w	Blank
 		moveq	#0,d0			; no scroll (SetupScreen put the table at 0)
 		bsr.w	VramAt
@@ -399,8 +408,8 @@ DrawView
 		move.w	#$2700,sr
 		lea	VDATA,a2
 		movea.l	P_VDPV(a6),a4
-		move.w	4(a4),d0		; plane A blank
-		move.w	6(a4),d1
+		move.w	$C(a4),d0		; the window blank
+		move.w	$E(a4),d1
 		bsr.w	Blank
 		lea	(CELLS).w,a0
 		move.w	#RCOLS*RROWS-1,d0
@@ -602,14 +611,14 @@ Number
 		movem.l	(sp)+,d0-d3/a0
 		rts
 
-; The VDP to write at column d0, row d1 of plane A.
+; The VDP to write at column d0, row d1 of the window.
 Cell
 		movem.l	d0-d2,-(sp)
-		move.w	6(a4),d2
+		move.w	$E(a4),d2
 		lsl.w	d2,d1
 		add.w	d0,d1
 		add.w	d1,d1
-		move.w	4(a4),d0
+		move.w	$C(a4),d0
 		add.w	d1,d0
 		bsr.w	VramAt
 		movem.l	(sp)+,d0-d2

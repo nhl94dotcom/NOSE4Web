@@ -3198,13 +3198,18 @@ Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 
 
 Every shot noted where it was taken, and a "Shot Map" item at the end of the menus between periods and after the
 game (Intermission's `.sslist` slots 1-4 and 6-9, regular season and playoffs; not the game's start) that draws them
-on a rink: goals (blue discs), saves (black squares), missed (purple crosses), blocked (orange rings), with a key, a
+on a rink: goals (red discs), saves (black squares), missed (purple crosses), blocked (orange rings), with a key, a
 row of counts for each team (goals, saves, missed, blocked, shots on goal = saves + goals) and the team initials.
 The visitors shoot to the left, the home team to the right, whichever way they shot in the period. Left / Right steps
 through All periods, 1st, 2nd, 3rd (once played) and Overtime (once a shot was noted in it), wrapping; A, B, C or Start
 goes back. Source `docs/asm/shotmap68k.asm` (bytes `src/core/shotmap68k.ts`); `src/core/shotmap.ts` makes the rink
 picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colours and the 48-byte Params.
 
+- MV's first trial (2026-12-15, 19 computer games on retail and CDL 12, with and without QR): marks within 2 pixels
+  of the shooter, the sides right in every period and overtime, goals matching Game Stats in all 19, views and
+  wrapping right, leaving returns to the same menu item and the next period unchanged, `$FFED00-$FFEFFF` unwritten
+  on every league ROM checked (other NHL 94 options stop at `$FFEC6B`), drawing 184 shots takes 16 frames. Fixed
+  after it: the window, goalie touches, the StartGame clear (below).
 - Hooks (`SHOTMAP_HOOKS`, all `jsr` to the code; none used by another option):
   - doshot `$C346` `0C6B 092E 0058` (`cmpi.w #$092E,$58(a3)`, right after `bset #sf2shot`; giveaways owns the
     bset at `$C340`): a new shot, kind missed, where the shooter (a3) is; it is the "pending" shot.
@@ -3214,7 +3219,13 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   - `.foundplayer` `$12FB4` `302A 0052 6000 0016` (`move.w SCnum(a2),d0 / bra.w .addShot`) becomes `jsr` + `6014`
     (`bra.s .addShot`): a goal credited to its scorer without a shot (a tip), noted where the scorer is.
   - a2touchpuck `.same` `$101A4` `08B8 0004 C2EE`: a skater of the other team touching a pending shot makes it
-    blocked (body or stick), their goalie a save; a teammate (a tip) leaves it missed. Then the same bclr.
+    blocked (body or stick); their goalie or a teammate (a tip) leaves it missed. Then the same bclr. The goalie
+    case was a save in the first trial; MV found (2026-12-15) that the original bclr here means ChkShotStat never
+    counts a shot the goalie touches with sf2shot still set (25 in 19 games, 16-23 frames after the shot), so those
+    saves put the map's shots on goal 1-2 above Game Stats'.
+  - StartGame `$774E` `42B8 DEA8 42B8 DEB0` (clr.l homedirpresses / awaydirpresses; posts has the two clr.l at
+    `$7746`) becomes `jsr` + nop: the code does them and zeroes the count, so a new game (or one after a reset)
+    starts with an empty map. Without it (first trial) the last game's map showed until the new game's first shot.
 - Not noted with the clock stopped (gmode `$FFC2EA` bit 0), in a highlight (bit 4) or a shootout (gmode2 `$FFC2FA`
   bit 0). A post shot goes through ChkShotStat (the game counts it as a shot on goal), so it shows as a save.
 - RAM `$FFED00-$FFEFFF` (`SHOTMAP_LOG`): count, pending (-1 none), pending shooter's SCnum, gsp and clock at the last
@@ -3224,8 +3235,10 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   uses `$FFE000-$E7FF` while it shows (cells, counts, text buffer, the saved palfadenew), the QR code's room.
 - Position: object x / y (`+0`, `+$14`), negated unless pfgoal (`$62` bit 7: shooting at the top goal), halved,
   negated again for the visitors (bit 6); screen x = 160 + y/2, y = 108 + x/2.
-- The screen: SetupScreen (`$9BD8`, d0 `$D`, d1 `$16`), the tiles from tile `$A0`, plane B the rink, plane A the
-  marks (a tile per 8×8 cell, read-modify-write in VRAM, up to tile `$257`) and the words, palette lines 0-1 (also
+- The screen: SetupScreen (`$9BD8`, d0 `$D`, d1 `$16`), the tiles from tile `$A0`, plane B the rink, the window the
+  marks (a tile per 8×8 cell, read-modify-write in VRAM, up to tile `$257`) and the words; plane A blanked. The menu
+  leaves VDP register 18 at `$1C`, the window over all 28 rows, which hides plane A (MV, 2026-12-15: the first
+  trial drew on plane A and showed an empty rink), so drawing on the window needs no register change; palette lines 0-1 (also
   written to palfadenew `$FFBD28`, put back on leaving); the stats screens' pad read `$A41E`, frame wait `$80BA`;
   ExitStatsScreen `$9CD8` to leave.
 - Menu: a block of `NOSESMAP`, its length and the 8 slots' original lists, then a copy of each distinct list with

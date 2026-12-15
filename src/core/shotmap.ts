@@ -12,6 +12,7 @@ export const SHOTMAP_COUNT = 4
 export const SHOTMAP_SECOND = 8
 export const SHOTMAP_TOUCH = 12
 export const SHOTMAP_MENU = 16
+export const SHOTMAP_START = 20
 export const SHOTMAP_PARAMS = SHOTMAP68K.length
 const PARAMS_SIZE = 48
 

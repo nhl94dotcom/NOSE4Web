@@ -19,6 +19,7 @@ import {
   SHOTMAP_MOST,
   SHOTMAP_SECOND,
   SHOTMAP_SHOT,
+  SHOTMAP_START,
   SHOTMAP_TOUCH,
   FONT_CHARACTERS,
   fontTiles,
@@ -81,9 +82,11 @@ export class Vdp {
     this.address = (this.address + (this.regs[15] || 2)) & 0xffff
     return v
   }
-  // A pixel's colour word: plane A over plane B (64 cells a row), through the palette; the backdrop where both are
-  // see-through.
-  pixel(x: number, y: number, planeA = 0xc000, planeB = 0xe000): number {
+  // A pixel's colour word: plane A (or the window, in the rows register 18 gives it from the top) over plane B (64
+  // cells a row), through the palette; the backdrop where both are see-through.
+  pixel(x: number, y: number, planeA = 0xc000, planeB = 0xe000, window = 0xb000): number {
+    const windowRows = this.regs[0x12] & 0x80 ? 0 : this.regs[0x12] & 0x1f
+    if (y >> 3 < windowRows) planeA = window
     const cell = (base: number) => {
       const at = base + ((y >> 3) * 64 + (x >> 3)) * 2
       const w = (this.vram[at] << 8) | this.vram[at + 1]
@@ -132,6 +135,9 @@ function makeGame() {
   w(0xffb000 + 8, 2, 0xe000)
   w(0xffb000 + 0xc, 2, 0xb000)
   w(0xffb000 + 0xe, 2, 6)
+  // The menu's window covers all 28 rows (Match Viewer, 2026-12-15), and plane A holds the menu.
+  vdp.regs[0x12] = 0x1c
+  for (let at = 0xc000; at < 0xe000; at += 2) vdp.vram[at + 1] = 1
   for (let i = 0; i < 64; i++) w(NHL94_SHOTMAP.palette + 2 * i, 2, i * 3)
   w(HOME + 0x1e, 4, 0x80000)
   w(AWAY + 0x1e, 4, 0x80100)
@@ -197,7 +203,8 @@ describe('the shot map', () => {
     g.w(SFLAGS4, 1, 1)
     g.call(SHOTMAP_COUNT)
     g.w(SFLAGS4, 1, 0)
-    // Touched by a skater of the other team: blocked; by their goalie: a save; by a teammate: missed.
+    // Touched by a skater of the other team: blocked. By their goalie or a teammate: missed (the game never counts
+    // a shot the goalie touches while it is still a shot, Match Viewer, 2026-12-15).
     g.shoot(4)
     g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128 })
     g.shoot(4)
@@ -211,7 +218,7 @@ describe('the shot map', () => {
     g.cpu.d[0] = 0
     g.call(SHOTMAP_SECOND, { a2: OBJS + 3 * 128 })
     expect(g.cpu.d[0] & 0xffff).toBe(3)
-    expect(g.log().map((s) => s.kind)).toEqual(['save', 'goal', 'blocked', 'save', 'missed', 'goal'])
+    expect(g.log().map((s) => s.kind)).toEqual(['save', 'goal', 'blocked', 'missed', 'missed', 'goal'])
     expect(g.log()[5]).toMatchObject({ x: RINK_CX + 105, y: RINK_CY + 5 })
   })
 
@@ -238,6 +245,12 @@ describe('the shot map', () => {
     for (let i = 0; i < SHOTMAP_MOST + 5; i++) g.shoot(4)
     expect(g.log()).toHaveLength(SHOTMAP_MOST)
     expect(g.cpu.read(SHOTMAP_LOG, 2)).toBe(SHOTMAP_MOST)
+    // Each game's start empties it, doing StartGame's two clr.l it replaces.
+    g.w(0xffdea8, 4, 0x12345678)
+    g.w(0xffdeb0, 4, 0x12345678)
+    g.call(SHOTMAP_START)
+    expect(g.log()).toHaveLength(0)
+    expect([g.cpu.read(0xffdea8, 4), g.cpu.read(0xffdeb0, 4)]).toEqual([0, 0])
   })
 
   it('draws the rink, the marks, the counts and the teams, and steps through the periods', () => {
@@ -260,11 +273,13 @@ describe('the shot map', () => {
     // The rink around it, the backdrop outside.
     expect(g.vdp.pixel(RINK_CX + 110, RINK_CY + 10)).toBe(SHOTMAP_COLOURS[1])
     expect(g.vdp.pixel(2, 100)).toBe(SHOTMAP_COLOURS[0])
-    // The words: plane A's cells name the font's tiles.
+    // Drawn on the window, which the menu leaves over the whole screen, so nothing changes it.
+    expect(g.vdp.regs[0x12]).toBe(0x1c)
+    // The words: the window's cells name the font's tiles.
     const fontFirst = NHL94_SHOTMAP.firstTile + pictureTiles(rinkPicture()).tiles.length
     const text = (row: number, col: number, length: number) =>
       Array.from({ length }, (_, i) => {
-        const at = 0xc000 + (row * 64 + col + i) * 2
+        const at = 0xb000 + (row * 64 + col + i) * 2
         return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
       }).join('')
     expect(text(1, 1, 8)).toBe('SHOT MAP')

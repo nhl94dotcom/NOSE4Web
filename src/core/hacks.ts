@@ -59,7 +59,7 @@ import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
 import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
-import { SHOTMAP68K, SHOTMAP_COUNT, SHOTMAP_MENU, SHOTMAP_SECOND, SHOTMAP_SHOT, SHOTMAP_TOUCH, shotMapBlob, shotMapSize } from './shotmap'
+import { SHOTMAP68K, SHOTMAP_COUNT, SHOTMAP_MENU, SHOTMAP_SECOND, SHOTMAP_SHOT, SHOTMAP_START, SHOTMAP_TOUCH, shotMapBlob, shotMapSize } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -5918,14 +5918,18 @@ const boxScoreQrAfter: Part<boolean> = {
 // ------------------------------------------------------------- shot map
 // Every shot noted where it was taken (missed, then a save or a goal where ChkShotStat counts it, blocked where a
 // skater of the other team touches it first), and a Shot Map item in the menu between periods and after the game
-// that draws them on a rink (shotmap.ts, docs/asm/shotmap68k.asm). Four hooks, none another option's:
+// that draws them on a rink (shotmap.ts, docs/asm/shotmap68k.asm). Five hooks, none another option's:
 // doshot's cmpi after the shot flag is set, ChkShotStat's bclr of the shot flag, its .foundplayer (a goal credited
-// to its scorer without a shot; the jsr is followed by bra.s .addShot) and a2touchpuck's bclr of the shot flag.
+// to its scorer without a shot; the jsr is followed by bra.s .addShot), a2touchpuck's bclr of the shot flag and
+// two clr.l in StartGame.
 const SHOTMAP_HOOKS: [Hook, number][] = [
   [{ at: 0xc346, original: bytes('0C6B 092E 0058') }, SHOTMAP_SHOT],
   [{ at: 0x12f44, original: bytes('08B8 0004 C2EE') }, SHOTMAP_COUNT],
   [{ at: 0x12fb4, original: bytes('302A 0052 6000 0016') }, SHOTMAP_SECOND],
   [{ at: 0x101a4, original: bytes('08B8 0004 C2EE') }, SHOTMAP_TOUCH],
+  // StartGame's clr.l (homedirpresses).w / clr.l (awaydirpresses).w: the code does them and empties the notes, so a
+  // new game starts with an empty map (Match Viewer, 2026-12-15). posts has the two clr.l before them.
+  [{ at: 0x774e, original: bytes('42B8 DEA8 42B8 DEB0') }, SHOTMAP_START],
 ]
 // After .foundplayer's jsr: bra.s .addShot ($12FD0).
 const SHOTMAP_SECOND_TAIL = 0x6014
@@ -6003,7 +6007,7 @@ function shotMapIn(rom: Uint8Array): number | null {
 const smHooked = (rom: Uint8Array, hook: Hook, target: number) =>
   readU16(rom, hook.at) === OP_JSR &&
   readU32(rom, hook.at + 2) === target &&
-  (hook.original.length === 6 || readU16(rom, hook.at + 6) === SHOTMAP_SECOND_TAIL)
+  (hook.original.length === 6 || readU16(rom, hook.at + 6) === (hook.at === SHOTMAP_HOOKS[2][0].at ? SHOTMAP_SECOND_TAIL : OP_NOP))
 
 const shotMap: Part<boolean> = {
   detect(rom) {
