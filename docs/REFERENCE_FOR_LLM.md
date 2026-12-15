@@ -3533,6 +3533,26 @@ shown through four palette lines (black where the line's bit is set), so the 26 
   `$7F:2D00`. Assembled at `$80:8000` and `$81:8123`; the differences give the words and banks to move
   (`SNES_WORDS`, `SNES_BANKS`), so the code and its tables go anywhere in one bank (`freeSpace`); a 1 MB ROM grows to 2
   MB (`grownSnesRom`), the code then in bank `$A0`.
+- SNES game-over menu (added 2026-12-14; `snesQrMenuSite` and `qrMenuCode` in `sneshacks.ts`, not yet tested in the
+  game; found in retail, Classic, SDL16, the 2 MB and SA-1 builds, the World Cup and pond hockey builds).
+  Pausemode_menu at gsp 4, not in a shootout: `lda #$000F / sta pmenucount / lda #1 / sta pmenulist` (count byte
+  `$9F:E146` retail, `$9F:E188` 2 MB, `$9F:E25A` SA-1); a shootout's lists are 3 and 4, so no item there. List 1 is
+  PauseMenuHandlers+132 (15 long pointers; list 2 follows at +192, so the list cannot grow in place) and
+  PauseMenuItems+429 (records: a length word, 2 + characters, then the text; "Exit Game", "Instant Replay", ...,
+  "Crowd Level"). PauseMenuPoll and SetupPauseScreen load each list as `lda #bank / sta a0+2 / lda #address / sta a0`,
+  six in a row 12 bytes apart (+0, 64, 132, 192, 228, 252 and +0, 210, 429, 626, 732, 808); the third of each
+  (bank at +1, word at +6) points at NOSE4Web's copies, and the count becomes 16 (list 0 has 16 already). The item's
+  handler is built from PauseGameStats' (`lda d1 / bit #$8080 / bne / jmp PauseMenuPoll / jsl StatsReport / jsl
+  ExitStatsScreen / bra PauseSubmenuDone`, list 1 entry 2): `jml` to PauseMenuPoll without A or B, else StatsReport's
+  first 18 bytes (`lda VisTeam / sta.l setupvis / lda HomeTeam / sta.l setuphome / jsl SetupScreen`), `jsl ShowCode`
+  (BOXQR65816 + $89), `jsl ExitStatsScreen` (rebuilds the rink, FadeIn, ScreenOn), `jml PauseSubmenuDone`. After the
+  game: PeriodOver's `jsl ResetClock / jsl UpdateScores / jsl Intermission` (after the three stars, which InProgress
+  shows), the third becomes `jsl AFTER`: at gsp 4 and shootoutmode `$1D81` (word) 0, sfpj `$0AC6` (Intermission sets
+  it later, to minus a team) is saved and set to the first pad with a team (cont1team `$1C84`, index x 2; 0 with
+  none), the show, ExitStatsScreen, sfpj back, then `jml Intermission` (SA-1: these variables +$6000; all are read
+  from the code around them). The test's CPU reads direct page operands
+  without D, so its test also puts d1 at `$00A9` for the SA-1 builds (D = $3000 there). Layout: item 23 bytes, AFTER
+  54, show 23, the original lists' addresses (2 longs), the handler copy (16 longs), the text copy.
 
 ### Detecting
 

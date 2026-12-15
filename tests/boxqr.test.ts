@@ -503,6 +503,106 @@ describe('the 65816 code', () => {
     expect(off.bytes.subarray(rom.bytes.length).every((b) => b === 0xff)).toBe(true)
   }, 120000)
 
+  // The game-over menu's QR Code item and the code after the game: the game's routines played by the test.
+  const SNES_MENU_ROMS = ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc'].filter((name) => existsSync(path(name)))
+  it.skipIf(SNES_MENU_ROMS.length === 0).each(SNES_MENU_ROMS)('%s: QR Code last in the game-over menu, and the code after the game', (name) => {
+    const rom = openRom(new Uint8Array(readFileSync(path(name))))
+    const on = applySnesHacks(rom, { boxScoreQr: true, boxScoreQrAfter: true })
+    const state = detectSnesHacks(on.bytes)
+    expect([state.choices.boxScoreQr, state.choices.boxScoreQrAfter, state.vaultVersions?.includes('boxScoreQr')]).toEqual([true, true, false])
+    const offset = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + (address & 0x7fff)
+    const long = (at: number) => on.bytes[at] | (on.bytes[at + 1] << 8) | (on.bytes[at + 2] << 16)
+    const bases = [...Buffer.from(on.bytes).toString('hex').matchAll(/a5a9898080d0045c/g)].map((m) => m.index / 2).filter((at) => at % 1 === 0)
+    expect(bases).toHaveLength(1)
+    const at = bases[0]
+    const base = ((0x80 | (at >> 15)) << 16) | (0x8000 + (at & 0x7fff))
+    // Pausemode_menu's count at gsp 4: 16; the copied lists, with QR Code and its handler last.
+    const count = Buffer.from(on.bytes).indexOf(Buffer.from('a910008db91e', 'hex')) >= 0 || Buffer.from(on.bytes).indexOf(Buffer.from('a910008db97e', 'hex')) >= 0
+    expect(count).toBe(true)
+    const handlers = at + 108
+    expect(long(handlers + 15 * 4)).toBe(base)
+    let text = handlers + 16 * 4
+    const items: string[] = []
+    for (let i = 0; i < 16; i++) {
+      const length = on.bytes[text] | (on.bytes[text + 1] << 8)
+      items.push(Buffer.from(on.bytes.subarray(text + 2, text + length)).toString('latin1'))
+      text += length
+    }
+    expect([items[0], items[5], items[15]]).toEqual(['Exit Game', 'Player Stats', 'QR Code'])
+    const site = findSnesQrSite(on.bytes)!
+    const qr = snesQrTarget(on.bytes, site)!
+    const qrBase = ((0x80 | (qr >> 15)) << 16) | (0x8000 + (qr & 0x7fff))
+    expect(long(at + 96)).toBe(qrBase + 0x89)
+    const shift = snesHomeTeamAddress(on.bytes)! - 0x1c98
+    const [poll, statsExit, done, intermission, setup] = [long(at + 8), long(at + 16), long(at + 20), long(at + 74), long(at + 92)]
+    const run = (start: number, press: number, set: (cpu: Snes) => void) => {
+      const bytes = on.bytes.slice()
+      // PauseSubmenuDone, PauseMenuPoll and Intermission played as 1, 2 or 3 to $7E:1E00 / rtl.
+      for (const [to, value] of [[done, 1], [poll, 2], [intermission, 3]]) bytes.set([0xa9, value, 0, 0x8f, 0x00, 0x1e, 0x7e, 0x6b], offset(to))
+      const cpu = new Snes(bytes, shift !== 0)
+      const ppu = new Ppu()
+      cpu.io = (port, value) => ppu.write(port, value)
+      if (shift) cpu.dp = 0x3000
+      const calls: string[] = []
+      const presses = [0x0040]
+      const pads: number[] = []
+      cpu.setWord(cpu.dp + 0xa9, press)
+      // The item's lda d1 (as the game's own handlers have it): the test's CPU takes direct page operands without D.
+      cpu.setWord(0xa9, press)
+      const hooks = new Map<number, () => void>([
+        [setup, () => void calls.push('setup')],
+        [statsExit, () => void calls.push('exit')],
+        [qrBase + 4, () => {}],
+        [qrBase + 8, () => {}],
+        [qrBase + 12, () => {
+          pads.push(cpu.word(0x0ac6 + shift))
+          cpu.setWord(cpu.dp + 0xa9, presses.shift() ?? 0)
+        }],
+        [qrBase + 16, () => {}],
+        [qrBase + 20, () => {}],
+      ])
+      cpu.setWord(0x1630 + shift, 4)
+      cpu.setWord(0x1c98 + shift, 3)
+      cpu.setWord(0x1c9a + shift, 9)
+      set(cpu)
+      const expected = collectBoxScore(snesBoxSpec(BOX_CAPACITY, shift, snesQrExtras(shift, { giveaways: false, blocks: false, pimIsChecks: false })), on.bytes[0x7fde] | (on.bytes[0x7fdf] << 8), (a) => cpu.read(a))
+      cpu.run(snesCaller(cpu, start), hooks)
+      return { cpu, ppu, calls, pads, expected, went: cpu.read(0x7e1e00) }
+    }
+    // The item: nothing but back to the menu's poll without A or B; with A, the code, then ExitStatsScreen.
+    expect(run(base, 0x0040, () => {}).went).toBe(2)
+    const item = run(base, 0x0080, () => {})
+    expect([item.calls, item.went]).toEqual([['setup', 'exit'], 1])
+    expect([...boxScoreFromText(snesScreenText(item.ppu))]).toEqual([...item.expected])
+    // After the game: the code with the first pad with a team (pad 3 here), sfpj put back, then Intermission;
+    // nothing before the game is over or in a shootout.
+    const after = run(base + 23, 0, (cpu) => {
+      cpu.setWord(0x0ac6 + shift, 0xfffe)
+      cpu.setWord(0x1c84 + shift + 4, 2)
+    })
+    expect([after.calls, after.pads, after.cpu.word(0x0ac6 + shift), after.went]).toEqual([['setup', 'exit'], [4], 0xfffe, 3])
+    expect([...boxScoreFromText(snesScreenText(after.ppu))]).toEqual([...after.expected])
+    expect(run(base + 23, 0, () => {}).pads).toEqual([0])
+    for (const skip of ['period', 'shootout'] as const) {
+      const none = run(base + 23, 0, (cpu) => (skip === 'period' ? cpu.setWord(0x1630 + shift, 3) : cpu.setWord(0x1d81 + shift, 1)))
+      expect([none.calls, none.went], skip).toEqual([[], 3])
+    }
+    // The earlier version (no item) is offered NOSE4Web's; the after setting's own off keeps the item; off as it was.
+    const older = on.bytes.slice()
+    for (let i = 0xf8000; i < 0x100000; i++) older[i] = rom.bytes[i]
+    older.fill(0xff, at, at + 300)
+    const olderState = detectSnesHacks(older)
+    expect([olderState.choices.boxScoreQr, olderState.choices.boxScoreQrAfter, olderState.vaultVersions?.includes('boxScoreQr')]).toEqual([true, false, true])
+    const current = applySnesHacks({ ...on, bytes: older }, { boxScoreQr: true }, true)
+    expect(detectSnesHacks(current.bytes).vaultVersions?.includes('boxScoreQr')).toBe(false)
+    const afterOff = applySnesHacks(on, { boxScoreQrAfter: false })
+    expect([detectSnesHacks(afterOff.bytes).choices.boxScoreQr, detectSnesHacks(afterOff.bytes).choices.boxScoreQrAfter]).toEqual([true, false])
+    const off = applySnesHacks(on, { boxScoreQr: false, boxScoreQrAfter: false })
+    const was = rom.bytes.slice()
+    if (off.bytes.length > was.length) was[0x7fd7] = off.bytes[0x7fd7]
+    expect(Buffer.compare(off.bytes.subarray(0, was.length), was)).toBe(0)
+  }, 120000)
+
   it('does nothing without X, before the game is over or on a highlight', () => {
     for (const change of ['noX', 'period', 'highlight'] as const) {
       const { cpu, ppu, hooks, calls, start } = snesGame(0, {}, [change === 'noX' ? 0x4000 : 0x0040])

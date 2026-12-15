@@ -317,7 +317,9 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   blockedShotPages:
     "Adds a Blocks page to Player Stats: the skaters sorted by their blocked shots, each row showing goals, assists, points and blocked shots (BLK). It comes after the Giveaways and Takeaways pages and before Time On Ice, when those are on. In McMarkis's 2 MB and SA-1 builds it comes after their own pages and the giveaway pages, and the page before it has its title shortened a little to make room, as the giveaway pages do. It needs the counts, which turn on with it. Tested in the game by the NHL94 Match Viewer project.",
   boxScoreQr:
-    "After the game, press X on Player Stats to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways, blocked shots and bodychecks when those are on. B, Y, A, X or Start goes back. A game with very long summaries may not all fit: the Box scores page says what was left out. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.",
+    "After the game, choose QR Code in the menu (the last item), or press X on Player Stats, to show the box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It holds the score, team stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways, blocked shots and bodychecks when those are on. B, Y, A, X or Start goes back. A game with very long summaries may not all fit: the Box scores page says what was left out. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project, apart from the QR Code menu item, which is not yet tested in the game.",
+  boxScoreQrAfter:
+    "With the box-score QR code on: the QR code comes up by itself after the three stars, before the end-of-game menu. B, Y, A, X or Start on the first controller with a team (controller 1 with none) goes on to the menu. Not after a shootout. Not yet tested in the game.",
   timeOnIceShown:
     "Adds a Time On Ice page to Player Stats: press right past Penalties, and the players are sorted by their time on ice, each row showing goals, assists, points and the time (up to 99:59). Goalies are not on this page. The other pages are as before. It needs Time on ice for each player, which turns on with it. With the giveaways and takeaways pages on, it comes after them. McMarkis's page from their 2 MB and SA-1 builds, adapted with their permission; only for ROMs laid out like the original game, as McMarkis's builds have it already. Tested in the game by the NHL94 Match Viewer project.",
   postsFix:
@@ -348,6 +350,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
 
 // What NOSE4Web's version of a hack does better than NHL94SNESVault's.
 const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
+  boxScoreQr: "NOSE4Web's versions before 14 December 2026 had no QR Code item in the end-of-game menu; this one has it.",
   fighting: "NOSE4Web's versions before 3 December 2026 could hand a fighter to the first controller on their team when a teammate's controller already had them; with this one they stay with whoever has them.",
   blockedShotsShown: "NOSE4Web's first version showed the wrong numbers in this row (65535 or 0); this one shows each team's blocked shots.",
   seasonShootout: "NOSE4Web's versions before 21 November 2026 showed no Stars of the Game after the shootout, and the one of the morning of 12 November 2026 also lost the 2 MB builds' own checks, posts and time on ice in the shootout (they came back as 0); this one does both.",

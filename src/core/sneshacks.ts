@@ -117,6 +117,7 @@ export type SnesHack =
   | 'blockedShotsShown'
   | 'blockedShotPages'
   | 'boxScoreQr'
+  | 'boxScoreQrAfter'
   | 'organResume'
   | 'intermissionReport'
   | 'realTime'
@@ -428,6 +429,7 @@ export const SNES_HACKS: SnesHack[] = [
   'blockedShotsShown',
   'blockedShotPages',
   'boxScoreQr',
+  'boxScoreQrAfter',
   'organResume',
   'intermissionReport',
   'realTime',
@@ -529,6 +531,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   blockedShotsShown: 'Blocked shots in Game Stats',
   blockedShotPages: 'Blocked shots in Player Stats',
   boxScoreQr: 'Box-score QR code',
+  boxScoreQrAfter: 'QR code after the game',
   organResume: 'Organ music after a pause',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
@@ -561,7 +564,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
 // Energy taking all of a skater's speed needs skating to cost nothing: goalies never go to the bench, so the
 // drain would slow them more than the original game does (Match Viewer).
 // The SA-1 timing fixes take the puck friction fix with them, so the SA-1 game runs at the original's rate throughout.
-const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix' }
+const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix', boxScoreQrAfter: 'boxScoreQr' }
 // Game Stats has one row added by each, at the same places.
 const EXCLUDES: [SnesHack, SnesHack][] = [['showMaxBoost', 'hotColdFix'], ['seasonOvertime', 'seasonShootout'], ['barrPick', 'barrCoin'], ['giveawaysShown', 'blockedShotsShown']]
 
@@ -5911,6 +5914,219 @@ function withBoxQr(rom0: Uint8Array): Uint8Array {
   })
 }
 
+// The QR code from the game-over menu, and after the game (boxScoreQrAfter). Pausemode_menu gives the menu at gsp 4
+// (not in a shootout) 15 items (lda #$000F / sta pmenucount), list 1 of PauseMenuHandlers (long pointers, loaded by
+// PauseMenuPoll as lda #bank / sta a0+2 / lda #PauseMenuHandlers+132 / sta a0) and of PauseMenuItems (records of a
+// length word and the text, loaded alike by SetupPauseScreen, +429). The count becomes 16, and the two loads point
+// at NOSE4Web's copies of the two lists, with "QR Code" last; its handler is PauseGameStats' (lda d1 / bit #$8080 /
+// bne / jmp PauseMenuPoll / jsl StatsReport / jsl ExitStatsScreen / bra PauseSubmenuDone) with StatsReport's start
+// (lda VisTeam / sta.l setupvis / lda HomeTeam / sta.l setuphome / jsl SetupScreen) then the code's ShowCode in
+// place of the rest of StatsReport. After the game: PeriodOver's jsl Intermission (after the three stars, every
+// period) becomes jsl AFTER: at gsp 4 and not in a shootout (as the menu is chosen), sfpj (the menu's pad, not yet
+// chosen there) set to the first pad with a team (pad 1 with none) and put back after, the same show and
+// ExitStatsScreen (whose FadeIn and ScreenOn leave the rink as PeriodOver had it), then jml Intermission.
+interface SnesQrMenuSite {
+  count: number
+  handlerLoad: number
+  textLoad: number
+  handlers: number
+  texts: number
+  items: number
+  poll: number
+  statsExit: number
+  done: number
+  prologue: Uint8Array
+  d1: number
+  gsp: number
+  shootoutmode: number
+  sfpj: number
+  cont1team: number
+  hook: number
+}
+
+const QR_MENU_LOADS = 'a9..00858ba9....858980..'.repeat(5) + 'a9..00858ba9....8589'
+const QR_SNES_ITEM_TEXT = 'QR Code'
+// The code's parts: the item's handler, AFTER, the show; then the original lists' addresses (longs), the copies.
+const QR_MENU_AFTER = 23
+const QR_MENU_SHOW = 77
+const QR_MENU_ORIGINALS = QR_MENU_SHOW + 18 + 5
+const QR_MENU_COPIES = QR_MENU_ORIGINALS + 8
+// ShowCode in BOXQR65816 (boxqr.ts).
+const SNES_QR_SHOW = 0x89
+const long32 = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
+// The SNES address (bank $80 up) of a ROM offset.
+const snesLong = (at: number) => (loRomBank(at, 0x80) << 16) | loRomAddress(at)
+
+function snesQrMenuSite(rom: Uint8Array): SnesQrMenuSite | null {
+  const menu = only(rom, 'ad....f007ad....d033803fad....c90400f00dad....d016800022......8038a9..008d....a901008d....802a')
+  if (menu < 0) return null
+  const loads = findCodeAll(rom, QR_MENU_LOADS).map(({ at }) => at)
+  const third = (deltas: number[]) => {
+    const found = loads.filter((at) => {
+      const first = readU16(rom, at + 6)
+      // The third (list 1's) is the one NOSE4Web's copy changes.
+      return deltas.every((d, i) => i === 2 || (readU16(rom, at + 12 * i + 6) === first + d && rom[at + 12 * i + 1] === rom[at + 1]))
+    })
+    return found.length === 1 ? found[0] + 24 : -1
+  }
+  const handlerLoad = third([0, 64, 132, 192, 228, 252])
+  const textLoad = third([0, 210, 429, 626, 732, 808])
+  const hookAt = only(rom, '22......22......22......ad' + hexOf(rom.subarray(menu + 13, menu + 15)) + 'c90400d004')
+  // Intermission's search for the menu's pad (another routine has the same): sfpj and cont1team.
+  const padSearches = findCodeAll(rom, 'a9ffff8d(....)a0feffc8c8c00a00b00cb9(....)f0f449ffff1a8d').map(({ groups }) => groups.join())
+  const pads = padSearches.length > 0 && padSearches.every((g) => g === padSearches[0]) ? findCodeAll(rom, 'a9ffff8d....a0feffc8c8c00a00b00cb9')[0].at : -1
+  if (handlerLoad < 0 || textLoad < 0 || hookAt < 0 || pads < 0) return null
+  const pointer = (load: number) => (rom[load + 1] << 16) | readU16(rom, load + 6)
+  const handlers = pointer(handlerLoad)
+  const texts = pointer(textLoad)
+  // The game's own count, or with the menu in, one less.
+  const items = rom[menu + 34] - (qrMenuCodeAt(rom, handlers) ? 1 : 0)
+  if (items < 3 || items > 30) return null
+  const stats = long32(rom, loRomOffset(handlers >> 16, handlers & 0xffff) + 8)
+  const h = loRomOffset(stats >> 16, stats & 0xffff)
+  const d1 = rom[h + 1]
+  if (!same(rom, h, bytesOf('A5', d1, '898080 D003 4C')) || rom[h + 10] !== 0x22 || rom[h + 14] !== 0x22 || rom[h + 18] !== 0x80) return null
+  const report = long32(rom, h + 11)
+  const r = loRomOffset(report >> 16, report & 0xffff)
+  const prologue = rom.slice(r, r + 18)
+  if (![0, 7].every((o) => prologue[o] === 0xad && prologue[o + 3] === 0x8f) || prologue[14] !== 0x22) return null
+  return {
+    count: menu + 34,
+    handlerLoad,
+    textLoad,
+    handlers,
+    texts,
+    items,
+    poll: (stats & 0xff0000) | readU16(rom, h + 8),
+    statsExit: long32(rom, h + 15),
+    done: (stats & 0xff0000) | ((stats + 20 + ((rom[h + 19] << 24) >> 24)) & 0xffff),
+    prologue,
+    d1,
+    gsp: readU16(rom, menu + 13),
+    shootoutmode: readU16(rom, menu + 1),
+    sfpj: readU16(rom, pads + 4),
+    cont1team: readU16(rom, pads + 17),
+    hook: hookAt + 8,
+  }
+}
+
+// The code for `base` (a SNES address): Intermission the game's, ShowCode the box-score code's.
+function qrMenuCode(site: SnesQrMenuSite, base: number, intermission: number, showCode: number): Uint8Array {
+  const show = base + QR_MENU_SHOW
+  const code = asm65([
+    // The item.
+    bytesOf('A5', site.d1, '898080 D004 5C', long24(site.poll)),
+    bytesOf('22', long24(show), '22', long24(site.statsExit), '5C', long24(site.done)),
+    // AFTER.
+    bytesOf('AD', word(site.gsp), 'C90400'),
+    { branch: BNE, to: 'go' },
+    bytesOf('AD', word(site.shootoutmode)),
+    { branch: BNE, to: 'go' },
+    bytesOf('AD', word(site.sfpj), '48 A00000'),
+    { label: 'pad' },
+    bytesOf('B9', word(site.cont1team)),
+    { branch: BNE, to: 'found' },
+    'C8C8 C00A00',
+    { branch: BCC, to: 'pad' },
+    'A00000',
+    { label: 'found' },
+    bytesOf('8C', word(site.sfpj), '22', long24(show), '22', long24(site.statsExit), '68 8D', word(site.sfpj)),
+    { label: 'go' },
+    bytesOf('5C', long24(intermission)),
+    // The show.
+    site.prologue,
+    bytesOf('22', long24(showCode), '6B'),
+  ])
+  if (code.length !== QR_MENU_ORIGINALS || code[QR_MENU_AFTER] !== 0xad || code[QR_MENU_SHOW] !== 0xad) throw new Error('QR menu code layout')
+  return code
+}
+
+// Whether the handler list at `handlers` (a SNES address) is a copy of NOSE4Web's: the code before it.
+function qrMenuCodeAt(rom: Uint8Array, handlers: number): boolean {
+  const base = loRomOffset(handlers >> 16, handlers & 0xffff) - QR_MENU_COPIES
+  return base >= 0 && rom[base] === 0xa5 && same(rom, base + 2, bytesOf('898080 D004 5C')) && rom[base + QR_MENU_AFTER] === 0xad
+}
+
+// The menu's code in the ROM: its offset and where its parts' addresses are, or null.
+function snesQrMenuIn(rom: Uint8Array, site: SnesQrMenuSite): { base: number; intermission: number } | null {
+  if (!qrMenuCodeAt(rom, site.handlers)) return null
+  const base = loRomOffset(site.handlers >> 16, site.handlers & 0xffff) - QR_MENU_COPIES
+  const intermission = long32(rom, base + QR_MENU_SHOW - 3)
+  const showCode = long32(rom, base + QR_MENU_SHOW + 19)
+  return same(rom, base, qrMenuCode(site, snesLong(base), intermission, showCode)) ? { base, intermission } : null
+}
+
+// The game's jsl Intermission, whether or not the after hook holds the place.
+function qrAfterPlaces(rom: Uint8Array): Placed[] | null {
+  const site = snesQrMenuSite(rom)
+  if (!site) return null
+  const menu = snesQrMenuIn(rom, site)
+  const original = bytesOf('22', long24(menu ? menu.intermission : long32(rom, site.hook + 1)))
+  return [{ at: site.hook, original, hacked: menu ? bytesOf('22', long24(snesLong(menu.base) + QR_MENU_AFTER)) : bytesOf('22FFFFFF') }]
+}
+
+function snesQrMenuRemove(rom: Uint8Array): void {
+  const site = snesQrMenuSite(rom)
+  const menu = site && snesQrMenuIn(rom, site)
+  if (!site || !menu) return
+  const { base } = menu
+  if (same(rom, site.hook, bytesOf('22', long24(snesLong(base) + QR_MENU_AFTER)))) rom.set(bytesOf('22', long24(menu.intermission)), site.hook)
+  rom[site.count] = site.items
+  for (const [load, at] of [[site.handlerLoad, QR_MENU_ORIGINALS], [site.textLoad, QR_MENU_ORIGINALS + 4]]) {
+    const was = long32(rom, base + at)
+    rom[load + 1] = was >> 16
+    rom.set(word(was), load + 6)
+  }
+  const texts = loRomOffset(site.texts >> 16, site.texts & 0xffff)
+  let end = texts
+  for (let i = 0; i <= site.items; i++) end += readU16(rom, end)
+  rom.fill(0xff, base, end)
+}
+
+// The menu's item (and, with `after`, the code after the game) for the box-score code at `qr` (its offset).
+function snesQrMenuApply(rom0: Uint8Array, qr: number, after: boolean): Uint8Array {
+  const site = snesQrMenuSite(rom0)
+  if (!site || snesQrMenuIn(rom0, site)) return rom0
+  const handlers = loRomOffset(site.handlers >> 16, site.handlers & 0xffff)
+  const texts = loRomOffset(site.texts >> 16, site.texts & 0xffff)
+  let textsEnd = texts
+  for (let i = 0; i < site.items; i++) textsEnd += readU16(rom0, textsEnd)
+  const textCopy = rom0.slice(texts, textsEnd)
+  const size = QR_MENU_COPIES + (site.items + 1) * 4 + textCopy.length + 2 + QR_SNES_ITEM_TEXT.length
+  let rom = rom0
+  const kept = keptBanks(rom)
+  let at = freeSpace(rom, size, kept)
+  if (at < 0 && rom.length < SNES_GROWN_SIZE) {
+    rom = grownSnesRom(rom)
+    at = freeSpace(rom, size, kept)
+  }
+  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+  if (rom === rom0) rom = rom.slice()
+  const base = snesLong(at)
+  const blob = new Uint8Array(size)
+  blob.set(qrMenuCode(site, base, long32(rom, site.hook + 1), snesLong(qr) + SNES_QR_SHOW))
+  blob.set([...long24(site.handlers), 0, ...long24(site.texts), 0], QR_MENU_ORIGINALS)
+  blob.set(rom.subarray(handlers, handlers + site.items * 4), QR_MENU_COPIES)
+  blob.set([...long24(base), 0], QR_MENU_COPIES + site.items * 4)
+  const textAt = QR_MENU_COPIES + (site.items + 1) * 4
+  blob.set(textCopy, textAt)
+  blob.set([...word(2 + QR_SNES_ITEM_TEXT.length), ...Array.from(QR_SNES_ITEM_TEXT, (c) => c.charCodeAt(0))], textAt + textCopy.length)
+  rom.set(blob, at)
+  rom[site.count] = site.items + 1
+  for (const [load, copy] of [[site.handlerLoad, base + QR_MENU_COPIES], [site.textLoad, base + textAt]]) {
+    rom[load + 1] = copy >> 16
+    rom.set(word(copy), load + 6)
+  }
+  if (after) rom.set(bytesOf('22', long24(base + QR_MENU_AFTER)), site.hook)
+  return rom
+}
+
+// An earlier version of the box-score QR code: no QR Code item where the menu could take it.
+function snesQrMenuMissing(rom: Uint8Array): boolean {
+  const site = snesQrMenuSite(rom)
+  return !!site && !snesQrMenuIn(rom, site)
+}
+
 function intermissionReportPlaces(rom: Uint8Array): Placed[] | null {
   const found = irBuild(rom)
   if (!found) return null
@@ -6392,6 +6608,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   organResume: (rom) => organPlaces(rom),
   intermissionReport: (rom) => intermissionReportPlaces(rom),
   boxScoreQr: (rom) => boxQrPlaces(rom),
+  boxScoreQrAfter: (rom) => qrAfterPlaces(rom),
   // Put in before the fights (which go in last), it is the version without fightinj: recognised as that too.
   shootoutInjuries: (rom) => {
     const places = shootoutInjuryPlaces(rom)
@@ -7497,6 +7714,8 @@ function detect(rom: Uint8Array): SnesHackState {
   // (With the injury risk in, the fights' shared place holds its hook.)
   const noFights = fight?.kind === 'none' || snesFightState(rom, [SNES_FIGHT_SHARED_SITE])?.kind === 'none'
   for (const hack of FIGHT_HOOKERS) if (inPlace && noFights && unknown.includes(hack)) unknown.splice(unknown.indexOf(hack), 1)
+  // The box-score QR code from before its menu item (14 December 2026).
+  if (choices.boxScoreQr && snesQrMenuMissing(rom)) vaultVersions.push('boxScoreQr')
   // Game Stats' added row is the giveaways' or the blocked shots': with one in, the other is off.
   if (choices.giveawaysShown && unknown.includes('blockedShotsShown')) unknown.splice(unknown.indexOf('blockedShotsShown'), 1)
   if (choices.blockedShotsShown && unknown.includes('giveawaysShown')) unknown.splice(unknown.indexOf('giveawaysShown'), 1)
@@ -7656,6 +7875,8 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} cannot be changed: this ROM has other code in its place.`)
   }
   if (qrRedo && choices.boxScoreQr) {
+    // Its menu item and the code after the game first: they call it.
+    snesQrMenuRemove(rom)
     const site = findSnesQrSite(rom)
     if (site) snesQrRemove(rom, site)
   }
@@ -7673,7 +7894,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // until a goal share theirs); otherwise in the usual order.
   const order = [...SNES_HACKS.filter((hack) => wanted[hack] === false), ...SNES_HACKS.filter((hack) => wanted[hack] !== false)]
   for (const hack of order) {
-    if (hack === 'fighting' || hack === 'boxScoreQr') continue
+    if (hack === 'fighting' || hack === 'boxScoreQr' || hack === 'boxScoreQrAfter') continue
     const want = wanted[hack]
     const update = updateVault && want === true && vaultVersions.includes(hack)
     const amount = isAmount(hack) ? amounts[hack] : undefined
@@ -7708,7 +7929,14 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // The injured out of the shootout, put in before the fights, again with their fightinj step.
   if (out !== rom) refreshShootoutInjuries(out)
   syncFightPairing(out)
-  if (qrRedo && qrWanted) out = withBoxQr(out) as typeof out
+  if (qrRedo && qrWanted) {
+    out = withBoxQr(out) as typeof out
+    // Then its menu item, and the code after the game when wanted (it goes with the QR code).
+    const site = findSnesQrSite(out)
+    const qr = site && snesQrTarget(out, site)
+    const after = !unknown.includes('boxScoreQrAfter') && (wanted.boxScoreQrAfter ?? choices.boxScoreQrAfter)
+    if (typeof qr === 'number') out = snesQrMenuApply(out, qr, after) as typeof out
+  }
   // The 30-second periods add a choice to the menu's Period line, and the one-minute penalties change their lengths.
   return { ...project, bytes: out, settings: refreshSnesSettings(project.bytes, out, project.settings) }
 }
@@ -7759,7 +7987,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'boxScoreQr', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
+  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'boxScoreQr', 'boxScoreQrAfter', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'evenUpCalls', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',

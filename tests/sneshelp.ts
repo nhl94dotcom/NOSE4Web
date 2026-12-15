@@ -16,8 +16,8 @@ export function isSa1File(file: string): boolean {
 // offered on this build.
 export function otherSnesHacks(rom: RomProject, leave: SnesHack[]): SnesHack[] {
   const state = detectSnesHacks(rom.bytes)
-  // The box-score QR code grows a 1 MB ROM (its own tests, boxqr.test.ts).
-  return SNES_HACKS.filter((hack) => hack !== 'boxScoreQr' && !leave.includes(hack) && !state.unknown.includes(hack) && !state.notOffered?.[hack])
+  // The box-score QR code grows a 1 MB ROM (its own tests, boxqr.test.ts); its after-the-game setting needs it.
+  return SNES_HACKS.filter((hack) => hack !== 'boxScoreQr' && hack !== 'boxScoreQrAfter' && !leave.includes(hack) && !state.unknown.includes(hack) && !state.notOffered?.[hack])
 }
 
 // `rom` with `hack` on and what it needs, as the Hacks page turns them on. The fights' options (fight momentum, one

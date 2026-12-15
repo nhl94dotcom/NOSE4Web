@@ -55,7 +55,7 @@ const read = (name: string) => new Uint8Array(readFileSync(path(name)))
 const teamsOf = (project: RomProject) => project.teams.map((t) => ({ ...t, freeBytes: 0 }))
 // Every hack the ROM can take that go in together: not one of each pair that cannot both be on, nor fighting and
 // what hooks it, nor those with other code in their place or not offered on the build.
-const LEFT_OUT: SnesHack[] = ['showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'seasonShootout', 'barrCoin', 'blockedShotsShown', 'boxScoreQr']
+const LEFT_OUT: SnesHack[] = ['showMaxBoost', 'fighting', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'seasonShootout', 'barrCoin', 'blockedShotsShown', 'boxScoreQr', 'boxScoreQrAfter']
 const allTogether = (state: SnesHackState) =>
   Object.fromEntries(SNES_HACKS.filter((hack) => !LEFT_OUT.includes(hack) && !state.unknown.includes(hack) && !state.notOffered?.[hack]).map((hack) => [hack, true])) as Partial<SnesHackChoices>
 
