@@ -35,10 +35,18 @@ const one = tied.map((_, i) => (i === 40 ? 500 : i === 1 ? 16000 : 0))
 const losing = Array.from({ length: 52 }, (_, i) => (i < 26 ? (i === 0 ? -20000 : -2) : 2))
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('the Stars of the Game crash fix', () => {
-  const rom = open('nhl94.bin')
-  const on = applyHacks(rom, { ...NO_HACKS, starsCrashFix: true })
+  // Read when a test runs, not here: the clean checkout has no ROMs.
+  let made: { rom: ReturnType<typeof open>; on: ReturnType<typeof open> } | undefined
+  const both = () => {
+    if (!made) {
+      const rom = open('nhl94.bin')
+      made = { rom, on: applyHacks(rom, { ...NO_HACKS, starsCrashFix: true }) }
+    }
+    return made
+  }
 
   it('switches on and off byte for byte, and is not among the recommended fixes', () => {
+    const { rom, on } = both()
     expect(hacksSupported(rom.game)).toBe(true)
     expect(detectHacks(rom.bytes).choices.starsCrashFix).toBe(false)
     expect(detectHacks(on.bytes).choices.starsCrashFix).toBe(true)
@@ -48,12 +56,14 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stars of the Game crash fix
   })
 
   it('takes the same stars as the original whenever three scores are above 0', () => {
+    const { rom, on } = both()
     expect(stars(on.bytes, many)).toEqual(stars(rom.bytes, many))
     expect(stars(on.bytes, many)).toEqual([30, 4, 12])
     expect(stars(on.bytes, losing)).toEqual(stars(rom.bytes, losing))
   })
 
   it('takes real roster slots where the original takes what the caller left', () => {
+    const { rom, on } = both()
     // No score above 0: the original's slots come from a1 (the crash), the fix's are the home team's first three.
     // ($0100 - $CF36) / 4 = $C72, far past the 52: the visitors' slot $C58, a team and no name.
     expect(stars(rom.bytes, tied)[0]).toBe(0xc72)
