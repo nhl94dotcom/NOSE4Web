@@ -16,6 +16,7 @@ import {
   NHL95_HACK_TITLES,
   NO_NHL95_HACKS,
   nhl95BlockedShotsOutdated,
+  nhl95BoxScoreQrOutdated,
   nhl95GiveawaysOutdated,
   nhl95LateCheckFightsOutdated,
   nhl95ShootoutOutdated,
@@ -46,7 +47,8 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   timeOnIce: 'A Time On Ice page in Player Stats, from the time on ice the game counts but never shows.',
   giveaways: "Counts each player's giveaways and takeaways, with Player Stats pages and a Game Stats row for them.",
   blockedShots: "Counts each skater's blocked shots, with a Player Stats page for them. Needs Skaters block the puck.",
-  boxScoreQr: "After the game, C on Player Stats shows the box score as a QR code for NOSE4Web's Box scores page.",
+  boxScoreQr: "After the game, QR CODE on the menu's STATS tab, or C on Player Stats, shows the box score as a QR code for NOSE4Web's Box scores page.",
+  boxScoreQrAfter: 'The box-score QR code comes up by itself at the end of the game, before the menu.',
   intermissionReport: 'A few facts about the game, shown between periods and at the end.',
   realTime: 'The game, penalty and shootout clocks count true seconds.',
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
@@ -481,10 +483,18 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   ),
   boxScoreQr: () => (
     <>
-      After the game, press C on Player Stats to show the box score as a QR code. Scan it with a phone or take a
-      screenshot, then open it on NOSE4Web's Box scores page. It holds the score, shots and goals by period, team
-      stats, the scoring and penalty summaries and every player's stats, with giveaways, takeaways and blocked shots
-      when those are on. Any button goes back. On a 1 MB ROM it makes the ROM 2 MB.
+      After the game, choose QR CODE on the menu's STATS tab (the last item), or press C on Player Stats, to show the
+      box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It
+      holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's
+      stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. On a 1 MB ROM it
+      makes the ROM 2 MB. C on Player Stats tested in the game by the NHL94 Match Viewer project; QR CODE not yet
+      tested in the game.
+    </>
+  ),
+  boxScoreQrAfter: () => (
+    <>
+      With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. Any
+      button goes on to the menu. Not in Shootout mode or Practice Mode. Not yet tested in the game.
     </>
   ),
   intermissionReport: () => (
@@ -859,6 +869,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
     threeStars: nhl95ThreeStarsOutdated(project.bytes) && putInCurrent,
     giveaways: nhl95GiveawaysOutdated(project.bytes) && putInCurrent,
     blockedShots: nhl95BlockedShotsOutdated(project.bytes) && putInCurrent,
+    boxScoreQr: nhl95BoxScoreQrOutdated(project.bytes) && putInCurrent,
     seasonShootout: nhl95ShootoutOutdated(project.bytes) && putInCurrent,
     seasonShootoutNow: nhl95ShootoutOutdated(project.bytes) && putInCurrent,
     lateCheckFights: nhl95LateCheckFightsOutdated(project.bytes) && putInCurrent,
@@ -942,8 +953,8 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
     return (
       <select
         aria-label={label}
-        disabled={unknown(hack) || ((hack === 'fightingOff' || hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && !wanted.fighting) || (hack === 'blockedShots' && !wanted.bodyBlockFix)}
-        value={hack === 'fightingOff' ? (wanted.fightingOff ? 'off' : wanted.fightingArcade ? 'arcade' : 'on') : wanted[hack] ? 'on' : 'off'}
+        disabled={unknown(hack) || ((hack === 'fightingOff' || hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && !wanted.fighting) || (hack === 'blockedShots' && !wanted.bodyBlockFix) || (hack === 'boxScoreQrAfter' && !wanted.boxScoreQr)}
+        value={hack === 'fightingOff' ? (wanted.fightingOff ? 'off' : wanted.fightingArcade ? 'arcade' : 'on') : wanted[hack] && (hack !== 'boxScoreQrAfter' || wanted.boxScoreQr) ? 'on' : 'off'}
         onChange={(e) => {
           if (hack === 'fightingOff') set({ fightingOff: e.target.value === 'off', fightingArcade: e.target.value === 'arcade' })
           else set({ [hack]: e.target.value === 'on' })

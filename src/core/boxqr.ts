@@ -222,6 +222,22 @@ export function genesisQrEarlier(rom: Uint8Array, site: GenesisQrSite): boolean 
   return typeof target === 'number' && BOXQR68K_V1.every((b, i) => rom[target + i] === b)
 }
 
+// A Genesis menu item list at `at` (NHL 94's and '95's menus): control strings (a length word of 4 or 6, then $FE
+// and its values), then items (a length word `item`, the text, a long routine), ended by 0004 FF00. Its control
+// strings and items without the end, or null if it is not one or has more than `most` items.
+export const MENU_LIST_END = Uint8Array.from([0x00, 0x04, 0xff, 0x00])
+export function genesisMenuList(rom: Uint8Array, at: number, item: number, most: number): Uint8Array | null {
+  let p = at
+  while (p + 4 <= rom.length && (u16(rom, p) === 4 || u16(rom, p) === 6) && rom[p + 2] === 0xfe) p += u16(rom, p)
+  if (p === at) return null
+  let items = 0
+  while (p + item + 4 <= rom.length && u16(rom, p) === item) {
+    p += item + 4
+    items++
+  }
+  return items <= most && MENU_LIST_END.every((b, i) => rom[p + i] === b) ? rom.slice(at, p) : null
+}
+
 // The game's own hook back, and the code's room unused.
 export function genesisQrRemove(rom: Uint8Array, site: GenesisQrSite): void {
   const target = genesisQrTarget(rom, site)

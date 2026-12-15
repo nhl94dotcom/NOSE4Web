@@ -7,7 +7,7 @@ import { Snes } from './cpus'
 import { snesHomeTeamAddress } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { applyHacks, boxScoreQrOutdated, detectHacks } from '../src/core/hacks'
-import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95BoxScoreQrOutdated } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { encodeQr, readQrPicture } from '../src/core/qr'
 import { M68k } from './m68k'
@@ -557,6 +557,88 @@ describe.skipIf(NHL95_ROMS.length === 0)('in NHL 95', () => {
     const giveawaysOnly = applyNhl95Hacks(rom, { ...without.choices, giveaways: true })
     const offGiveaways = applyNhl95Hacks(giveawaysOnly, { ...without.choices, giveaways: false })
     expect(changedOffsets(offGiveaways.bytes, off.bytes)).toEqual([])
+  })
+
+  // The STATS tab's lists (StatsMenus $7F48A + 0 regular, $74 playoffs, $F0 season games) and the code's places.
+  const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0
+  const STATS = 0x7f48a
+  const menuBase95 = (b: Uint8Array) => u32(b, 0x7e7aa) - 4
+  const listEnd = (b: Uint8Array, at: number) => at + Buffer.from(b.subarray(at, at + 0x200)).indexOf(Buffer.from('0004ff00', 'hex'))
+
+  it.each(NHL95_ROMS)('%s: QR CODE last on the STATS tab at the end of the game, and the code after the game', (name) => {
+    const rom = openRom(new Uint8Array(readFileSync(path(name))))
+    const without = detectNhl95Hacks(rom.bytes).choices
+    const on = openRom(buildRom(applyNhl95Hacks(rom, { ...without, boxScoreQr: true, boxScoreQrAfter: true })))
+    expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...without, boxScoreQr: true, boxScoreQrAfter: true })
+    expect(nhl95BoxScoreQrOutdated(on.bytes)).toBe(false)
+    const base = menuBase95(on.bytes)
+    expect(Buffer.from(on.bytes.subarray(0x7e7a8, 0x7e7b4)).toString('hex')).toBe(`4eb9${(base + 4).toString(16).padStart(8, '0')}4e714e714e75`)
+    expect(Buffer.from(on.bytes.subarray(0x9fe2, 0x9fe8)).toString('hex')).toBe(`4eb9${(base + 8).toString(16).padStart(8, '0')}`)
+    // The copies: each list as it was, then QR CODE (to the code's start), then the end.
+    const copies = [0, 1, 2].map((i) => u32(on.bytes, base + 0xb6 + 4 * i))
+    ;[0, 0x74, 0xf0].forEach((offset, i) => {
+      const items = rom.bytes.subarray(STATS + offset, listEnd(rom.bytes, STATS + offset))
+      const copy = copies[i]
+      expect(Buffer.from(on.bytes.subarray(copy, copy + items.length))).toEqual(Buffer.from(items))
+      const item = on.bytes.subarray(copy + items.length, copy + items.length + 0x16 + 4)
+      expect(Buffer.from(item.subarray(0, 0x12)).toString('latin1')).toBe('\0\x12    QR CODE     ')
+      expect(u32(item, 0x12)).toBe(base)
+      expect(Buffer.from(item.subarray(0x16)).toString('hex')).toBe('0004ff00')
+    })
+    // SetStatsMenuItems' step: menulist StatsMenus always; at gsp 4 the offset leads to the copy.
+    for (const [gsp, offset, wanted] of [
+      [4, 0, copies[0] - STATS],
+      [4, 0x74, copies[1] - STATS],
+      [4, 0xf0, copies[2] - STATS],
+      [4, 0x66, 0x66],
+      [3, 0, 0],
+      [3, 0xf0, 0xf0],
+    ]) {
+      const { cpu, at } = installed(on.bytes, {}, NHL95_QR, base + 4)
+      cpu.write(0xffc020, 2, gsp)
+      cpu.write(0xffcaea, 4, offset)
+      cpu.d[0] = 0x1111
+      cpu.call(at)
+      expect([cpu.read(0xffcae2, 4), cpu.read(0xffcaea, 4), cpu.d[0]]).toEqual([STATS, wanted >>> 0, 0x1111])
+    }
+    // The menu item: the stats screens' start, the code, then ExitStatsScreen.
+    let setups = 0
+    const item = installed(on.bytes, {}, NHL95_QR, base, { [0x9c5b8]: () => void setups++ })
+    item.presses.push(0x10)
+    const expected = collectBoxScore(item.spec, item.checksum, (a) => item.cpu.read(a, 1))
+    item.cpu.call(item.at)
+    expect([setups, item.exited()]).toEqual([1, 1])
+    expect([...boxScoreFromText(screenText(item.vdp))]).toEqual([...expected])
+    // After the game: UpdateRecords, then the code with sflags12 bit 0 set (any pad), then black, everything kept;
+    // nothing in a shootout-only game or Practice Mode.
+    for (const skip of ['none', 'shootout', 'practice'] as const) {
+      let updates = 0
+      const seen: number[] = []
+      const after = installed(on.bytes, {}, NHL95_QR, base + 8, {
+        [0x9c01a]: () => void updates++,
+        [0x9c5b8]: (c) => void seen.push(c.read(0xffbf0e, 1)),
+      })
+      if (skip === 'shootout') after.cpu.write(0xffbf00, 1, 1)
+      if (skip === 'practice') after.cpu.write(0xffbf06, 1, 0x80)
+      after.cpu.write(0xffac16, 2, 0x1234)
+      after.cpu.write(0xffbf0e, 1, 0x40)
+      after.cpu.d[3] = 0x5678
+      const sp = after.cpu.a[7]
+      after.presses.push(0x20)
+      const wantedText = collectBoxScore(after.spec, after.checksum, (a) => after.cpu.read(a, 1))
+      after.cpu.call(after.at)
+      expect(updates, skip).toBe(1)
+      expect(seen, skip).toEqual(skip === 'none' ? [0x41] : [])
+      expect([after.cpu.read(0xffac16, 2), after.cpu.read(0xffbf0e, 1), after.cpu.d[3], after.cpu.a[7], after.exited()]).toEqual([0x1234, 0x40, 0x5678, sp, 0])
+      if (skip === 'none') expect([...boxScoreFromText(screenText(after.vdp))]).toEqual([...wantedText])
+    }
+    // Off: the ROM as it was (any growth blank); the after setting's own off keeps the item.
+    const afterOff = applyNhl95Hacks(on, { ...without, boxScoreQr: true, boxScoreQrAfter: false })
+    expect(detectNhl95Hacks(afterOff.bytes).choices).toEqual({ ...without, boxScoreQr: true })
+    expect(menuBase95(afterOff.bytes)).toBe(base)
+    const off = applyNhl95Hacks(on, { ...without, boxScoreQr: false, boxScoreQrAfter: true })
+    expect(detectNhl95Hacks(off.bytes).choices).toEqual(without)
+    expect(changedOffsets(rom.bytes, off.bytes)).toEqual([])
   })
 })
 

@@ -3510,6 +3510,21 @@ shown through four palette lines (black where the line's bit is set), so the 26 
   Final), every register kept, menu. So the order at the end of a game is the three stars, the QR code (any of A, B,
   C, Start), then the menu with the intermission report, the other scores and the highlights. The QR code's remove
   also restores the after hook (its step comes after the QR code's so it can find the code).
+- NHL '95 end-of-game menu (added 2026-12-14; `docs/asm/boxqrmenu95.asm`, `QR_MENU95_CODE` in `nhl95hacks.ts`, not
+  yet tested in the game; the same in retail, W18 and W18p). '95 has no end-of-game menu: at game over Intermission
+  ($9FD2) runs the pause menu. Its STATS tab shows menulist ($FFCAE2) + menuitemoffset ($FFCAEA, long): StatsMenus
+  `$7F48A` + 0 (regular), $74 (playoffs, sflags10 bit 0), $F0 (season games, GameFlags bit 3), $66 (shootout or
+  Practice: empty). Lists: `0004 FE00`, `0006 FE00 F901`, items `0012` + 16 characters + a long, `0004 FF00`. The
+  menu compares menulist with StatsMenus ($7E678, $7EA78) to know the tab, so menulist stays; SetStatsMenuItems'
+  `move.l #StatsMenus,(menulist).l` at `$7E7A8` (10 bytes) becomes `jsr code+4` + 2 nops: the same, then at gsp 4
+  ($FFC020) offsets 0 / $74 / $F0 become copy - StatsMenus (copies of the three lists with `    QR CODE     ` last), so
+  pauses during play never have it. The item: `moveq #$D,d0 / moveq #$18,d1 / jsr SetupScreen ($9C5B8)`, ShowCode,
+  `jmp ExitStatsScreen ($8546E: forceblack, jmp DrawMenuScreen)`. After the game: Intermission's `jsr UpdateRecords`
+  (`$9FE2`, `4EB9 0009C01A`, only at gsp 4) becomes `jsr code+8`: UpdateRecords; not with gmode2 ($FFBF00) bit 0 or
+  sflags9 ($FFBF06) bit 7 (Practice); every register, smallfontchars ($FFAC16, which Pausemode keeps from its start)
+  and sflags12 ($FFBF0E) kept, sflags12 bit 0 set meanwhile (ReadMenuJoy then reads any team's pad), SetupScreen,
+  ShowCode, forceblack, rts: not ExitStatsScreen, whose DrawMenuScreen would draw the last pause's menu; Pausemode
+  draws its own screen next. Layout: code 178 bytes, show (+$B2), the three copies' addresses (+$B6), the copies.
 - SNES (`docs/asm/boxqr65816.asm`, `BOXQR65816`): PlayerStatsScreen_loop's `jsl ProcessInputWithRepeat` (`$9C:864C`
   retail, `$9C:868C` 2 MB builds) becomes `jsl` the code's Hook; jml trampolines to ProcessInputWithRepeat, WaitFrame,
   ReadPads, getpzjoy, forceblack, ScreenOn and PlayerStatsScreen_exit, all found by their code (`findSnesQrSite`). Gate:

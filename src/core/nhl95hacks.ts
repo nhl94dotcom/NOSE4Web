@@ -55,7 +55,7 @@ import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_L
 import { INTERMISSION_REPORT_CODE95 } from './nhl95intreportcode'
 import type { RomProject } from './rom'
 import { claimSpace95, fullRomReason } from './space'
-import { BOX_CAPACITY, genesisQrApply, genesisQrRemove, genesisQrTarget, NHL95_QR } from './boxqr'
+import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, MENU_LIST_END, NHL95_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -114,6 +114,8 @@ export interface Nhl95HackChoices {
   blockedShots: boolean
   // C on Player Stats after the game shows the box score as a QR code (boxqr.ts).
   boxScoreQr: boolean
+  // The QR code by itself after the game too, before the pause menu (whose STATS tab has QR CODE then).
+  boxScoreQrAfter: boolean
   // Facts of the game in the menu's box between periods (nhl95intreportcode.ts).
   intermissionReport: boolean
   // Rules.
@@ -185,7 +187,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
-  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'timeOnIce',
+  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
   'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
@@ -235,6 +237,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   giveaways: false,
   blockedShots: false,
   boxScoreQr: false,
+  boxScoreQrAfter: false,
   intermissionReport: false,
   realTime: false,
   penaltySeconds: 60,
@@ -358,6 +361,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
   boxScoreQr: 'Box-score QR code',
+  boxScoreQrAfter: 'QR code after the game',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   penaltySeconds: 'Penalty time',
@@ -2638,20 +2642,144 @@ const boxScoreQr95: Part<boolean> = {
     const target = genesisQrTarget(rom, NHL95_QR)
     return target === null ? false : target === undefined ? undefined : true
   },
-  remove: (rom) => genesisQrRemove(rom, NHL95_QR),
+  remove(rom) {
+    genesisQrRemove(rom, NHL95_QR)
+    qrMenu95Remove(rom)
+  },
   apply(work, value) {
     if (!value) return
-    const extras: BoxExtras = {
-      pimIsChecks: matches(work.rom, PIM95.at, PIM95.hacked),
-      ...(giveaways95.detect(work.rom) === true && { giveaways: { home: 0xffea10, away: 0xffea30 }, takeaways: { home: 0xffea50, away: 0xffea70 } }),
-      ...(blockedShots95.detect(work.rom) === true && { blocks: { home: 0xffea90, away: 0xffeab0 } }),
-    }
-    work.rom = genesisQrApply(work.rom, NHL95_QR, genesisBoxSpec('nhl95', BOX_CAPACITY, extras), (rom, size) => {
-      const claimed = claimSpace95(rom, size, true, true, true)
-      if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(rom)}`)
-      return claimed
-    })
+    boxScoreQrCode95(work)
+    const show = genesisQrTarget(work.rom, NHL95_QR)
+    if (typeof show === 'number' && qrMenu95Site(work.rom)) qrMenu95Apply(work, show + BOXQR68K_SHOW)
   },
+}
+
+// The QR code from the end-of-game menu and after the game (docs/asm/boxqrmenu95.asm). '95 has no end-of-game menu:
+// at game over Intermission runs the pause menu, whose STATS tab shows StatsMenus + menuitemoffset (0 regular games,
+// $74 playoffs, $F0 season games). SetStatsMenuItems' move.l #StatsMenus,(menulist).l at $7E7A8 becomes jsr code + 4
+// and 2 nops: at gsp 4, menuitemoffset then leads to NOSE4Web's copy of its list, with QR CODE last. "QR code after the
+// game": Intermission's jsr UpdateRecords at $9FE2 (only at gsp 4) becomes jsr code + 8, which shows the code (not in
+// a shootout-only game or Practice Mode) and leaves the screen black for the pause menu, keeping smallfontchars,
+// which Pausemode keeps from its start, and with sflags12 bit 0 set meanwhile so any team's pad works it.
+const QR_MENU95_CODE = hex(`
+6000000A6000001E6000006861064EF90008546E700D72184EB90009C5B8207A00924ED023FC0007F48AFFFFCAE20C780004C020663A48E7C080
+2039FFFFCAEA41FA007472004A80671458480C8000000074670A58480C80000000F0660E221004810007F48A23C1FFFFCAEA4CDF01034E754EB9
+0009C01A08380000BF00663008380007BF06662848E7FFFE3F38AC161F38BF0E08F80000BF0E6100FF784EB90007A02A11DFBF0E31DFAC164CDF
+7FFF4E75`)
+const QR_MENU95_SHOW = QR_MENU95_CODE.length
+const QR_MENU95_COPIES = QR_MENU95_SHOW + 4
+const QR_MENU95_LISTS = QR_MENU95_COPIES + 12
+const STATS_MENUS95 = 0x7f48a
+const STATS_LIST_OFFSETS95 = [0, 0x74, 0xf0]
+const QR_LISTS_HOOK95: Hook = { at: 0x7e7a8, original: hex('23FC 0007F48A FFFFCAE2') }
+const QR_AFTER_HOOK95: Hook = { at: 0x9fe2, original: hex('4EB9 0009C01A') }
+// What must be as the original game has it: SetStatsMenuItems' rts, what comes before the after hook (the gsp 4 test
+// and the clock cleared), SetupScreen ($9C5B8) and ExitStatsScreen ($8546E).
+const QR_MENU95_CHECKS: [number, Uint8Array][] = [
+  [0x7e7b2, hex('4E75')],
+  [0x9fd2, hex('0C78 0004 C020 6600 000E 31FC 0000 C022')],
+  [0x9c5b8, hex('48E7 C020 4EB9 0007 A02A')],
+  [0x8546e, hex('4EB9 0007 A02A 4EF9 0007 E536')],
+]
+const QR_ITEM95 = 0x12
+const QR_ITEM95_TEXT = '    QR CODE     '
+// The tab shows 4 items at a time and scrolls; the PAUSE tab has 7.
+const statsList95 = (rom: Uint8Array, at: number) => genesisMenuList(rom, at, QR_ITEM95, 8)
+
+function qrMenu95Site(rom: Uint8Array): boolean {
+  return (
+    matches(rom, QR_LISTS_HOOK95.at, QR_LISTS_HOOK95.original) &&
+    QR_MENU95_CHECKS.every(([at, code]) => matches(rom, at, code)) &&
+    STATS_LIST_OFFSETS95.every((o) => statsList95(rom, STATS_MENUS95 + o) !== null)
+  )
+}
+
+// Where the code is, if the STATS tab's hook calls it.
+function qrMenu95Base(rom: Uint8Array): number | null {
+  if (rom.length < QR_LISTS_HOOK95.at + 10 || readU16(rom, QR_LISTS_HOOK95.at) !== 0x4eb9) return null
+  const base = readU32(rom, QR_LISTS_HOOK95.at + 2) - 4
+  return base >= 0 && matches(rom, base, QR_MENU95_CODE) ? base : null
+}
+
+function qrMenu95Remove(rom: Uint8Array): void {
+  const base = qrMenu95Base(rom)
+  if (base === null) return
+  rom.set(QR_LISTS_HOOK95.original, QR_LISTS_HOOK95.at)
+  // "QR code after the game" goes with it (its step comes after this one's).
+  if (readU16(rom, QR_AFTER_HOOK95.at) === 0x4eb9 && readU32(rom, QR_AFTER_HOOK95.at + 2) === base + 8) rom.set(QR_AFTER_HOOK95.original, QR_AFTER_HOOK95.at)
+  let end = base + QR_MENU95_LISTS
+  for (let i = 0; i < STATS_LIST_OFFSETS95.length; i++) end += (statsList95(rom, end)?.length ?? 0) + MENU_LIST_END.length
+  rom.fill(0xff, base, end)
+}
+
+function qrMenu95Apply(work: Work, show: number): void {
+  const lists = STATS_LIST_OFFSETS95.map((o) => statsList95(work.rom, STATS_MENUS95 + o)!)
+  const size = QR_MENU95_LISTS + lists.reduce((sum, list) => sum + list.length + QR_ITEM95 + 4 + MENU_LIST_END.length, 0)
+  const claimed = claimSpace95(work.rom, size, true, true, true)
+  if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(work.rom)}`)
+  work.rom = claimed.rom
+  const base = claimed.at
+  const blob = new Uint8Array(size)
+  blob.set(QR_MENU95_CODE)
+  const view = new DataView(blob.buffer)
+  view.setUint32(QR_MENU95_SHOW, show)
+  let at = QR_MENU95_LISTS
+  lists.forEach((list, i) => {
+    view.setUint32(QR_MENU95_COPIES + 4 * i, base + at)
+    blob.set(list, at)
+    at += list.length
+    view.setUint16(at, QR_ITEM95)
+    blob.set(Uint8Array.from(QR_ITEM95_TEXT, (c) => c.charCodeAt(0)), at + 2)
+    view.setUint32(at + QR_ITEM95, base)
+    at += QR_ITEM95 + 4
+    blob.set(MENU_LIST_END, at)
+    at += MENU_LIST_END.length
+  })
+  work.rom.set(blob, base)
+  writeHook(work.rom, QR_LISTS_HOOK95, base + 4)
+}
+
+// An earlier version of the QR code: the first one's highlight test, or no QR CODE item where the lists could take it.
+export function nhl95BoxScoreQrOutdated(rom: Uint8Array): boolean {
+  if (boxScoreQr95.detect(rom) !== true) return false
+  return genesisQrEarlier(rom, NHL95_QR) || (qrMenu95Base(rom) === null && qrMenu95Site(rom))
+}
+
+const boxScoreQrAfter95: Part<boolean> = {
+  detect(rom) {
+    if (matches(rom, QR_AFTER_HOOK95.at, QR_AFTER_HOOK95.original)) return false
+    const base = qrMenu95Base(rom)
+    if (base === null || readU16(rom, QR_AFTER_HOOK95.at) !== 0x4eb9) return undefined
+    return readU32(rom, QR_AFTER_HOOK95.at + 2) === base + 8 ? true : undefined
+  },
+  remove(rom) {
+    if (boxScoreQrAfter95.detect(rom) === true) rom.set(QR_AFTER_HOOK95.original, QR_AFTER_HOOK95.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const base = qrMenu95Base(work.rom)
+    if (base === null) {
+      throw new Nhl95HackError(
+        boxScoreQr95.detect(work.rom) === true
+          ? "This ROM's pause menu is not the original game's, so the QR code cannot be shown after the game."
+          : 'Showing the QR code after the game needs the box-score QR code on.',
+      )
+    }
+    writeHook(work.rom, QR_AFTER_HOOK95, base + 8)
+  },
+}
+
+function boxScoreQrCode95(work: Work): void {
+  const extras: BoxExtras = {
+    pimIsChecks: matches(work.rom, PIM95.at, PIM95.hacked),
+    ...(giveaways95.detect(work.rom) === true && { giveaways: { home: 0xffea10, away: 0xffea30 }, takeaways: { home: 0xffea50, away: 0xffea70 } }),
+    ...(blockedShots95.detect(work.rom) === true && { blocks: { home: 0xffea90, away: 0xffeab0 } }),
+  }
+  work.rom = genesisQrApply(work.rom, NHL95_QR, genesisBoxSpec('nhl95', BOX_CAPACITY, extras), (rom, size) => {
+    const claimed = claimSpace95(rom, size, true, true, true)
+    if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(rom)}`)
+    return claimed
+  })
 }
 
 const blockedShots95: Part<boolean> = {
@@ -3008,6 +3136,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     giveaways: giveaways95.detect(rom),
     blockedShots: blockedShots95.detect(rom),
     boxScoreQr: boxScoreQr95.detect(rom),
+    boxScoreQrAfter: boxScoreQrAfter95.detect(rom),
     intermissionReport: intermissionReport95().detect(rom),
     realTime: realTime95.detect(rom),
     penaltySeconds: penaltySeconds95.detect(rom),
@@ -3207,6 +3336,7 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     ['blockedShots', () => blockedShots95.remove(work.rom), () => blockedShots95.apply(work, want.blockedShots)],
     // After giveaways, blocked shots and bodychecks, whose counts it carries.
     ['boxScoreQr', () => boxScoreQr95.remove(work.rom), () => boxScoreQr95.apply(work, want.boxScoreQr)],
+    ['boxScoreQrAfter', () => boxScoreQrAfter95.remove(work.rom), () => boxScoreQrAfter95.apply(work, want.boxScoreQr && want.boxScoreQrAfter)],
     // With giveaways or blocked shots on, their Player Stats pages take the time on ice page in too.
     [
       'timeOnIce',
@@ -3331,7 +3461,8 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   giveaways: "Each player's giveaways and takeaways are counted and shown on Player Stats pages of their own, and Game Stats shows each team's as Give/Takeaways. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line.",
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
-  boxScoreQr: "After the game, C on Player Stats shows the box score as a QR code to read on NOSE4Web's Box scores page.",
+  boxScoreQr: "After the game, QR CODE on the menu's STATS tab, or C on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
+  boxScoreQrAfter: 'The box-score QR code also comes up by itself at the end of the game, before the menu.',
   intermissionReport: 'Between periods, the menu box first shows a few facts about the game.',
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
@@ -3481,7 +3612,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'threeStars', 'intermissionReport'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['baseWeight', 'hotColdRange', 'clutchTime'] },
   {
     id: 'rules',

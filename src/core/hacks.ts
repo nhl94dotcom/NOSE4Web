@@ -57,7 +57,7 @@ import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
-import { BOX_CAPACITY, BOXQR68K_SHOW, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
+import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
@@ -5797,19 +5797,8 @@ const MENU_ITEM = 0x14
 const MENU_LIST_END = bytes('0004 FF00')
 const QR_ITEM_TEXT = '     QR Code      '
 
-// A menu item list at `at`: its control strings and items, without the end; null if it is not one.
-function menuList(rom: Uint8Array, at: number): Uint8Array | null {
-  let p = at
-  while (p + 4 <= rom.length && readU16(rom, p) === 4 && rom[p + 2] === 0xfe) p += 4
-  if (p === at) return null
-  let items = 0
-  while (p + MENU_ITEM + 4 <= rom.length && readU16(rom, p) === MENU_ITEM) {
-    p += MENU_ITEM + 4
-    items++
-  }
-  // The pause menu shows 16 items; the end-of-game menu has 11 or 12.
-  return items > 0 && items < 16 && is(rom, p, MENU_LIST_END) ? rom.slice(at, p) : null
-}
+// The pause menu shows 16 items; the end-of-game menu has 11 or 12.
+const menuList = (rom: Uint8Array, at: number) => genesisMenuList(rom, at, MENU_ITEM, 15)
 
 // Where the end-of-game lists can take the item: the code it calls is the original game's.
 function qrMenuSite(rom: Uint8Array): boolean {
