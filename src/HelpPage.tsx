@@ -1420,6 +1420,10 @@ export function HelpPage() {
           the periods. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
+          <b>Shot map</b> (NHL 94 SNES): the same, as Shot Map in the pause menu, between periods and after the game,
+          in the 1 MB game and McMarkis's 2 MB and SA-1 builds. Not yet tested in the game.
+        </li>
+        <li>
           <b>Three stars:</b> a fuller way of choosing them, in one version for playing with line changes off and
           one for line changes on. It counts checks only with bodycheck statistics on.
         </li>

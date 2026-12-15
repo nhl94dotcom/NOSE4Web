@@ -33,6 +33,7 @@ import { refreshSnesSettings } from './snessettings'
 import { BOX_CAPACITY, findSnesQrSite, snesQrApply, snesQrExtras, snesQrRemove, snesQrTarget } from './boxqr'
 import { snesBoxSpec, type BoxExtras } from './boxscore'
 import { freeSpace, keptBanks } from './snespictures'
+import { SNES_SHOTMAP_COUNT, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_PARAMS, SNES_SHOTMAP_SHOT, SNES_SHOTMAP_SHOW, SNES_SHOTMAP_START, SNES_SHOTMAP_TOUCH, snesShotCodeAt, snesShotMapBlob, snesShotMapMenuAt } from './snesshotmap'
 import { grownSnesRom, SNES_GROWN_SIZE } from './snes'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
@@ -116,6 +117,7 @@ export type SnesHack =
   | 'blockedShots'
   | 'blockedShotsShown'
   | 'blockedShotPages'
+  | 'shotMap'
   | 'boxScoreQr'
   | 'boxScoreQrAfter'
   | 'organResume'
@@ -428,6 +430,7 @@ export const SNES_HACKS: SnesHack[] = [
   'blockedShots',
   'blockedShotsShown',
   'blockedShotPages',
+  'shotMap',
   'boxScoreQr',
   'boxScoreQrAfter',
   'organResume',
@@ -530,6 +533,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   blockedShots: 'Blocked shots for each player',
   blockedShotsShown: 'Blocked shots in Game Stats',
   blockedShotPages: 'Blocked shots in Player Stats',
+  shotMap: 'Shot map',
   boxScoreQr: 'Box-score QR code',
   boxScoreQrAfter: 'QR code after the game',
   organResume: 'Organ music after a pause',
@@ -4081,7 +4085,8 @@ function blockedShotsPlaces(rom: Uint8Array): Placed[] | null {
   // StartGame_go: lda #2 / sta a2 / jsl LoadTeamLines / pla / sta a2 / lda.l OptGoalie.
   const lines = findCodeAll(rom, 'a9020085..22......6885..af')
   // doshot: lda #sfssdir / trb sflags / sta pfalock,x / stx shotplayer / cpx puckc / beq / jmp / lda #1 / sta 1,s / lda #sf2shot / tsb sflags.
-  const shots = findCodeAll(rom, 'a9....1c(....)9d....8e(....)ec....f0034c....a901008301a900100c(....)')
+  // (Or, with the shot map in, its jsl in place of the lda / tsb: sflags from the trb.)
+  const shots = [...findCodeAll(rom, 'a9....1c(....)9d....8e(....)ec....f0034c....a901008301a900100c(....)'), ...findCodeAll(rom, 'a9....1c(....)9d....8e(....)ec....f0034c....a90100830122......eaea').map((m) => ({ ...m, groups: [...m.groups, m.groups[0]] }))]
   if (plain.length + hooked.length !== 1 || lines.length !== 1 || shots.length !== 1) return null
   const [sflags, shotplayer, sflags2] = shots[0].groups
   if (sflags !== 0x15d8 + s || sflags2 !== sflags || shotplayer !== 0x0d29 + s) return null
@@ -5963,9 +5968,10 @@ function snesQrMenuSite(rom: Uint8Array): SnesQrMenuSite | null {
   const loads = findCodeAll(rom, QR_MENU_LOADS).map(({ at }) => at)
   const third = (deltas: number[]) => {
     const found = loads.filter((at) => {
-      const first = readU16(rom, at + 6)
-      // The third (list 1's) is the one NOSE4Web's copy changes.
-      return deltas.every((d, i) => i === 2 || (readU16(rom, at + 12 * i + 6) === first + d && rom[at + 12 * i + 1] === rom[at + 1]))
+      // The first three (lists 0, 5 and 1) may point at NOSE4Web's copies (the shot map's, the QR code's): the last
+      // three are the game's.
+      const first = readU16(rom, at + 42) - deltas[3]
+      return deltas.every((d, i) => i < 3 || (readU16(rom, at + 12 * i + 6) === first + d && rom[at + 12 * i + 1] === rom[at + 37]))
     })
     return found.length === 1 ? found[0] + 24 : -1
   }
@@ -6125,6 +6131,245 @@ function snesQrMenuApply(rom0: Uint8Array, qr: number, after: boolean): Uint8Arr
 function snesQrMenuMissing(rom: Uint8Array): boolean {
   const site = snesQrMenuSite(rom)
   return !!site && !snesQrMenuIn(rom, site)
+}
+
+// ------------------------------------------------------------------------------------- shot map
+// As on the Genesis (hacks.ts, shotMap): every shot noted where it was taken, and Shot Map in the pause menu (lists
+// 0 and 5: list 0 is the menu between periods, and in play when the team has no time-out left), and the game-over
+// menu (list 1). The code is docs/asm/shotmap65816.asm (snesshotmap.ts); the hooks, each a jsl to it (and nops):
+// doshot's lda #sf2shot / tsb sflags, ChkShotStat's lda #sf2shot / trb sflags (its first bytes; the bne after sees
+// the Z the code's own trb leaves), Goal's jsl ChkShotStat (the one followed by jsl freezewindow / lda #$1E / sta
+// replaydelay), a2touchpuck's lda #sf2shot / trb sflags (before jsl a2offsides / ldy a2), and ScoutingReport's lda #1
+// / sta.l matchupphotos (each game's start, after the season shootout's StartGame_go as before: the notes are
+// cleared there and not in the shootout). The menu's lists are copied, with Shot Map last, and the loads (as the QR
+// code's, snesQrMenuSite) point at the copies, the counts (ChoosePauseMenu's lda #$11 and #$10, Pausemode_menu's
+// lda #$000F) one more; the item is PauseGameStats' with StatsReport's start, then the code's show. All in one bank's
+// free room, the ROM grown to 2 MB where none has it. The QR code's menu copies go on top of these: it comes out
+// before this changes and goes back after (applySnesHacks). The notes: $7E:EA00-$ECFB, or in the SA-1 builds
+// $40:5D00-$5FFB (BW-RAM; their gameplay runs on the SA-1, which has no work RAM at $7E).
+const SM_SHOT = 'a9....1c(....)9d....8e(....)ec....f0034c....a901008301'
+const SM_CHOOSE = 'a9..008d....a905008d....80..a9..008d....a900008d....'
+const SM_ITEM_TEXT = 'Shot Map'
+const SM_RECORD = 30
+const SM_ITEM_CODE = 46
+const NOT_SHOTMAP_BUILD = "The shot map is made for the game's code as the 1 MB game and McMarkis's 2 MB and SA-1 builds have it, and this build's is not, so it is not offered."
+const SM_ENTRIES = [SNES_SHOTMAP_SHOT, SNES_SHOTMAP_COUNT, SNES_SHOTMAP_TOUCH, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_START]
+
+interface ShotMapSites {
+  shift: number
+  // doshot's, ChkShotStat's, a2touchpuck's, Goal's and ScoutingReport's places, in that order.
+  at: number[]
+  originals: Uint8Array[]
+  // The code's offset when it is in.
+  base: number | null
+}
+
+function shotMapSites(rom: Uint8Array): ShotMapSites | null {
+  const s = shift(rom)
+  if (s === null) return null
+  const sflags = 0x15d8 + s
+  const sf = hexOf(Uint8Array.from(word(sflags)))
+  const clock = hexOf(Uint8Array.from(word(0x15d6 + s)))
+  const photos = s ? 0x403474 : 0x7e3474
+  const one = (plain: string, hooked: string, skip = 0) => {
+    const found = [...findCodeAll(rom, plain), ...findCodeAll(rom, hooked)]
+    return found.length === 1 ? found[0].at + skip : -1
+  }
+  const shots = findCodeAll(rom, SM_SHOT)
+  if (shots.length !== 1 || shots[0].groups[0] !== sflags || shots[0].groups[1] !== 0x0d29 + s) return null
+  const shot = one(SM_SHOT + 'a900100c' + sf, SM_SHOT + '22......eaea', 25)
+  const count = one('a900101c' + sf + 'd0034c....ad' + clock + 'f0034c', '22......eaead0034c....ad' + clock + 'f0034c')
+  const touch = one('a900101c' + sf + '22......a491ad', '22......eaea22......a491ad')
+  const start = one('a901008f' + hexOf(Uint8Array.from(long24(photos))) + '9c....22', '22......eaeaea9c....22')
+  if (shot < 0 || count < 0 || touch < 0 || start < 0) return null
+  let base: number | null = null
+  if (rom[start] === 0x22) {
+    base = loRomOffset(rom[start + 3], readU16(rom, start + 1)) - SNES_SHOTMAP_START
+    if (!snesShotCodeAt(rom, base, s)) return null
+  }
+  const chk = snesLong(count)
+  const goals = findCodeAll(rom, '22' + hexOf(Uint8Array.from(long24(base === null ? chk : snesLong(base) + SNES_SHOTMAP_GOAL))) + '22......a91e008d')
+  if (goals.length !== 1) return null
+  return {
+    shift: s,
+    at: [shot, count, touch, goals[0].at, start],
+    originals: [bytesOf('A90010 0C', word(sflags)), bytesOf('A90010 1C', word(sflags)), bytesOf('A90010 1C', word(sflags)), bytesOf('22', long24(chk)), bytesOf('A90100 8F', long24(photos))],
+    base,
+  }
+}
+
+// The hooks to the code at `base` (an offset).
+const shotMapHooks = (sites: ShotMapSites, base: number) =>
+  SM_ENTRIES.map((entry, i) => bytesOf('22', long24(snesLong(base) + entry), new Array(sites.originals[i].length - 4).fill(0xea)))
+
+function shotMapPlaces(rom: Uint8Array): Placed[] | null {
+  const sites = shotMapSites(rom)
+  if (!sites) return null
+  const hooks = sites.base === null ? null : shotMapHooks(sites, sites.base)
+  return sites.at.map((at, i) => ({ at, original: sites.originals[i], hacked: hooks ? hooks[i] : bytesOf('22FFFFFF', new Array(sites.originals[i].length - 4).fill(0xea)) }))
+}
+
+// The menu's three lists: 0 (its count ChoosePauseMenu's second lda), 5 (its first) and 1 (Pausemode_menu's).
+function shotMapLists(rom: Uint8Array, site: SnesQrMenuSite, choose: number) {
+  const pointer = (load: number) => (rom[load + 1] << 16) | readU16(rom, load + 6)
+  return [
+    { handlerLoad: site.handlerLoad - 24, textLoad: site.textLoad - 24, count: choose + 15 },
+    { handlerLoad: site.handlerLoad - 12, textLoad: site.textLoad - 12, count: choose + 1 },
+    { handlerLoad: site.handlerLoad, textLoad: site.textLoad, count: site.count },
+  ].map((list) => ({ ...list, handlers: pointer(list.handlerLoad), texts: pointer(list.textLoad), items: rom[list.count] }))
+}
+
+// The items of the menu's lists 0, 5 and 1 (between periods, the pause with a time-out, game over), as the ROM has
+// them now, and their handlers (SNES addresses); for the tests.
+export function snesMenuLists(rom: Uint8Array): { texts: string[]; handlers: number[] }[] | null {
+  const menu = snesQrMenuSite(rom)
+  const choose = only(rom, SM_CHOOSE)
+  if (!menu || choose < 0) return null
+  return shotMapLists(rom, menu, choose).map((list) => {
+    let at = loRomOffset(list.texts >> 16, list.texts & 0xffff)
+    const handlersAt = loRomOffset(list.handlers >> 16, list.handlers & 0xffff)
+    const texts: string[] = []
+    const handlers: number[] = []
+    for (let i = 0; i < list.items; i++) {
+      const length = readU16(rom, at)
+      texts.push(String.fromCharCode(...rom.subarray(at + 2, at + length)))
+      at += length
+      handlers.push(long32(rom, handlersAt + 4 * i) & 0xffffff)
+    }
+    return { texts, handlers }
+  })
+}
+
+// The item: PauseGameStats' (B or A, else back to PauseMenuPoll; the show; ExitStatsScreen; PauseSubmenuDone), the
+// show StatsReport's start then the code's.
+function shotMapItemCode(site: SnesQrMenuSite, item: number, show: number): Uint8Array {
+  const code = bytesOf('A5', site.d1, '898080 D004 5C', long24(site.poll), '22', long24(item + 23), '22', long24(site.statsExit), '5C', long24(site.done), site.prologue, '22', long24(show), '6B')
+  if (code.length !== SM_ITEM_CODE) throw new Error('shot map item code layout')
+  return code
+}
+
+// The end of the smallest free run ($FF bytes, in one bank not kept) with room for `size` and a byte before, so the
+// big runs stay for the QR code (26 KB in one bank), which goes in after; -1 if none.
+function smallestRoom(rom: Uint8Array, size: number, kept: number[]): number {
+  let best = -1
+  let bestLength = Infinity
+  for (let bank = 0; bank * 0x8000 < rom.length; bank++) {
+    if (kept.includes(bank | 0x80)) continue
+    const end = Math.min(rom.length, (bank + 1) * 0x8000)
+    let start = -1
+    for (let i = bank * 0x8000; i <= end; i++) {
+      if (i < end && rom[i] === 0xff) {
+        if (start < 0) start = i
+        continue
+      }
+      if (start >= 0 && i - start - 1 >= size && i - start < bestLength) {
+        best = i - size
+        bestLength = i - start
+      }
+      start = -1
+    }
+  }
+  return best
+}
+
+function shotMapApply(rom0: Uint8Array): Uint8Array {
+  const sites = shotMapSites(rom0)
+  const qr = findSnesQrSite(rom0)
+  const menu = snesQrMenuSite(rom0)
+  const choose = only(rom0, SM_CHOOSE)
+  const table = findSnesTeamTable(rom0)
+  if (!sites || !qr || !menu || choose < 0 || !table) throw new SnesHackError(NOT_SHOTMAP_BUILD)
+  if (sites.base !== null) return rom0
+  if (snesQrMenuIn(rom0, menu)) throw new Error('the QR code comes out before the shot map changes')
+  const lists = shotMapLists(rom0, menu, choose).map((list) => {
+    const texts = loRomOffset(list.texts >> 16, list.texts & 0xffff)
+    let end = texts
+    for (let i = 0; i < list.items; i++) end += readU16(rom0, end)
+    const handlers = loRomOffset(list.handlers >> 16, list.handlers & 0xffff)
+    return { ...list, handlerBytes: rom0.slice(handlers, handlers + list.items * 4), textBytes: rom0.slice(texts, end) }
+  })
+  const menuSize = SM_RECORD + lists.reduce((n, list) => n + (list.items + 1) * 4 + list.textBytes.length + 2 + SM_ITEM_TEXT.length, 0) + SM_ITEM_CODE
+  const size = snesShotMapMenuAt() + menuSize
+  let rom = rom0
+  const kept = keptBanks(rom)
+  let at = smallestRoom(rom, size, kept)
+  if (at < 0 && rom.length < SNES_GROWN_SIZE) {
+    rom = grownSnesRom(rom)
+    at = smallestRoom(rom, size, kept)
+  }
+  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.shotMap} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+  if (rom === rom0) rom = rom.slice()
+  const base = snesLong(at)
+  const blob = snesShotMapBlob(
+    at,
+    {
+      shift: sites.shift,
+      waitFrame: qr.waitFrame,
+      readPads: qr.readPads,
+      getpzjoy: qr.getpzjoy,
+      forceblack: qr.forceblack,
+      screenOn: qr.screenOn,
+      chkShotStat: snesLong(sites.at[1]),
+      d1: qr.d1,
+      teams: snesLong(table.offset),
+    },
+    menuSize,
+  )
+  const menuAt = snesShotMapMenuAt()
+  const itemAt = size - SM_ITEM_CODE
+  let o = menuAt + SM_RECORD
+  const copies = lists.map((list, k) => {
+    blob.set([...long24(list.handlers), 0, ...long24(list.texts), 0, ...word(list.items)], menuAt + 10 * k)
+    const handlersAt = o
+    blob.set(list.handlerBytes, o)
+    blob.set([...long24(base + itemAt), 0], o + list.items * 4)
+    o += (list.items + 1) * 4
+    const textsAt = o
+    blob.set(list.textBytes, o)
+    o += list.textBytes.length
+    blob.set([...word(2 + SM_ITEM_TEXT.length), ...Array.from(SM_ITEM_TEXT, (c) => c.charCodeAt(0))], o)
+    o += 2 + SM_ITEM_TEXT.length
+    return { handlersAt, textsAt }
+  })
+  blob.set(shotMapItemCode(menu, base + itemAt, base + SNES_SHOTMAP_SHOW), itemAt)
+  rom.set(blob, at)
+  lists.forEach((list, k) => {
+    rom[list.count] = list.items + 1
+    for (const [load, copy] of [[list.handlerLoad, copies[k].handlersAt], [list.textLoad, copies[k].textsAt]]) {
+      rom[load + 1] = (base + copy) >> 16
+      rom.set(word(base + copy), load + 6)
+    }
+  })
+  shotMapHooks(sites, at).forEach((hook, i) => rom.set(hook, sites.at[i]))
+  return rom
+}
+
+function shotMapRemove(rom: Uint8Array): void {
+  const sites = shotMapSites(rom)
+  if (!sites || sites.base === null) return
+  const base = sites.base
+  const length = readU16(rom, base + SNES_SHOTMAP_PARAMS + 20)
+  const menuAt = readU16(rom, base + SNES_SHOTMAP_PARAMS + 22)
+  const menu = snesQrMenuSite(rom)
+  const choose = only(rom, SM_CHOOSE)
+  if (menu && choose >= 0) {
+    if (snesQrMenuIn(rom, menu)) throw new Error('the QR code comes out before the shot map changes')
+    const ours = (address: number) => {
+      const at = loRomOffset(address >> 16, address & 0xffff)
+      return at >= base && at < base + length
+    }
+    shotMapLists(rom, menu, choose).forEach((list, k) => {
+      const record = base + menuAt + 10 * k
+      if (!ours(list.handlers) || !ours(list.texts)) return
+      for (const [load, was] of [[list.handlerLoad, long32(rom, record)], [list.textLoad, long32(rom, record + 4)]]) {
+        rom[load + 1] = was >> 16
+        rom.set(word(was), load + 6)
+      }
+      rom[list.count] = readU16(rom, record + 8)
+    })
+  }
+  sites.at.forEach((at, i) => rom.set(sites.originals[i], at))
+  rom.fill(0xff, base, base + length)
 }
 
 function intermissionReportPlaces(rom: Uint8Array): Placed[] | null {
@@ -6609,6 +6854,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   intermissionReport: (rom) => intermissionReportPlaces(rom),
   boxScoreQr: (rom) => boxQrPlaces(rom),
   boxScoreQrAfter: (rom) => qrAfterPlaces(rom),
+  shotMap: (rom) => shotMapPlaces(rom),
   // Put in before the fights (which go in last), it is the version without fightinj: recognised as that too.
   shootoutInjuries: (rom) => {
     const places = shootoutInjuryPlaces(rom)
@@ -7424,7 +7670,9 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   // game: every changed shot one more on goal, none counted twice.)
   stickShots: (rom) => {
     const found = only(rom, 'bd....f0..a5..c9250090034c....a4..a9080099....4c....')
-    const shot = only(rom, 'a900101c....d0034c....ad....f0034c....a58d48a58f48')
+    // ChkShotStat's start: lda #sf2shot / trb sflags, or the shot map's jsl there.
+    const shots = [...findCodeAll(rom, 'a900101c....d0034c....ad....f0034c....a58d48a58f48'), ...findCodeAll(rom, '22......eaead0034c....ad....f0034c....a58d48a58f48')]
+    const shot = shots.length === 1 ? shots[0].at : -1
     if (found < 0 || shot < 0) return null
     const site = found + 23
     const position = word(readU16(rom, found + 1))
@@ -7762,6 +8010,11 @@ function detect(rom: Uint8Array): SnesHackState {
       if (unknown.includes(hack)) unknown.splice(unknown.indexOf(hack), 1)
     }
   }
+  // A build the shot map is not made for: not offered, and not other code in the way.
+  if (unknown.includes('shotMap') && !shotMapSites(rom)) {
+    notOffered.shotMap = NOT_SHOTMAP_BUILD
+    unknown.splice(unknown.indexOf('shotMap'), 1)
+  }
   // A build the intermission report is not made for: not offered, and not other code in the way.
   if (unknown.includes('intermissionReport') && !irBuild(rom)) {
     notOffered.intermissionReport = NOT_IR_BUILD
@@ -7880,6 +8133,10 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     const site = findSnesQrSite(rom)
     if (site) snesQrRemove(rom, site)
   }
+  // The shot map's menu copies are under the QR code's: out with the QR code out, in before it goes back.
+  const mapChanges = wanted.shotMap !== undefined && wanted.shotMap !== choices.shotMap
+  if (mapChanges && unknown.includes('shotMap')) throw new SnesHackError(`${SNES_HACK_TITLES.shotMap} cannot be changed: this ROM has other code in its place.`)
+  if (mapChanges && !wanted.shotMap) shotMapRemove(rom)
   if (fightChanges && !fightWanted) {
     // The injured out of the shootout reads fightinj where the fights have it: out with it first, then in again
     // without it if it stays.
@@ -7894,7 +8151,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // until a goal share theirs); otherwise in the usual order.
   const order = [...SNES_HACKS.filter((hack) => wanted[hack] === false), ...SNES_HACKS.filter((hack) => wanted[hack] !== false)]
   for (const hack of order) {
-    if (hack === 'fighting' || hack === 'boxScoreQr' || hack === 'boxScoreQrAfter') continue
+    if (hack === 'fighting' || hack === 'boxScoreQr' || hack === 'boxScoreQrAfter' || hack === 'shotMap') continue
     const want = wanted[hack]
     const update = updateVault && want === true && vaultVersions.includes(hack)
     const amount = isAmount(hack) ? amounts[hack] : undefined
@@ -7929,6 +8186,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // The injured out of the shootout, put in before the fights, again with their fightinj step.
   if (out !== rom) refreshShootoutInjuries(out)
   syncFightPairing(out)
+  if (mapChanges && wanted.shotMap) out = shotMapApply(out) as typeof out
   if (qrRedo && qrWanted) {
     out = withBoxQr(out) as typeof out
     // Then its menu item, and the code after the game when wanted (it goes with the QR code).
@@ -7987,7 +8245,7 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
 // The order the Hacks page has them in.
 const SNES_PAGE_ORDER: SnesHack[] = [
   'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'boxScoreQr', 'boxScoreQrAfter', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
+  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
   'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
   'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'evenUpCalls', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
   'realTime', 'noIcing', 'intermissionReport',
