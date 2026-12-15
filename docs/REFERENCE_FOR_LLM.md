@@ -3533,8 +3533,10 @@ shown through four palette lines (black where the line's bit is set), so the 26 
   `$7F:2D00`. Assembled at `$80:8000` and `$81:8123`; the differences give the words and banks to move
   (`SNES_WORDS`, `SNES_BANKS`), so the code and its tables go anywhere in one bank (`freeSpace`); a 1 MB ROM grows to 2
   MB (`grownSnesRom`), the code then in bank `$A0`.
-- SNES game-over menu (added 2026-12-14; `snesQrMenuSite` and `qrMenuCode` in `sneshacks.ts`, not yet tested in the
-  game; found in retail, Classic, SDL16, the 2 MB and SA-1 builds, the World Cup and pond hockey builds).
+- SNES game-over menu (added 2026-12-14; `snesQrMenuSite` and `qrMenuCode` in `sneshacks.ts`; MV-confirmed 2026-12-14
+  on retail, 2 MB and SA-1: 16th item scrolls, decodes 7/7, B/Y/A/X/Start back to the menu, stats pages
+  pixel-identical after it, none in a pause during play, after-the-game order stars / code / menu with the report,
+  waits for controller 1 with no team; a season shootout game not yet played; found in retail, Classic, SDL16, the 2 MB and SA-1 builds, the World Cup and pond hockey builds).
   Pausemode_menu at gsp 4, not in a shootout: `lda #$000F / sta pmenucount / lda #1 / sta pmenulist` (count byte
   `$9F:E146` retail, `$9F:E188` 2 MB, `$9F:E25A` SA-1); a shootout's lists are 3 and 4, so no item there. List 1 is
   PauseMenuHandlers+132 (15 long pointers; list 2 follows at +192, so the list cannot grow in place) and
