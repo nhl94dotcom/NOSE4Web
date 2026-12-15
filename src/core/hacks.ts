@@ -158,6 +158,10 @@ export interface HackChoices {
   benchHopFix: boolean
   // The Stars of the Game box never crashes when fewer than three players earned a star score.
   starsCrashFix: boolean
+  // The scouting report's matchup pictures show only in their own colours, never half loaded.
+  matchupColourFix: boolean
+  // After a whistle the face-off fades in once it is drawn and the camera has stopped.
+  faceoffFadeFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -380,6 +384,8 @@ export type HackPart =
   | 'skatersFix'
   | 'benchHopFix'
   | 'starsCrashFix'
+  | 'matchupColourFix'
+  | 'faceoffFadeFix'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -510,6 +516,8 @@ export const NO_HACKS: HackChoices = {
   skatersFix: false,
   benchHopFix: false,
   starsCrashFix: false,
+  matchupColourFix: false,
+  faceoffFadeFix: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -4251,6 +4259,55 @@ const starsCrashFix = switchPart(
   bytes('70FF 7433 B09C 6C00 0008 43EC FFFC 2011 51CA FFF2 4691'),
 )
 
+// The matchup pictures fix (matchupColourFix); the flaw was found by Abdul Ahmad's NHL94Genesis project (mods/
+// matchupsync), this is NOSE4Web's own code (docs/asm/matchupsync68k.asm). On the scouting report's matchups screen
+// DrawMatchupBitmap draws each side's 6 x 6 picture with dobitmap ($1169A): the map at once, the tiles over more than a
+// frame, the colours only into palfadenew, reaching colour RAM a later vertical blank (palcount $64, after both sides).
+// So a new picture shows half loaded and in the last one's colours (from the team logos to the first players, the
+// visitors' photo in the home logo's colours). Its jsr (dobitmap).l at $FD1B0 calls code that blanks the side's box
+// (and the home box, when the visitors' colours change), sends the tiles, then in one vertical blank (interrupts off)
+// writes the map and the colours (dobitmap with sflags6 bit 0, "map as is", then CopyPaletteToCRAM unless a fade is
+// running). With interrupts off (the screen's first draw) it is dobitmap as before.
+export const MATCHUP_SYNC_HOOK: Hook = { at: 0xfd1b0, original: bytes('4EB9 0001 169A') }
+export const MATCHUP_SYNC_CODE = bytes(
+  '48E7 FFF8 40C7 0247 0700 0C47 0700 6700 0100 7E00 2648 387C BD28 3C05 701F E24E 6504 6612 601A 1233 0000 B234 0000 6702 7E01 51C8 FFF2 47EB 0020 49EC 0020 60DC 3F38 B02A 7006 7206 343C 07FF 4EB9 0001 197E 31D7 B02A 4A47 6720 0C78 0014 B028 6E18 3F38 B028 31FC 0020 B028 4EB9 0001 197E 31DF B028 31D7 B02A 544F 3C04 0838 0000 C2F8 6618 3F38 BF78 08F8 0002 BF78 4EB9 0001 1738 31DF BF78 2F44 0010 40E7 46FC 2700 267C 00C0 0004 303C 7FFF 3213 0801 0003 6704 51C8 FFF6 303C 7FFF 3213 0801 0003 6604 51C8 FFF6 4CEF 000F 0002 3806 2A2F 0016 4CEF 0700 0022 08F8 0000 C2F8 56E7 4EB9 0001 169A 4A1F 6606 08B8 0000 C2F8 4A78 BD26 6B08 0C78 0064 BD26 6606 4EB9 0001 1044 46DF 4CDF 1FFF 4E75 4CDF 1FFF 4EF9 0001 169A',
+)
+const matchupColourFix = hookedFix(MATCHUP_SYNC_HOOK, MATCHUP_SYNC_CODE, [])
+
+// The face-off fade-in fix (faceoffFadeFix); the flaw was found by Abdul Ahmad's NHL94Genesis project (mods/
+// fadehold), this is NOSE4Web's own code (docs/asm/faceofffade68k.asm). After a whistle puckfaceoff2 starts the fade-in
+// (palcount $18) as soon as it has set the face-off up, before the picture has reached video memory, so the first
+// frames show the last play, a rink without players or tiles loading; and it sets yleader to $3C after settling the
+// camera, so the camera pans through the fade. Its two move.w #$18,(palcount).w (.time $FC56, .restorestate $FCCE) call
+// code that runs checkwindow ($AFCA) until Vpos and Hpos stop changing (64 times at most), then sets palcount to $20:
+// cramfade fades only from $18, so the fade-in starts 8 vertical blanks later, on a still, whole picture.
+export const FACEOFF_FADE_HOOKS: Hook[] = [
+  { at: 0xfc56, original: bytes('31FC 0018 BD26') },
+  { at: 0xfcce, original: bytes('31FC 0018 BD26') },
+]
+export const FACEOFF_FADE_CODE = bytes('48E7 FFFE 7A3F 3C38 BD18 4846 3C38 BD1C 4EB9 0000 AFCA 3038 BD18 4840 3038 BD1C BC80 57CD FFE2 31FC 0020 BD26 4CDF 7FFF 4E75')
+const faceoffFadeTarget = (rom: Uint8Array) => {
+  const targets = FACEOFF_FADE_HOOKS.map((h) => hooked(rom, h, FACEOFF_FADE_CODE))
+  return targets[0] !== null && targets.every((target) => target === targets[0]) ? targets[0] : null
+}
+const faceoffFadeFix: Part<boolean> = {
+  detect(rom) {
+    if (FACEOFF_FADE_HOOKS.every((h) => is(rom, h.at, h.original))) return false
+    return faceoffFadeTarget(rom) === null ? undefined : true
+  },
+  remove(rom) {
+    const target = faceoffFadeTarget(rom)
+    if (target === null) return
+    erase(rom, target, FACEOFF_FADE_CODE.length)
+    for (const h of FACEOFF_FADE_HOOKS) rom.set(h.original, h.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const target = place(work, FACEOFF_FADE_CODE)
+    for (const h of FACEOFF_FADE_HOOKS) writeHook(work.rom, h, target)
+  },
+}
+
 // The count (recount or start) of 4 on 4 overtime, from 3 on 3's. After its second bsr to the counting loop one team's
 // penalties are in d3 and the other's in d1; ten bytes more set d6 to what a team has before the other's extra ones:
 //   moveq #4,d6 / move.w d3,d0 / or.w d1,d0 / bne.s .on / moveq #5,d6 / .on
@@ -6255,6 +6312,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
     benchHopFix: found('benchHopFix', benchHopFix.detect(rom), NO_HACKS.benchHopFix),
     starsCrashFix: found('starsCrashFix', starsCrashFix.detect(rom), NO_HACKS.starsCrashFix),
+    matchupColourFix: found('matchupColourFix', matchupColourFix.detect(rom), NO_HACKS.matchupColourFix),
+    faceoffFadeFix: found('faceoffFadeFix', faceoffFadeFix.detect(rom), NO_HACKS.faceoffFadeFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -6469,6 +6528,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['benchHopFix', () => benchHopFix.remove(work.rom), () => benchHopFix.apply(work, wanted.benchHopFix)],
     ['starsCrashFix', () => starsCrashFix.remove(work.rom), () => starsCrashFix.apply(work, wanted.starsCrashFix)],
+    ['matchupColourFix', () => matchupColourFix.remove(work.rom), () => matchupColourFix.apply(work, wanted.matchupColourFix)],
+    ['faceoffFadeFix', () => faceoffFadeFix.remove(work.rom), () => faceoffFadeFix.apply(work, wanted.faceoffFadeFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -6803,6 +6864,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   skatersFix: 'Short-handed lineup fix',
   benchHopFix: 'Line change freeze fix',
   starsCrashFix: 'Stars of the Game crash fix',
+  matchupColourFix: 'Matchup pictures colour fix',
+  faceoffFadeFix: 'Face-off fade-in fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -6929,6 +6992,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   skatersFix: 'skatersFix',
   benchHopFix: 'benchHopFix',
   starsCrashFix: 'starsCrashFix',
+  matchupColourFix: 'matchupColourFix',
+  faceoffFadeFix: 'faceoffFadeFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',
