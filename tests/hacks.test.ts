@@ -536,7 +536,31 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     // Six facts (2026-12-14): version 3's moveq #1,d6 (two pages) at +$22 is moveq #2,d6 (three); the rest as it is.
     expect(INTERMISSION_REPORT_CODE.slice(0x44, 0x48)).toBe('7c01')
     const sixFacts = INTERMISSION_REPORT_CODE.slice(0, 0x44) + '7c02' + INTERMISSION_REPORT_CODE.slice(0x48)
-    expect(at(report, code, 1978)).toBe(sixFacts)
+    // Shorter lines (2026-12-14): a line is cut at 24 characters, so five templates are shorter. The templates (a table
+    // of 18 offset words at +$654, then the texts, codes 1-8 shown here as {n}) are rewritten in the same room, up to
+    // the code at +$7BA; nothing else changes.
+    const current = at(report, code, 1978)
+    const [from, to] = [0x654 * 2, 0x7ba * 2]
+    expect(current.slice(0, from)).toBe(sixFacts.slice(0, from))
+    expect(current.slice(to)).toBe(sixFacts.slice(to))
+    const templates = (hex: string) => {
+      const b = Buffer.from(hex.slice(from, to), 'hex')
+      return Array.from({ length: 18 }, (_, i) => {
+        const start = b.readUInt16BE(2 * i)
+        return [...b.subarray(start, b.indexOf(0, start))].map((c) => (c < 9 ? `{${c}}` : String.fromCharCode(c))).join('')
+      })
+    }
+    const was = templates(sixFacts)
+    expect(was.slice(0, 4)).toEqual(['Hat trick for {5}!', '{5} has 2 goals', '{5} stops all {3}', '{1} outshooting {2} {3}-{4}'])
+    expect(was[7]).toBe('{1} outhitting {2} {3}-{4}')
+    const now = templates(current)
+    expect(now).toEqual(
+      was.map((t, i) => ({ 0: 'Hat trick: {5}', 1: '{5}: 2 goals', 2: '{5} {3} for {3}', 3: '{1} outshoots {2} {3}-{4}', 7: '{1} outhits {2} {3}-{4}' })[i] ?? t),
+    )
+    // Longest with 3-letter teams, two-digit numbers, a 13-letter last name: 24 characters at most.
+    const longest = (t: string) => t.replace(/\{[12]\}/g, 'BOS').replace(/\{[34]\}/g, '20').replace('{5}', 'Vanbiesbrouck')
+    for (const i of [0, 1, 2, 3, 7]) expect(longest(now[i]).length, now[i]).toBeLessThanOrEqual(24)
+    expect(longest(was[3]).length).toBe(25)
     expect(detectHacks(report).choices.intermissionReport).toBe(true)
     expect(intermissionReportOutdated(report)).toBe(false)
     const back = applyHacks({ ...opened, bytes: report }, { ...detectHacks(report).choices, intermissionReport: false }).bytes
@@ -546,7 +570,7 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     // earlier version's room given back), and off gives the ROM back byte for byte.
     expect(INTERMISSION_REPORT_CODE_V2.length / 2).toBe(1986)
     expect(crc32(Buffer.from(INTERMISSION_REPORT_CODE_V2, 'hex'))).toBe(0x737f4e5e)
-    for (const earlier of [INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2, INTERMISSION_REPORT_CODE]) {
+    for (const earlier of [INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2, INTERMISSION_REPORT_CODE, sixFacts]) {
       const length = earlier.length / 2
       const old = new Uint8Array(Math.max(report.length, code + length)).fill(0xff)
       old.set(report)

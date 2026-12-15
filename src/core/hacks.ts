@@ -5056,9 +5056,44 @@ const INTERMISSION_HOOK: Hook = { at: 0x1315c, original: bytes('6100 512C 31C1 C
 // at +$22 becomes moveq #2,d6. The code already ranks every fact it finds (up to 20) and takes the best for each line.
 const INTERMISSION_PAGES_AT = 0x22
 const INTERMISSION_CODE_V3 = bytes(INTERMISSION_REPORT_CODE)
-const INTERMISSION_CODE = INTERMISSION_CODE_V3.slice()
-INTERMISSION_CODE.set([0x7c, 0x02], INTERMISSION_PAGES_AT)
-// Earlier versions: version 3 with four facts (28 November 2026), version 2, whose 'scored N in <period>' and period
+const INTERMISSION_CODE_SIX = INTERMISSION_CODE_V3.slice()
+INTERMISSION_CODE_SIX.set([0x7c, 0x02], INTERMISSION_PAGES_AT)
+// A line holds 24 characters (IR_WIDTH) and the rest is cut, so "BOS outshooting DET 20-10" showed 20-1 (a league,
+// 2026-12-14). Five templates are written shorter, to fit with 3-letter teams, two-digit numbers and a last name of 13
+// letters. The templates: a table of 18 words (each one's offset from the table), then each one's text, codes 1-8 for
+// what is filled in, ended by 0; code follows them (from +$7BA), so they are rewritten in the same room, the rest 0.
+const INTERMISSION_TEMPLATES_AT = 0x654
+const INTERMISSION_TEMPLATES_END = 0x7ba
+const INTERMISSION_TEMPLATES = 18
+const SHORTER_TEMPLATES: Record<number, (string | number)[]> = {
+  0: ['Hat trick: ', 5], // was 'Hat trick for ', 5, '!'
+  1: [5, ': 2 goals'], // was 5, ' has 2 goals'
+  2: [5, ' ', 3, ' for ', 3], // was 5, ' stops all ', 3
+  3: [1, ' outshoots ', 2, ' ', 3, '-', 4], // was 1, ' outshooting ', 2, ' ', 3, '-', 4
+  7: [1, ' outhits ', 2, ' ', 3, '-', 4], // was 1, ' outhitting ', 2, ' ', 3, '-', 4
+}
+function shorterTemplates(code: Uint8Array): Uint8Array {
+  const out = code.slice()
+  const at = INTERMISSION_TEMPLATES_AT
+  const texts = Array.from({ length: INTERMISSION_TEMPLATES }, (_, i) => {
+    const start = at + readU16(code, at + 2 * i)
+    const wanted = SHORTER_TEMPLATES[i]
+    if (!wanted) return code.slice(start, code.indexOf(0, start) + 1)
+    return Uint8Array.from([...wanted.flatMap((part) => (typeof part === 'number' ? [part] : [...ascii(part)])), 0])
+  })
+  out.fill(0, at, INTERMISSION_TEMPLATES_END)
+  let offset = 2 * INTERMISSION_TEMPLATES
+  texts.forEach((text, i) => {
+    writeU16(out, at + 2 * i, offset)
+    out.set(text, at + offset)
+    offset += text.length
+  })
+  if (at + offset > INTERMISSION_TEMPLATES_END) throw new Error('the intermission report templates do not fit')
+  return out
+}
+const INTERMISSION_CODE = shorterTemplates(INTERMISSION_CODE_SIX)
+// Earlier versions: version 3 with six facts and the longer lines (14 December 2026), version 3 with four facts (28
+// November 2026), version 2, whose 'scored N in <period>' and period
 // word could name different periods, and version 1, before the period word knew overtime and with per-period goals
 // read as bytes.
 const INTERMISSION_CODE_V2 = bytes(INTERMISSION_REPORT_CODE_V2)
@@ -5075,7 +5110,7 @@ const INTERMISSION_CALLS: [number, string][] = [
 ]
 // The code the hook calls, the current one or an earlier version, and where.
 function intermissionCodeIn(rom: Uint8Array): { at: number; code: Uint8Array } | null {
-  for (const code of [INTERMISSION_CODE, INTERMISSION_CODE_V3, INTERMISSION_CODE_V2, INTERMISSION_CODE_V1]) {
+  for (const code of [INTERMISSION_CODE, INTERMISSION_CODE_SIX, INTERMISSION_CODE_V3, INTERMISSION_CODE_V2, INTERMISSION_CODE_V1]) {
     const at = hooked(rom, INTERMISSION_HOOK, code)
     if (at !== null) return { at, code }
   }
