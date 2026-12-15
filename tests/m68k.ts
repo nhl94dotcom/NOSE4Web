@@ -25,6 +25,8 @@ export class M68k {
   private readonly stubs: Map<number, (cpu: M68k) => void>
   // Writes to the Genesis's video ports ($C00000-$C0001F), where a test watches them; otherwise they throw.
   io?: (at: number, size: Size, value: number) => void
+  // Reads of the video ports, where a test plays them; otherwise they read as ROM.
+  ioRead?: (at: number, size: Size) => number
   // The status register's interrupt mask (move to / from SR), kept apart from the flags.
   mask = 0x2700
   // Each instruction's address before it runs, where a test wants it.
@@ -39,6 +41,7 @@ export class M68k {
     let value = 0
     at &= 0xffffff
     if (size > 1 && at & 1) throw new Error(`odd address ${at.toString(16)} read at ${this.pc.toString(16)}`)
+    if (this.ioRead && at >= 0xc00000 && at < 0xc00020) return this.ioRead(at, size) >>> 0
     for (let i = 0; i < size; i++) value = value * 256 + (at + i >= 0xff0000 ? this.ram[(at + i) & 0xffff] : (this.rom[at + i] ?? 0xff))
     return value
   }

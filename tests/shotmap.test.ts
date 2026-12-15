@@ -1,0 +1,374 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { genesisMenuList } from '../src/core/boxqr'
+import { readU16, readU32 } from '../src/core/bytes'
+import { applyHacks, detectHacks, HackError, hacksSupported, NO_HACKS } from '../src/core/hacks'
+import { buildRom, openRom } from '../src/core/rom'
+import {
+  MARK_COLOURS,
+  NHL94_SHOTMAP,
+  RINK_CX,
+  RINK_CY,
+  SCREEN_H,
+  SCREEN_W,
+  SHOTMAP_COLOURS,
+  SHOTMAP_COUNT,
+  SHOTMAP_LOG,
+  SHOTMAP_MENU,
+  SHOTMAP_MOST,
+  SHOTMAP_SECOND,
+  SHOTMAP_SHOT,
+  SHOTMAP_TOUCH,
+  FONT_CHARACTERS,
+  fontTiles,
+  pictureTiles,
+  readShotLog,
+  rinkPicture,
+  shotMapBlob,
+} from '../src/core/shotmap'
+import { M68k } from './m68k'
+
+// A made-up game for the shot map's code: the code at AT, the game's routines played by the test.
+const AT = 0x100000
+const SETUP = 0x200
+const EXIT = 0x210
+const JOY = 0x220
+const WAIT = 0x230
+const GAME = { ...NHL94_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT }
+const OBJS = 0xffb04a
+const SFLAGS2 = 0xffc2ee
+const SFLAGS4 = 0xffc2f4
+const GMODE = 0xffc2ea
+const GSP = 0xffc466
+const CLOCK = 0xffc468
+const SHOTPL = 0xffbed8
+const HOME = 0xffc6ce
+const AWAY = 0xffca32
+
+// The video chip, enough for the code: VRAM, CRAM and VSRAM writes, VRAM reads, registers.
+export class Vdp {
+  vram = new Uint8Array(0x10000)
+  cram = new Uint16Array(64)
+  vsram = new Uint16Array(40)
+  regs = new Uint8Array(32)
+  private code = 0
+  private address = 0
+  control(size: number, value: number) {
+    if (size === 4) {
+      this.code = ((value >>> 30) & 3) | ((value >>> 2) & 0x3c)
+      this.address = ((value >>> 16) & 0x3fff) | ((value & 3) << 14)
+    } else if ((value & 0xc000) === 0x8000) this.regs[(value >> 8) & 0x1f] = value & 0xff
+    else throw new Error('a split command word')
+  }
+  data(size: number, value: number) {
+    if (size === 4) {
+      this.data(2, value >>> 16)
+      this.data(2, value & 0xffff)
+      return
+    }
+    if (this.code === 1) {
+      this.vram[this.address & 0xfffe] = value >> 8
+      this.vram[(this.address & 0xfffe) + 1] = value & 0xff
+    } else if (this.code === 3) this.cram[(this.address >> 1) & 63] = value
+    else if (this.code === 5) this.vsram[(this.address >> 1) % 40] = value
+    else throw new Error(`video write with code ${this.code}`)
+    this.address = (this.address + (this.regs[15] || 2)) & 0xffff
+  }
+  read(): number {
+    if (this.code !== 0) throw new Error(`video read with code ${this.code}`)
+    const v = (this.vram[this.address & 0xfffe] << 8) | this.vram[(this.address & 0xfffe) + 1]
+    this.address = (this.address + (this.regs[15] || 2)) & 0xffff
+    return v
+  }
+  // A pixel's colour word: plane A over plane B (64 cells a row), through the palette; the backdrop where both are
+  // see-through.
+  pixel(x: number, y: number, planeA = 0xc000, planeB = 0xe000): number {
+    const cell = (base: number) => {
+      const at = base + ((y >> 3) * 64 + (x >> 3)) * 2
+      const w = (this.vram[at] << 8) | this.vram[at + 1]
+      const tx = w & 0x800 ? 7 - (x & 7) : x & 7
+      const ty = w & 0x1000 ? 7 - (y & 7) : y & 7
+      const byte = this.vram[(w & 0x7ff) * 32 + ty * 4 + (tx >> 1)]
+      return { v: tx & 1 ? byte & 15 : byte >> 4, line: (w >> 13) & 3 }
+    }
+    const a = cell(planeA)
+    const b = a.v ? a : cell(planeB)
+    return b.v ? this.cram[b.line * 16 + b.v] : this.cram[this.regs[7] & 63]
+  }
+}
+
+function makeGame() {
+  const rom = new Uint8Array(0x120000).fill(0xff)
+  rom.set(shotMapBlob(AT, GAME), AT)
+  // Team records: offset words, the names (location, then initials).
+  const record = (at: number, location: string, initials: string) => {
+    rom.set([0, 0, 0, 0, 0, 8], at)
+    const text = (o: number, s: string) => {
+      const size = 2 + s.length + (s.length & 1)
+      rom.set([size >> 8, size & 0xff], o)
+      for (let i = 0; i < s.length; i++) rom[o + 2 + i] = s.charCodeAt(i)
+      if (s.length & 1) rom[o + 2 + s.length] = 0
+      return o + size
+    }
+    text(text(at + 8, location), initials)
+  }
+  record(0x80000, 'Montreal', 'MTL')
+  record(0x80100, 'Boston', 'BOS')
+  const vdp = new Vdp()
+  const presses: number[] = []
+  let exited = 0
+  const cpu = new M68k(rom, {
+    [SETUP]: () => {},
+    [EXIT]: () => void exited++,
+    [JOY]: (c) => void (c.d[1] = presses.shift() ?? 0x80),
+    [WAIT]: () => {},
+  })
+  cpu.io = (at, size, value) => (at >= 0xc00004 ? vdp.control(size, value) : vdp.data(size, value))
+  cpu.ioRead = (at) => (at < 0xc00004 ? vdp.read() : 0)
+  const w = (at: number, size: 1 | 2 | 4, value: number) => cpu.write(at, size, value)
+  w(0xffb000 + 4, 2, 0xc000)
+  w(0xffb000 + 6, 2, 6)
+  w(0xffb000 + 8, 2, 0xe000)
+  w(0xffb000 + 0xc, 2, 0xb000)
+  w(0xffb000 + 0xe, 2, 6)
+  for (let i = 0; i < 64; i++) w(NHL94_SHOTMAP.palette + 2 * i, 2, i * 3)
+  w(HOME + 0x1e, 4, 0x80000)
+  w(AWAY + 0x1e, 4, 0x80100)
+  cpu.a[7] = 0xfffe00
+  // Player `n` (0-5 home, 6-11 visitors) at x, y: position 0 the goalie; home shoots at the top goal.
+  const player = (n: number, x: number, y: number, opts: { up?: boolean; goalie?: boolean } = {}) => {
+    const o = OBJS + n * 128
+    w(o, 2, x & 0xffff)
+    w(o + 0x14, 2, y & 0xffff)
+    w(o + 0x52, 2, n)
+    w(o + 0x34, 2, opts.goalie ? 0 : 4)
+    const up = opts.up ?? n < 6
+    w(o + 0x62, 1, (up ? 0x80 : 0) | (n >= 6 ? 0x40 : 0))
+    return o
+  }
+  const call = (entry: number, regs: { a2?: number; a3?: number } = {}) => {
+    if (regs.a2 !== undefined) cpu.a[2] = regs.a2
+    if (regs.a3 !== undefined) cpu.a[3] = regs.a3
+    cpu.call(AT + entry)
+  }
+  // A shot by player `n`: doshot sets sf2shot, then calls the code.
+  const shoot = (n: number) => {
+    w(SHOTPL, 2, n)
+    w(SFLAGS2, 1, cpu.read(SFLAGS2, 1) | 0x10)
+    call(SHOTMAP_SHOT, { a3: OBJS + n * 128 })
+  }
+  const log = () => readShotLog((at, size) => cpu.read(at, size))
+  return { cpu, vdp, presses, w, player, call, shoot, log, exited: () => exited }
+}
+
+describe('the shot map', () => {
+  it("fits its tiles in the room and leaves most of it for the marks", () => {
+    const rink = pictureTiles(rinkPicture()).tiles.length
+    const room = NHL94_SHOTMAP.lastTile - NHL94_SHOTMAP.firstTile
+    expect(rink + fontTiles().length).toBeLessThan(room - 250)
+  })
+
+  it('notes each shot where it was taken, turned so that home shoots to the right', () => {
+    const g = makeGame()
+    g.player(4, 20, 200)
+    g.player(10, -30, -150, { up: false })
+    g.shoot(4)
+    g.shoot(10)
+    const [home, away] = g.log()
+    // Home shoots at the top goal: its y is across, to the right.
+    expect(home).toEqual({ x: RINK_CX + 100, y: RINK_CY + 10, kind: 'missed', visitors: false, period: 0 })
+    // The visitors shoot at the bottom goal, to the left: their x and y turned twice.
+    expect(away).toEqual({ x: RINK_CX - 75, y: RINK_CY - 15, kind: 'missed', visitors: true, period: 0 })
+  })
+
+  it('settles a shot as a save, a goal, blocked or missed', () => {
+    const g = makeGame()
+    g.player(4, 0, 200)
+    g.player(3, 10, 210)
+    g.player(7, 5, 220, { up: false })
+    g.player(6, 0, 250, { up: false, goalie: true })
+    // Counted by ChkShotStat: a save.
+    g.shoot(4)
+    g.call(SHOTMAP_COUNT)
+    expect(g.cpu.read(SFLAGS2, 1) & 0x10).toBe(0)
+    // Counted while a goal is scored: a goal.
+    g.shoot(4)
+    g.w(SFLAGS4, 1, 1)
+    g.call(SHOTMAP_COUNT)
+    g.w(SFLAGS4, 1, 0)
+    // Touched by a skater of the other team: blocked; by their goalie: a save; by a teammate: missed.
+    g.shoot(4)
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128 })
+    g.shoot(4)
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 6 * 128 })
+    g.shoot(4)
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 3 * 128 })
+    // Not settled by a later count once touched.
+    g.call(SHOTMAP_COUNT)
+    // A goal credited to its scorer without a shot: noted where the scorer is.
+    g.w(SFLAGS4, 1, 1)
+    g.cpu.d[0] = 0
+    g.call(SHOTMAP_SECOND, { a2: OBJS + 3 * 128 })
+    expect(g.cpu.d[0] & 0xffff).toBe(3)
+    expect(g.log().map((s) => s.kind)).toEqual(['save', 'goal', 'blocked', 'save', 'missed', 'goal'])
+    expect(g.log()[5]).toMatchObject({ x: RINK_CX + 105, y: RINK_CY + 5 })
+  })
+
+  it('notes nothing with the clock stopped or in a highlight, and starts again with a new game', () => {
+    const g = makeGame()
+    g.player(4, 0, 200)
+    g.w(CLOCK, 2, 1000)
+    g.shoot(4)
+    g.w(GMODE, 1, 1)
+    g.shoot(4)
+    g.w(GMODE, 1, 0x10)
+    g.shoot(4)
+    g.w(GMODE, 1, 0)
+    expect(g.log()).toHaveLength(1)
+    g.w(GSP, 2, 2)
+    g.shoot(4)
+    expect(g.log().map((s) => s.period)).toEqual([0, 2])
+    // The first period again: a new game.
+    g.w(GSP, 2, 0)
+    g.w(CLOCK, 2, 1200)
+    g.shoot(4)
+    expect(g.log()).toHaveLength(1)
+    // As many as there is room for.
+    for (let i = 0; i < SHOTMAP_MOST + 5; i++) g.shoot(4)
+    expect(g.log()).toHaveLength(SHOTMAP_MOST)
+    expect(g.cpu.read(SHOTMAP_LOG, 2)).toBe(SHOTMAP_MOST)
+  })
+
+  it('draws the rink, the marks, the counts and the teams, and steps through the periods', () => {
+    const g = makeGame()
+    g.player(4, 20, 200)
+    g.player(10, -30, -150, { up: false })
+    g.w(GSP, 2, 0)
+    g.shoot(4)
+    g.call(SHOTMAP_COUNT)
+    g.w(GSP, 2, 1)
+    g.shoot(10)
+    g.w(GSP, 2, 2)
+    // Nothing, right, right (period 2, the last), left (period 1), then B.
+    g.presses.push(0, 0x08, 0x08, 0x04, 0x10)
+    g.call(SHOTMAP_MENU)
+    expect(g.exited()).toBe(1)
+    // Period 1's view: the home save shows, the visitors' miss (period 2) not.
+    expect(g.vdp.pixel(RINK_CX + 100, RINK_CY + 10)).toBe(SHOTMAP_COLOURS[16 + MARK_COLOURS[1]])
+    expect(g.vdp.pixel(RINK_CX - 75, RINK_CY - 15)).toBe(SHOTMAP_COLOURS[1])
+    // The rink around it, the backdrop outside.
+    expect(g.vdp.pixel(RINK_CX + 110, RINK_CY + 10)).toBe(SHOTMAP_COLOURS[1])
+    expect(g.vdp.pixel(2, 100)).toBe(SHOTMAP_COLOURS[0])
+    // The words: plane A's cells name the font's tiles.
+    const fontFirst = NHL94_SHOTMAP.firstTile + pictureTiles(rinkPicture()).tiles.length
+    const text = (row: number, col: number, length: number) =>
+      Array.from({ length }, (_, i) => {
+        const at = 0xc000 + (row * 64 + col + i) * 2
+        return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
+      }).join('')
+    expect(text(1, 1, 8)).toBe('SHOT MAP')
+    expect(text(1, 27, 11)).toBe(' 1ST PERIOD')
+    expect(text(3, 1, 3)).toBe('BOS')
+    expect(text(3, 35, 3)).toBe('MTL')
+    // Home's row: no goals, 1 save, no misses or blocks, 1 shot on goal; the visitors' all 0 in period 1.
+    expect(text(25, 1, 37)).toBe('MTL       0     1     0      0      1')
+    expect(text(24, 1, 37)).toBe('BOS       0     0     0      0      0')
+    // The palette is put back as it was.
+    for (let i = 0; i < 64; i++) expect(g.cpu.read(NHL94_SHOTMAP.palette + 2 * i, 2)).toBe(i * 3)
+  })
+})
+
+// In the game's ROM: the hooks, the menu and the QR code's item with it.
+const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
+const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const SSLIST = 0x131cc
+// The offsets where two ROMs differ (10 at most), but for the checksum and the ROM's end in the header, and room the
+// ROM grew by that is blank again.
+function changed(a: Uint8Array, b: Uint8Array): number[] {
+  const out: number[] = []
+  for (let i = 0; i < Math.max(a.length, b.length) && out.length < 10; i++) {
+    if (i === 0x18e || i === 0x18f || (i >= 0x1a4 && i < 0x1a8)) continue
+    const x = i < a.length ? a[i] : 0xff
+    const y = i < b.length ? b[i] : 0xff
+    if (x !== y && !(i >= Math.min(a.length, b.length) && (x === 0 || y === 0))) out.push(i)
+  }
+  return out
+}
+function menuItems(rom: Uint8Array, slot: number): string[] {
+  const at = readU32(rom, SSLIST + 4 * slot)
+  const list = genesisMenuList(rom, at, 0x14, 16)!
+  const items: string[] = []
+  let p = 0
+  while (readU16(list, p) !== 0x14) p += readU16(list, p)
+  for (; p < list.length; p += 0x18) items.push(String.fromCharCode(...list.subarray(p + 2, p + 20)).trim())
+  return items
+}
+
+describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () => {
+  // Read when a test runs, not here: the clean checkout has no ROMs.
+  let rom: ReturnType<typeof open> | undefined
+  const original = () => (rom ??= open('nhl94.bin'))
+
+  it('goes in and comes out byte for byte, with Shot Map between periods and after the game', () => {
+    const before = original()
+    expect(detectHacks(before.bytes).choices.shotMap).toBe(false)
+    const on = applyHacks(before, { ...NO_HACKS, shotMap: true })
+    expect(detectHacks(on.bytes).choices.shotMap).toBe(true)
+    expect(detectHacks(on.bytes).unknown).toEqual(detectHacks(before.bytes).unknown)
+    // The fourth hook: a jsr, then bra.s .addShot.
+    expect(readU16(on.bytes, 0x12fb4)).toBe(0x4eb9)
+    expect(readU16(on.bytes, 0x12fba)).toBe(0x6014)
+    for (const slot of [1, 2, 3, 4, 6, 7, 8, 9]) expect(menuItems(on.bytes, slot).at(-1)).toBe('Shot Map')
+    for (const slot of [0, 5]) expect(menuItems(on.bytes, slot)).not.toContain('Shot Map')
+    expect(menuItems(on.bytes, 1)).toEqual([...menuItems(before.bytes, 1), 'Shot Map'])
+    expect(changed(buildRom(applyHacks(on, NO_HACKS)), buildRom(before))).toEqual([])
+  })
+
+  it('shares the end-of-game menu with the QR code, either taken out alone', () => {
+    const before = original()
+    const qr = { ...NO_HACKS, boxScoreQr: true, boxScoreQrAfter: true }
+    const both = applyHacks(before, { ...qr, shotMap: true })
+    const state = detectHacks(both.bytes).choices
+    expect([state.shotMap, state.boxScoreQr, state.boxScoreQrAfter]).toEqual([true, true, true])
+    expect(menuItems(both.bytes, 4).slice(-2)).toEqual(['Shot Map', 'QR Code'])
+    expect(menuItems(both.bytes, 9).slice(-2)).toEqual(['Shot Map', 'QR Code'])
+    // Applied again, the same ROM.
+    expect(changed(buildRom(applyHacks(both, { ...qr, shotMap: true })), buildRom(both))).toEqual([])
+    // The QR code alone: its menus as if the shot map had never been in.
+    const qrOnly = applyHacks(both, qr)
+    const qrFresh = applyHacks(before, qr)
+    expect(detectHacks(qrOnly.bytes).choices).toEqual(detectHacks(qrFresh.bytes).choices)
+    for (const slot of [1, 4, 9]) expect(menuItems(qrOnly.bytes, slot)).toEqual(menuItems(qrFresh.bytes, slot))
+    // The shot map alone, then nothing: the original.
+    const mapOnly = applyHacks(both, { ...NO_HACKS, shotMap: true })
+    expect(detectHacks(mapOnly.bytes).choices).toEqual({ ...detectHacks(before.bytes).choices, shotMap: true })
+    for (const slot of [1, 4, 9]) expect(menuItems(mapOnly.bytes, slot).at(-1)).toBe('Shot Map')
+    expect(changed(buildRom(applyHacks(mapOnly, NO_HACKS)), buildRom(before))).toEqual([])
+    expect(changed(buildRom(applyHacks(qrOnly, NO_HACKS)), buildRom(before))).toEqual([])
+  })
+
+  it("goes into the league ROMs that have the game's code, and says why not where they do not", () => {
+    const dir = fileURLToPath(new URL('../../', import.meta.url))
+    let tried = 0
+    for (const name of readdirSync(dir).filter((n) => n.endsWith('.bin'))) {
+      let project
+      try {
+        project = open(name)
+      } catch {
+        continue
+      }
+      if (project.game.platform === 'snes' || !hacksSupported(project.game) || detectHacks(project.bytes).unknown.includes('shotMap')) continue
+      tried++
+      try {
+        const on = applyHacks(project, { ...detectHacks(project.bytes).choices, shotMap: true })
+        expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
+        expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
+      } catch (e) {
+        if (!(e instanceof HackError)) throw e
+        expect(e.message, name).toMatch(/shot map|no room/)
+      }
+    }
+    expect(tried).toBeGreaterThan(0)
+  })
+})

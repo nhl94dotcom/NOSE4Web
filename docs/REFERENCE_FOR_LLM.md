@@ -3194,6 +3194,51 @@ Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 
   scrolling down and back up, nothing over the header or under the box, the arrows; penalties off (14 rows); the
   counts cleared each game; the QR code's posts.
 
+### Shot map (NHL 94 Genesis, `shotMap`; added 2026-12-15 at the commissioner's request; not yet tested in the game)
+
+Every shot noted where it was taken, and a "Shot Map" item at the end of the menus between periods and after the
+game (Intermission's `.sslist` slots 1-4 and 6-9, regular season and playoffs; not the game's start) that draws them
+on a rink: goals (blue discs), saves (black squares), missed (purple crosses), blocked (orange rings), with a key, a
+row of counts for each team (goals, saves, missed, blocked, shots on goal = saves + goals) and the team initials.
+The visitors shoot to the left, the home team to the right, whichever way they shot in the period. Left / Right steps
+through All periods, 1st, 2nd, 3rd (once played) and Overtime (once a shot was noted in it), wrapping; A, B, C or Start
+goes back. Source `docs/asm/shotmap68k.asm` (bytes `src/core/shotmap68k.ts`); `src/core/shotmap.ts` makes the rink
+picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colours and the 48-byte Params.
+
+- Hooks (`SHOTMAP_HOOKS`, all `jsr` to the code; none used by another option):
+  - doshot `$C346` `0C6B 092E 0058` (`cmpi.w #$092E,$58(a3)`, right after `bset #sf2shot`; giveaways owns the
+    bset at `$C340`): a new shot, kind missed, where the shooter (a3) is; it is the "pending" shot.
+  - ChkShotStat `$12F44` `08B8 0004 C2EE` (`bclr #4,sflags2`, followed by `bne.w .Cwdupdate`, so the code ends with
+    the same bclr to leave Z as it was): with sf2shot set, the pending shot becomes a goal (sflags4 `$FFC2F4` bit 0)
+    or a save, if its shooter is shotplayer (`$FFBED8`); else a new one at shotplayer's object.
+  - `.foundplayer` `$12FB4` `302A 0052 6000 0016` (`move.w SCnum(a2),d0 / bra.w .addShot`) becomes `jsr` + `6014`
+    (`bra.s .addShot`): a goal credited to its scorer without a shot (a tip), noted where the scorer is.
+  - a2touchpuck `.same` `$101A4` `08B8 0004 C2EE`: a skater of the other team touching a pending shot makes it
+    blocked (body or stick), their goalie a save; a teammate (a tip) leaves it missed. Then the same bclr.
+- Not noted with the clock stopped (gmode `$FFC2EA` bit 0), in a highlight (bit 4) or a shootout (gmode2 `$FFC2FA`
+  bit 0). A post shot goes through ChkShotStat (the game counts it as a shot on goal), so it shows as a save.
+- RAM `$FFED00-$FFEFFF` (`SHOTMAP_LOG`): count, pending (-1 none), pending shooter's SCnum, gsp and clock at the last
+  note, view, mark `'SM'` at +12; from +16 four bytes a shot: x (screen pixels, word), y (byte), info (bits 0-1 kind:
+  0 missed, 1 save, 2 blocked, 3 goal; bit 2 visitors; bits 3-4 period, gsp 0-3). 184 shots at most. A new game is
+  seen when the mark is wrong, gsp drops, or gsp is 0 with more time on the clock than the last note. The screen
+  uses `$FFE000-$E7FF` while it shows (cells, counts, text buffer, the saved palfadenew), the QR code's room.
+- Position: object x / y (`+0`, `+$14`), negated unless pfgoal (`$62` bit 7: shooting at the top goal), halved,
+  negated again for the visitors (bit 6); screen x = 160 + y/2, y = 108 + x/2.
+- The screen: SetupScreen (`$9BD8`, d0 `$D`, d1 `$16`), the tiles from tile `$A0`, plane B the rink, plane A the
+  marks (a tile per 8×8 cell, read-modify-write in VRAM, up to tile `$257`) and the words, palette lines 0-1 (also
+  written to palfadenew `$FFBD28`, put back on leaving); the stats screens' pad read `$A41E`, frame wait `$80BA`;
+  ExitStatsScreen `$9CD8` to leave.
+- Menu: a block of `NOSESMAP`, its length and the 8 slots' original lists, then a copy of each distinct list with
+  "     Shot Map     " added. The QR code's menu item goes on top (the `shotMap` step comes before `boxScoreQr`, and
+  its remove takes the QR item out first; the QR step puts it back).
+- Tests: `tests/shotmap.test.ts` (the code in `tests/m68k.ts` with a VDP that reads back: positions, kinds, the
+  clock / highlight / new-game / cap cases, the drawing, period stepping, palette restore; then nhl94.bin on and off,
+  with the QR code in both orders, and every league ROM).
+- For Match Viewer to check in the game: the marks where the shots were taken for both teams in each period; goals,
+  saves, missed and blocked right; nothing after the whistle or in a highlight; counts against Game Stats' shots;
+  stepping through the periods and overtime; the menu and the game after leaving the screen (palette, music); QR
+  code on and off; a new game starting empty; `$FFED00-$FFEFFF` free on league ROMs.
+
 ### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 
 A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's

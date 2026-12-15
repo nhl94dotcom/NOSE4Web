@@ -59,6 +59,7 @@ import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
 import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
+import { SHOTMAP68K, SHOTMAP_COUNT, SHOTMAP_MENU, SHOTMAP_SECOND, SHOTMAP_SHOT, SHOTMAP_TOUCH, shotMapBlob, shotMapSize } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -285,6 +286,8 @@ export interface HackChoices {
   blockedShots: boolean
   // Each team's shots off the post or the crossbar, counted, and a Posts row in Game Stats.
   posts: boolean
+  // Every shot noted where it was taken; Shot Map in the menu between periods and after the game draws them.
+  shotMap: boolean
   // C on Player Stats after the game shows the box score as a QR code (Box scores page).
   boxScoreQr: boolean
   // The QR code straight after the three stars too, before the end-of-game menu (which has a QR Code item).
@@ -435,6 +438,7 @@ export type HackPart =
   | 'giveaways'
   | 'blockedShots'
   | 'posts'
+  | 'shotMap'
   | 'boxScoreQr'
   | 'boxScoreQrAfter'
   | 'nhlShootout'
@@ -563,6 +567,7 @@ export const NO_HACKS: HackChoices = {
   giveaways: false,
   blockedShots: false,
   posts: false,
+  shotMap: false,
   boxScoreQr: false,
   boxScoreQrAfter: false,
   nhlShootout: false,
@@ -5910,6 +5915,128 @@ const boxScoreQrAfter: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------------- shot map
+// Every shot noted where it was taken (missed, then a save or a goal where ChkShotStat counts it, blocked where a
+// skater of the other team touches it first), and a Shot Map item in the menu between periods and after the game
+// that draws them on a rink (shotmap.ts, docs/asm/shotmap68k.asm). Four hooks, none another option's:
+// doshot's cmpi after the shot flag is set, ChkShotStat's bclr of the shot flag, its .foundplayer (a goal credited
+// to its scorer without a shot; the jsr is followed by bra.s .addShot) and a2touchpuck's bclr of the shot flag.
+const SHOTMAP_HOOKS: [Hook, number][] = [
+  [{ at: 0xc346, original: bytes('0C6B 092E 0058') }, SHOTMAP_SHOT],
+  [{ at: 0x12f44, original: bytes('08B8 0004 C2EE') }, SHOTMAP_COUNT],
+  [{ at: 0x12fb4, original: bytes('302A 0052 6000 0016') }, SHOTMAP_SECOND],
+  [{ at: 0x101a4, original: bytes('08B8 0004 C2EE') }, SHOTMAP_TOUCH],
+]
+// After .foundplayer's jsr: bra.s .addShot ($12FD0).
+const SHOTMAP_SECOND_TAIL = 0x6014
+
+// The menu: copies of the lists Intermission's .sslist gives for the ends of periods 1-3 and of the game (regular
+// season and playoffs; not the game's start), with "Shot Map" last. The copies follow a header: the mark, the
+// block's length and the eight slots' lists as they were. The QR code's item goes on top of these (its step comes
+// after, and this one's remove takes it out first).
+const SM_SLOTS = [1, 2, 3, 4, 6, 7, 8, 9].map((i) => 0x131cc + 4 * i)
+const SM_MARK = 'NOSESMAP'
+const SM_HEADER = 8 + 4 + 4 * SM_SLOTS.length
+const SM_ITEM_TEXT = '     Shot Map     '
+// The menu between periods shows 16 items.
+const smList = (rom: Uint8Array, at: number) => (at + 4 <= rom.length ? genesisMenuList(rom, at, MENU_ITEM, 15) : null)
+
+function shotMapMenuSite(rom: Uint8Array): boolean {
+  return (
+    is(rom, ...QR_LIST_TABLE_BEFORE) &&
+    QR_MENU_CALLS.every(([at, code]) => is(rom, at, code)) &&
+    SM_SLOTS.every((slot) => slot + 4 <= rom.length && smList(rom, readU32(rom, slot)) !== null)
+  )
+}
+
+function shotMapMenuBase(rom: Uint8Array): number | null {
+  if (!is(rom, ...QR_LIST_TABLE_BEFORE) || SM_SLOTS[0] + 4 > rom.length) return null
+  const base = readU32(rom, SM_SLOTS[0]) - SM_HEADER
+  return base >= 0 && base + SM_HEADER <= rom.length && readAscii(rom, base, 8) === SM_MARK ? base : null
+}
+
+function shotMapMenuRemove(rom: Uint8Array): void {
+  const base = shotMapMenuBase(rom)
+  if (base === null) return
+  SM_SLOTS.forEach((slot, i) => writeU32(rom, slot, readU32(rom, base + 12 + 4 * i)))
+  erase(rom, base, readU32(rom, base + 8))
+}
+
+function shotMapMenuApply(work: Work, entry: number): void {
+  const originals = SM_SLOTS.map((slot) => readU32(work.rom, slot))
+  const distinct = [...new Set(originals)]
+  const lists = distinct.map((at) => smList(work.rom, at)!)
+  const size = SM_HEADER + lists.reduce((sum, list) => sum + list.length + MENU_ITEM + 4 + MENU_LIST_END.length, 0)
+  const claimed = claimSpace(work.rom, size, true)
+  if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(work.rom)}`)
+  work.rom = claimed.rom
+  const base = claimed.at
+  const blob = new Uint8Array(size)
+  const view = new DataView(blob.buffer)
+  blob.set(ascii(SM_MARK))
+  view.setUint32(8, size)
+  originals.forEach((at, i) => view.setUint32(12 + 4 * i, at))
+  const copies = new Map<number, number>()
+  let at = SM_HEADER
+  distinct.forEach((original, i) => {
+    copies.set(original, base + at)
+    blob.set(lists[i], at)
+    at += lists[i].length
+    view.setUint16(at, MENU_ITEM)
+    blob.set(ascii(SM_ITEM_TEXT), at + 2)
+    view.setUint32(at + MENU_ITEM, entry)
+    at += MENU_ITEM + 4
+    blob.set(MENU_LIST_END, at)
+    at += MENU_LIST_END.length
+  })
+  work.rom.set(blob, base)
+  SM_SLOTS.forEach((slot, i) => writeU32(work.rom, slot, copies.get(originals[i])!))
+}
+
+// Where the code is, if the first hook calls it.
+function shotMapIn(rom: Uint8Array): number | null {
+  const [hook, entry] = SHOTMAP_HOOKS[0]
+  if (readU16(rom, hook.at) !== OP_JSR) return null
+  const base = readU32(rom, hook.at + 2) - entry
+  return base >= 0 && is(rom, base, SHOTMAP68K) ? base : null
+}
+const smHooked = (rom: Uint8Array, hook: Hook, target: number) =>
+  readU16(rom, hook.at) === OP_JSR &&
+  readU32(rom, hook.at + 2) === target &&
+  (hook.original.length === 6 || readU16(rom, hook.at + 6) === SHOTMAP_SECOND_TAIL)
+
+const shotMap: Part<boolean> = {
+  detect(rom) {
+    if (SHOTMAP_HOOKS.every(([hook]) => is(rom, hook.at, hook.original))) return false
+    const base = shotMapIn(rom)
+    if (base === null || !SHOTMAP_HOOKS.every(([hook, entry]) => smHooked(rom, hook, base + entry))) return undefined
+    return shotMapMenuBase(rom) !== null ? true : undefined
+  },
+  remove(rom) {
+    const base = shotMapIn(rom)
+    if (base === null) return
+    // The QR code's menu item sits on top of this one's lists: out first (its step puts it back).
+    qrMenuRemove(rom)
+    for (const [hook, entry] of SHOTMAP_HOOKS) if (smHooked(rom, hook, base + entry)) rom.set(hook.original, hook.at)
+    shotMapMenuRemove(rom)
+    erase(rom, base, shotMapSize())
+  },
+  apply(work, value) {
+    if (!value) return
+    if (!SHOTMAP_HOOKS.every(([hook]) => is(work.rom, hook.at, hook.original)) || !shotMapMenuSite(work.rom)) {
+      throw new HackError("This ROM's shot or menu code is not the original game's, so the shot map cannot be added.")
+    }
+    const claimed = claimSpace(work.rom, shotMapSize(), true)
+    if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(work.rom)}`)
+    work.rom = claimed.rom
+    const base = claimed.at
+    work.rom.set(shotMapBlob(base), base)
+    for (const [hook, entry] of SHOTMAP_HOOKS) writeHook(work.rom, hook, base + entry)
+    writeU16(work.rom, SHOTMAP_HOOKS[2][0].at + 6, SHOTMAP_SECOND_TAIL)
+    shotMapMenuApply(work, base + SHOTMAP_MENU)
+  },
+}
+
 const blockedShots: Part<boolean> = {
   detect(rom) {
     if (blkIn(rom)) return true
@@ -6057,6 +6184,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     giveaways: found('giveaways', giveaways.detect(rom), NO_HACKS.giveaways),
     blockedShots: found('blockedShots', blockedShots.detect(rom), NO_HACKS.blockedShots),
     posts: found('posts', posts.detect(rom), NO_HACKS.posts),
+    shotMap: found('shotMap', shotMap.detect(rom), NO_HACKS.shotMap),
     boxScoreQr: found('boxScoreQr', boxScoreQr.detect(rom), NO_HACKS.boxScoreQr),
     boxScoreQrAfter: found('boxScoreQrAfter', boxScoreQrAfter.detect(rom), NO_HACKS.boxScoreQrAfter),
     nhlShootout: found('nhlShootout', nhlShootout.detect(rom), NO_HACKS.nhlShootout),
@@ -6235,6 +6363,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     // After giveaways and blocked shots: its Game Stats rows take theirs in.
     ['posts', () => posts.remove(work.rom), () => posts.apply(work, wanted.posts)],
     // After giveaways, blocked shots and bodychecks, whose counts it carries.
+    // Before the QR code: its menu item goes on top of this one's lists, and this one's remove takes it out first.
+    ['shotMap', () => shotMap.remove(work.rom), () => shotMap.apply(work, wanted.shotMap)],
     ['boxScoreQr', () => boxScoreQr.remove(work.rom), () => boxScoreQr.apply(work, wanted.boxScoreQr)],
     ['boxScoreQrAfter', () => boxScoreQrAfter.remove(work.rom), () => boxScoreQrAfter.apply(work, wanted.boxScoreQr && wanted.boxScoreQrAfter)],
     ['fightsPage', () => fightsPage.remove(work.rom), () => fightsPage.apply(work, wanted.fightsPage)],
@@ -6596,6 +6726,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
   posts: 'Posts',
+  shotMap: 'Shot map',
   boxScoreQr: 'Box-score QR code',
   boxScoreQrAfter: 'QR code after the game',
   nhlShootout: 'Three-round shootout',
@@ -6719,6 +6850,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   giveaways: 'giveaways',
   blockedShots: 'blockedShots',
   posts: 'posts',
+  shotMap: 'shotMap',
   boxScoreQr: 'boxScoreQr',
   boxScoreQrAfter: 'boxScoreQrAfter',
   nhlShootout: 'nhlShootout',

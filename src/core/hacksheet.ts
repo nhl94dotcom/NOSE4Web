@@ -86,6 +86,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       ? "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own."
       : "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own, and Game Stats shows each team's as Blocked Shots.",
   timeOnIce: () => 'Player Stats has a Time On Ice page (right past Penalty Minutes), sorted by each player\'s time on ice.',
+  shotMap: () =>
+    'Shot Map, in the menu between periods and after the game, shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.',
   boxScoreQr: () =>
     "After the game, QR Code in the menu, or C on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   boxScoreQrAfter: () => 'The box-score QR code also comes up by itself after the three stars, before the end-of-game menu.',

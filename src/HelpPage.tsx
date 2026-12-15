@@ -1415,6 +1415,11 @@ export function HelpPage() {
           The box-score QR code and save states hold the counts. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
+          <b>Shot map</b> (NHL 94 Genesis): Shot Map in the menu between periods and after the game shows where each
+          shot was taken: goals, saves, missed and blocked shots, with each team's counts. Left and Right step through
+          the periods. Not yet tested in the game.
+        </li>
+        <li>
           <b>Three stars:</b> a fuller way of choosing them, in one version for playing with line changes off and
           one for line changes on. It counts checks only with bodycheck statistics on.
         </li>

@@ -104,6 +104,7 @@ export const ALL_HACKS: HackChoices = {
   giveaways: true,
   blockedShots: true,
   posts: true,
+  shotMap: true,
   nhlShootout: true,
   timeOnIce: true,
   fightsPage: true,
