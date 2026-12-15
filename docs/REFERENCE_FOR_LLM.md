@@ -1314,6 +1314,33 @@ smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, 
   counter).
 - Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
 
+### Matchup pictures colour fix (`matchupColourFix`) and face-off fade-in fix (`faceoffFadeFix`) (NHL 94 Genesis; added 2026-12-15; not yet tested in the game; off by default)
+
+Both flaws were found by Abdul Ahmad's NHL94Genesis project (its mods `matchupsync` and `fadehold`, measured frame by
+frame in Genesis Plus GX); that repository has no licence, so NOSE4Web's code is its own (`docs/asm/matchupsync68k.asm`,
+`docs/asm/faceofffade68k.asm`), written from the disassembly. The same bytes at every site on retail and the 16 league
+ROMs on this PC.
+
+- **Matchup pictures.** `DrawMatchupBitmap` (`$FD1A4`, scout94.asm) draws each side's 6 x 6 picture (visitors x 2, home
+  x `$20`, y `$F`; visitors first) with `dobitmap` (`$1169A`): the map at once, the tiles through
+  `DecompressGraphicsPlain` (`$11738`, more than a frame), the colours only into palfadenew (`$FFBD28`), which reach
+  colour RAM when `DrawMatchupPictures` sets palcount (`$FFBD26`) to `$64` after both sides. Logos use palette lines 1
+  (home) and 2 (visitors), photos line 1 (the visitors' d5 = 2; home d5 = 0, one PicturePalette): from the logos to
+  the first players the visitors' photo shows in the home logo's colours for about 3 frames. Its `jsr (dobitmap).l`
+  (`$FD1B0`, `4EB9 0001 169A`) calls the code: with interrupts off (the screen's first draw) dobitmap as before;
+  otherwise eraser (`$1197E`) blanks the side's box with `$7FF` (and the home box when the visitors' palette lines
+  differ from palfadenew), the tiles go in with dfng (disflags `$FFBF78` bit 2) set, then with interrupts off it waits
+  for the vertical blank (status bit 3 at `$C00004`, a timeout either way) and runs dobitmap with sflags6 (`$FFC2F8`)
+  bit 0 ("map as is": the map and palfadenew, no tiles) and CopyPaletteToCRAM (`$11044`) unless a fade runs (palcount
+  0 to `$63`). Returns d4 past the tiles, as dobitmap; the boxes are blank (not wrong) while their tiles load.
+- **Face-off fade-in.** `puckfaceoff2` starts the fade-in with `move.w #$18,(palcount).w` at `.time` (`$FC56`) and
+  `.restorestate` (`$FCCE`) as soon as it has set the face-off up, and sets yleader (`$FFBF92`) to `$3C` after its 101
+  checkwindow calls, so the camera pans about 50 pixels through the fade. Both become `jsr` to one copy of code that
+  runs checkwindow (`$AFCA`) until Vpos (`$FFBD18`) and Hpos (`$FFBD1C`) stop changing (64 at most), then sets
+  palcount to `$20`: cramfade steps only from `$18`, so the fade starts 8 vertical blanks later. (Abdul's mod holds it
+  until 6 finished frames instead; a fixed 8 is simpler; MV to measure.) setupice_highlight already waits (`$1C`).
+- Tests: `tests/visualfixes.test.ts` (both on the test CPU over the game's routines, played; the ROMs in and out).
+
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should

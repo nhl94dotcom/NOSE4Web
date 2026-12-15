@@ -1675,6 +1675,18 @@ export function HelpPage() {
           the game by the NHL94 Match Viewer project.
         </li>
         <li>
+          <b>Matchup pictures colour fix</b> (in with the fixes, NHL 94 Genesis): on the scouting report&apos;s matchup
+          screen a new picture can show for a few frames in the last picture&apos;s colours, or half loaded. With the fix
+          each picture appears whole, in its own colours. Found by Abdul Ahmad&apos;s NHL94Genesis project. Not yet
+          tested in the game.
+        </li>
+        <li>
+          <b>Face-off fade-in fix</b> (in with the fixes, NHL 94 Genesis): after a whistle the face-off starts fading in
+          before it is drawn, so the first frames can show the last play or a rink with no players, and the camera
+          slides while it fades in. With the fix the screen stays black a moment longer and fades in on the finished
+          face-off. Found by Abdul Ahmad&apos;s NHL94Genesis project. Not yet tested in the game.
+        </li>
+        <li>
           <b>Return from the penalty box fix</b> (in with the fixes, SNES, recommended; the Genesis games have it in the
           Short-handed lineup fix): with three or more of a team's players in the box, a player can come out when the team already has
           six on the ice, and often takes the place of a net. With the fix they go to the bench. 3 on 3 or 4 on 4
