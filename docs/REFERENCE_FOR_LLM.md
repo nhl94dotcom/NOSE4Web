@@ -1293,7 +1293,7 @@ address error.
   frames each time. Nothing built.
 - Tests: `tests/benchhop.test.ts`.
 
-### Stars of the Game crash fix (`starsCrashFix`) (NHL 94 Genesis; added 2026-12-15, not yet tested in the game; off by default)
+### Stars of the Game crash fix (`starsCrashFix`) (NHL 94 Genesis; added 2026-12-15, MV-confirmed in the game 2026-12-15; off by default)
 
 Match Viewer's crash (2026-12-14, CDL Season 12, after a 0-0 overtime, the original league ROM too): the box showed a
 team ("CGS") and no name, then Address Error, access `$1DE05F` (a roster name in ROM). `TakeTopStarScore` (`$185E0`)
@@ -1306,7 +1306,12 @@ smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, 
 - **The fix** (`switchPart` at `$185E8`): `4280` → `70FF` (best so far -1) and `clr.l (a1)` `4291` → `not.l (a1)` `4691`
   (a taken score becomes negative, never taken again). Scores above 0 are taken as before. One team's scores all start
   at its goal difference, so there are always scores of 0 or more; with too few earned stars the box shows the first
-  roster slots with 0 (home first).
+  roster slots with 0 (home first). Those slots start with the goalies, so a 0-0 game's first stars can be the home
+  team's two goalies, one maybe unplayed (MV saw #35, #31, #20 of SJS).
+- Match Viewer (2026-12-15): the original CDL 12 and retail with `threeStars` crash at a 0-0 overtime (Address Error
+  `$18BD04`); the fix shows three players and goes on. 12 games against controls: same RAM at the end, the same three
+  stars and an identical box (frames differ afterwards only from `moveq` being faster, as the random numbers read the HV
+  counter).
 - Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
 
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)

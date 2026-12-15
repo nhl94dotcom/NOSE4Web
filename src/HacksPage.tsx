@@ -631,8 +631,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With the improved three stars (below, or a league ROM that has them), a tied game in which fewer than three
             players had a shot, a check or a point can crash the game at the Stars of the Game box. It is very rare. With
-            this on the box shows three players instead; other games pick their stars as before. Found by the NHL94 Match
-            Viewer project. Not yet tested in the game.
+            this on the box shows three players instead; other games pick their stars as before. Found and tested in the
+            game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
