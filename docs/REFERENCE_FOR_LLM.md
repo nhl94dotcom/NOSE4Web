@@ -3550,8 +3550,8 @@ shown through four palette lines (black where the line's bit is set), so the 26 
   Final), every register kept, menu. So the order at the end of a game is the three stars, the QR code (any of A, B,
   C, Start), then the menu with the intermission report, the other scores and the highlights. The QR code's remove
   also restores the after hook (its step comes after the QR code's so it can find the code).
-- NHL '95 end-of-game menu (added 2026-12-14; `docs/asm/boxqrmenu95.asm`, `QR_MENU95_CODE` in `nhl95hacks.ts`, not
-  yet tested in the game; the same in retail, W18 and W18p). '95 has no end-of-game menu: at game over Intermission
+- NHL '95 end-of-game menu (added 2026-12-14; `docs/asm/boxqrmenu95.asm`, `QR_MENU95_CODE` in `nhl95hacks.ts`,
+  MV-confirmed in the game 2026-12-15 on all four builds, season shootouts not tried; the same in retail, W18 and W18p). '95 has no end-of-game menu: at game over Intermission
   ($9FD2) runs the pause menu. Its STATS tab shows menulist ($FFCAE2) + menuitemoffset ($FFCAEA, long): StatsMenus
   `$7F48A` + 0 (regular), $74 (playoffs, sflags10 bit 0), $F0 (season games, GameFlags bit 3), $66 (shootout or
   Practice: empty). Lists: `0004 FE00`, `0006 FE00 F901`, items `0012` + 16 characters + a long, `0004 FF00`. The

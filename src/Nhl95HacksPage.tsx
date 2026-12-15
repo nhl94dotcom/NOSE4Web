@@ -487,14 +487,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It
       holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's
       stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. On a 1 MB ROM it
-      makes the ROM 2 MB. C on Player Stats tested in the game by the NHL94 Match Viewer project; QR CODE not yet
-      tested in the game.
+      makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.
     </>
   ),
   boxScoreQrAfter: () => (
     <>
-      With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. Any
-      button goes on to the menu. Not in Shootout mode or Practice Mode. Not yet tested in the game.
+      With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. A on
+      controller 1 goes on to the menu. Not in Shootout mode or Practice Mode. Tested in the game by the NHL94 Match
+      Viewer project.
     </>
   ),
   intermissionReport: () => (
