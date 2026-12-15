@@ -1567,6 +1567,8 @@ Freed room in the middle is tagged `NOSEFREE` + start address (`releaseSpace`).
 | Range | Used by | Status | Source |
 |---|---|---|---|
 | `$FFCC62` word / `$FFCC63` | Fighting row setting (0 Off, 1 On, 2 Arcade) | tested | `nhl95hacks.ts` fighting comment |
+| `$FFDD00`-`$FFDFFF` | shot map: the notes (count, pending shot, shooter, last gsp and clock, view, mark `'SM'` at +12, 4 bytes a shot from +16, 184 at most); cleared at each game's start | not yet tested | `shotmap95.asm`; the shot map section |
+| `$FFE000`-`$FFE7CF` | box-score QR code's work room; the shot map's screen scratch (cells, counts, text, saved palette, row buffer) while it shows | tested (QR) | `boxqr.ts`, `shotmap95.asm` |
 | `$FFE800`-`$FFE879` | fighting patch engine | tested | comment above `SHOOTOUT_MARK` |
 | `$FFEA00`-`$FFEA8F` | giveaways/takeaways: `$FFEA00`-`$FFEA05` carrier's and forcer's spots and places, counts at `$FFEA10` and `$FFEA50` (the code clears 32 longs from `$FFEA10`) | tested | giveaways comment, `GT_BODY95`; section 11 |
 | `$FFEB00`-`$FFEB03`, `$FFEE66`-`$FFEE69` | giveaways' team totals ("team struct +$2878 / +$287A"; the code uses `lea ($EB00).w` and `lea ($EE66).w` and clears a long at each) (inferred from the code bytes) | tested | `GT_BODY95` |
@@ -3251,6 +3253,37 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   saves, missed and blocked right; nothing after the whistle or in a highlight; counts against Game Stats' shots;
   stepping through the periods and overtime; the menu and the game after leaving the screen (palette, music); QR
   code on and off; a new game starting empty; `$FFED00-$FFEFFF` free on league ROMs.
+
+#### Shot map in NHL '95 (`nhl95hacks.ts` `shotMap`; added 2026-12-15; not yet tested in the game)
+
+The same code at NHL '95's places: `docs/asm/shotmap95.asm` (bytes `src/core/shotmap95.ts` `SHOTMAP95`, blob from
+`shotMapBlob(at, NHL95_SHOTMAP)`). Same retail bytes in NHL_95, W18 and W18p.
+
+- Hooks (`SHOTMAP_HOOKS95`): doshot's `cmpi.w #SPAshotb,SPA(a3)` `$84BEE` `0C6B 176E 0058` (giveaways has the bset
+  at `$84BE8`); ChkShotStat's bclr `$8ABEE` `08B8 0004 BEF4`; `.foundplayer` `$8AC5E` `302A 0052 6000 0016` (jsr +
+  `6014`, `.addShot` `$8AC7A`); a2touchpuck `.same` bclr `$81492` `08B8 0004 BEF4` (the regain-assist fix jumps
+  there, fine); StartGame's `jsr (ReadJoy1).l` `$9BF2` `4EB9 0007 A4B0` (the code empties the notes and jumps on to
+  ReadJoy1; other '95 options use `$9C34`, `$9CA0`-`$9CB6`).
+- RAM: gmode `$BEF0`, gmode2 `$BF00`, sflags2 `$BEF4`, sflags4 `$BEFA` (bit 0 set by goal95's scoring, as in 94),
+  gsp `$C020`, clock `$C022`, shotplayer `$BAD6`, SortCords `$FFAC62`, team structs `$FFC288` / `$FFC5EE`. The notes
+  at `$FFDD00`-`$FFDFFF` (768 bytes, the log needs 752), in the room MV found unused and clear of NOSE4Web's other
+  '95 RAM (section 10); the screen's scratch `$FFE000`-`$E7CF` as the QR code's (row buffer `$FFE780`).
+- Screen: SetupScreen `$9C5B8` with d1 `$18`, ExitStatsScreen `$8546E`, pad `$7A6AA`, frame wait `$7C6BE`,
+  palfadenew `$FFB942`, VSCRLPM `$FFAC00` (the QR code's). Drawn on the window, then the window's 28×40 cells copied
+  to plane A (`Mirror`), as NHL '95's window register while the stats screens show is not known (NHL 94's covers
+  the screen, MV); plane B the rink.
+- Menu: no menu between periods in '95: the pause menu shows at each break and at the end, and its STATS tab lists
+  StatsMenus `$7F48A` + menuitemoffset (0 regular, `$74` playoffs, `$F0` season games, `$66` shootout / Practice
+  Mode; set by SetStatsMenuItems `$7E748` each time). Its `move.l #StatsMenus,(menulist).l` `$7E7A8` (the QR code's
+  hook too) becomes `jsr` to `docs/asm/shotmapmenu95.asm` + 2 nops: it does the move (or calls the QR code's own
+  code there, `Prev`), then looks up StatsMenus + menuitemoffset in its pairs (the three lists, and the QR code's
+  three copies when it is in) and points menuitemoffset at the copy with "    SHOT MAP    " added (before QR CODE
+  where that ends the list). So SHOT MAP shows at every break, after the game and in a pause; with the QR code,
+  "SHOT MAP, QR CODE" after the game. Steps: `boxScoreQr` before `shotMap`; the QR code's remove takes the shot map
+  out first (`qrMenu95Remove`), and `qrMenu95Base` sees through the shot map's code to the QR code's.
+- Tests: `tests/shotmap.test.ts` runs the '95 code through the same CPU tests as 94's (plus the plane A copy and
+  d1 `$18`), and runs the ROMs' own SetStatsMenuItems on the test CPU for the tab's items at gsp 1-4, alone and with
+  the QR code in both orders; `tests/nhl95alltogether.test.ts` with every option.
 
 ### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 

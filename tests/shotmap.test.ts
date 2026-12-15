@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { genesisMenuList } from '../src/core/boxqr'
 import { readU16, readU32 } from '../src/core/bytes'
 import { applyHacks, detectHacks, HackError, hacksSupported, NO_HACKS } from '../src/core/hacks'
+import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import {
   MARK_COLOURS,
   NHL94_SHOTMAP,
+  NHL95_SHOTMAP,
   RINK_CX,
   RINK_CY,
   SHOTMAP_COLOURS,
@@ -34,16 +36,25 @@ const SETUP = 0x200
 const EXIT = 0x210
 const JOY = 0x220
 const WAIT = 0x230
-const GAME = { ...NHL94_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT }
-const OBJS = 0xffb04a
-const SFLAGS2 = 0xffc2ee
-const SFLAGS4 = 0xffc2f4
-const GMODE = 0xffc2ea
-const GSP = 0xffc466
-const CLOCK = 0xffc468
-const SHOTPL = 0xffbed8
-const HOME = 0xffc6ce
-const AWAY = 0xffca32
+const READJOY95 = 0x7a4b0
+// Each game's RAM, as its code uses it; what its SetupScreen gets in d1; whether the window is copied to plane A.
+const LAYOUTS = [
+  {
+    name: 'NHL 94',
+    game: { ...NHL94_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT },
+    log: SHOTMAP_LOG,
+    ...{ objs: 0xffb04a, sflags2: 0xffc2ee, sflags4: 0xffc2f4, gmode: 0xffc2ea, gsp: 0xffc466, clock: 0xffc468, shotpl: 0xffbed8 },
+    ...{ home: 0xffc6ce, away: 0xffca32, vdpVars: 0xffb000, setupD1: 0x16, mirror: false },
+  },
+  {
+    name: "NHL '95",
+    game: { ...NHL95_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT },
+    log: NHL95_SHOTMAP.log!,
+    ...{ objs: 0xffac62, sflags2: 0xffbef4, sflags4: 0xffbefa, gmode: 0xffbef0, gsp: 0xffc020, clock: 0xffc022, shotpl: 0xffbad6 },
+    ...{ home: 0xffc288, away: 0xffc5ee, vdpVars: 0xffac00, setupD1: 0x18, mirror: true },
+  },
+]
+type Layout = (typeof LAYOUTS)[number]
 
 // The video chip, enough for the code: VRAM, CRAM and VSRAM writes, VRAM reads, registers.
 export class Vdp {
@@ -99,9 +110,10 @@ export class Vdp {
   }
 }
 
-function makeGame() {
+function makeGame(L: Layout) {
+  const { objs: OBJS, sflags2: SFLAGS2, shotpl: SHOTPL, home: HOME, away: AWAY, vdpVars: V } = L
   const rom = new Uint8Array(0x120000).fill(0xff)
-  rom.set(shotMapBlob(AT, GAME), AT)
+  rom.set(shotMapBlob(AT, L.game), AT)
   // Team records: offset words, the names (location, then initials).
   const record = (at: number, location: string, initials: string) => {
     rom.set([0, 0, 0, 0, 0, 8], at)
@@ -119,24 +131,27 @@ function makeGame() {
   const vdp = new Vdp()
   const presses: number[] = []
   let exited = 0
+  let setupD1 = -1
+  let readJoy = 0
   const cpu = new M68k(rom, {
-    [SETUP]: () => {},
+    [SETUP]: (c) => void (setupD1 = c.d[1] & 0xffff),
     [EXIT]: () => void exited++,
     [JOY]: (c) => void (c.d[1] = presses.shift() ?? 0x80),
     [WAIT]: () => {},
+    [READJOY95]: () => void readJoy++,
   })
   cpu.io = (at, size, value) => (at >= 0xc00004 ? vdp.control(size, value) : vdp.data(size, value))
   cpu.ioRead = (at) => (at < 0xc00004 ? vdp.read() : 0)
   const w = (at: number, size: 1 | 2 | 4, value: number) => cpu.write(at, size, value)
-  w(0xffb000 + 4, 2, 0xc000)
-  w(0xffb000 + 6, 2, 6)
-  w(0xffb000 + 8, 2, 0xe000)
-  w(0xffb000 + 0xc, 2, 0xb000)
-  w(0xffb000 + 0xe, 2, 6)
+  w(V + 4, 2, 0xc000)
+  w(V + 6, 2, 6)
+  w(V + 8, 2, 0xe000)
+  w(V + 0xc, 2, 0xb000)
+  w(V + 0xe, 2, 6)
   // The menu's window covers all 28 rows (Match Viewer, 2026-12-15), and plane A holds the menu.
   vdp.regs[0x12] = 0x1c
   for (let at = 0xc000; at < 0xe000; at += 2) vdp.vram[at + 1] = 1
-  for (let i = 0; i < 64; i++) w(NHL94_SHOTMAP.palette + 2 * i, 2, i * 3)
+  for (let i = 0; i < 64; i++) w(L.game.palette + 2 * i, 2, i * 3)
   w(HOME + 0x1e, 4, 0x80000)
   w(AWAY + 0x1e, 4, 0x80100)
   cpu.a[7] = 0xfffe00
@@ -162,19 +177,20 @@ function makeGame() {
     w(SFLAGS2, 1, cpu.read(SFLAGS2, 1) | 0x10)
     call(SHOTMAP_SHOT, { a3: OBJS + n * 128 })
   }
-  const log = () => readShotLog((at, size) => cpu.read(at, size))
-  return { cpu, vdp, presses, w, player, call, shoot, log, exited: () => exited }
+  const log = () => readShotLog((at, size) => cpu.read(at, size), L.log)
+  return { cpu, vdp, presses, w, player, call, shoot, log, exited: () => exited, setupD1: () => setupD1, readJoy: () => readJoy }
 }
 
-describe('the shot map', () => {
+describe.each(LAYOUTS)('the shot map in $name', (L) => {
+  const { objs: OBJS, sflags2: SFLAGS2, sflags4: SFLAGS4, gmode: GMODE, gsp: GSP, clock: CLOCK } = L
   it("fits its tiles in the room and leaves most of it for the marks", () => {
     const rink = pictureTiles(rinkPicture()).tiles.length
-    const room = NHL94_SHOTMAP.lastTile - NHL94_SHOTMAP.firstTile
+    const room = L.game.lastTile - L.game.firstTile
     expect(rink + fontTiles().length).toBeLessThan(room - 250)
   })
 
   it('notes each shot where it was taken, turned so that home shoots to the right', () => {
-    const g = makeGame()
+    const g = makeGame(L)
     g.player(4, 20, 200)
     g.player(10, -30, -150, { up: false })
     g.shoot(4)
@@ -187,7 +203,7 @@ describe('the shot map', () => {
   })
 
   it('settles a shot as a save, a goal, blocked or missed', () => {
-    const g = makeGame()
+    const g = makeGame(L)
     g.player(4, 0, 200)
     g.player(3, 10, 210)
     g.player(7, 5, 220, { up: false })
@@ -221,7 +237,7 @@ describe('the shot map', () => {
   })
 
   it('notes nothing with the clock stopped or in a highlight, and starts again with a new game', () => {
-    const g = makeGame()
+    const g = makeGame(L)
     g.player(4, 0, 200)
     g.w(CLOCK, 2, 1000)
     g.shoot(4)
@@ -242,17 +258,24 @@ describe('the shot map', () => {
     // As many as there is room for.
     for (let i = 0; i < SHOTMAP_MOST + 5; i++) g.shoot(4)
     expect(g.log()).toHaveLength(SHOTMAP_MOST)
-    expect(g.cpu.read(SHOTMAP_LOG, 2)).toBe(SHOTMAP_MOST)
-    // Each game's start empties it, doing StartGame's two clr.l it replaces.
+    expect(g.cpu.read(L.log, 2)).toBe(SHOTMAP_MOST)
+    // Each game's start empties it, doing what the hook replaced: NHL 94's two clr.l in StartGame, NHL '95's
+    // jsr (ReadJoy1).l.
     g.w(0xffdea8, 4, 0x12345678)
     g.w(0xffdeb0, 4, 0x12345678)
     g.call(SHOTMAP_START)
     expect(g.log()).toHaveLength(0)
-    expect([g.cpu.read(0xffdea8, 4), g.cpu.read(0xffdeb0, 4)]).toEqual([0, 0])
+    if (L.mirror) {
+      expect(g.readJoy()).toBe(1)
+      expect([g.cpu.read(0xffdea8, 4), g.cpu.read(0xffdeb0, 4)]).toEqual([0x12345678, 0x12345678])
+    } else {
+      expect(g.readJoy()).toBe(0)
+      expect([g.cpu.read(0xffdea8, 4), g.cpu.read(0xffdeb0, 4)]).toEqual([0, 0])
+    }
   })
 
   it('draws the rink, the marks, the counts and the teams, and steps through the periods', () => {
-    const g = makeGame()
+    const g = makeGame(L)
     g.player(4, 20, 200)
     g.player(10, -30, -150, { up: false })
     g.w(GSP, 2, 0)
@@ -265,6 +288,7 @@ describe('the shot map', () => {
     g.presses.push(0, 0x08, 0x08, 0x04, 0x10)
     g.call(SHOTMAP_MENU)
     expect(g.exited()).toBe(1)
+    expect(g.setupD1()).toBe(L.setupD1)
     // Period 1's view: the home save shows, the visitors' miss (period 2) not.
     expect(g.vdp.pixel(RINK_CX + 100, RINK_CY + 10)).toBe(SHOTMAP_COLOURS[16 + MARK_COLOURS[1]])
     expect(g.vdp.pixel(RINK_CX - 75, RINK_CY - 15)).toBe(SHOTMAP_COLOURS[1])
@@ -274,10 +298,10 @@ describe('the shot map', () => {
     // Drawn on the window, which the menu leaves over the whole screen, so nothing changes it.
     expect(g.vdp.regs[0x12]).toBe(0x1c)
     // The words: the window's cells name the font's tiles.
-    const fontFirst = NHL94_SHOTMAP.firstTile + pictureTiles(rinkPicture()).tiles.length
-    const text = (row: number, col: number, length: number) =>
+    const fontFirst = L.game.firstTile + pictureTiles(rinkPicture()).tiles.length
+    const text = (row: number, col: number, length: number, plane = 0xb000) =>
       Array.from({ length }, (_, i) => {
-        const at = 0xb000 + (row * 64 + col + i) * 2
+        const at = plane + (row * 64 + col + i) * 2
         return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
       }).join('')
     expect(text(1, 1, 8)).toBe('SHOT MAP')
@@ -287,8 +311,12 @@ describe('the shot map', () => {
     // Home's row: no goals, 1 save, no misses or blocks, 1 shot on goal; the visitors' all 0 in period 1.
     expect(text(25, 1, 37)).toBe('MTL       0     1     0      0      1')
     expect(text(24, 1, 37)).toBe('BOS       0     0     0      0      0')
+    // NHL '95: the same on plane A, in case its screen shows plane A; NHL 94: plane A blank.
+    const rows = (plane: number) => Array.from({ length: 28 }, (_, r) => Buffer.from(g.vdp.vram.subarray(plane + r * 128, plane + r * 128 + 80)).toString('hex'))
+    if (L.mirror) expect(rows(0xc000)).toEqual(rows(0xb000))
+    else expect(text(1, 1, 8, 0xc000)).toBe('        ')
     // The palette is put back as it was.
-    for (let i = 0; i < 64; i++) expect(g.cpu.read(NHL94_SHOTMAP.palette + 2 * i, 2)).toBe(i * 3)
+    for (let i = 0; i < 64; i++) expect(g.cpu.read(L.game.palette + 2 * i, 2)).toBe(i * 3)
   })
 })
 
@@ -383,5 +411,64 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
       }
     }
     expect(tried).toBeGreaterThan(0)
+  })
+})
+
+// NHL '95: the pause menu's STATS tab, as the game's own SetStatsMenuItems ($7E748) leaves it, run on the test CPU.
+const NHL95_ROMS = ['NHL_95.bin', 'W18.bin', 'W18p.bin'].filter((name) => existsSync(path(`NHL95/${name}`)))
+const SET_STATS95 = 0x7e748
+// The STATS tab's items for a game kind: 0 regular, 1 playoffs (sflags10 bit 0), 2 season (GameFlags bit 3); at gsp.
+function statsItems95(rom: Uint8Array, kind: number, gsp: number): string[] {
+  const cpu = new M68k(rom, {})
+  cpu.a[7] = 0xfffe00
+  cpu.write(0xffc020, 2, gsp)
+  if (kind === 1) cpu.write(0xffbf0a, 1, 1)
+  if (kind === 2) cpu.write(0xffbf08, 1, 8)
+  const before = [...cpu.d, ...cpu.a.slice(0, 7)]
+  cpu.call(SET_STATS95)
+  expect([...cpu.d, ...cpu.a.slice(0, 7)]).toEqual(before)
+  const at = cpu.read(0xffcae2, 4) + cpu.read(0xffcaea, 4)
+  const list = genesisMenuList(rom, at, 0x12, 10)!
+  const items: string[] = []
+  let p = 0
+  while (readU16(list, p) !== 0x12) p += readU16(list, p)
+  for (; p < list.length; p += 0x16) items.push(String.fromCharCode(...list.subarray(p + 2, p + 18)).trim())
+  return items
+}
+
+describe.skipIf(NHL95_ROMS.length === 0)("the shot map in NHL '95", () => {
+  it.each(NHL95_ROMS)('%s: in and out byte for byte, SHOT MAP last on the STATS tab, with the QR code in either order', (name) => {
+    const rom = open(`NHL95/${name}`)
+    const before = detectNhl95Hacks(rom.bytes)
+    expect(before.choices.shotMap).toBe(false)
+    const on = applyNhl95Hacks(rom, { ...before.choices, shotMap: true })
+    expect(detectNhl95Hacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, shotMap: true } })
+    // The .foundplayer hook: a jsr, then bra.s .addShot.
+    expect(readU16(on.bytes, 0x8ac64)).toBe(0x6014)
+    for (const kind of [0, 1, 2]) {
+      const plain = statsItems95(rom.bytes, kind, 4)
+      expect(statsItems95(on.bytes, kind, 4)).toEqual([...plain, 'SHOT MAP'])
+      expect(statsItems95(on.bytes, kind, 1)).toEqual([...plain, 'SHOT MAP'])
+    }
+    expect(changed(buildRom(applyNhl95Hacks(on, before.choices)), buildRom(rom))).toEqual([])
+
+    // With the QR code: SHOT MAP then QR CODE after the game, SHOT MAP alone between periods.
+    const qr = { ...before.choices, boxScoreQr: true, boxScoreQrAfter: true }
+    for (const both of [applyNhl95Hacks(on, { ...qr, shotMap: true }), applyNhl95Hacks(applyNhl95Hacks(rom, qr), { ...qr, shotMap: true })]) {
+      expect(detectNhl95Hacks(both.bytes).choices).toEqual({ ...qr, shotMap: true })
+      for (const kind of [0, 1, 2]) {
+        const plain = statsItems95(rom.bytes, kind, 4)
+        expect(statsItems95(both.bytes, kind, 4)).toEqual([...plain, 'SHOT MAP', 'QR CODE'])
+        expect(statsItems95(both.bytes, kind, 2)).toEqual([...plain, 'SHOT MAP'])
+      }
+      // Either taken out: the other as if alone.
+      const qrOnly = applyNhl95Hacks(both, qr)
+      expect(detectNhl95Hacks(qrOnly.bytes).choices).toEqual(qr)
+      expect(statsItems95(qrOnly.bytes, 0, 4)).toEqual([...statsItems95(rom.bytes, 0, 4), 'QR CODE'])
+      const mapOnly = applyNhl95Hacks(both, { ...before.choices, shotMap: true })
+      expect(detectNhl95Hacks(mapOnly.bytes).choices).toEqual({ ...before.choices, shotMap: true })
+      expect(statsItems95(mapOnly.bytes, 0, 4)).toEqual([...statsItems95(rom.bytes, 0, 4), 'SHOT MAP'])
+      expect(changed(buildRom(applyNhl95Hacks(both, before.choices)), buildRom(rom))).toEqual([])
+    }
   })
 })

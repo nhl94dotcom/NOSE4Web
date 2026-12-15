@@ -57,6 +57,8 @@ import type { RomProject } from './rom'
 import { claimSpace95, fullRomReason } from './space'
 import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, MENU_LIST_END, NHL95_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
+import { NHL95_SHOTMAP, SHOTMAP_COUNT, SHOTMAP_MENU, SHOTMAP_SECOND, SHOTMAP_SHOT, SHOTMAP_START, SHOTMAP_TOUCH, shotMapBlob, shotMapSize } from './shotmap'
+import { SHOTMAP95, SHOTMAP_MENU95 } from './shotmap95'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -116,6 +118,8 @@ export interface Nhl95HackChoices {
   boxScoreQr: boolean
   // The QR code by itself after the game too, before the pause menu (whose STATS tab has QR CODE then).
   boxScoreQrAfter: boolean
+  // Every shot noted where it was taken; SHOT MAP on the pause menu's STATS tab draws them.
+  shotMap: boolean
   // Facts of the game in the menu's box between periods (nhl95intreportcode.ts).
   intermissionReport: boolean
   // Rules.
@@ -187,7 +191,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
-  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'timeOnIce',
+  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'shotMap', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
   'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
@@ -238,6 +242,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   blockedShots: false,
   boxScoreQr: false,
   boxScoreQrAfter: false,
+  shotMap: false,
   intermissionReport: false,
   realTime: false,
   penaltySeconds: 60,
@@ -362,6 +367,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   blockedShots: 'Blocked shots',
   boxScoreQr: 'Box-score QR code',
   boxScoreQrAfter: 'QR code after the game',
+  shotMap: 'Shot map',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   penaltySeconds: 'Penalty time',
@@ -2694,14 +2700,18 @@ function qrMenu95Site(rom: Uint8Array): boolean {
   )
 }
 
-// Where the code is, if the STATS tab's hook calls it.
+// Where the code is, if the STATS tab's hook calls it (itself, or through the shot map's list code).
 function qrMenu95Base(rom: Uint8Array): number | null {
   if (rom.length < QR_LISTS_HOOK95.at + 10 || readU16(rom, QR_LISTS_HOOK95.at) !== 0x4eb9) return null
-  const base = readU32(rom, QR_LISTS_HOOK95.at + 2) - 4
+  const shotMap = shotMapMenu95(rom)
+  const base = (shotMap === null ? readU32(rom, QR_LISTS_HOOK95.at + 2) : readU32(rom, shotMap + SM_PREV95)) - 4
   return base >= 0 && matches(rom, base, QR_MENU95_CODE) ? base : null
 }
 
 function qrMenu95Remove(rom: Uint8Array): void {
+  // The shot map's lists sit on top of this one's, and take the hook this one's menu item needs: out first, whether
+  // or not this one is in (its step comes after and puts it back).
+  shotMap95.remove(rom)
   const base = qrMenu95Base(rom)
   if (base === null) return
   rom.set(QR_LISTS_HOOK95.original, QR_LISTS_HOOK95.at)
@@ -2766,6 +2776,134 @@ const boxScoreQrAfter95: Part<boolean> = {
       )
     }
     writeHook(work.rom, QR_AFTER_HOOK95, base + 8)
+  },
+}
+
+// ------------------------------------------------------------- shot map
+// NHL 94's shot map (hacks.ts shotMap, shotmap.ts) at NHL '95's places (docs/asm/shotmap95.asm): five hooks, none
+// another option's, and SHOT MAP last on the pause menu's STATS tab (between periods, after the game and in a pause)
+// through SetStatsMenuItems' move.l #StatsMenus,(menulist).l, the hook the QR code's menu item uses too
+// (docs/asm/shotmapmenu95.asm): with the QR code in, this one's code calls the QR code's first, and its pairs take
+// the QR code's lists as well. The QR code's step comes first, and its remove takes this out first.
+const SHOTMAP_HOOKS95: [Hook, number][] = [
+  [{ at: 0x84bee, original: hex('0C6B 176E 0058') }, SHOTMAP_SHOT],
+  [{ at: 0x8abee, original: hex('08B8 0004 BEF4') }, SHOTMAP_COUNT],
+  [{ at: 0x8ac5e, original: hex('302A 0052 6000 0016') }, SHOTMAP_SECOND],
+  [{ at: 0x81492, original: hex('08B8 0004 BEF4') }, SHOTMAP_TOUCH],
+  [{ at: 0x9bf2, original: hex('4EB9 0007 A4B0') }, SHOTMAP_START],
+]
+// After .foundplayer's jsr: bra.s .addShot ($8AC7A).
+const SHOTMAP_SECOND_TAIL95 = 0x6014
+const SM_PREV95 = SHOTMAP_MENU95.length
+const SM_PAIRS95 = SM_PREV95 + 6
+const SM_ITEM95_TEXT = '    SHOT MAP    '
+const smList95 = (rom: Uint8Array, at: number) => (at + 4 <= rom.length ? genesisMenuList(rom, at, QR_ITEM95, 10) : null)
+
+function shotMapIn95(rom: Uint8Array): number | null {
+  const [hook, entry] = SHOTMAP_HOOKS95[0]
+  if (readU16(rom, hook.at) !== 0x4eb9) return null
+  const base = readU32(rom, hook.at + 2) - entry
+  return base >= 0 && matches(rom, base, SHOTMAP95) ? base : null
+}
+const smHooked95 = (rom: Uint8Array, hook: Hook, target: number) =>
+  readU16(rom, hook.at) === 0x4eb9 &&
+  readU32(rom, hook.at + 2) === target &&
+  (hook.original.length === 6 || readU16(rom, hook.at + 6) === SHOTMAP_SECOND_TAIL95)
+
+// The STATS tab's list code, if the hook calls it.
+function shotMapMenu95(rom: Uint8Array): number | null {
+  if (rom.length < QR_LISTS_HOOK95.at + 10 || readU16(rom, QR_LISTS_HOOK95.at) !== 0x4eb9) return null
+  const at = readU32(rom, QR_LISTS_HOOK95.at + 2)
+  return at + SM_PAIRS95 <= rom.length && matches(rom, at, SHOTMAP_MENU95) ? at : null
+}
+
+function shotMapMenuRemove95(rom: Uint8Array): void {
+  const at = shotMapMenu95(rom)
+  if (at === null) return
+  const prev = readU32(rom, at + SM_PREV95)
+  if (prev) {
+    writeU16(rom, QR_LISTS_HOOK95.at, 0x4eb9)
+    writeU32(rom, QR_LISTS_HOOK95.at + 2, prev)
+  } else rom.set(QR_LISTS_HOOK95.original, QR_LISTS_HOOK95.at)
+  let end = at + SM_PAIRS95
+  const pairs = readU16(rom, at + SM_PREV95 + 4)
+  for (let i = 0; i < pairs; i++) {
+    const copy = readU32(rom, at + SM_PAIRS95 + 8 * i + 4)
+    end = Math.max(end, at + SM_PAIRS95 + 8 * pairs, copy + (smList95(rom, copy)?.length ?? 0) + MENU_LIST_END.length)
+  }
+  rom.fill(0xff, at, end)
+}
+
+function shotMapMenuApply95(work: Work, item: number): void {
+  // The lists the tab can show: the game's, and the QR code's copies when it is in.
+  const qr = qrMenu95Base(work.rom)
+  const sources = STATS_LIST_OFFSETS95.map((o) => STATS_MENUS95 + o)
+  if (qr !== null) STATS_LIST_OFFSETS95.forEach((_, i) => sources.push(readU32(work.rom, qr + QR_MENU95_COPIES + 4 * i)))
+  const lists = sources.map((at) => smList95(work.rom, at))
+  if (lists.some((list) => list === null)) throw new Nhl95HackError("This ROM's STATS tab is not the original game's, so the shot map cannot be added.")
+  const qrItem = Uint8Array.from(QR_ITEM95_TEXT, (c) => c.charCodeAt(0))
+  const size = SM_PAIRS95 + 8 * sources.length + lists.reduce((sum, list) => sum + list!.length + QR_ITEM95 + 4 + MENU_LIST_END.length, 0)
+  const claimed = claimSpace95(work.rom, size, true, true, true)
+  if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(work.rom)}`)
+  work.rom = claimed.rom
+  const base = claimed.at
+  const blob = new Uint8Array(size)
+  const view = new DataView(blob.buffer)
+  blob.set(SHOTMAP_MENU95)
+  view.setUint32(SM_PREV95, qr === null ? 0 : qr + 4)
+  view.setUint16(SM_PREV95 + 4, sources.length)
+  let at = SM_PAIRS95 + 8 * sources.length
+  sources.forEach((source, i) => {
+    const list = lists[i]!
+    view.setUint32(SM_PAIRS95 + 8 * i, source)
+    view.setUint32(SM_PAIRS95 + 8 * i + 4, base + at)
+    // SHOT MAP last, or just before QR CODE where the QR code's item ends the list.
+    const last = list.length - (QR_ITEM95 + 4)
+    const split = last >= 0 && readU16(list, last) === QR_ITEM95 && qrItem.every((c, k) => list[last + 2 + k] === c) ? last : list.length
+    blob.set(list.subarray(0, split), at)
+    at += split
+    view.setUint16(at, QR_ITEM95)
+    blob.set(Uint8Array.from(SM_ITEM95_TEXT, (c) => c.charCodeAt(0)), at + 2)
+    view.setUint32(at + QR_ITEM95, item)
+    at += QR_ITEM95 + 4
+    blob.set(list.subarray(split), at)
+    at += list.length - split
+    blob.set(MENU_LIST_END, at)
+    at += MENU_LIST_END.length
+  })
+  work.rom.set(blob, base)
+  writeHook(work.rom, QR_LISTS_HOOK95, base)
+}
+
+const shotMap95: Part<boolean> = {
+  detect(rom) {
+    if (SHOTMAP_HOOKS95.every(([hook]) => matches(rom, hook.at, hook.original))) return false
+    const base = shotMapIn95(rom)
+    if (base === null || !SHOTMAP_HOOKS95.every(([hook, entry]) => smHooked95(rom, hook, base + entry))) return undefined
+    return shotMapMenu95(rom) !== null ? true : undefined
+  },
+  remove(rom) {
+    const base = shotMapIn95(rom)
+    if (base === null) return
+    for (const [hook, entry] of SHOTMAP_HOOKS95) if (smHooked95(rom, hook, base + entry)) rom.set(hook.original, hook.at)
+    shotMapMenuRemove95(rom)
+    rom.fill(0xff, base, base + shotMapSize(NHL95_SHOTMAP))
+  },
+  apply(work, value) {
+    if (!value) return
+    const menuHook = matches(work.rom, QR_LISTS_HOOK95.at, QR_LISTS_HOOK95.original) || qrMenu95Base(work.rom) !== null
+    if (!SHOTMAP_HOOKS95.every(([hook]) => matches(work.rom, hook.at, hook.original)) || !menuHook || !matches(work.rom, 0x7e7b2, hex('4E75'))) {
+      throw new Nhl95HackError("This ROM's shot or menu code is not the original game's, so the shot map cannot be added.")
+    }
+    const size = shotMapSize(NHL95_SHOTMAP)
+    const claimed = claimSpace95(work.rom, size, true, true, true)
+    if (!claimed) throw new Nhl95HackError(`This ROM has no room left for this hack.${fullRomReason(work.rom)}`)
+    work.rom = claimed.rom
+    const base = claimed.at
+    work.rom.set(shotMapBlob(base, NHL95_SHOTMAP), base)
+    for (const [hook, entry] of SHOTMAP_HOOKS95) writeHook(work.rom, hook, base + entry)
+    writeU16(work.rom, SHOTMAP_HOOKS95[2][0].at + 6, SHOTMAP_SECOND_TAIL95)
+    shotMapMenuApply95(work, base + SHOTMAP_MENU)
   },
 }
 
@@ -3137,6 +3275,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     blockedShots: blockedShots95.detect(rom),
     boxScoreQr: boxScoreQr95.detect(rom),
     boxScoreQrAfter: boxScoreQrAfter95.detect(rom),
+    shotMap: shotMap95.detect(rom),
     intermissionReport: intermissionReport95().detect(rom),
     realTime: realTime95.detect(rom),
     penaltySeconds: penaltySeconds95.detect(rom),
@@ -3337,6 +3476,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     // After giveaways, blocked shots and bodychecks, whose counts it carries.
     ['boxScoreQr', () => boxScoreQr95.remove(work.rom), () => boxScoreQr95.apply(work, want.boxScoreQr)],
     ['boxScoreQrAfter', () => boxScoreQrAfter95.remove(work.rom), () => boxScoreQrAfter95.apply(work, want.boxScoreQr && want.boxScoreQrAfter)],
+    // After the QR code: its STATS tab lists go on top of the QR code's (whose remove takes this out first).
+    ['shotMap', () => shotMap95.remove(work.rom), () => shotMap95.apply(work, want.shotMap)],
     // With giveaways or blocked shots on, their Player Stats pages take the time on ice page in too.
     [
       'timeOnIce',
@@ -3462,6 +3603,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
   boxScoreQr: "After the game, QR CODE on the menu's STATS tab, or C on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
+  shotMap: "SHOT MAP on the menu's STATS tab shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.",
   boxScoreQrAfter: 'The box-score QR code also comes up by itself at the end of the game, before the menu.',
   intermissionReport: 'Between periods, the menu box first shows a few facts about the game.',
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
@@ -3612,7 +3754,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
       'shotScatterFix', 'rocketFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'threeStars', 'intermissionReport'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'timeOnIce', 'giveaways', 'blockedShots', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'threeStars', 'intermissionReport'] },
   { id: 'ratings', title: 'Ratings', hacks: ['baseWeight', 'hotColdRange', 'clutchTime'] },
   {
     id: 'rules',

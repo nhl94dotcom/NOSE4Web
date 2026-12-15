@@ -3,6 +3,7 @@
 // is docs/asm/shotmap68k.asm; this file makes the rink's picture, the font and the code's parameters.
 
 import { SHOTMAP68K } from './shotmap68k'
+import { SHOTMAP95 } from './shotmap95'
 
 export { SHOTMAP68K }
 
@@ -23,8 +24,10 @@ export const SHOTMAP_MAGIC = 0x534d
 export const SHOTMAP_KINDS = ['missed', 'save', 'blocked', 'goal'] as const
 export type ShotKind = (typeof SHOTMAP_KINDS)[number]
 
-// What the code calls and where its screen goes, in NHL 94.
+// What the code calls and where its screen goes, in each game; the game's code (its Params follow it) and its notes.
 export interface ShotMapGame {
+  code?: Uint8Array
+  log?: number
   setup: number
   exit: number
   joy: number
@@ -35,6 +38,19 @@ export interface ShotMapGame {
   lastTile: number
 }
 export const NHL94_SHOTMAP: ShotMapGame = { setup: 0x9bd8, exit: 0x9cd8, joy: 0xa41e, wait: 0x80ba, palette: 0xffbd28, vdpVars: 0xffb000, firstTile: 0xa0, lastTile: 0x258 }
+// NHL '95: the places NHL '95's QR code uses (boxqr.ts NHL95_QR); SetupScreen $9C5B8.
+export const NHL95_SHOTMAP: ShotMapGame = {
+  code: SHOTMAP95,
+  log: 0xffdd00,
+  setup: 0x9c5b8,
+  exit: 0x8546e,
+  joy: 0x7a6aa,
+  wait: 0x7c6be,
+  palette: 0xffb942,
+  vdpVars: 0xffac00,
+  firstTile: 0xa0,
+  lastTile: 0x258,
+}
 
 // ----------------------------------------------------------------------------------------------- the picture
 export const SCREEN_W = 320
@@ -245,21 +261,22 @@ export function shotMapBlob(at: number, game: ShotMapGame = NHL94_SHOTMAP): Uint
   tiles.forEach((t, i) => tileBytes.set(t, i * 32))
   const parts: [string, Uint8Array][] = [['tiles', tileBytes], ['map', map], ['colours', colours], ['ascii', asciiTable()]]
   const where: Record<string, number> = {}
-  let offset = SHOTMAP68K.length + PARAMS_SIZE
+  const code = game.code ?? SHOTMAP68K
+  let offset = code.length + PARAMS_SIZE
   for (const [name, bytes] of parts) {
     where[name] = at + offset
     offset += bytes.length
   }
   const blob = new Uint8Array(offset)
-  blob.set(SHOTMAP68K, 0)
-  const p = new DataView(blob.buffer, SHOTMAP_PARAMS, PARAMS_SIZE)
+  blob.set(code, 0)
+  const p = new DataView(blob.buffer, code.length, PARAMS_SIZE)
   const longs = [game.setup, game.exit, game.joy, game.wait, game.palette, game.vdpVars, where.tiles, where.map, where.colours, where.ascii]
   longs.forEach((v, i) => p.setUint32(4 * i, v >>> 0))
   p.setUint16(40, game.firstTile)
   p.setUint16(42, tiles.length)
   p.setUint16(44, fontFirst)
   p.setUint16(46, game.lastTile)
-  offset = SHOTMAP68K.length + PARAMS_SIZE
+  offset = code.length + PARAMS_SIZE
   for (const [, bytes] of parts) {
     blob.set(bytes, offset)
     offset += bytes.length
@@ -268,7 +285,7 @@ export function shotMapBlob(at: number, game: ShotMapGame = NHL94_SHOTMAP): Uint
 }
 
 // The blob's size (the same wherever it goes).
-export const shotMapSize = () => shotMapBlob(0).length
+export const shotMapSize = (game: ShotMapGame = NHL94_SHOTMAP) => shotMapBlob(0, game).length
 
 // The notes a game has made, read from RAM (for the tests): each shot's screen place, kind, team and period.
 export interface NotedShot {
@@ -278,12 +295,12 @@ export interface NotedShot {
   visitors: boolean
   period: number
 }
-export function readShotLog(read: (at: number, size: 1 | 2) => number): NotedShot[] {
-  if (read(SHOTMAP_LOG + 12, 2) !== SHOTMAP_MAGIC) return []
-  const count = read(SHOTMAP_LOG, 2)
+export function readShotLog(read: (at: number, size: 1 | 2) => number, log = SHOTMAP_LOG): NotedShot[] {
+  if (read(log + 12, 2) !== SHOTMAP_MAGIC) return []
+  const count = read(log, 2)
   const shots: NotedShot[] = []
   for (let i = 0; i < Math.min(count, SHOTMAP_MOST); i++) {
-    const at = SHOTMAP_LOG + 16 + 4 * i
+    const at = log + 16 + 4 * i
     const info = read(at + 3, 1)
     shots.push({ x: read(at, 2), y: read(at + 2, 1), kind: SHOTMAP_KINDS[info & 3], visitors: (info & 4) !== 0, period: (info >> 3) & 3 })
   }

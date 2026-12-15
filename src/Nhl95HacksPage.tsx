@@ -49,6 +49,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   blockedShots: "Counts each skater's blocked shots, with a Player Stats page for them. Needs Skaters block the puck.",
   boxScoreQr: "After the game, QR CODE on the menu's STATS tab, or C on Player Stats, shows the box score as a QR code for NOSE4Web's Box scores page.",
   boxScoreQrAfter: 'The box-score QR code comes up by itself at the end of the game, before the menu.',
+  shotMap: "SHOT MAP on the menu's STATS tab shows where every shot was taken, for the whole game or one period.",
   intermissionReport: 'A few facts about the game, shown between periods and at the end.',
   realTime: 'The game, penalty and shootout clocks count true seconds.',
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
@@ -495,6 +496,16 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. A on
       controller 1 goes on to the menu. Not in Shootout mode or Practice Mode. Tested in the game by the NHL94 Match
       Viewer project.
+    </>
+  ),
+  shotMap: () => (
+    <>
+      Adds SHOT MAP to the pause menu's STATS tab (between periods, after the game and in a pause). It shows where each
+      shot was taken, on a rink where the visitors shoot to the left and the home team to the right: goals, saves,
+      missed shots, and shots blocked by a skater of the other team. Under the rink are each team's counts. Left and
+      Right step through the periods; A, B, C or Start goes back. A shot a teammate tips on the way stays a missed
+      shot, and a shot off the post shows as a save, as the game counts it as a shot on goal. Nothing counts after the
+      whistle, in highlights or in a shootout. Each new game starts with an empty map. Not yet tested in the game.
     </>
   ),
   intermissionReport: () => (

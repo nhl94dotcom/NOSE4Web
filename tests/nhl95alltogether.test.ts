@@ -30,7 +30,7 @@ describe.skipIf(names.length === 0)("every NHL '95 option at once", () => {
     const state = detectNhl95Hacks(all.bytes)
     expect(state.unknown).toEqual(before.unknown)
     expect(state.choices).toMatchObject(wanted)
-    for (const hack of ['lateCheckFights', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2', 'intermissionReport'] as const) {
+    for (const hack of ['lateCheckFights', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2', 'intermissionReport', 'shotMap'] as const) {
       const without = applyNhl95Hacks(all, { [hack]: false })
       expect(detectNhl95Hacks(without.bytes), hack).toEqual({ ...state, choices: { ...state.choices, [hack]: false, ...(hack === 'nlcDefault' ? { lineNames: 'One|Two|3rd|P1|P2|K1|K2|NLC' } : {}) } })
     }
