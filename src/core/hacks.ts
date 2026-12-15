@@ -124,6 +124,10 @@ export interface HackChoices {
   fighting: FightChoice
   // Holds every faceoff on one of the nine dots, as the NHL rules place them.
   faceoffFix: boolean
+  // Faceoffs on the dots the rink is painted with (the code is 2 to 7 pixels off).
+  paintedDots: boolean
+  // Long player names fit the penalty line and the goal box.
+  longNames: boolean
   // Stops a skater keeping the gliding a pass receiver or a fall gets.
   runawayFix: boolean
   // Gives each foul on a breakaway its own penalty shot, where the original reads the next one.
@@ -359,6 +363,8 @@ export type HackPart =
   | 'repeatCheckFix'
   | 'fighting'
   | 'faceoffFix'
+  | 'paintedDots'
+  | 'longNames'
   | 'runawayFix'
   | 'penaltyShotTableFix'
   | 'penaltyShotFixes'
@@ -487,6 +493,8 @@ export const NO_HACKS: HackChoices = {
   repeatCheckFix: false,
   fighting: 'none',
   faceoffFix: false,
+  paintedDots: false,
+  longNames: false,
   runawayFix: false,
   penaltyShotTableFix: false,
   penaltyShotFixes: false,
@@ -2061,19 +2069,132 @@ const FACEOFF_HOOK: Hook = {
 }
 export const FACEOFF_CODE = bytes('2F09 327CC3A4 4A51 6740 4A59 66FC 5949 0C11000E 6762 0C110012 652E 0C11002B 6428 0C110014 6722 4241 12290001 0241007F EF41 327CB04A 083100071062 6606 323C00CE 6004 323CFF32 4A40 6B04 7046 6002 70BA B27C0058 6E12 B27CFFA8 6D12 4A41 6B04 7241 6014 72BF 6010 323C00CE 600A 323CFF32 6004 7000 7200 31C0BF94 31C1BF96 225F 4E75')
 
-const faceoffFix: Part<boolean> = {
+// Faceoffs on the painted dots (the flaw found by Abdul Ahmad's NHL94Genesis
+// project, its fospots notes). A rink picture pixel (x, y) is game x - 192,
+// 368 - y, and the rink is painted with its end-zone dots at x 72, y 208 from
+// centre and its neutral-zone dots at y 72, but the code puts the puck at x 70,
+// y 206 and y 65: 2 pixels inside the end-zone dots each way and 7 short of the
+// neutral ones. Changing the numbers in place puts every faceoff on the paint:
+// Stop4Pen's end-zone spot (.xspot, .yspot; the 40-pixel hold short of the dots
+// and the ±600 icing ends stay), limitfo's neutral-zone spot (.nuy, .nux) and,
+// with those options in, the same numbers in Faceoffs on the dots' and Hybrid
+// icing's code (each has a painted form).
+const PAINTED: [number, number][] = [
+  [0x0046, 0x0048], // 70 -> 72
+  [0xffba, 0xffb8],
+  [0x00ce, 0x00d0], // 206 -> 208
+  [0xff32, 0xff30],
+  [0x0041, 0x0048], // 65 -> 72
+  [0xffbf, 0xffb8],
+  [0x7046, 0x7048], // moveq #70 -> #72
+  [0x70ba, 0x70b8],
+  [0x7241, 0x7248], // moveq #65 -> #72
+  [0x72bf, 0x72b8],
+]
+// Code with its dots on the paint: each aligned word PAINTED names, changed.
+export function paintedCode(code: Uint8Array): Uint8Array {
+  const out = code.slice()
+  for (let at = 0; at + 1 < out.length; at += 2) {
+    const to = PAINTED.find(([from]) => from === readU16(out, at))?.[1]
+    if (to !== undefined) writeU16(out, at, to)
+  }
+  return out
+}
+// Stop4Pen's numbers ($12504 block, when Faceoffs on the dots is not in) and limitfo's (.nuy -65, .nuy 65, .nux 70).
+export const PAINTED_SPOTS = [0x1250a, 0x12512, 0x12516, 0x1251e, 0x1252a, 0x1252e, 0x12542, 0x12546]
+const LIMITFO_AT = 0x125be
+const LIMITFO_STOCK = bytes('FFBF BF96 6000 0010 B278 BF96 6E00 2E98 31FC 0041 BF96 303C 0046')
+export const LIMITFO_PAINTED = paintedCode(LIMITFO_STOCK)
+const PAINTED_HOOK_ORIGINAL = (() => {
+  const out = FACEOFF_HOOK.original.slice()
+  const painted = paintedCode(out)
+  for (const at of PAINTED_SPOTS) out.set(painted.subarray(at - FACEOFF_HOOK.at, at - FACEOFF_HOOK.at + 2), at - FACEOFF_HOOK.at)
+  return out
+})()
+const paintedDots: Part<boolean> = {
   detect(rom) {
-    if (is(rom, FACEOFF_HOOK.at, FACEOFF_HOOK.original)) return false
-    return hooked(rom, FACEOFF_HOOK, FACEOFF_CODE) === null ? undefined : true
+    if (is(rom, LIMITFO_AT, LIMITFO_STOCK)) return false
+    return is(rom, LIMITFO_AT, LIMITFO_PAINTED) ? true : undefined
   },
   remove(rom) {
-    const target = hooked(rom, FACEOFF_HOOK, FACEOFF_CODE)
-    if (target === null) return
-    erase(rom, target, FACEOFF_CODE.length)
-    rom.set(FACEOFF_HOOK.original, FACEOFF_HOOK.at)
+    if (!is(rom, LIMITFO_AT, LIMITFO_PAINTED)) return
+    rom.set(LIMITFO_STOCK, LIMITFO_AT)
+    if (is(rom, FACEOFF_HOOK.at, PAINTED_HOOK_ORIGINAL)) rom.set(FACEOFF_HOOK.original, FACEOFF_HOOK.at)
   },
   apply(work, value) {
-    if (value) hook(work, FACEOFF_HOOK, FACEOFF_CODE)
+    if (!value) return
+    work.rom.set(LIMITFO_PAINTED, LIMITFO_AT)
+    if (is(work.rom, FACEOFF_HOOK.at, FACEOFF_HOOK.original)) work.rom.set(PAINTED_HOOK_ORIGINAL, FACEOFF_HOOK.at)
+  },
+}
+
+// Long names fit the penalty line and the goal box (the flaw found by Abdul
+// Ahmad's NHL94Genesis project, its penname notes; docs/asm/longnames68k.asm).
+// The horizontal scoreboard's penalty line centres "NN First Last" on column
+// $11 after blanking only columns 5 to 26, so a name over 22 characters ran
+// past the frame and left letters behind; it becomes "NN F. Last", then
+// "NN Last", then its first 22 characters. The goal box's "NN Last" and
+// " (N)" have 17 columns to the frame: a longer last name ends with a full
+// stop where the room ends (13 columns, 17 for a goalie who scores). The
+// retail rosters always fit, so they print as before.
+export const LONGNAMES_CODE = bytes(
+  '6000 000A 6000 004C 6000 0058 4EB9 0001 8A6E 0C51 0018 6336 48E7 8020 347C C6CE 3038 C470 6A08 0240 00FF D4FC 0364 4EB9 0001 8AE8 0C51 0018 6310 4EB9 0001 8B26 0C51 0018 6304 32BC 0018 4CDF 0401 3011 4E75 48E7 6000 720D B078 BF48 6C0A 7211 6006 48E7 6000 720D 4EB9 0001 8B26 3411 5542 B441 6F1A 4A31 2001 6606 5342 B441 6F0E 13BC 002E 1001 4231 1002 5641 3281 4CDF 0006 4EF9 0001 1BA4',
+)
+// Each hook and its entry into the code.
+export const LONGNAMES_HOOKS: [Hook, number][] = [
+  [{ at: 0x12628, original: bytes('6100 6444 3011') }, 0],
+  [{ at: 0x18980, original: bytes('6100 01A4 6100 921E') }, 4],
+  [{ at: 0x189d2, original: bytes('6100 0152 6100 91CC') }, 8],
+  [{ at: 0x189f8, original: bytes('6100 012C 6100 91A6') }, 8],
+]
+const longNamesBase = (rom: Uint8Array): number | null => {
+  const [first, entry] = LONGNAMES_HOOKS[0]
+  if (readU16(rom, first.at) !== OP_JSR) return null
+  const base = readU32(rom, first.at + 2) - entry
+  if (!is(rom, base, LONGNAMES_CODE)) return null
+  const all = LONGNAMES_HOOKS.every(([h, e]) => readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === base + e && (h.original.length === 6 || readU16(rom, h.at + 6) === OP_NOP))
+  return all ? base : null
+}
+const longNames: Part<boolean> = {
+  detect(rom) {
+    if (LONGNAMES_HOOKS.every(([h]) => is(rom, h.at, h.original))) return false
+    return longNamesBase(rom) === null ? undefined : true
+  },
+  remove(rom) {
+    const base = longNamesBase(rom)
+    if (base === null) return
+    erase(rom, base, LONGNAMES_CODE.length)
+    for (const [h] of LONGNAMES_HOOKS) rom.set(h.original, h.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const base = place(work, LONGNAMES_CODE)
+    for (const [h, entry] of LONGNAMES_HOOKS) writeHook(work.rom, h, base + entry)
+  },
+}
+
+const FACEOFF_PAINTED = paintedCode(FACEOFF_CODE)
+const faceoffHooked = (rom: Uint8Array) => {
+  for (const code of [FACEOFF_CODE, FACEOFF_PAINTED]) {
+    const target = hooked(rom, FACEOFF_HOOK, code)
+    if (target !== null) return { target, code }
+  }
+  return null
+}
+const faceoffFix = {
+  detect(rom: Uint8Array): boolean | undefined {
+    if (is(rom, FACEOFF_HOOK.at, FACEOFF_HOOK.original) || is(rom, FACEOFF_HOOK.at, PAINTED_HOOK_ORIGINAL)) return false
+    return faceoffHooked(rom) === null ? undefined : true
+  },
+  remove(rom: Uint8Array) {
+    const found = faceoffHooked(rom)
+    if (found === null) return
+    erase(rom, found.target, found.code.length)
+    rom.set(FACEOFF_HOOK.original, FACEOFF_HOOK.at)
+  },
+  // Before paintedDots, which then leaves the hook alone.
+  apply(work: Work, value: boolean, painted: boolean) {
+    if (value) hook(work, FACEOFF_HOOK, painted ? FACEOFF_PAINTED : FACEOFF_CODE)
   },
 }
 
@@ -3878,15 +3999,24 @@ const noIcing: Part<boolean> = {
 // and with No icing on there is nothing to decide.
 const HYBRID_HOOK: Hook = { at: 0x102a0, original: bytes('08F8 0000 BF80') }
 const HYBRID_CODE = bytes('48E7 F880 08F8 0000 BF80 363C 00CE 0838 0001 BF80 6602 4443 307C B04A 0C38 0006 BF81 6D04 D0FC 0300 6146 3202 307C B04A 0C38 0006 BF81 6C04 D0FC 0300 6132 B441 6E22 4CDF 011F 2F0B 4240 1038 BF81 EF40 367C B04A D6C0 303C 000C 4EB9 0001 1F2C 265F 4E75 08B8 0002 BF80 4CDF 011F 4E75 343C 7FFF 7805 4A68 0034 6F20 0828 0002 0063 6618 3028 0014 9043 4A43 6B02 4440 4A40 6A02 7000 B042 6C02 3400 D0FC 0080 51CC FFD4 4E75')
-const hybridIcing: Part<boolean> = {
-  detect: (rom) => (is(rom, HYBRID_HOOK.at, HYBRID_HOOK.original) ? false : hooked(rom, HYBRID_HOOK, HYBRID_CODE) !== null ? true : undefined),
-  remove(rom) {
-    const target = hooked(rom, HYBRID_HOOK, HYBRID_CODE)
-    if (target === null) return
-    erase(rom, target, HYBRID_CODE.length)
+// With Faceoffs on the painted dots, the line across the end-zone dots at y 208.
+export const HYBRID_PAINTED = paintedCode(HYBRID_CODE)
+const hybridHooked = (rom: Uint8Array) => {
+  for (const code of [HYBRID_CODE, HYBRID_PAINTED]) {
+    const target = hooked(rom, HYBRID_HOOK, code)
+    if (target !== null) return { target, code }
+  }
+  return null
+}
+const hybridIcing = {
+  detect: (rom: Uint8Array): boolean | undefined => (is(rom, HYBRID_HOOK.at, HYBRID_HOOK.original) ? false : hybridHooked(rom) !== null ? true : undefined),
+  remove(rom: Uint8Array) {
+    const found = hybridHooked(rom)
+    if (found === null) return
+    erase(rom, found.target, found.code.length)
     rom.set(HYBRID_HOOK.original, HYBRID_HOOK.at)
   },
-  apply: (work, value) => void (value && hook(work, HYBRID_HOOK, HYBRID_CODE)),
+  apply: (work: Work, value: boolean, painted: boolean) => void (value && hook(work, HYBRID_HOOK, painted ? HYBRID_PAINTED : HYBRID_CODE)),
 }
 
 // ---------------------------------------------- calls during a delayed penalty
@@ -6108,6 +6238,8 @@ export function detectHacks(rom: Uint8Array): HackState {
     // chaos's own fight tool's build (fight.ts): not known, so left as it is, but in, so the fight options are offered.
     fighting: found('fighting', fightState(rom), fightToolChoice(rom) ?? NO_HACKS.fighting),
     faceoffFix: found('faceoffFix', faceoffFix.detect(rom), NO_HACKS.faceoffFix),
+    paintedDots: found('paintedDots', paintedDots.detect(rom), NO_HACKS.paintedDots),
+    longNames: found('longNames', longNames.detect(rom), NO_HACKS.longNames),
     runawayFix: found('runawayFix', runawayFix.detect(rom), NO_HACKS.runawayFix),
     penaltyShotTableFix: found('penaltyShotTableFix', penaltyShotTableFix.detect(rom), NO_HACKS.penaltyShotTableFix),
     penaltyShotFixes: found('penaltyShotFixes', penaltyShotFixes.detect(rom), NO_HACKS.penaltyShotFixes),
@@ -6309,7 +6441,10 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['passFix', () => passFix.remove(work.rom), () => passFix.apply(work, wanted.passFix)],
     ['openNetFix', () => openNetFix.remove(work.rom), () => openNetFix.apply(work, wanted.openNetFix)],
     ['repeatCheckFix', () => repeatCheckFix.remove(work.rom), () => repeatCheckFix.apply(work, wanted.repeatCheckFix)],
-    ['faceoffFix', () => faceoffFix.remove(work.rom), () => faceoffFix.apply(work, wanted.faceoffFix)],
+    ['faceoffFix', () => faceoffFix.remove(work.rom), () => faceoffFix.apply(work, wanted.faceoffFix, wanted.paintedDots)],
+    // After faceoffFix, which takes the block its numbers are in when it is in.
+    ['paintedDots', () => paintedDots.remove(work.rom), () => paintedDots.apply(work, wanted.paintedDots)],
+    ['longNames', () => longNames.remove(work.rom), () => longNames.apply(work, wanted.longNames)],
     ['runawayFix', () => runawayFix.remove(work.rom), () => runawayFix.apply(work, wanted.runawayFix)],
     ['penaltyShotTableFix', () => penaltyShotTableFix.remove(work.rom), () => penaltyShotTableFix.apply(work, wanted.penaltyShotTableFix)],
     ['penaltyShotFixes', () => penaltyShotFixes.remove(work.rom), () => penaltyShotFixes.apply(work, wanted.penaltyShotFixes)],
@@ -6327,7 +6462,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['referees', () => referees.remove(work.rom), () => referees.apply(work, wanted.referees)],
     ['hotColdRange', () => hotColdRange.remove(work.rom), () => hotColdRange.apply(work, wanted.hotColdRange)],
     ['noIcing', () => noIcing.remove(work.rom), () => noIcing.apply(work, wanted.noIcing)],
-    ['hybridIcing', () => hybridIcing.remove(work.rom), () => hybridIcing.apply(work, wanted.hybridIcing)],
+    ['hybridIcing', () => hybridIcing.remove(work.rom), () => hybridIcing.apply(work, wanted.hybridIcing, wanted.paintedDots)],
     ['delayedCalls', () => delayedCalls.remove(work.rom), () => delayedCalls.apply(work, wanted.delayedCalls)],
     ['evenUpCalls', () => evenUpCalls.remove(work.rom), () => evenUpCalls.apply(work, wanted.evenUpCalls)],
     ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix, wanted.fightsFour && wanted.fighting !== 'none')],
@@ -6651,6 +6786,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fighting: 'Fighting',
   seasonTies: 'Tied regular-season games',
   faceoffFix: 'Faceoffs on the dots',
+  paintedDots: 'Faceoffs on the painted dots',
+  longNames: 'Long names fit',
   runawayFix: 'Runaway speed fix',
   penaltyShotTableFix: 'Penalty shot table fix',
   penaltyShotFixes: 'Penalty shot fixes',
@@ -6775,6 +6912,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fighting: 'fighting',
   seasonTies: 'seasonTies',
   faceoffFix: 'faceoffFix',
+  paintedDots: 'paintedDots',
+  longNames: 'longNames',
   runawayFix: 'runawayFix',
   penaltyShotTableFix: 'penaltyShotTableFix',
   penaltyShotFixes: 'penaltyShotFixes',

@@ -24,6 +24,8 @@ export const ALL_HACKS: HackChoices = {
   repeatCheckFix: true,
   fighting: 'arcade',
   faceoffFix: true,
+  paintedDots: true,
+  longNames: true,
   runawayFix: true,
   penaltyShotTableFix: true,
   penaltyShotFixes: true,

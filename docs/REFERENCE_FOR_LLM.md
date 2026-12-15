@@ -3196,6 +3196,31 @@ Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 
   scrolling down and back up, nothing over the header or under the box, the arrows; penalties off (14 rows); the
   counts cleared each game; the QR code's posts.
 
+### Faceoffs on the painted dots and Long names fit (NHL 94 Genesis, `paintedDots`, `longNames`; added 2026-12-15; not yet tested in the game)
+
+Both flaws were found by Abdul Ahmad's NHL94Genesis project (its `fospots` and `penname` mods; the repository has no
+licence, so NOSE4Web's code is its own, written from the disassembly).
+
+- `paintedDots`: a rink picture pixel (x, y) is game (x - 192, 368 - y), and the paint has its end-zone dots at
+  x ±72, y ±208 and its neutral-zone dots at y ±72; the code uses 70, 206 and 65. The numbers change in place:
+  Stop4Pen's `.xspot`/`.yspot` words in the `$12504` block (`PAINTED_SPOTS` $1250A, $12512, $12516, $1251E,
+  $1252A, $1252E, $12542, $12546; the 40-pixel `.ygive` compares $A6/$FF5A stay) and limitfo's `-.nuy`, `.nuy`,
+  `.nux` ($125BE, $125D0, $125D6; the option is recognised by the 26 bytes from $125BE). Faceoffs on the dots
+  hooks over the `$12504` block, so it has a painted form of its code (`paintedCode(FACEOFF_CODE)`: 206 → 208,
+  moveq 70/65 → 72), and so has Hybrid icing (its line across the dots, `363C 00CE` → `00D0`). Step order:
+  `faceoffFix`, then `paintedDots`, which writes the block only when it is still the original. Not offered on
+  the EVO builds (their limitfo differs).
+- `longNames` (`docs/asm/longnames68k.asm`, 154 bytes, three entries): UpdatePA's `bsr.w GetPlayerName / move.w
+  (a1),d0` at $12628 (6 bytes, a jsr) shortens a penalty-line "NN First Last" over 22 characters (length word over
+  24) with the game's own FormatPlayerNumInitial $18AE8 ("NN F. Last"), then FormatPlayerName $18B26 ("NN Last"),
+  then a length word of 24. ShowGoalBox's three `bsr.w FormatPlayerName / bsr.w print` ($18980 the scorer, $189D2
+  and $189F8 the assists; jsr + nop) cut "NN Last" to 13 columns (17 for a goalie scorer, slot under
+  scorergoalies $FFBF48, who gets no count) with a full stop, then `jmp print` ($11BA4). `print` counts by the
+  length word, and 0 pad bytes print nothing. GetPlayerNumInitial's skip-to-space loop needs a space in the name;
+  the game's own injury box has the same need, so no league name lacks one.
+- Tests: `tests/longnames.test.ts` (the ROM's own name routines on the test CPU with made-up rosters; both in and out
+  on league ROMs), `tests/faceoff.test.ts` (the painted faceoff code).
+
 ### Shot map (NHL 94 Genesis, `shotMap`; added 2026-12-15 at the commissioner's request; MV-confirmed in the game 2026-12-15 (second trial A5787204, 422F813D, F85BEC75, 4DEDA5D5; with posts A3EF5C34): screen, views, leaving, shots on goal and goals matching Game Stats in 12 + 6 games, empty map after a new game or reset, QR code with it; with posts both counted and cleared, 11 scripted post shots shown as saves and counted by Game Stats)
 
 Every shot noted where it was taken, and a "Shot Map" item at the end of the menus between periods and after the

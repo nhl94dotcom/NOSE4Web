@@ -59,6 +59,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   openNetFix: () => 'A one-timer at an open net, with the goalie out of position, is aimed at the middle of the net, not just under the crossbar, where it often sailed over.',
   faceoffFix: () =>
     "Every faceoff is on one of the nine dots, as in today's NHL: at centre after a goal, in the offending team's end after a penalty, and otherwise at a dot near where play stopped.",
+  paintedDots: () => 'Faceoffs are on the dots painted on the rink; the original drops the puck 2 to 7 pixels off them.',
+  longNames: () => 'Long player names fit the penalty line and the goal box, shortened where needed, instead of running past the frame.',
   runawayFix: () => 'A skater no longer shoots off at up to twice top speed after a fall into the boards, a missed one-timer, or being switched to as a pass reaches them.',
   penaltyShotTableFix: () => 'A penalty shot is named and recorded for the foul that caused it.',
   penaltyShotFixes: () => 'A penalty shot stopped by an outside whistle is not taken all over again, and the puck can no longer float through the net.',
