@@ -151,6 +151,8 @@ export interface HackChoices {
   skatersFix: boolean
   // A penalty called while a player hops over the boards for a line change no longer freezes the game.
   benchHopFix: boolean
+  // The Stars of the Game box never crashes when fewer than three players earned a star score.
+  starsCrashFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -368,6 +370,7 @@ export type HackPart =
   | 'crowdFix'
   | 'skatersFix'
   | 'benchHopFix'
+  | 'starsCrashFix'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -494,6 +497,7 @@ export const NO_HACKS: HackChoices = {
   crowdFix: false,
   skatersFix: false,
   benchHopFix: false,
+  starsCrashFix: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -4096,6 +4100,22 @@ const skatersFix: Part<boolean> = {
 export const benchHopCode = (setplayer: string) => bytes(`588F 4A03 6B06 4EF9 ${setplayer} 1743 0066 4E75`)
 const benchHopFix = hookedFix({ at: 0xc842, original: bytes('4EF9 0001 5AA4') }, benchHopCode('0001 5AA4'), [])
 
+// The Stars of the Game crash fix (starsCrashFix), from Match Viewer's crash report (2026-12-14, CDL Season 12, a 0-0
+// overtime). TakeTopStarScore ($185E0) takes the highest of the 52 star scores: clr.l d0 as the best so far, then
+// cmp.l (a4)+,d0 / bge, so only a score above 0 sets a1 to its entry; then clr.l (a1). With no score above 0 left, a1
+// is whatever the caller had: the box shows a team and no name, and the next star clears a long at an odd address (a
+// name in ROM) and the game stops with an address error. Retail always has scores above 0 (a tied game adds ice
+// time), but many league ROMs score stars their own way (CalcTeamStarScores: assists 7000, shots 500, goals 11000, no
+// ice time), so a tied game where fewer than three players had a shot, a check or a point gets there.
+// The best so far starts at -1 (moveq #-1,d0), and a taken score becomes negative (not.l (a1)) instead of 0, so it is
+// never taken again. Scores above 0 are taken as before; one team's scores all start at its goal difference, so one of
+// the teams always has scores of 0 or more, and a box with too few earned stars shows the first players of the roster.
+const starsCrashFix = switchPart(
+  0x185e8,
+  bytes('4280 7433 B09C 6C00 0008 43EC FFFC 2011 51CA FFF2 4291'),
+  bytes('70FF 7433 B09C 6C00 0008 43EC FFFC 2011 51CA FFF2 4691'),
+)
+
 // The count (recount or start) of 4 on 4 overtime, from 3 on 3's. After its second bsr to the counting loop one team's
 // penalties are in d3 and the other's in d1; ten bytes more set d6 to what a team has before the other's extra ones:
 //   moveq #4,d6 / move.w d3,d0 / or.w d1,d0 / bne.s .on / moveq #5,d6 / .on
@@ -5971,6 +5991,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     crowdFix: found('crowdFix', crowdFix.detect(rom), NO_HACKS.crowdFix),
     skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
     benchHopFix: found('benchHopFix', benchHopFix.detect(rom), NO_HACKS.benchHopFix),
+    starsCrashFix: found('starsCrashFix', starsCrashFix.detect(rom), NO_HACKS.starsCrashFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -6180,6 +6201,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['threeOnThree', () => threeOnThree.remove(work.rom), () => threeOnThree.apply(work, wanted.threeOnThree, wanted.skatersFix, wanted.fightsFour && wanted.fighting !== 'none')],
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['benchHopFix', () => benchHopFix.remove(work.rom), () => benchHopFix.apply(work, wanted.benchHopFix)],
+    ['starsCrashFix', () => starsCrashFix.remove(work.rom), () => starsCrashFix.apply(work, wanted.starsCrashFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -6509,6 +6531,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   crowdFix: 'Crowd bonus fix',
   skatersFix: 'Short-handed lineup fix',
   benchHopFix: 'Line change freeze fix',
+  starsCrashFix: 'Stars of the Game crash fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -6631,6 +6654,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   crowdFix: 'crowdFix',
   skatersFix: 'skatersFix',
   benchHopFix: 'benchHopFix',
+  starsCrashFix: 'starsCrashFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',

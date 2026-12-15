@@ -1293,6 +1293,22 @@ address error.
   frames each time. Nothing built.
 - Tests: `tests/benchhop.test.ts`.
 
+### Stars of the Game crash fix (`starsCrashFix`) (NHL 94 Genesis; added 2026-12-15, not yet tested in the game; off by default)
+
+Match Viewer's crash (2026-12-14, CDL Season 12, after a 0-0 overtime, the original league ROM too): the box showed a
+team ("CGS") and no name, then Address Error, access `$1DE05F` (a roster name in ROM). `TakeTopStarScore` (`$185E0`)
+starts with `clr.l d0` as the best score and takes an entry only with `cmp.l (a4)+,d0 / bge`; with no score above 0
+left, a1 (the best entry, then `clr.l (a1)`) is what the caller left: the slot is far past the 52, and on the next star
+a1 points after a printed name, an odd ROM address. Retail always has scores above 0 (a tied game adds ice time).
+smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, DPWM, the Franchise Mode ROMs, EVO,
+2on2) have no ice time, so a tied game where fewer than three players had a shot, a check or a point gets there.
+
+- **The fix** (`switchPart` at `$185E8`): `4280` → `70FF` (best so far -1) and `clr.l (a1)` `4291` → `not.l (a1)` `4691`
+  (a taken score becomes negative, never taken again). Scores above 0 are taken as before. One team's scores all start
+  at its goal difference, so there are always scores of 0 or more; with too few earned stars the box shows the first
+  roster slots with 0 (home first).
+- Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
+
 ### Short-handed lineup fix (`skatersFix`) (NHL 94 Genesis, among the recommended fixes; added 2026-12-02 at the user's request, tested in the game by Match Viewer 2026-12-02)
 
 InProgress_ap sets `tmap` (players due, goalie included) to 6 less the counted penalties, never under 4, so a team should

@@ -73,6 +73,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   crowdFix: () => "The crowd's speed boost comes only while the crowd is loud, so skaters are a little slower in quiet spells.",
   skatersFix: () => 'A team always has at least three skaters, however many of its players are in the box.',
   benchHopFix: () => 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
+  starsCrashFix: () => 'The Stars of the Game box no longer crashes the game after a tied game in which almost no one had a shot, a check or a point.',
   stickShots: () => "A hard low shot the goalie's stick knocks away now counts as a shot on goal, as one the goalie catches already does.",
   bodychecks: () => "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
   clutchTime: () => "In the last 2:00 of a close third period (the score within a goal), everyone on the ice plays half a rating point better.",
