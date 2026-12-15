@@ -221,7 +221,7 @@ export function CupScreenSection({ project, onChange }: Props) {
             {importButton('Import the cup in the game', 'Import the cup in the game', importFrames)}{' '}
             <button onClick={() => exportPng(frames.picture, frames.palette, 'stanley_cup_in_game.png')}>Export the cup in the game as PNG</button>{' '}
             <button disabled={frames.original} onClick={() => putBack(withOriginalCupFrames, "The original game's cup in the game is back. Undo takes it back.")}>
-              Put back the original cup in the game
+              Put back the original pictures of the cup in the game
             </button>{' '}
             <span className="note">{frames.original ? "The original game's pictures." : 'Pictures of its own.'}</span>
           </p>
