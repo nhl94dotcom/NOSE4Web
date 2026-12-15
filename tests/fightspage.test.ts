@@ -21,11 +21,11 @@ const VISITORS = HOME + 0x364
 const pageText = (b: Uint8Array) => Buffer.from(b.subarray(u32(b, PAGE_SITES[0] + 2), u32(b, PAGE_SITES[0] + 2) + 0x400)).toString('latin1')
 
 describe('Fights page, in NHL 94', () => {
-  it('is off to start with, in the Statistics group after the box-score QR code, and goes off with fighting', () => {
+  it('is off to start with, in the Statistics group after the box-score QR code options, and goes off with fighting', () => {
     expect(NO_HACKS.fightsPage).toBe(false)
     expect(HACK_TITLES.fightsPage).toBe('Fights in Player Stats')
     const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'statistics')!.hacks
-    expect(hacks.indexOf('fightsPage')).toBe(hacks.indexOf('boxScoreQr') + 1)
+    expect(hacks.indexOf('fightsPage')).toBe(hacks.indexOf('boxScoreQrAfter') + 1)
     const on = { ...NO_HACKS, fighting: 'on' as const, fightsPage: true }
     expect(nhl94Rules(on, { ...on, fighting: 'none' }, { fighting: 'none' }).fightsPage).toBe(false)
   })
