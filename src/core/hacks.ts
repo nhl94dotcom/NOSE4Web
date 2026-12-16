@@ -6747,7 +6747,8 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   skatersFix: true,
   benchHopFix: true,
   bCheckPenaltiesOff: 'asPenaltiesOn',
-  // Added by the commissioner 2026-12-16 (the bot ROM suite's fixed ROM).
+  // Added by the commissioner 2026-12-16 (the bot ROM suite's fixed ROM); hybrid icing, also in that ROM, left out
+  // on purpose.
   centreDefenceFix: true,
   goalieTurnFix: true,
   goalieBladeFix: true,
@@ -6762,7 +6763,6 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   fightsPage: true,
   bonuses: 'linesMatchPlayers',
   delayedCalls: true,
-  hybridIcing: true,
 }
 
 // `choices` with the recommended fixes, except where this ROM's code is not known.

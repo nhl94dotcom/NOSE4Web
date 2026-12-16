@@ -13,7 +13,7 @@ import { HacksIntro, OvertimeLengthLink, RECOMMENDED_TITLE } from './HacksIntro'
 import { hackSheetDiscord, hackSheetHtml, pictureItems, snesHackSheet, snesHackSummary, withPictures } from './core/hacksheet'
 import { NumberField } from './NumberField'
 import { NumberBox } from './NumberBox'
-import { holdSeconds } from './core/hacks'
+import { holdSeconds, menuLineChanges } from './core/hacks'
 import {
   applySnesHacks,
   detectSnesHacks,
@@ -23,6 +23,7 @@ import {
   snesHacksForDiscord,
   snesHackInPlaceOnly,
   withRecommendedSnesFixes,
+  recommendedSnesAmounts,
   RECOMMENDED_SNES_FIXES,
   withSnesHackChoice,
   RECOMMENDED_SNES_HIT_ENERGY,
@@ -476,7 +477,8 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
           !sameChoices(withRecommendedSnesFixes(wanted, state.unknown, notOfferedHacks), wanted) &&
           (() => {
             const choices = withRecommendedSnesFixes(wanted, state.unknown, notOfferedHacks)
-            setDraft({ rom: project.bytes, choices, amounts: snesAmountsFor(choices, wantedAmounts) })
+            const amounts = recommendedSnesAmounts(choices, snesAmountsFor(choices, wantedAmounts), menuLineChanges(project.settings.menu))
+            setDraft({ rom: project.bytes, choices, amounts })
             setNotice('')
             setError('')
           })
