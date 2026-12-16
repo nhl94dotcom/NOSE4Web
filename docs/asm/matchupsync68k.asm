@@ -119,8 +119,8 @@ MatchupSync
 	moveq	#0,d1
 .rd	or.w	-4(a3),d1
 	dbf	d0,.rd
-	tst.w	d1
-	beq.s	.done
+	andi.w	#$0EEE,d1		; a colour RAM read gives the colour in these bits only; the rest is whatever the
+	beq.s	.done			; video chip's FIFO last held (Match Viewer, second trial)
 .copy	jsr	(COPYPAL).l
 .done	move.w	(sp)+,sr
 	movem.l	(sp)+,d0-d7/a0-a4

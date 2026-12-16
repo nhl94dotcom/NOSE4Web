@@ -60,9 +60,10 @@ function matchup(opts: { x: number; lines: number; changed: boolean; interrupts?
     },
     [COPYPAL]: (c) => void events.push({ what: 'colours', mask: c.mask, vblank: (last & 8) !== 0 }),
   })
-  // Colour RAM: read only after a colour RAM read command from 0, a word at a time.
-  const cram = new Array<number>(64).fill(0)
-  if (!opts.black) cram[37] = 0x0e2
+  // Colour RAM: read only after a colour RAM read command from 0, a word at a time. A read gives the colour in bits
+  // $0EEE only; the rest is whatever the video chip's FIFO last held (Match Viewer), played here as $1111.
+  const cram = new Array<number>(64).fill(0x1111)
+  if (!opts.black) cram[37] = 0x10e2
   let cramAt = -1
   cpu.io = (at, size, value) => {
     expect([at, size, value]).toEqual([0xc00004, 4, 0x20])

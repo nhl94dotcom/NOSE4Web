@@ -1335,7 +1335,9 @@ ROMs on this PC.
   0 to `$63`) or colour RAM is all black (read back through `$C00000` after a colour RAM read command). The screen's
   first draw runs with interrupts ON and palcount -1 (the last screen's fade over), before the screen's own fade-in
   (palcount `$64`, then `$18` down); a copy there showed the screen at full brightness at once (MV, first trial
-  2026-12-15), hence the black check. Returns d4 past the tiles, as dobitmap; the boxes are blank (not wrong) while
+  2026-12-15), hence the black check. A colour RAM read gives the colour in bits `$0EEE` only; the other bits are
+  whatever the video chip's FIFO last held (hardware and Genesis Plus GX), so the OR of the 64 words is masked with
+  `$0EEE` before the test (MV's second trial: unmasked, the copy always ran). Returns d4 past the tiles, as dobitmap; the boxes are blank (not wrong) while
   their tiles load.
 - MV's first trial (2026-12-15): the matchup fix drew no wrong-colour frames (retail 12, 12-19 a box by hand), 3-4
   half-drawn frames in the right colours (the map write runs past the vertical blank), blank 1 frame a change (4 from
