@@ -38,6 +38,14 @@ import {
   FIGHT_START_AT,
   FIGHT_TEXTS,
   FIGHT_WINNER_AT,
+  FIGHT_KNOCKBACK_AT,
+  FIGHT_INPUT_AT,
+  FIGHT_CPU_TEST_AT,
+  FIGHT_CPU_PUNCH_AT,
+  FIGHT_HIT_HIGH_AT,
+  FIGHT_HIT_LOW_AT,
+  FIGHT_INPUT_PUNCH_AT,
+  FIGHT_HELD_TEST_AT,
   fightCodeIn,
   fightRam,
   fightState,
@@ -232,6 +240,12 @@ export interface HackChoices {
   instigatorMisconduct: boolean
   // With a fighting tool build that fights after the whistle, no such fight with an injured player.
   injuredFightFix: boolean
+  // With fighting, a landed punch no longer pushes the fighter hit back.
+  fightNoKnockback: boolean
+  // With fighting, holding C winds up the high punch: let go after half a second, a landed hit costs 2, not 1.
+  fightCharge: boolean
+  // With fighting, B or C during a grab throws a quick punch the fighter held cannot answer.
+  fightGrabPunch: boolean
   // How often the referee calls holding, hooking, tripping, charging, roughing and goalie interference.
   referees: Referees
   // The range of each player's hot and cold values: from -n to n - 1.
@@ -426,6 +440,9 @@ export type HackPart =
   | 'instigatorPims'
   | 'instigatorMisconduct'
   | 'injuredFightFix'
+  | 'fightNoKnockback'
+  | 'fightCharge'
+  | 'fightGrabPunch'
   | 'hotColdRange'
   | 'noIcing'
   | 'hybridIcing'
@@ -559,6 +576,9 @@ export const NO_HACKS: HackChoices = {
   instigatorPims: false,
   instigatorMisconduct: false,
   injuredFightFix: false,
+  fightNoKnockback: false,
+  fightCharge: false,
+  fightGrabPunch: false,
   hotColdRange: 9,
   noIcing: false,
   hybridIcing: false,
@@ -3989,6 +4009,123 @@ const injuredFightFix: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------------- fight moves
+// Three options for chaos's fighting (77's request, 2026-12-16: fights were "bounce, hit, bounce, hit"), each on its
+// own. Labels as Abdul's fight94.asm has them; fight.ts has the places, and SKIPPED holds their bytes.
+// - No knock-back: chkhit's .cwd, run for each landed punch, raises the crowd and pushes the fighter hit (a3) back by
+//   (5 + the puncher's strength) x 500 in Xvel: its add.w d0,Xvel(a3) (FIGHT_KNOCKBACK_AT) becomes two nops. The
+//   crowd is as before; the fighter hit flinches in place.
+const KNOCKBACK = { original: bytes('D16B 0028'), hacked: bytes('4E71 4E71') }
+const fightNoKnockback: Part<boolean> = {
+  detect(rom) {
+    if (!fightCodeIn(rom) || is(rom, FIGHT_KNOCKBACK_AT, KNOCKBACK.original)) return false
+    return is(rom, FIGHT_KNOCKBACK_AT, KNOCKBACK.hacked) ? true : undefined
+  },
+  remove(rom) {
+    if (FIGHT_KNOCKBACK_AT + 4 <= rom.length && is(rom, FIGHT_KNOCKBACK_AT, KNOCKBACK.hacked)) rom.set(KNOCKBACK.original, FIGHT_KNOCKBACK_AT)
+  },
+  // After fighting, whose code it changes. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    if (!is(work.rom, FIGHT_KNOCKBACK_AT, KNOCKBACK.original)) throw new HackError('No knock-back needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.')
+    work.rom.set(KNOCKBACK.hacked, FIGHT_KNOCKBACK_AT)
+  },
+}
+
+// Code reached by jsr from several hooks, each at its own entry: where it is, from the first hook's jsr.
+type EntryHook = [Hook, number]
+const entriesBase = (rom: Uint8Array, hooks: EntryHook[], code: Uint8Array): number | null => {
+  const [first, entry] = hooks[0]
+  if (first.at + 6 > rom.length || readU16(rom, first.at) !== OP_JSR) return null
+  const base = readU32(rom, first.at + 2) - entry
+  return base >= 0 && is(rom, base, code) ? base : null
+}
+const entryHooked = (rom: Uint8Array, [h, entry]: EntryHook, base: number) =>
+  readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === base + entry && Array.from({ length: (h.original.length - 6) / 2 }, (_, i) => readU16(rom, h.at + 6 + i * 2)).every((op) => op === OP_NOP)
+const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string): Part<boolean> => ({
+  detect(rom) {
+    if (!fightCodeIn(rom)) return false
+    const base = entriesBase(rom, hooks, code)
+    if (base === null) return hooks.every(([h]) => is(rom, h.at, h.original)) ? false : undefined
+    return hooks.every((h) => entryHooked(rom, h, base)) ? true : undefined
+  },
+  remove(rom) {
+    const base = entriesBase(rom, hooks, code)
+    if (base === null) return
+    for (const h of hooks) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+    erase(rom, base, code.length)
+  },
+  // After fighting, whose code it hooks. Without fighting there are no fights: nothing to do.
+  apply(work, value) {
+    if (!value || !fightCodeIn(work.rom)) return
+    if (!hooks.every(([h]) => is(work.rom, h.at, h.original))) throw new HackError(`${name} needs the fighting code as NOSE4Web puts it in, and this ROM has it changed.`)
+    const base = place(work, code)
+    for (const [h, entry] of hooks) writeHook(work.rom, h, base + entry)
+  },
+})
+
+// - Charged punch (docs/asm/fightcharge68k.asm): a person's new C with no animation running marks a charge in the
+//   fighter's temp2 ($42: bit 15 winding up, bit 14 charged, bit 13 C held, the low byte frames; assfight clears it as
+//   the fight starts, and the fight code does not use it). fightinput's first test (FIGHT_INPUT_AT) notes each frame
+//   whether C is still held (d3, ReadJoy's held buttons, kept through doinput); assfight (FIGHT_CPU_TEST_AT, each
+//   frame for each fighter) holds the high punch's wind-up frame (SPAnum 0, SPAcnt kept at 6) while C is held, or for
+//   30 frames for the computer, at most 120; then the punch goes (SPAcnt 0), charged where it was wound up 30 frames or
+//   more. Any animation but the high punch clears the charge: a hit taken while winding up cancels it. The computer's
+//   punch (FIGHT_CPU_PUNCH_AT, its jsr SetSPA) winds up 1 high punch in 4 (randomd0). chkhit's .hithigh and .hitlow
+//   (FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT) take 2 from the strength of the fighter hit for a charged punch, else 1, and
+//   end both fighters' charges; below 0 loses, as before.
+const CHARGE_CODE = bytes(
+  [
+    '6000 000E 6000 0044 6000 00A0 6000 00BA',
+    // +$10 input
+    '4A6B 0044 6B30 342B 0042 6A14 0882 000D 0803 0005 6704 08C2 000D 3742 0042 4E75 0801 0005 670E 082B 0001 0063 6606 377C A000 0042 4E75 588F 4E75',
+    // +$4A frame
+    '0C6B 1C0C 0058 664C 302B 0042 6A4A 4A6B 005A 6640 D007 6402 50C0 0C00 0078 6416 082B 0003 0062 6708 0800 000D 661A 6006 0C00 001E 6512',
+    '426B 005C 0C00 001E 6514 377C 4000 0042 6010 3740 0042 377C 0006 005C 6004 426B 0042 082B 0003 0062 4E75',
+    // +$AA cpu
+    '0C41 1C0C 6612 7004 4EB9 0001 1086 4A40 6606 377C 8000 0042 4EF9 0001 073A',
+    // +$C8 hit
+    '08EB 0001 0063 7001 0828 0006 0042 6702 7002 4268 0042 426B 0042 916B 0044 4E75',
+  ].join(' '),
+)
+const HIT_ORIGINAL = bytes('08EB 0001 0063 536B 0044')
+const CHARGE_HOOKS: EntryHook[] = [
+  [{ at: FIGHT_INPUT_AT, original: bytes('4A6B 0044 6B00 FFF8') }, 0],
+  [{ at: FIGHT_CPU_TEST_AT, original: bytes('082B 0003 0062') }, 4],
+  [{ at: FIGHT_CPU_PUNCH_AT, original: bytes('4EB9 0001 073A') }, 8],
+  [{ at: FIGHT_HIT_HIGH_AT, original: HIT_ORIGINAL }, 0xc],
+  [{ at: FIGHT_HIT_LOW_AT, original: HIT_ORIGINAL }, 0xc],
+]
+export const fightChargeCode = CHARGE_CODE
+const fightCharge = entriesPart(CHARGE_HOOKS, CHARGE_CODE, 'Charged punch')
+
+// - Punch out of a grab (docs/asm/fightgrab68k.asm): A's grab leaves the grabber in SPAfgrabM (28 frames, then 4)
+//   and the one held in SPAfheldM (30, then 4), both with an animation running, so neither could punch. With the
+//   option, fightinput's bset #pf2aip (FIGHT_INPUT_PUNCH_AT) first looks for a person's grabber with the other held: a
+//   new C starts the high punch, B the low one, at its hit frame (SPAnum 4), so chkhit tests the hit at once (the
+//   game's 4-frame minimum between frame changes aside). The computer's grabber (FIGHT_HELD_TEST_AT, after chkhit)
+//   always punches, high or low by randomd0, once 10 of the grab's 28 frames have gone. It costs 1, never a charged
+//   punch's 2.
+const GRAB_CODE = bytes(
+  [
+    '6000 0006 6000 003E',
+    // +8 input
+    '0C6B 1BC8 0058 662C 2F08 342B 002E EF4A 41F8 B04A 0C70 1BEA 2058 205F 6616 343C 1C0C 0801 0005 660A 343C 1C3E 0801 0004 6702 614C',
+    '08EB 0001 0063 4E75',
+    // +$42 cpu
+    '082B 0003 0062 6634 0C6B 1BC8 0058 662C 0C68 1BEA 0058 6624 4A6B 005A 661E 0C6B 0012 005C 6216 7002 4EB9 0001 1086 343C 1C0C 4A40 6704',
+    '343C 1C3E 6108 0C6B 1BEA 0058 4E75',
+    // +$8C punch
+    '3742 0058 377C 0004 005A 50EB 005C 426B 0042 4E75',
+  ].join(' '),
+)
+const GRAB_HOOKS: EntryHook[] = [
+  [{ at: FIGHT_INPUT_PUNCH_AT, original: bytes('08EB 0001 0063') }, 0],
+  [{ at: FIGHT_HELD_TEST_AT, original: bytes('0C6B 1BEA 0058') }, 4],
+]
+export const fightGrabCode = GRAB_CODE
+const fightGrabPunch = entriesPart(GRAB_HOOKS, GRAB_CODE, 'Punch out of a grab')
+
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
 // randomd0s of move.w #9,d0 at $F70AC: each from -n to n - 1, so -9 to 8 in
@@ -6395,6 +6532,9 @@ export function detectHacks(rom: Uint8Array): HackState {
     instigatorPims: found('instigatorPims', instigatorPims.detect(rom), NO_HACKS.instigatorPims),
     instigatorMisconduct: found('instigatorMisconduct', limitState(rom)?.instigator, NO_HACKS.instigatorMisconduct),
     injuredFightFix: found('injuredFightFix', injuredFightFix.detect(rom), NO_HACKS.injuredFightFix),
+    fightNoKnockback: found('fightNoKnockback', fightNoKnockback.detect(rom), NO_HACKS.fightNoKnockback),
+    fightCharge: found('fightCharge', fightCharge.detect(rom), NO_HACKS.fightCharge),
+    fightGrabPunch: found('fightGrabPunch', fightGrabPunch.detect(rom), NO_HACKS.fightGrabPunch),
     hotColdRange: found('hotColdRange', hotColdRange.detect(rom), NO_HACKS.hotColdRange),
     noIcing: found('noIcing', noIcing.detect(rom), NO_HACKS.noIcing),
     hybridIcing: found('hybridIcing', hybridIcing.detect(rom), NO_HACKS.hybridIcing),
@@ -6511,6 +6651,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     fightBannerFix.remove(work.rom)
     fightLimit.remove(work.rom)
     instigatorPims.remove(work.rom)
+    fightNoKnockback.remove(work.rom)
+    fightCharge.remove(work.rom)
+    fightGrabPunch.remove(work.rom)
     work.rom = withoutFight(work.rom)
   }
   const putFight = () => {
@@ -6690,6 +6833,10 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightLimit', () => fightLimit.remove(work.rom), () => applyLimit(work, wanted)],
     ['instigatorPims', () => instigatorPims.remove(work.rom), () => instigatorPims.apply(work, wanted.instigatorPims)],
     ['injuredFightFix', () => injuredFightFix.remove(work.rom), () => injuredFightFix.apply(work, wanted.injuredFightFix)],
+    // After fighting, whose code they change.
+    ['fightNoKnockback', () => fightNoKnockback.remove(work.rom), () => fightNoKnockback.apply(work, wanted.fightNoKnockback)],
+    ['fightCharge', () => fightCharge.remove(work.rom), () => fightCharge.apply(work, wanted.fightCharge)],
+    ['fightGrabPunch', () => fightGrabPunch.remove(work.rom), () => fightGrabPunch.apply(work, wanted.fightGrabPunch)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -6947,6 +7094,9 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   instigatorPims: 'Instigator minutes to the fighter',
   instigatorMisconduct: 'Instigator misconducts',
   injuredFightFix: 'No stoppage fights with injured players',
+  fightNoKnockback: 'No knock-back',
+  fightCharge: 'Charged punch',
+  fightGrabPunch: 'Punch out of a grab',
   hotColdRange: 'Hot and cold range',
   noIcing: 'No icing',
   hybridIcing: 'Hybrid icing',
@@ -7075,6 +7225,9 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   instigatorPims: 'instigatorPims',
   instigatorMisconduct: 'instigatorMisconduct',
   injuredFightFix: 'injuredFightFix',
+  fightNoKnockback: 'fightNoKnockback',
+  fightCharge: 'fightCharge',
+  fightGrabPunch: 'fightGrabPunch',
   hotColdRange: 'hotColdRange',
   noIcing: 'noIcing',
   hybridIcing: 'hybridIcing',

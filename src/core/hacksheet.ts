@@ -159,6 +159,10 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
     'A player who starts a fight also gets a 10-minute misconduct. Starting a second fight in a game puts them out for the rest of it, with a game misconduct.',
   injuredFightFix: () => 'Fights after the whistle never start with an injured player, or one skating to the bench or the box.',
   fightBannerFix: () => "The referee's window closes when a fight starts, so it no longer cuts the end off the banner with the fighters' names.",
+  fightNoKnockback: () => 'A landed punch no longer pushes the fighter hit back: they flinch in place.',
+  fightCharge: () =>
+    'Hold C to wind up a punch. Let go after half a second or more and a punch that lands counts double. A tap of C is the usual punch, and a punch taken while winding up cancels the charge. The computer winds up some punches too.',
+  fightGrabPunch: () => 'During a grab (A), B or C throws a quick punch that the fighter held cannot answer. The computer always punches out of its grabs.',
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'
       ? `The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryLenient' ? 'about half' : 'about three quarters'} as often.`

@@ -72,6 +72,21 @@ export const FIGHT_END_AT = 0x2007ea
 // In ChkFightValue's loop for a teammate of the fighter (a4) to take the instigator minor (a3 the teammate): move.w
 // #PenInst,d0 / jsr AddPenalty2. Instigator minutes to the fighter (hacks.ts, instigatorPims) makes it a jsr / nops.
 export const FIGHT_INSTIGATOR_CALL_AT = 0x20052a
+// The fight moves (hacks.ts, fightNoKnockback, fightCharge, fightGrabPunch; labels as Abdul's fight94.asm has them):
+// - .cwd's add.w d0,Xvel(a3), the push back of a fighter hit, which no knock-back makes two nops;
+// - fightinput's first test, tst.w temp3(a3) / bmi.w rts, and assfight's computer test, btst #pfjoycon,pflags(a3), its
+//   computer punch's jsr SetSPA, and chkhit's .hithigh and .hitlow bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3),
+//   which the charged punch makes jsrs;
+// - fightinput's bset #pf2aip,pflags2(a3), before it starts a punch, and assfight's cmpi.w #SPAfheldM,SPA(a3), after
+//   chkhit, which the punch out of a grab makes jsrs.
+export const FIGHT_KNOCKBACK_AT = 0x2008a6
+export const FIGHT_INPUT_AT = 0x200140
+export const FIGHT_CPU_TEST_AT = 0x2005cc
+export const FIGHT_CPU_PUNCH_AT = 0x200622
+export const FIGHT_HIT_HIGH_AT = 0x200764
+export const FIGHT_HIT_LOW_AT = 0x20078e
+export const FIGHT_INPUT_PUNCH_AT = 0x2001a6
+export const FIGHT_HELD_TEST_AT = 0x20062c
 // The menu's pointers, as above, and where the patch has Fighting's caption and choices.
 const CAPTIONS_AT = 0xf807c
 const CHOICES_AT = 0x209638
@@ -135,6 +150,15 @@ const SKIPPED: [number, number][] = [
   [FIGHT_END_AT, FIGHT_END_AT + 6],
   // The instigator's call, which instigator minutes to the fighter (hacks.ts) makes a jsr.
   [FIGHT_INSTIGATOR_CALL_AT, FIGHT_INSTIGATOR_CALL_AT + 10],
+  // The fight moves' places (above).
+  [FIGHT_KNOCKBACK_AT, FIGHT_KNOCKBACK_AT + 4],
+  [FIGHT_INPUT_AT, FIGHT_INPUT_AT + 8],
+  [FIGHT_CPU_TEST_AT, FIGHT_CPU_TEST_AT + 6],
+  [FIGHT_CPU_PUNCH_AT, FIGHT_CPU_PUNCH_AT + 6],
+  [FIGHT_HIT_HIGH_AT, FIGHT_HIT_HIGH_AT + 10],
+  [FIGHT_HIT_LOW_AT, FIGHT_HIT_LOW_AT + 10],
+  [FIGHT_INPUT_PUNCH_AT, FIGHT_INPUT_PUNCH_AT + 6],
+  [FIGHT_HELD_TEST_AT, FIGHT_HELD_TEST_AT + 6],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

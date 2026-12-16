@@ -72,6 +72,21 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     expectSameBytes(buildRom(off), before)
   })
 
+  it('takes the fight moves (no knock-back, charged punch, punch out of a grab), and gives them back', () => {
+    const tool = toolBuild()
+    const choices = detectHacks(tool.bytes).choices
+    const before = buildRom(applyHacks(tool, choices))
+    const moves = { fightNoKnockback: true, fightCharge: true, fightGrabPunch: true }
+    const on = applyHacks(tool, { ...choices, ...FIGHT_OPTIONS, ...moves })
+    const state = detectHacks(on.bytes)
+    expect([state.choices.fightNoKnockback, state.choices.fightCharge, state.choices.fightGrabPunch]).toEqual([true, true, true])
+    expect(state.unknown).toEqual(['fighting'])
+    expect(fightToolBuild(on.bytes)).toBe(true)
+    const off = applyHacks(on, { ...state.choices, fightNoKnockback: false, fightCharge: false, fightGrabPunch: false })
+    expectSameBytes(buildRom(off), buildRom(applyHacks(tool, { ...choices, ...FIGHT_OPTIONS })))
+    expectSameBytes(buildRom(applyHacks(off, choices)), before)
+  })
+
   it('takes no stoppage fights with injured players only where its clock test is out', () => {
     const tool = toolBuild()
     const withClock = buildRom(tool)

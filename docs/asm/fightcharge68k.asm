@@ -1,0 +1,108 @@
+; NOSE4Web's charged punch for chaos's fighting (NHL 94 Genesis): holding C winds up the high punch; let go after
+; at least CHARGE frames, the punch that lands costs the one hit 2 of their strength (temp3), not 1. The source of
+; CHARGE_CODE in src/core/hacks.ts.
+; Assembled with SNASM68k (assembler/Assembler.exe in the abdulahmad NHL94Genesis repository):
+;   Assembler.exe /p /o l. /o op- /o os- /o ow- fightcharge68k.asm,fightcharge68k.bin
+; Four entries (bra.w), reached by jsr from chaos's fight code (labels as Abdul's fight94.asm has them):
+;   +0   fightinput's first test ($200140): tst.w temp3(a3) / bmi.w rts, + nop
+;   +4   assfight's computer test ($2005CC): btst #pfjoycon,pflags(a3)
+;   +8   assfight's computer punch ($200622): jsr SetSPA
+;   +$C  chkhit's .hithigh ($200764) and .hitlow ($20078E): bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3), + 2 nops
+; The fighter's temp2 word ($42, cleared by assfight when the fight starts, not used by the fight code) holds the
+; charge: bit 15 winding up, bit 14 the punch thrown is charged, bit 13 a person's C is held, the low byte the frames
+; wound up. Only while the fighter's animation is the high punch; any other clears it (getting hit cancels a charge).
+
+SPA		equ	$58		; animation
+SPAnum		equ	$5A		; index into it (0: the wind-up frame)
+SPAcnt		equ	$5C		; frames to the next
+temp2		equ	$42
+temp3		equ	$44		; strength: below 0 loses
+pflags		equ	$62		; bit 3 pfjoycon (a person plays him)
+pflags2		equ	$63		; bit 1 pf2aip (an animation runs)
+SPAfhighM	equ	$1C0C		; chaos's high punch: wind-up 6, hit 16, 4, 16
+SetSPA		equ	$1073A
+randomd0	equ	$11086		; d0 = 0 .. d0 - 1, keeps d1-d2
+FightRts	equ	$20013E		; rts
+CHARGE		equ	30		; frames wound up for a charged punch
+MAXHOLD		equ	120		; a charge held this long is thrown
+WINDUP		equ	6		; the wind-up frame's time
+
+		bra.w	input
+		bra.w	frame
+		bra.w	cpu
+		bra.w	hit
+
+; fightinput (a person's fighter), d1 = new presses, d3 = held buttons (ReadJoy, kept through doinput). First the
+; test the hook took the place of: a fighter whose fight is over leaves fightinput. Winding up: bit 13 = C held. Else a
+; new C with no animation running starts a charge (fightinput then starts the high punch).
+input		tst.w	temp3(a3)
+		bmi.s	.out
+		move.w	temp2(a3),d2
+		bpl.s	.new
+		bclr	#13,d2
+		btst	#5,d3
+		beq.s	.put
+		bset	#13,d2
+.put		move.w	d2,temp2(a3)
+		rts
+.new		btst	#5,d1
+		beq.s	.done
+		btst	#1,pflags2(a3)
+		bne.s	.done
+		move.w	#$A000,temp2(a3)
+.done		rts
+.out		addq.l	#4,sp
+		rts
+
+; assfight, every frame for each fighter (a0 the other, kept). Winding up: hold the wind-up frame while C is held
+; (a person) or for CHARGE frames (the computer), at most MAXHOLD; then throw it, charged from CHARGE frames on.
+frame		cmpi.w	#SPAfhighM,SPA(a3)
+		bne.s	.clear
+		move.w	temp2(a3),d0
+		bpl.s	.done
+		tst.w	SPAnum(a3)
+		bne.s	.clear
+		add.b	d7,d0
+		bcc.s	.count
+		st	d0
+.count		cmpi.b	#MAXHOLD,d0
+		bcc.s	.throw
+		btst	#3,pflags(a3)
+		beq.s	.cpu
+		btst	#13,d0
+		bne.s	.hold
+		bra.s	.throw
+.cpu		cmpi.b	#CHARGE,d0
+		bcs.s	.hold
+.throw		clr.w	SPAcnt(a3)
+		cmpi.b	#CHARGE,d0
+		bcs.s	.clear
+		move.w	#$4000,temp2(a3)
+		bra.s	.done
+.hold		move.w	d0,temp2(a3)
+		move.w	#WINDUP,SPAcnt(a3)
+		bra.s	.done
+.clear		clr.w	temp2(a3)
+.done		btst	#3,pflags(a3)
+		rts
+
+; The computer's punch, d1 its animation: about 1 high punch in 4 is wound up.
+cpu		cmpi.w	#SPAfhighM,d1
+		bne.s	.set
+		moveq	#4,d0
+		jsr	(randomd0).l
+		tst.w	d0
+		bne.s	.set
+		move.w	#$8000,temp2(a3)
+.set		jmp	(SetSPA).l
+
+; A punch lands: a3 the one hit, a0 the puncher. 2 for a charged punch, else 1; both charges end.
+hit		bset	#1,pflags2(a3)
+		moveq	#1,d0
+		btst	#6,temp2(a0)
+		beq.s	.one
+		moveq	#2,d0
+.one		clr.w	temp2(a0)
+		clr.w	temp2(a3)
+		sub.w	d0,temp3(a3)
+		rts

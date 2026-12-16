@@ -1391,6 +1391,60 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             project.
           </>,
         )}
+        {hack(
+          'fightNoKnockback',
+          <select
+            aria-label={HACK_TITLES.fightNoKnockback}
+            disabled={unknown('fightNoKnockback') || (wanted.fighting === 'none' && !wanted.fightNoKnockback)}
+            value={wanted.fightNoKnockback ? 'on' : 'off'}
+            onChange={(e) => set({ fightNoKnockback: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: every punch that lands pushes the fighter hit back, so fights go hit, back off, close in,
+            hit. With this on, the fighter hit flinches in place and the two stay close. The crowd still reacts. Not
+            yet tested in the game.
+          </>,
+        )}
+        {hack(
+          'fightCharge',
+          <select
+            aria-label={HACK_TITLES.fightCharge}
+            disabled={unknown('fightCharge') || (wanted.fighting === 'none' && !wanted.fightCharge)}
+            value={wanted.fightCharge ? 'on' : 'off'}
+            onChange={(e) => set({ fightCharge: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: hold C to wind up the high punch. The fighter holds their fist back until C is let go.
+            Let go after half a second or more and the punch, if it lands, counts double: it takes 2 off the other
+            fighter's strength, not 1. Let go sooner and it is the usual punch, and a tap of C is the usual punch too.
+            Getting hit while winding up cancels the charge, and a punch held 2 seconds is thrown by itself. The
+            computer winds up about 1 high punch in 4. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
+          'fightGrabPunch',
+          <select
+            aria-label={HACK_TITLES.fightGrabPunch}
+            disabled={unknown('fightGrabPunch') || (wanted.fighting === 'none' && !wanted.fightGrabPunch)}
+            value={wanted.fightGrabPunch ? 'on' : 'off'}
+            onChange={(e) => set({ fightGrabPunch: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With fighting on: a grab (A) holds the other fighter for about half a second, but neither can punch, so a
+            grab only stalls. With this on, the fighter grabbing can press C for a high punch or B for a low one while
+            they hold. It comes at once, with no wind-up, and the fighter held cannot answer it. It counts as a usual
+            punch, never a charged one. The computer always punches out of its grabs. Not yet tested in the game.
+          </>,
+        )}
       </section>
 
       <section id="hacks-energy">

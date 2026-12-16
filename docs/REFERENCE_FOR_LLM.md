@@ -1238,6 +1238,60 @@ testing, 2026-12-07.)
   where something else is; not offered (off, apply does nothing) on NOSE4Web's builds or tool builds with the clock
   test. Late checks (above) do the same test in their own code. Tests: `tests/fighttool.test.ts`.
 
+### Fight moves: no knock-back (`fightNoKnockback`), charged punch (`fightCharge`), punch out of a grab (`fightGrabPunch`) (NHL 94 Genesis with fighting; added 2026-12-16 at 77's request; not yet tested in the game)
+
+77 found the fights "back and forth, almost turn based: bounce, hit, bounce, hit". Three separate options, each on its
+own, all off by default; NOSE4Web's builds and tool builds (`fightCodeIn`) alike. Labels as in Abdul's `fight94.asm`
+(the NHL 93 port in the NHL94Genesis repository), whose code is the same as chaos's at these places. `fight.ts` names the
+places (`FIGHT_KNOCKBACK_AT` and on) and `SKIPPED` holds their bytes; each option is taken out with fighting.
+
+How a fight's punches work (chaos's code): fightinput (`$200140`, from doinput's `$B258` jump for a person's fighter;
+d0 the pad's direction, d1 new presses, d3 held buttons from ReadJoy) does nothing once `temp3` (`$44`, strength:
+energy x fighting / 4096, at least 5) is negative or PenCntDwn is, moves the fighter, then `bset #pf2aip` (pflags2 `$63`
+bit 1, an animation runs) and, if it was clear, C starts the high punch (SPA `$1C0C`), B the low one (`$1C3E`), A the grab
+(`$1BC8`). assfight (`$200544`, each frame for each fighter, a0 the other from impactp `$2E`): the computer (pfjoycon,
+pflags `$62` bit 3, clear) punches when within 20 px: randomd0(8), grab 1/8, high 4/8, low 3/8. chkhit (`$200696`) tests
+a hit when the frame changes: frame `$355`/`$35A` high, `$356`/`$35B` low, `$353`/`$358` grab, within 22 px in x and 8
+in y. The high punch's frames: wind-up `$354` 6 frames, hit `$355` 16, `$354` 4, `$352` 16 (`$359`, `$35A` ... for the
+other side); the game changes the shown frame at most once in 4 frames (glitch). A hit: `.cwd` (crowd +`$50`, excite
++`$A`, the push back), SPAfhithM / SPAfhitlM (`$1C70` / `$1C92`, 16 + 8 frames) on the one hit, `subq.w #1,temp3`, and
+below 0 `.fall` (the loser). A grab puts the other in SPAfheldM (`$1BEA`, 30 + 4 frames) while the grabber plays its
+grab (28 + 4); both have pf2aip set, so neither can punch until those end.
+
+- **No knock-back:** `.cwd`'s `add.w d0,Xvel(a3)` (`D16B 0028` at `$2008A6`; d0 = (5 + the puncher's strength) x 500,
+  negated for facedir 2) becomes `4E71 4E71`. The crowd is as before; the fighter hit keeps their speed and flinches in
+  place (the hit animation). No new code.
+- **Charged punch** (`docs/asm/fightcharge68k.asm`, 232 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
+  which assfight clears as the fight starts and the fight code does not use: bit 15 winding up, bit 14 charged, bit 13
+  a person's C held, low byte frames wound up):
+  - `$200140` `tst.w temp3(a3) / bmi.w rts` (8 bytes) -> `jsr +0` / nop: the test, then for a fighter winding up, bit 13
+    = d3 bit 5 (C held); otherwise a new C with pf2aip clear writes `$A000` (fightinput then starts the high punch).
+  - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
+    SPA but the high punch clears temp2 (so a hit taken while winding up cancels it, and a charge never outlives its
+    punch); winding up, frames += d7 (up to 255), and while C is held (a person) or under 30 frames (the computer),
+    at most 120, SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt 0 (the punch goes at
+    once) and temp2 `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst.
+  - `$200622` the computer's `jsr SetSPA` -> `jsr +8`: for the high punch, randomd0(4) = 0 (1 in 4) writes `$8000`, then
+    `jmp SetSPA`. So the computer holds 30 frames, then throws a charged punch.
+  - `$200764` (`.hithigh`) and `$20078E` (`.hitlow`), `bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3)` (10 bytes) ->
+    `jsr +$C` / 2 nops (a3 the one hit, a0 the puncher): the bset, d0 = 2 if the puncher's temp2 bit 14, else 1, both
+    fighters' temp2 cleared, `sub.w d0,temp3(a3)` (its N for `.fall`'s bmi). A charged hit from 1 leaves -1, a loss as
+    before (the winner's temp3 is still set to `$FFFF`).
+- **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 156 bytes, two entries; no RAM):
+  - `$2001A6` fightinput's `bset #pf2aip,pflags2(a3)` -> `jsr +0` (d1 the new presses): a person's fighter in the grab
+    (SPA `$1BC8`) with the other (impactp) in SPAfheldM: C the high punch, B the low; then the bset (its Z for
+    fightinput's bne.w: set, so fightinput ends).
+  - `$20062C` assfight's `cmpi.w #SPAfheldM,SPA(a3)` (after chkhit) -> `jsr +4`: the computer's fighter in the grab with
+    a0 held, SPAnum 0 and SPAcnt (unsigned) 18 or less, i.e. 10 frames into the grab: high or low by randomd0(2); then the
+    cmpi.
+  - The punch: SPA set, SPAnum 4 (the hit frame), SPAcnt `$FFxx` (load its time), temp2 cleared (never charged). The next
+    frame shows the hit frame (glitch allowing), and chkhit tests the hit: the one held is in reach and hit for 1.
+- Tests: `tests/fightmoves.test.ts` (bytes in and out in any order and with the other fight options; on the 68000 model,
+  chaos's own fightinput and chkhit with the options: no push, 2 for a charged hit, the wind-up held and let go, the
+  computer's 1 in 4, punches from a grab), `tests/fighttool.test.ts`.
+- For Match Viewer: charging with pads 3 and 4 (d3 comes from ReadJoy3/4 the same way); the one held after a grab
+  punch (the hit animation replaces held); fight length and outcomes against the same ROM without the options.
+
 ### Computer's most rested line (`restedLines`) (NHL 94 Genesis; added 2026-12-06 at a league's request; Match Viewer-confirmed in the game 2026-12-06: even-strength Sc1/Sc2/Chk about 41/31/17% home and 40/32/18% away, from 57/19/9% and 69/15/0%)
 
 With line changes On, CompLine (`$F790`; a2 its team, a1 the other) picks the computer's line at each faceoff
