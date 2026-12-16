@@ -3196,7 +3196,7 @@ Source `docs/asm/posts68k.asm` (`POSTS_CODE`, then two tables each ended by a 0 
   scrolling down and back up, nothing over the header or under the box, the arrows; penalties off (14 rows); the
   counts cleared each game; the QR code's posts.
 
-### Faceoffs on the painted dots and Long names fit (NHL 94 Genesis, `paintedDots`, `longNames`; added 2026-12-15; not yet tested in the game)
+### Faceoffs on the painted dots and Long names fit (NHL 94 Genesis, `paintedDots`, `longNames`; added 2026-12-15; MV-confirmed in the game 2026-12-15 on F72F5928, 7BDE7C8B, 29260AD8, 99CF4214: the paint measured at x ±72, y ±72 and ±208, the puck centred on each new spot; 8,372 stoppage trials per ROM follow the game's rule with the new numbers, the faceoff/hybrid build always on a dot; faceoffs decided as before in 4 games a build; penalty lines and goal-box names as designed, inside the frame, nothing left behind; names that fit pixel for pixel as the originals; no lag added. A save state from a ROM with another roster layout cannot be loaded into a renamed build: an address error at $12D18, from the state)
 
 Both flaws were found by Abdul Ahmad's NHL94Genesis project (its `fospots` and `penname` mods; the repository has no
 licence, so NOSE4Web's code is its own, written from the disassembly).
