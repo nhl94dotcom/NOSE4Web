@@ -1314,7 +1314,7 @@ smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, 
   counter).
 - Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
 
-### Matchup pictures colour fix (`matchupColourFix`) and face-off fade-in fix (`faceoffFadeFix`) (NHL 94 Genesis; added 2026-12-15; not yet tested in the game; off by default)
+### Matchup pictures colour fix (`matchupColourFix`) and face-off fade-in fix (`faceoffFadeFix`) (NHL 94 Genesis; added 2026-12-15; MV-confirmed in the game 2026-12-15 after three trials (EEE989A6, 931ADFEE, 94586842): the matchup screen fades in over 19 frames as retail, no wrong-colour pictures; the face-off fade as below; off by default)
 
 Both flaws were found by Abdul Ahmad's NHL94Genesis project (its mods `matchupsync` and `fadehold`, measured frame by
 frame in Genesis Plus GX); that repository has no licence, so NOSE4Web's code is its own (`docs/asm/matchupsync68k.asm`,

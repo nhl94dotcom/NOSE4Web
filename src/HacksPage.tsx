@@ -661,7 +661,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             On the scouting report&apos;s matchup screen, a new picture can show for a few frames in the last
             picture&apos;s colours, or half loaded. With this on, each picture appears whole, in its own colours. Found by
-            Abdul Ahmad&apos;s NHL94Genesis project. Not yet tested in the game.
+            Abdul Ahmad&apos;s NHL94Genesis project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -670,8 +670,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             After a whistle, the face-off starts fading in before it is drawn, so the first frames can show the last play
             or a rink with no players, and the camera slides while it fades in. With this on, the screen stays black a
-            moment longer and fades in on the finished face-off. Found by Abdul Ahmad&apos;s NHL94Genesis project. Not yet
-            tested in the game.
+            moment longer and fades in on the finished face-off. Found by Abdul Ahmad&apos;s NHL94Genesis project. Tested
+            in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
