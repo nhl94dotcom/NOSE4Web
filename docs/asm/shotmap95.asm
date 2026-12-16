@@ -12,7 +12,8 @@
 ; - The drawing is on the window, then copied to plane A, so it shows whichever the screen has on top.
 ; Entries (each a bra.w):
 ;   +0  doshot's cmpi.w #$176E,$58(a3) ($84BEE), after bset #sf2shot: a3 = the shooter
-;   +4  ChkShotStat's bclr #sf2shot,(sflags2).w ($8ABEE), before bne.w .Cwdupdate: Z as the bclr leaves it
+;   +4  ChkShotStat's bclr #sf2shot,(sflags2).w ($8ABEE), before bne.w .Cwdupdate: Z as the bclr leaves it; also
+;       the "Count stick deflections as shots" code's own bclr, when that is in, before its beq (a stick save)
 ;   +8  ChkShotStat's .foundplayer move.w SCnum(a2),d0 ($8AC5E): the jsr is followed by bra.s .addShot
 ;   +12 a2touchpuck's bclr #sf2shot,(sflags2).w ($81492): a2 = the player touching the puck
 ;   +16 the menu item "SHOT MAP" (the pause menu's STATS tab)
@@ -33,6 +34,9 @@ OBJS		equ	$FFFFAC62	; SortCords: 128 bytes an object
 HOMEST		equ	$FFFFC288
 AWAYST		equ	$FFFFC5EE
 READJOY1	equ	$0007A4B0
+BODYHIT		equ	$0007BCCC	; puckbody's .hit: jsr (a2touchpuck).l returns here (24(sp) in Touch, past its
+					; return and movem; a2touchpuck pushes nothing before the bclr, and the other
+					; options' hooks in it return with the stack as they found it)
 LOG		equ	$FFFFDD00
 CELLS		equ	$FFFFE000	; the drawing's tile for each cell of rows 5-23 (38 a row), 0 none
 COUNTS		equ	$FFFFE600	; 8 words: visitors' missed, saves, blocked, goals, then home's
@@ -156,7 +160,9 @@ Touch
 		beq.s	.clear			; a teammate: it stays missed
 		tst.w	$34(a2)			; their goalie: missed too (ChkShotStat never counts this shot)
 		beq.s	.clear
-		moveq	#2,d2			; a skater of the other team: blocked
+		cmpi.l	#BODYHIT,24(sp)		; only their body (a2touchpuck called from puckbody's .hit), as the
+		bne.s	.clear			; Blocked Shots option counts: a stick or a catch leaves it missed
+		moveq	#2,d2			; a skater of the other team's body: blocked
 		bsr.w	SetKind
 .clear
 		move.w	#-1,L_PEND(a1)
