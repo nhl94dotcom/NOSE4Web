@@ -1638,14 +1638,14 @@ export function HelpPage() {
         <li>
           <b>Faceoffs on the painted dots</b> (in with the fixes, NHL 94 Genesis): the game drops the puck 2 pixels
           inside the end-zone dots and 7 short of the neutral-zone dots. With this on, faceoffs are on the paint, with
-          Faceoffs on the dots and Hybrid icing too. Found by Abdul Ahmad's NHL94Genesis project. Not yet tested in
-          the game.
+          Faceoffs on the dots and Hybrid icing too. Found by Abdul Ahmad's NHL94Genesis project. Tested in the game
+          by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Long names fit</b> (in with the fixes, NHL 94 Genesis): a name over 22 characters on the scoreboard's
           penalty line ran past the frame and left letters behind; it now shows as "12 J. Smith", then "12 Smith", then
           cut to fit. A long last name in the goal box ends with a full stop where the box ends. Found by Abdul Ahmad's
-          NHL94Genesis project. Not yet tested in the game.
+          NHL94Genesis project. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Runaway speed fix</b> (in with the fixes, NHL 94 Genesis and NHL '95): now and then a skater you control shoots off

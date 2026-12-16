@@ -480,8 +480,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             Faceoffs on the dots painted on the rink. The game drops the puck 2 pixels inside the end-zone dots and 7
             pixels short of the neutral-zone dots. With this on, every faceoff it puts on a dot is on the paint, with
-            Faceoffs on the dots and Hybrid icing too. Found by Abdul Ahmad's NHL94Genesis project. Not yet tested in
-            the game.
+            Faceoffs on the dots and Hybrid icing too. Found by Abdul Ahmad's NHL94Genesis project. Tested in the game
+            by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -491,7 +491,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Long player names fit. On the scoreboard's penalty line, a name over 22 characters ran past the frame and
             left letters behind; it now shows as "12 J. Smith", then "12 Smith", then cut to fit. In the goal box, a
             long last name now ends with a full stop where the box ends. Names that already fit show as before. Found
-            by Abdul Ahmad's NHL94Genesis project. Not yet tested in the game.
+            by Abdul Ahmad's NHL94Genesis project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
