@@ -20,6 +20,8 @@ export class Snes {
   bwram = new Uint8Array(0x40000)
   iram = new Uint8Array(0x800)
   stack: number[] = []
+  // Where reads of n,s go (n added), outside the SNES's addresses: read() takes them from the stack.
+  static readonly STACK = 0x1000000
   private product = 0
   private quotient = 0
   private divide = [0, 0]
@@ -39,6 +41,12 @@ export class Snes {
   }
 
   read(address: number): number {
+    // Stack-relative (n,s): the stack's nth byte from the top, the last one pushed first.
+    if (address >= Snes.STACK && address < Snes.STACK + 0x100) {
+      const byte = this.stack[this.stack.length - (address - Snes.STACK)]
+      if (byte === undefined) throw new Error(`read of ${address - Snes.STACK},s past the stack`)
+      return byte
+    }
     const bank = address >>> 16
     const low = address & 0xffff
     if (bank === 0x7e || bank === 0x7f) return this.wram[address - 0x7e0000]
@@ -134,6 +142,8 @@ export class Snes {
           case 0x12: return [(this.dbr << 16) | this.word(b), 2]
           case 0x11: return [((this.dbr << 16) | this.word(b)) + this.y, 2]
           case 0x09: return [pc + 1, this.m8 ? 2 : 3]
+          // n,s: read only (a write there throws, as the address is no memory).
+          case 0x03: return [Snes.STACK + b, 2]
           default: throw new Error(`op ${op.toString(16)} at ${at.toString(16)}`)
         }
       }

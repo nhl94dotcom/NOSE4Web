@@ -5,6 +5,7 @@
 
 import { fontTiles, FONT_CHARACTERS, SHOTMAP_COLOURS, SHOTMAP_KINDS, SHOTMAP_MAGIC, SHOTMAP_MOST, type ShotKind } from './shotmap'
 import { SHOTMAP65816, SHOTMAP65816_SA1, SNES_SHOTMAP_BANKS, SNES_SHOTMAP_WORDS } from './shotmap65816'
+import { SHOTMAP65816_SA1_V1, SHOTMAP65816_V1, SNES_SHOTMAP_BANKS_V1, SNES_SHOTMAP_WORDS_V1 } from './shotmap65816v1'
 
 // The code's parts: six trampolines (jml), Params, then the entries (each a brl, called with jsl).
 export const SNES_SHOTMAP_TRAMPOLINES = ['waitFrame', 'readPads', 'getpzjoy', 'forceblack', 'screenOn', 'chkShotStat'] as const
@@ -192,6 +193,9 @@ export interface SnesShotMapGame {
   d1: number
   // The team table (a SNES address).
   teams: number
+  // puckbody's return address from its jsl a2touchpuck (the jsl's address + 3, the low 16 bits): a touch from there is
+  // a body stop, the only touch that makes a shot blocked.
+  body: number
 }
 
 // The tables after the code: the rink's and the font's tiles, BG2's map, the colours.
@@ -248,6 +252,7 @@ export function snesShotMapBlob(at: number, game: SnesShotMapGame, menu: number)
   p.setUint16(18, where(coloursAt), true)
   p.setUint16(20, length, true)
   p.setUint16(22, menuAt, true)
+  p.setUint16(24, game.body, true)
   const out = new Uint8Array(length)
   out.set(code)
   out.set(t.tileBytes, tilesAt)
@@ -263,14 +268,28 @@ export const snesShotMapMenuAt = () => {
   return SHOTMAP65816.length + t.tileBytes.length + t.map.length + t.colours.length
 }
 
-// Whether the code is at `at` (relocated, its trampolines and Params aside), for a build with variables at `shift`.
-export function snesShotCodeAt(rom: Uint8Array, at: number, shift: number): boolean {
-  const code = snesShotCode(shift)
-  if (at < 0 || at + code.length > rom.length) return false
-  const moved = new Set([...SNES_SHOTMAP_WORDS.flatMap((w) => [w, w + 1]), ...SNES_SHOTMAP_BANKS])
-  for (let i = SNES_SHOTMAP_PARAMS + 32; i < code.length; i++) if (!moved.has(i) && rom[at + i] !== code[i]) return false
-  return true
+// The code's versions, the current one first: NOSE4Web's of 15 December 2026 (55077f0) counted any touch by a skater
+// of the other team as a block and could take a deflected goal's last shot from an earlier period.
+const SNES_SHOT_VERSIONS = [
+  { codes: [SHOTMAP65816, SHOTMAP65816_SA1], words: SNES_SHOTMAP_WORDS, banks: SNES_SHOTMAP_BANKS },
+  { codes: [SHOTMAP65816_V1, SHOTMAP65816_SA1_V1], words: SNES_SHOTMAP_WORDS_V1, banks: SNES_SHOTMAP_BANKS_V1 },
+]
+
+// Which version of the code is at `at` (relocated, its trampolines and Params aside), for a build with variables at
+// `shift`: 0 the current one, 1 an earlier one; null none.
+export function snesShotCodeVersion(rom: Uint8Array, at: number, shift: number): number | null {
+  const found = SNES_SHOT_VERSIONS.findIndex(({ codes, words, banks }) => {
+    const code = codes[shift ? 1 : 0]
+    if (at < 0 || at + code.length > rom.length) return false
+    const moved = new Set([...words.flatMap((w) => [w, w + 1]), ...banks])
+    for (let i = SNES_SHOTMAP_PARAMS + 32; i < code.length; i++) if (!moved.has(i) && rom[at + i] !== code[i]) return false
+    return true
+  })
+  return found < 0 ? null : found
 }
+
+// Whether a version of the code is at `at`.
+export const snesShotCodeAt = (rom: Uint8Array, at: number, shift: number) => snesShotCodeVersion(rom, at, shift) !== null
 
 // ----------------------------------------------------------------------------------------------- the notes
 export interface SnesNotedShot {

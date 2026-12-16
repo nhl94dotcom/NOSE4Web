@@ -6,10 +6,12 @@
 ; BG2's map, the colours) and the menu's lists and item after the code.
 ;
 ; Every shot is noted where it was taken: doshot notes it as missed, then it becomes a save or a goal where
-; ChkShotStat counts it (sf2shot set, the clock running), blocked where a skater of the other team touches it first
-; (a2touchpuck). A goalie's or a teammate's touch leaves it missed. A goal with no shot pending (a deflection) is
-; noted where a scorer of the scoring team last touched the puck, not counted as a shot; or, when another team's
-; player touched it last, the scoring team's last shot (within 3 seconds) becomes the goal. Nothing is noted with the
+; ChkShotStat counts it (sf2shot set, the clock running), blocked where it hits the body of a skater of the other team
+; first (puckbody's jsl a2touchpuck, as the Blocked Shots option counts a block; the user's choice, 2026-12-16). A
+; goalie's or a teammate's touch, or another skater's stick or catch, leaves it missed. A goal with no shot pending (a
+; deflection) is noted where a scorer of the scoring team last touched the puck, not counted as a shot; or, when
+; another team's player touched it last, the scoring team's last shot (within 3 seconds, in the same period) becomes
+; the goal. Nothing is noted with the
 ; clock stopped, in a highlight or in a shootout. ScoutingReport (each game's start) empties the notes.
 ; With no such shot either (MV, 2026-12-15), the goal is noted, not counted as a shot, where the game's credited
 ; scorer (tmtouch1) is, or the puck.
@@ -135,6 +137,7 @@ endif
 !P_COLOURS = 18			; w 32 colours
 !P_LEN = 20			; w the whole block's length
 !P_MENU = 22			; w the menu's record (from the block's start)
+!P_BODY = 24			; w puckbody's return address from its jsl a2touchpuck (.t2 + 3): a body stop
 
 if not(defined("ORG"))
 	!ORG = $808000
@@ -284,6 +287,9 @@ Deflected:
 	bmi .none
 	cmp.l !LOG+!L_COUNT
 	bcs .none
+	lda.w !GSP			; the same period (Add keeps the last note's in L_GSP)
+	cmp.l !LOG+!L_GSP
+	bne .none
 	lda.l !LOG+!L_LASTCLK
 	sec
 	sbc.w !CLOCK
@@ -408,9 +414,12 @@ Touch:
 	beq .clear			; a teammate: it stays missed
 	lda.w !POSN,y
 	beq .clear			; their goalie: missed too (ChkShotStat never counts this shot)
+	lda $08,s			; a2touchpuck's caller (past Y, X and this jsl; a2touchpuck pushes nothing before)
+	cmp.l Params+!P_BODY
+	bne .clear			; not puckbody's: a stick or a catch, missed
 	lda.l !LOG+!L_PEND
 	tax
-	lda.w #$0002			; a skater of the other team: blocked
+	lda.w #$0002			; the body of a skater of the other team: blocked
 	jsr SetKind
 .clear
 	lda.w #$FFFF
