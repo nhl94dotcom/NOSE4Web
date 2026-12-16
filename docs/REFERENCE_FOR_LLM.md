@@ -3366,10 +3366,17 @@ the tiles (4 bits a pixel, mirror flips), the colours (BGR555 of the Genesis's) 
   sets a goal flag and calls ChkShotStat itself), ScoutingReport's `lda #1 / sta.l matchupphotos` (each game's start:
   the notes are cleared there). Blocked shots' and stick shots' own searches take the hooked forms too.
 - Kinds: doshot notes a missed shot; ChkShotStat (sf2shot, clock running) makes it a save, or a goal with the flag; a2
-  touching a pending shot: a skater of the other team (object `$0C` up visitors, position not 0) blocked, a teammate
-  or the goalie leaves it missed. A goal with no shot pending (a tip): lastplayer's, uncounted (info bit 5), if they
-  are of the scoring team (pfgoal of object 0 against pucky's sign); else the scoring team's last note within 3
-  seconds becomes the goal (a save stays counted); else (MV's first trial, 2026-12-15: a visitors' goal last touched
+  touching a pending shot: the body of a skater of the other team (object `$0C` up visitors, position not 0) blocked,
+  a teammate, the goalie, or another skater's stick or catch leaves it missed. Body only since 2026-12-16 (the user's
+  choice, as the Blocked Shots option counts a block): a2touchpuck pushes nothing before the hooked `trb`, so in
+  Touch (after `phx / phy`) `8,s` is the low word of a2touchpuck's caller's return address, compared with Params+24
+  (`P_BODY`): puckbody's `.t2` `jsl a2touchpuck` + 3, found by blocked shots' pattern (`lda puckz / cmp #8` or its
+  jsl / nops, then `bpl / lda d0 / and #$F / beq / jmp`; the jsl at +18; one per build, its return word unique
+  among the 6 jsl to a2touchpuck in all 13 test ROMs). Giveaways' `rtl`, the second-assist `rts` and the regain-assist
+  `pla / jmp` inside a2touchpuck all leave the stack as it was. A goal with no shot pending (a tip): lastplayer's,
+  uncounted (info bit 5), if they are of the scoring team (pfgoal of object 0 against pucky's sign); else the scoring
+  team's last note within 3 seconds and in the same period (gsp = `L_GSP`, the period Add kept with it; review
+  finding 2026-12-16) becomes the goal (a save stays counted); else (MV's first trial, 2026-12-15: a visitors' goal last touched
   by the home goalie, their last note 2:08 before, was missing) an uncounted goal for the scoring team where its
   credited scorer is (tmtouch1 `$179A`/`$179C`, a roster number, matched with pnum `$12A3,x` among the team's
   objects), or where the puck is (object `$1C`). Shots column = saves + goals − uncounted, as Game Stats counts.
@@ -3391,9 +3398,15 @@ the tiles (4 bits a pixel, mirror flips), the colours (BGR555 of the Genesis's) 
   copies go on top: `applySnesHacks` takes the QR code out before the shot map changes and puts it back after. The
   code goes in the smallest free run that fits, leaving the big ones for the QR code (26 KB in one bank); a 1 MB ROM
   without room grows to 2 MB.
-- Tests: `tests/snesshotmap.test.ts` (the code in `tests/cpus.ts`'s Snes, both layouts: kinds, positions, tips, the
-  clock / highlight / shootout / new-game / cap cases, the screen's text, counts and marks, period stepping; then the
-  test ROMs on and off, with the QR code and with stick / blocked shots in either order).
+- Versions: the first (15 December 2026, 55077f0; any opposing skater's touch a block, no period check) is kept as
+  `src/core/shotmap65816v1.ts`; `snesShotCodeVersion` recognises it, `detectSnesHacks` lists it in `vaultVersions`
+  (the page's "earlier version" note and button), and `applySnesHacks` takes it out and puts the current one in on any
+  apply that keeps the map on.
+- Tests: `tests/snesshotmap.test.ts` (the code in `tests/cpus.ts`'s Snes, which reads `n,s` from its stack; both
+  layouts: kinds, positions, tips, body stops against a stick or a catch, a deflection in a later period, the clock /
+  highlight / shootout / new-game / cap cases, the screen's text, counts and marks, period stepping; then the test
+  ROMs on and off, with the QR code and with stick / blocked shots in either order, Params' body address, and the
+  first version recognised, replaced and taken out byte for byte).
 - For Match Viewer to check in the game: as the Genesis's list, plus the pause menu item in play (with and without a
   time-out left), the rink and scoreboard after leaving, the RAM above on each build.
 

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { asciiTable, FONT_CHARACTERS } from '../src/core/shotmap'
 import { SHOTMAP65816, SHOTMAP65816_SA1 } from '../src/core/shotmap65816'
+import { SHOTMAP65816_SA1_V1, SHOTMAP65816_V1, SNES_SHOTMAP_BANKS_V1, SNES_SHOTMAP_WORDS_V1 } from '../src/core/shotmap65816v1'
 import {
   readSnesShotLog,
   SNES_MARK_COLOURS,
@@ -83,6 +84,11 @@ class Video {
 // A made-up 1 MB ROM with the code at AT and a team table (Montreal 0, Boston 1).
 const AT = 0x48123
 const TEAMS = 0x60000
+// a2touchpuck's callers' return addresses (the jsl + 3), as the stack has them in a2touchpuck: puckbody's (a body
+// stop; the made-up game's Params hold it), and two others (puckstick's deflection, a catch).
+const BODY = 0x9eef94
+const STICK = 0x9ef1a0
+const CATCH = 0x9ee2c7
 function madeRom(shift: number): Uint8Array {
   const rom = new Uint8Array(0x100000).fill(0xff)
   const team = (block: number, place: string, initials: string) => {
@@ -95,7 +101,7 @@ function madeRom(shift: number): Uint8Array {
   team(0x200, 'Boston', 'BOS')
   const long = (offset: number) => [snesAddress(offset) & 0xff, (snesAddress(offset) >> 8) & 0xff, snesAddress(offset) >> 16, 0]
   rom.set([...long(TEAMS + 0x100), ...long(TEAMS + 0x200)], TEAMS)
-  const game = { shift, waitFrame: 0x808583, readPads: 0x9b8017, getpzjoy: 0x9b851f, forceblack: 0x8086a9, screenOn: 0x8086bd, chkShotStat: 0x9ef213, d1: 0xa9, teams: snesAddress(TEAMS) }
+  const game = { shift, waitFrame: 0x808583, readPads: 0x9b8017, getpzjoy: 0x9b851f, forceblack: 0x8086a9, screenOn: 0x8086bd, chkShotStat: 0x9ef213, d1: 0xa9, teams: snesAddress(TEAMS), body: BODY & 0xffff }
   rom.set(snesShotMapBlob(AT, game, 0), AT)
   return rom
 }
@@ -146,9 +152,13 @@ function game(shift: number, rom = madeRom(shift), base = BASE) {
     call(SNES_SHOTMAP_SHOT, object)
   }
   const count = () => call(SNES_SHOTMAP_COUNT)
-  const touch = (object: number) => {
+  // a2touchpuck's touch by `object`, called from `from` (its caller's jsl + 3, pushed as a jsl does: bank, high, low;
+  // a2touchpuck pushes nothing before the hook).
+  const touch = (object: number, from = BODY) => {
     cpu.setWord(0x91, object)
+    cpu.stack.push(from >> 16, (from >> 8) & 0xff, from & 0xff)
     call(SNES_SHOTMAP_TOUCH)
+    cpu.stack.length -= 3
   }
   const goal = () => call(SNES_SHOTMAP_GOAL)
   const sflags = () => cpu.word(v(0x15d8))
@@ -276,6 +286,47 @@ describe('the code', () => {
     // 4 seconds on, the save stays; the goal is noted all the same (where the puck is: no scorer credited).
     const notes = g.notes()
     expect(notes.map((n) => [n.kind, n.visitors, n.uncounted])).toEqual([['goal', true, true], ['goal', true, false], ['save', true, false], ['goal', true, true]])
+  })
+
+  it.each([0, 0x6000])('counts a block only where the shot hits the body: a stick or a catch leaves it missed (+%s)', (shift) => {
+    // The user's choice (2026-12-16), as the Blocked shots option counts a block: puckbody's touch only.
+    const g = game(shift)
+    g.call(SNES_SHOTMAP_START)
+    g.place(0, 0, 0, true, 0)
+    g.place(4, -60, 150, true)
+    g.place(14, 30, 20, false)
+    for (const from of [STICK, CATCH, BODY]) {
+      g.shoot(4)
+      g.touch(14, from)
+      expect(g.sflags() & 0x1000).toBe(0)
+    }
+    expect(g.notes().map((n) => n.kind)).toEqual(['missed', 'missed', 'blocked'])
+    // Settled by the first touch: a body stop after a stick's is no block (the stick cleared the shot).
+    g.shoot(4)
+    g.touch(14, STICK)
+    g.touch(14, BODY)
+    expect(g.notes().map((n) => n.kind)).toEqual(['missed', 'missed', 'blocked', 'missed'])
+  })
+
+  it.each([0, 0x6000])('never makes a shot of an earlier period the goal of a deflection (+%s)', (shift) => {
+    // Review finding (2026-12-16): the 3 seconds were measured on the clock alone.
+    const g = game(shift)
+    g.call(SNES_SHOTMAP_START)
+    g.place(0, 0, 0, true, 0)
+    g.place(16, -100, -200, false)
+    g.place(14, 0, -150, false)
+    // A visitors' shot in the last 2 seconds of the 1st period, tipped by a teammate: missed.
+    g.w(0x1632, 2)
+    g.shoot(16)
+    g.touch(14)
+    // Nothing noted since; the 2nd period's last second, a visitors' goal off a home player.
+    g.w(0x1630, 1)
+    g.w(0x1632, 1)
+    g.w(0x0cf3, 1)
+    g.w(0x0dd3, 0xff00)
+    g.goal()
+    // The 1st period's shot stays missed; the goal is noted in the 2nd, not counted as a shot (the puck's place).
+    expect(g.notes().map((n) => [n.kind, n.period, n.uncounted])).toEqual([['missed', 0, false], ['goal', 1, true]])
   })
 
   it.each([0, 0x6000])('notes a goal the other team last touched, long after any shot: at the scorer, else the puck (+%s)', (shift) => {
@@ -482,6 +533,32 @@ describe.skipIf(ROMS.length === 0)('the ROMs', () => {
     g.show()
     const font = on.bytes[off(base) + SNES_SHOTMAP_PARAMS + 6] | (on.bytes[off(base) + SNES_SHOTMAP_PARAMS + 7] << 8)
     expect(g.screens[0].video.text(3, font)).toMatch(/^ [A-Z.]{2,4} +[A-Z.]{2,4}$/)
+    // Its body-stop test: puckbody's jsl a2touchpuck's return address (the jsl + 3) in Params, the one jsl to
+    // a2touchpuck returning there.
+    const bodies = [...hex.matchAll(/(?:ad....c90800|22......eaea)100aa5..290f00f0034c....(22(......))/g)].filter((m) => m.index % 2 === 0)
+    expect(bodies).toHaveLength(1)
+    const jslAt = (bodies[0].index + bodies[0][0].length - 8) / 2
+    const body = ((jslAt % 0x8000) + 0x8000 + 3) & 0xffff
+    expect(on.bytes[off(base) + SNES_SHOTMAP_PARAMS + 24] | (on.bytes[off(base) + SNES_SHOTMAP_PARAMS + 25] << 8)).toBe(body)
+    const callers = [...hex.matchAll(new RegExp(bodies[0][1], 'g'))].filter((m) => m.index % 2 === 0).map((m) => ((m.index / 2) % 0x8000) + 0x8000 + 3)
+    expect(callers.filter((at) => (at & 0xffff) === body)).toHaveLength(1)
+    // NOSE4Web's first version (15 December 2026): recognised as an earlier version, and replaced when asked, or
+    // when the hacks are next applied, or taken out.
+    const old = on.bytes.slice()
+    const v1 = (shift ? SHOTMAP65816_SA1_V1 : SHOTMAP65816_V1).slice()
+    for (const w of SNES_SHOTMAP_WORDS_V1) {
+      const v = (v1[w] | (v1[w + 1] << 8)) + (base & 0xffff) - 0x8000
+      v1.set([v & 0xff, (v >> 8) & 0xff], w)
+    }
+    for (const b of SNES_SHOTMAP_BANKS_V1) v1[b] = base >> 16
+    old.set(v1.subarray(0x38), off(base) + 0x38)
+    const oldProject = { ...on, bytes: old }
+    const oldState = detectSnesHacks(old)
+    expect([oldState.choices.shotMap, oldState.vaultVersions?.includes('shotMap'), oldState.unknown]).toEqual([true, true, before.unknown])
+    expect(detectSnesHacks(on.bytes).vaultVersions ?? []).not.toContain('shotMap')
+    expect(Buffer.compare(applySnesHacks(oldProject, { shotMap: true }, true).bytes, on.bytes)).toBe(0)
+    expect(Buffer.compare(applySnesHacks(oldProject, {}).bytes, on.bytes)).toBe(0)
+    expect(Buffer.compare(applySnesHacks(oldProject, { shotMap: false }).bytes, applySnesHacks(on, { shotMap: false }).bytes)).toBe(0)
     // With the QR code, both orders: QR Code after Shot Map; out again, either first.
     // (Not where the QR code has no room by itself: nhl94_2026_classic.sfc, 2 MB with no 26 KB run in a bank.)
     const qrFirst = (() => {

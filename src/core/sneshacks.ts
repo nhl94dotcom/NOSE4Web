@@ -33,7 +33,7 @@ import { refreshSnesSettings } from './snessettings'
 import { BOX_CAPACITY, findSnesQrSite, snesQrApply, snesQrExtras, snesQrRemove, snesQrTarget } from './boxqr'
 import { snesBoxSpec, type BoxExtras } from './boxscore'
 import { freeSpace, keptBanks } from './snespictures'
-import { SNES_SHOTMAP_COUNT, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_PARAMS, SNES_SHOTMAP_SHOT, SNES_SHOTMAP_SHOW, SNES_SHOTMAP_START, SNES_SHOTMAP_TOUCH, snesShotCodeAt, snesShotMapBlob, snesShotMapMenuAt } from './snesshotmap'
+import { SNES_SHOTMAP_COUNT, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_PARAMS, SNES_SHOTMAP_SHOT, SNES_SHOTMAP_SHOW, SNES_SHOTMAP_START, SNES_SHOTMAP_TOUCH, snesShotCodeVersion, snesShotMapBlob, snesShotMapMenuAt } from './snesshotmap'
 import { grownSnesRom, SNES_GROWN_SIZE } from './snes'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
@@ -6169,6 +6169,10 @@ interface ShotMapSites {
   originals: Uint8Array[]
   // The code's offset when it is in.
   base: number | null
+  // Whether the code in is an earlier version (replaced when the hacks are next applied).
+  outdated: boolean
+  // puckbody's return address from its jsl a2touchpuck (the jsl + 3, 16 bits): the code's body-stop test.
+  body: number
 }
 
 function shotMapSites(rom: Uint8Array): ShotMapSites | null {
@@ -6188,11 +6192,18 @@ function shotMapSites(rom: Uint8Array): ShotMapSites | null {
   const count = one('a900101c' + sf + 'd0034c....ad' + clock + 'f0034c', '22......eaead0034c....ad' + clock + 'f0034c')
   const touch = one('a900101c' + sf + '22......a491ad', '22......eaea22......a491ad')
   const start = one('a901008f' + hexOf(Uint8Array.from(long24(photos))) + '9c....22', '22......eaeaea9c....22')
-  if (shot < 0 || count < 0 || touch < 0 || start < 0) return null
+  // puckbody's jsl a2touchpuck (.t2), as blocked shots finds it (its lda puckz / cmp #8 or that option's jsl there): a
+  // touch from there is a body stop, the only one that makes a shot blocked (the user's choice, 2026-12-16).
+  const bodies = [...findCodeAll(rom, 'ad....c90800100aa5..290f00f0034c....22'), ...findCodeAll(rom, '22......eaea100aa5..290f00f0034c....22')]
+  if (shot < 0 || count < 0 || touch < 0 || start < 0 || bodies.length !== 1) return null
+  const body = (snesLong(bodies[0].at + 18) + 3) & 0xffff
   let base: number | null = null
+  let outdated = false
   if (rom[start] === 0x22) {
     base = loRomOffset(rom[start + 3], readU16(rom, start + 1)) - SNES_SHOTMAP_START
-    if (!snesShotCodeAt(rom, base, s)) return null
+    const version = snesShotCodeVersion(rom, base, s)
+    if (version === null) return null
+    outdated = version > 0
   }
   const chk = snesLong(count)
   const goals = findCodeAll(rom, '22' + hexOf(Uint8Array.from(long24(base === null ? chk : snesLong(base) + SNES_SHOTMAP_GOAL))) + '22......a91e008d')
@@ -6202,7 +6213,14 @@ function shotMapSites(rom: Uint8Array): ShotMapSites | null {
     at: [shot, count, touch, goals[0].at, start],
     originals: [bytesOf('A90010 0C', word(sflags)), bytesOf('A90010 1C', word(sflags)), bytesOf('A90010 1C', word(sflags)), bytesOf('22', long24(chk)), bytesOf('A90100 8F', long24(photos))],
     base,
+    outdated,
+    body,
   }
+}
+
+// Whether the shot map is in as an earlier version of its code.
+export function snesShotMapOutdated(rom: Uint8Array): boolean {
+  return shotMapSites(rom)?.outdated ?? false
 }
 
 // The hooks to the code at `base` (an offset).
@@ -6319,6 +6337,7 @@ function shotMapApply(rom0: Uint8Array): Uint8Array {
       chkShotStat: snesLong(sites.at[1]),
       d1: qr.d1,
       teams: snesLong(table.offset),
+      body: sites.body,
     },
     menuSize,
   )
@@ -7973,6 +7992,8 @@ function detect(rom: Uint8Array): SnesHackState {
   for (const hack of FIGHT_HOOKERS) if (inPlace && noFights && unknown.includes(hack)) unknown.splice(unknown.indexOf(hack), 1)
   // The box-score QR code from before its menu item (14 December 2026).
   if (choices.boxScoreQr && snesQrMenuMissing(rom)) vaultVersions.push('boxScoreQr')
+  // The shot map's first version (15 December 2026): any touch by a skater of the other team a block.
+  if (choices.shotMap && snesShotMapOutdated(rom)) vaultVersions.push('shotMap')
   // Game Stats' added row is the giveaways' or the blocked shots': with one in, the other is off.
   if (choices.giveawaysShown && unknown.includes('blockedShotsShown')) unknown.splice(unknown.indexOf('blockedShotsShown'), 1)
   if (choices.blockedShotsShown && unknown.includes('giveawaysShown')) unknown.splice(unknown.indexOf('giveawaysShown'), 1)
@@ -8142,10 +8163,13 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
     const site = findSnesQrSite(rom)
     if (site) snesQrRemove(rom, site)
   }
-  // The shot map's menu copies are under the QR code's: out with the QR code out, in before it goes back.
-  const mapChanges = wanted.shotMap !== undefined && wanted.shotMap !== choices.shotMap
+  // The shot map's menu copies are under the QR code's: out with the QR code out, in before it goes back. An earlier
+  // version of its code staying in is taken out and put in again (the current one).
+  const mapOn = wanted.shotMap ?? choices.shotMap
+  const mapOld = choices.shotMap && mapOn && snesShotMapOutdated(rom)
+  const mapChanges = (wanted.shotMap !== undefined && wanted.shotMap !== choices.shotMap) || mapOld
   if (mapChanges && unknown.includes('shotMap')) throw new SnesHackError(`${SNES_HACK_TITLES.shotMap} cannot be changed: this ROM has other code in its place.`)
-  if (mapChanges && !wanted.shotMap) shotMapRemove(rom)
+  if (mapChanges && (!mapOn || mapOld)) shotMapRemove(rom)
   if (fightChanges && !fightWanted) {
     // The injured out of the shootout reads fightinj where the fights have it: out with it first, then in again
     // without it if it stays.
@@ -8195,7 +8219,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // The injured out of the shootout, put in before the fights, again with their fightinj step.
   if (out !== rom) refreshShootoutInjuries(out)
   syncFightPairing(out)
-  if (mapChanges && wanted.shotMap) out = shotMapApply(out) as typeof out
+  if (mapChanges && mapOn) out = shotMapApply(out) as typeof out
   if (qrRedo && qrWanted) {
     out = withBoxQr(out) as typeof out
     // Then its menu item, and the code after the game when wanted (it goes with the QR code).
