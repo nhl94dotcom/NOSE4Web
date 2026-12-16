@@ -15,6 +15,8 @@
 // unchanged picture changes nothing. The original tiles are kept in free room behind a mark, to be put back.
 
 import { readU16, readU32, writeU16 } from './bytes'
+import { clockwiseRecords, clockwiseState } from './clockwise'
+import { SPRITE_TAPE, SPRITE_TAPE_DROPPED } from './tapedata'
 import type { Picture } from './graphics'
 import { isGenesis94 } from './games'
 import { one } from './genesisscorelogos'
@@ -304,6 +306,21 @@ export function withOriginalCupFrames(project: RomProject): RomProject {
   const rom = project.bytes.slice()
   const { at, length } = f.backup
   f.own.forEach((tile, i) => rom.set(rom.subarray(at + HEADER + f.own.length * 2 + i * TILE, at + HEADER + f.own.length * 2 + (i + 1) * TILE), f.tilesAt + tile * TILE))
+  // Clockwise's sprite edit has two records in these tiles (and NOSE4Web's tape goes in the same tiles): with it on,
+  // they stay as it has them, or it would read as Off once the frames were back (the review of 2026-12-15).
+  if (clockwiseState(project.bytes) === true) {
+    const own = new Set(f.own)
+    const touchUps = [
+      ...clockwiseRecords().map((r) => ({ at: r.at, patched: r.patched })),
+      ...[...SPRITE_TAPE, ...SPRITE_TAPE_DROPPED].map(([at, , patched]) => ({ at, patched: Uint8Array.from(patched.match(/../g)!, (h) => parseInt(h, 16)) })),
+    ]
+    for (const t of touchUps) {
+      const first = Math.floor((t.at - f.tilesAt) / TILE)
+      const last = Math.floor((t.at + t.patched.length - 1 - f.tilesAt) / TILE)
+      const inside = t.at >= f.tilesAt && Array.from({ length: last - first + 1 }, (_, i) => first + i).some((tile) => own.has(tile))
+      if (inside && t.patched.every((b, i) => project.bytes[t.at + i] === b)) rom.set(t.patched, t.at)
+    }
+  }
   releaseSpace(rom, [{ start: at, end: at + length }])
   return { ...project, bytes: rom }
 }

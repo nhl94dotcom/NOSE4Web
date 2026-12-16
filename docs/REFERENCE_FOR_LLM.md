@@ -3711,6 +3711,11 @@ nearest among that piece's line 1-15; see-through clears every piece under it. B
 81 tiles are kept in free room behind `NOSECUPF` (count, tile numbers, bytes) for Put back and to mark the frames as the
 league's own. Project file key `cupFrames` (the 81 tiles). Tests: `tests/cupframes.test.ts`. Built 2026-12-15; Match Viewer
 confirmed it in the game 2026-12-15 (frames 217-224 change, every other sprite frame and screen identical).
+From the review of 2026-12-15: two of Clockwise's records lie in these tiles (records 1080 at `$6EF8C`, tile 2184, and
+1081 at `$6F0DF`, tile 2194), so Put back with Clockwise on keeps Clockwise's bytes (and NOSE4Web's sprite tape) there,
+or Clockwise read as Off; an import is read with the colours of the team shown, or of the team whose colours change
+the fewest pixels (the export's team, most likely), and the message names it. Put back leaves a ROM grown for the
+backup at 2 MB, as other options that grow a ROM do.
 
 ## 19b. All three games: the box-score QR code
 

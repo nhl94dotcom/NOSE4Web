@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { clockwiseState } from '../src/core/clockwise'
 import { compareProjects } from '../src/core/compare'
+import { applyHacks, detectHacks } from '../src/core/hacks'
 import { cupFramesBytes, readCupFrames, withCupFramesImage, withOriginalCupFrames } from '../src/core/cupframes'
 import { pictureToImage } from '../src/core/graphics'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
@@ -75,6 +77,26 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the cup in the game', () => {
     const back = withOriginalCupFrames(made.project)
     expect(readCupFrames(back, 0)!.original).toBe(true)
     expect(Buffer.compare(back.bytes.subarray(0, project.bytes.length), project.bytes)).toBe(0)
+  })
+
+  it("keeps Clockwise's sprite edit on when the frames are put back after it went in", () => {
+    const project = open()
+    const frames = readCupFrames(project, 0)!
+    const rgba = pictureToImage(frames.picture, frames.palette)
+    // One cup pixel of the first frame changed, away from Clockwise's two records in these tiles.
+    const i = frames.picture.pixels.findIndex((p, n) => p > 0 && p < 16 && n % frames.picture.width < frames.picture.width / 8)
+    const other = frames.palette.findIndex((c, n) => n > 0 && n < 16 && c !== frames.palette[frames.picture.pixels[i]])
+    rgba.set([...Array.from(pictureToImage({ width: 1, height: 1, pixels: Uint8Array.of(other) }, frames.palette).slice(0, 3)), 255], i * 4)
+    const made = withCupFramesImage(project, rgba, frames.picture.width, frames.picture.height, frames.palette).project
+    const choices = detectHacks(made.bytes).choices
+    const clockwise = applyHacks(made, { ...choices, clockwiseSprites: true })
+    expect(clockwiseState(clockwise.bytes)).toBe(true)
+    const back = withOriginalCupFrames(clockwise)
+    expect(readCupFrames(back, 0)!.original).toBe(true)
+    expect(clockwiseState(back.bytes)).toBe(true)
+    // And the same as Clockwise put into the original ROM.
+    const plain = applyHacks(project, { ...detectHacks(project.bytes).choices, clockwiseSprites: true })
+    expect(Buffer.compare(back.bytes.subarray(0, plain.bytes.length), plain.bytes)).toBe(0)
   })
 
   it('erases a pixel in every piece under it, and leaves pixels outside the squares', () => {

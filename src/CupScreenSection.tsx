@@ -84,13 +84,26 @@ export function CupScreenSection({ project, onChange }: Props) {
   async function importFrames(file: File) {
     try {
       const image = await read(file)
-      const made = withCupFramesImage(project, image.rgba, image.width, image.height, frames!.palette)
+      // Read with the colours of the team shown, or of the team whose colours change the fewest pixels: the picture
+      // was most likely exported with those, and read with another team's every player pixel would change.
+      const shown = Math.min(team, project.teams.length - 1)
+      const read1 = (t: number) => withCupFramesImage(project, image.rgba, image.width, image.height, readCupFrames(project, t)!.palette)
+      let made = read1(shown)
+      let readAs = shown
+      if (made.changed > 0) {
+        project.teams.forEach((_, t) => {
+          if (t === shown || made.changed === 0) return
+          const other = read1(t)
+          if (other.changed < made.changed) [made, readAs] = [other, t]
+        })
+      }
+      const as = readAs === shown ? '' : ` It was read with ${teamDisplayName(project.teams[readAs])}'s colours, which it seems to have been exported with.`
       if (made.changed === 0) {
         const why =
           made.missed > 0
             ? ` Its ${made.missed} changed pixels are outside the pictures' squares, in a square the goalie also uses, or closest to the colours already there.`
             : ''
-        say(`${file.name} changes nothing in the cup in the game.${why}`)
+        say(`${file.name} changes nothing in the cup in the game.${as}${why}`)
         return
       }
       onChange(made.project)
@@ -99,7 +112,7 @@ export function CupScreenSection({ project, onChange }: Props) {
           ? ` ${made.missed} pixels could not be shown as drawn: they are outside the pictures' squares, in a square the goalie also uses, or drawn differently in two pictures that share a square.`
           : ''
       const shared = made.alsoChanged > 0 ? ` ${made.alsoChanged} pixels of other pictures changed with them, as they share squares.` : ''
-      say(`${file.name} is now the cup in the game.${missed}${shared} Undo takes it back.`)
+      say(`${file.name} is now the cup in the game.${as}${missed}${shared} Undo takes it back.`)
     } catch (e) {
       fail(e)
     }
