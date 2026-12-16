@@ -10,13 +10,13 @@
 ; logos to the first players, the visitors' photo in the home logo's colours.
 ;
 ; This code takes the place of DrawMatchupBitmap's jsr (dobitmap).l ($FD1B0), with dobitmap's registers:
-;  1. With interrupts off (the screen's first draw, before it fades in) it is dobitmap, as before.
+;  1. With interrupts already off it is dobitmap, as before.
 ;  2. It blanks the side's box (and, for the visitors, drawn first, the home box too when the colours change), so
 ;     no old picture shows in the new colours.
 ;  3. It sends the tiles while the box is blank (dobitmap's own DecompressGraphicsPlain, dfng set as dobitmap does).
 ;  4. With interrupts off, it waits for a vertical blank, then runs dobitmap with "map as is" (sflags6 bit 0: the map
-;     and palfadenew, no tiles) and CopyPaletteToCRAM, unless a fade is running. The picture shows whole, in its own
-;     colours, from the next frame.
+;     and palfadenew, no tiles) and CopyPaletteToCRAM, unless a fade is running or the screen has not faded in yet
+;     (colour RAM all black). The picture shows whole, in its own colours, from the next frame.
 ; It returns d4 past the last tile, as dobitmap does; every other register is kept.
 
 PRINTX		equ	$FFFFB028
@@ -106,9 +106,21 @@ MatchupSync
 	bne.s	.keep
 	bclr	#0,(SFLAGS6).w
 .keep	tst.w	(PALCOUNT).w
-	bmi.s	.copy
+	bmi.s	.lit
 	cmpi.w	#$64,(PALCOUNT).w
 	bne.s	.done
+	bra.s	.copy
+; No fade running: copy the colours only once the screen has faded in. On the screen's first draw (interrupts on, the
+; last screen's fade over, palcount -1) colour RAM is still all black and the screen's own fade-in comes later; a copy
+; then would show the screen at full brightness at once (Match Viewer, 2026-12-15).
+.lit	movea.l	#VCTRL,a3
+	move.l	#$00000020,(a3)		; colour RAM read from 0
+	moveq	#63,d0
+	moveq	#0,d1
+.rd	or.w	-4(a3),d1
+	dbf	d0,.rd
+	tst.w	d1
+	beq.s	.done
 .copy	jsr	(COPYPAL).l
 .done	move.w	(sp)+,sr
 	movem.l	(sp)+,d0-d7/a0-a4

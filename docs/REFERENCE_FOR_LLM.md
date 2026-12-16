@@ -1327,12 +1327,21 @@ ROMs on this PC.
   colour RAM when `DrawMatchupPictures` sets palcount (`$FFBD26`) to `$64` after both sides. Logos use palette lines 1
   (home) and 2 (visitors), photos line 1 (the visitors' d5 = 2; home d5 = 0, one PicturePalette): from the logos to
   the first players the visitors' photo shows in the home logo's colours for about 3 frames. Its `jsr (dobitmap).l`
-  (`$FD1B0`, `4EB9 0001 169A`) calls the code: with interrupts off (the screen's first draw) dobitmap as before;
+  (`$FD1B0`, `4EB9 0001 169A`) calls the code: with interrupts already off, dobitmap as before;
   otherwise eraser (`$1197E`) blanks the side's box with `$7FF` (and the home box when the visitors' palette lines
   differ from palfadenew), the tiles go in with dfng (disflags `$FFBF78` bit 2) set, then with interrupts off it waits
   for the vertical blank (status bit 3 at `$C00004`, a timeout either way) and runs dobitmap with sflags6 (`$FFC2F8`)
   bit 0 ("map as is": the map and palfadenew, no tiles) and CopyPaletteToCRAM (`$11044`) unless a fade runs (palcount
-  0 to `$63`). Returns d4 past the tiles, as dobitmap; the boxes are blank (not wrong) while their tiles load.
+  0 to `$63`) or colour RAM is all black (read back through `$C00000` after a colour RAM read command). The screen's
+  first draw runs with interrupts ON and palcount -1 (the last screen's fade over), before the screen's own fade-in
+  (palcount `$64`, then `$18` down); a copy there showed the screen at full brightness at once (MV, first trial
+  2026-12-15), hence the black check. Returns d4 past the tiles, as dobitmap; the boxes are blank (not wrong) while
+  their tiles load.
+- MV's first trial (2026-12-15): the matchup fix drew no wrong-colour frames (retail 12, 12-19 a box by hand), 3-4
+  half-drawn frames in the right colours (the map write runs past the vertical blank), blank 1 frame a change (4 from
+  logos to the first players), pages 1-5 frames later; all else identical. The face-off fade fix: no frames that are
+  not the face-off after every whistle kind (retail 2-19, camera sliding), the fade 7 frames later (8 with the line box),
+  drop, clock and music as before, no hangs in 40 stoppages, CDL 12 the same.
 - **Face-off fade-in.** `puckfaceoff2` starts the fade-in with `move.w #$18,(palcount).w` at `.time` (`$FC56`) and
   `.restorestate` (`$FCCE`) as soon as it has set the face-off up, and sets yleader (`$FFBF92`) to `$3C` after its 101
   checkwindow calls, so the camera pans about 50 pixels through the fade. Both become `jsr` to one copy of code that

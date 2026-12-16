@@ -36,7 +36,8 @@ const PALETTE = 0x80000
 type Event = { what: string; x?: number; y?: number; mask?: number; vblank?: boolean; dfng?: boolean; asIs?: boolean; regs?: number[] }
 
 // The matchup code with dobitmap's registers for one side: x 2 the visitors, $20 home; `lines` dobitmap's d5.
-function matchup(opts: { x: number; lines: number; changed: boolean; interrupts?: boolean; palcount?: number; asIs?: boolean; status?: number[] }) {
+// `black` colour RAM all black (the screen not yet faded in); otherwise one colour is lit.
+function matchup(opts: { x: number; lines: number; changed: boolean; interrupts?: boolean; palcount?: number; asIs?: boolean; status?: number[]; black?: boolean }) {
   const rom = new Uint8Array(0x120000).fill(0xff)
   rom.set(MATCHUP_SYNC_CODE, AT)
   for (let i = 0; i < 128; i++) rom[PALETTE + i] = i
@@ -59,7 +60,19 @@ function matchup(opts: { x: number; lines: number; changed: boolean; interrupts?
     },
     [COPYPAL]: (c) => void events.push({ what: 'colours', mask: c.mask, vblank: (last & 8) !== 0 }),
   })
-  cpu.ioRead = (at) => {
+  // Colour RAM: read only after a colour RAM read command from 0, a word at a time.
+  const cram = new Array<number>(64).fill(0)
+  if (!opts.black) cram[37] = 0x0e2
+  let cramAt = -1
+  cpu.io = (at, size, value) => {
+    expect([at, size, value]).toEqual([0xc00004, 4, 0x20])
+    cramAt = 0
+  }
+  cpu.ioRead = (at, size) => {
+    if (at === 0xc00000) {
+      expect([size, cramAt >= 0 && cramAt < 64, cpu.mask]).toEqual([2, true, 0x2700])
+      return cram[cramAt++]
+    }
     expect(at).toBe(0xc00004)
     last = status.length > 1 ? status.shift()! : status[0]
     return last
@@ -77,7 +90,7 @@ function matchup(opts: { x: number; lines: number; changed: boolean; interrupts?
   before.forEach((v, i) => (i < 8 ? (cpu.d[i] = v) : (cpu.a[i - 8] = v)))
   cpu.call(AT)
   const after = [...cpu.d, ...cpu.a.slice(0, 5)]
-  return { cpu, events, before, after }
+  return { cpu, events, before, after, cramRead: cramAt }
 }
 
 describe('the matchup pictures fix', () => {
@@ -108,6 +121,20 @@ describe('the matchup pictures fix', () => {
   it('leaves the colours to a fade that is running, and does them when a copy is waiting', () => {
     expect(matchup({ x: 2, lines: 4, changed: true, palcount: 5 }).events.map((e) => e.what)).toEqual(['erase', 'erase', 'tiles', 'dobitmap'])
     expect(matchup({ x: 2, lines: 4, changed: true, palcount: 0x64 }).events.map((e) => e.what)).toEqual(['erase', 'erase', 'tiles', 'dobitmap', 'colours'])
+  })
+
+  it("leaves the colours to the screen's own fade-in while the screen is still black", () => {
+    // Match Viewer, 2026-12-15: the screen's first draw runs with interrupts on and palcount -1 (the last screen's
+    // fade over); a copy then showed the screen at full brightness at once, with no fade-in.
+    const first = matchup({ x: 2, lines: 4, changed: true, black: true })
+    expect(first.events.map((e) => e.what)).toEqual(['erase', 'erase', 'tiles', 'dobitmap'])
+    expect(first.cramRead).toBe(64)
+    expect(first.after).toEqual([...first.before.slice(0, 4), 0x0123 + 36, ...first.before.slice(5)])
+    // Lit: all 64 read, then the copy; a copy waiting, a fade running or interrupts off read none.
+    expect(matchup({ x: 2, lines: 4, changed: true }).cramRead).toBe(64)
+    expect(matchup({ x: 2, lines: 4, changed: true, palcount: 0x64 }).cramRead).toBe(-1)
+    expect(matchup({ x: 2, lines: 4, changed: true, palcount: 5 }).cramRead).toBe(-1)
+    expect(matchup({ x: 2, lines: 4, changed: true, interrupts: false, black: true }).cramRead).toBe(-1)
   })
 
   it('is dobitmap as before with interrupts off, and sends no tiles where the map is kept as is', () => {
