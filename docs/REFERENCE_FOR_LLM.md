@@ -3306,7 +3306,7 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   stepping through the periods and overtime; the menu and the game after leaving the screen (palette, music); QR
   code on and off; a new game starting empty; `$FFED00-$FFEFFF` free on league ROMs.
 
-#### Shot map in NHL '95 (`nhl95hacks.ts` `shotMap`; added 2026-12-15; not yet tested in the game)
+#### Shot map in NHL '95 (`nhl95hacks.ts` `shotMap`; added 2026-12-15; MV-confirmed in the game 2026-12-15: all ten checks on NHL_95, W18, W18 QR, W18p QR (window register 18 = $1C, so the window is what shows; `$FFDC84`-`$FFDFFF` never written on unchanged ROMs; counts equal Game Stats in six games incl. overtime and a 167-entry playoff game; leaving from 22 states; 184 shots all drawn); the pause-view change (9dc2d57: last view = max(min(gsp, 3), each noted shot's period + 1), so a pause during play shows the period being played once it has a shot) rechecked on 06CF8B54 and D8618AA1)
 
 The same code at NHL '95's places: `docs/asm/shotmap95.asm` (bytes `src/core/shotmap95.ts` `SHOTMAP95`, blob from
 `shotMapBlob(at, NHL95_SHOTMAP)`). Same retail bytes in NHL_95, W18 and W18p.
