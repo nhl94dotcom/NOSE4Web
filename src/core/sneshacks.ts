@@ -35,6 +35,7 @@ import { snesBoxSpec, type BoxExtras } from './boxscore'
 import { freeSpace, keptBanks } from './snespictures'
 import { SNES_SHOTMAP_COUNT, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_PARAMS, SNES_SHOTMAP_SHOT, SNES_SHOTMAP_SHOW, SNES_SHOTMAP_START, SNES_SHOTMAP_TOUCH, snesShotCodeVersion, snesShotMapBlob, snesShotMapMenuAt } from './snesshotmap'
 import { grownSnesRom, SNES_GROWN_SIZE } from './snes'
+import { SNES_HACK_GROUPS } from './hackgroups'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
 // NHL94SNESVault (github.com/Mhopkinsinc/NHL94SNESVault), whose patches were
@@ -8287,16 +8288,9 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
   return next
 }
 
-// The order the Hacks page has them in.
-const SNES_PAGE_ORDER: SnesHack[] = [
-  'hotColdFix', 'ppPkFix', 'comebackFix', 'faceoffFix', 'penaltyShotFixes', 'extraAttackerFix', 'yButtonFix', 'awarenessFix', 'oneTimerFix', 'shotFix', 'lockedChangeFix', 'lockedDefenceFix', 'openNetFix', 'releaseFix', 'secondAssist', 'stickShots', 'timeOnIce', 'timeOnIceShown', 'postsFix', 'nhlShootout', 'choppyIce', 'clutchTime',
-  'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'fightInjuries', 'bCheckPenaltiesOff',
-  'bodychecks', 'bodychecksShown', 'regainAssist', 'forwardsAndDefence', 'showMaxBoost', 'manualPullGoalie',
-  'defenceControl', 'oneMinutePenalties', 'thirtySecondPeriods', 'fourthPeriodOvertime', 'seasonOvertime', 'referees', 'evenUpCalls', 'noInterference', 'noPenaltyShots', 'noGoalPosts', 'creaseIcing', 'hybridIcing', 'hitEnergy', 'holdEnergy', 'injuryBonus', 'noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'goaliePoke', 'skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume',
-  'realTime', 'noIcing', 'intermissionReport',
-  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine',
-  'speedBurst', 'turnRate', 'puckFriction', 'puckFrictionFix', 'sixtyFpsFixes', 'sa1GoalieFix', 'penaltyFreezeFix', 'penShotLineFix', 'starsFullTeamFix', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1', 'shootoutSc1', 'playoffsRound2',
-]
+// The order the Hacks page has them in (core/hackgroups.ts). A list of its own here once missed giveaways, the three
+// stars, fighting and others, which the Discord post then left out (found 2026-12-16).
+const SNES_PAGE_ORDER: SnesHack[] = SNES_HACK_GROUPS.flatMap((group) => group.hacks)
 
 // Whether Edit Lines may put any skater at any position in this ROM.
 export function snesAnyPosition(project: Pick<RomProject, 'game' | 'bytes'>): boolean {
