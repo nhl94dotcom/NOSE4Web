@@ -11,6 +11,14 @@
 ; noted where a scorer of the scoring team last touched the puck, not counted as a shot; or, when another team's
 ; player touched it last, the scoring team's last shot (within 3 seconds) becomes the goal. Nothing is noted with the
 ; clock stopped, in a highlight or in a shootout. ScoutingReport (each game's start) empties the notes.
+; With no such shot either (MV, 2026-12-15), the goal is noted, not counted as a shot, where the game's credited
+; scorer (tmtouch1) is, or the puck.
+;
+; Not in this code, but part of the option (sneshacks.ts, SM_WINDOW): Pausemode_menu calls ChoosePauseMenu each
+; time the pause menu comes back from an item (lists 0 and 5; the game-over list 1 does not), and its clamp
+; (lda psfirst / clc / adc #5 / cmp pmenucount / bcc / dec psfirst) takes a window on the list's last five items one
+; up, so the last item, Shot Map with the cursor still on it, came back under the box (MV, 2026-12-15). The option
+; makes that adc #4: the window moves only when it would run past the list's end (list 5 turning into list 0).
 ; Entries (each a brl, called with jsl; 16-bit A, X and Y as the game has them there):
 ;   +$38 doshot's lda #sf2shot / tsb sflags (X the shooter's object); does that tsb and returns
 ;   +$3B ChkShotStat's lda #sf2shot / trb sflags; does that trb last, so its bne sees the Z it leaves
@@ -54,6 +62,9 @@ endif
 !POSN = $0F43+!S		; position: 0 a goalie
 !PFGOAL = $14C3+!S		; nonzero: shoots at the top goal (+y)
 !PUCKY = $0DD3+!S
+!TOUCH1 = $179A+!S		; tmtouch1: each team's last toucher (a roster number, $FFFF none)
+!PNUM = $12A3+!S		; pnum: each object's roster number (low byte)
+!PUCKOBJ = $001C		; the puck's object (Xpos+$1C, pucky = Ypos+$1C)
 !HOME = $1C98+!S
 !VIS = $1C9A+!S
 !A2 = $91			; a2 on the direct page
@@ -72,6 +83,7 @@ endif
 !L_KIND = !L_LAST+4
 !L_FLIP = !L_LAST+6
 !L_T = !L_LAST+8
+!L_T2 = !L_LAST+10
 !MAGIC = $534D
 
 !RX0 = 10			; the marks' centres: x 10-245, y 34-158
@@ -159,6 +171,7 @@ Start:
 Shot:
 	phx
 	phy
+	txy
 	lda.w #$0000			; missed
 	jsr Add
 	sta.l !LOG+!L_PEND
@@ -202,6 +215,7 @@ Count:
 	ldx.w !SHOTPL
 	cpx.w #$0018
 	bcs .done
+	txy
 	lda.l !LOG+!L_KIND
 	jsr Add
 .done
@@ -240,7 +254,10 @@ GoalHook:
 	rtl
 
 ; A goal with no shot pending: the last toucher's, if they are of the scoring team (a goal the game does not count as
-; a shot); else the scoring team's last note, within 3 seconds, becomes the goal.
+; a shot); else the scoring team's last note, within 3 seconds, becomes the goal; else (MV, 2026-12-15: a visitors'
+; goal last touched by the home goalie, their last note 2:08 before, was not noted) a goal not counted as a shot for
+; the scoring team where the scorer the game credits is (its tmtouch1, a roster number, found by pnum among the
+; team's objects), or where the puck is if none of them is that player.
 Deflected:
 	lda.w !LASTPL
 	asl a
@@ -256,21 +273,22 @@ Deflected:
 +
 	cmp.l !LOG+!L_T
 	bne .last
+	txy
 	lda.w #$0023			; a goal, not counted as a shot
 	jmp Add
 .last
 	lda.l !LOG+!L_MARK
 	cmp.w #!MAGIC
-	bne .out
+	bne .none
 	lda.l !LOG+!L_LAST
-	bmi .out
+	bmi .none
 	cmp.l !LOG+!L_COUNT
-	bcs .out
+	bcs .none
 	lda.l !LOG+!L_LASTCLK
 	sec
 	sbc.w !CLOCK
 	cmp.w #$0004
-	bcs .out
+	bcs .none
 	lda.l !LOG+!L_LAST
 	asl a
 	asl a
@@ -278,13 +296,13 @@ Deflected:
 	lda.l !LOG+!L_SHOTS+3,x
 	and.w #$0003
 	cmp.w #$0003
-	beq .out			; already a goal
+	beq .none			; already a goal (an earlier one)
 	jsr Scorers
 	sta.l !LOG+!L_T
 	lda.l !LOG+!L_SHOTS+3,x
 	and.w #$0004
 	cmp.l !LOG+!L_T
-	bne .out
+	bne .none
 	lda.l !LOG+!L_SHOTS+3,x
 	and.w #$0003
 	cmp.w #$0001
@@ -299,8 +317,44 @@ Deflected:
 	sep #$20
 	sta.l !LOG+!L_SHOTS+3,x
 	rep #$20
-.out
 	rts
+.none					; the scorer's place, or the puck's
+	jsr Scorers
+	sta.l !LOG+!L_T
+	lsr a				; 0 home, 2 visitors: their tmtouch1
+	tax
+	lda.w !TOUCH1,x
+	and.w #$00FF
+	sta.l !LOG+!L_T2
+	ldy.w #$0000			; the team's objects: home 0-$0A, visitors $0C-$16
+	lda.l !LOG+!L_T
+	beq +
+	ldy.w #$000C
++
+	tya
+	clc
+	adc.w #$000C
+	sta.l !LOG+!L_T
+-
+	lda.w !PNUM,y
+	and.w #$00FF
+	cmp.l !LOG+!L_T2
+	beq .at
+	iny
+	iny
+	tya
+	cmp.l !LOG+!L_T
+	bcc -
+	sec				; none: the puck, for the team's first object
+	sbc.w #$000C
+	tay
+	ldx.w #!PUCKOBJ
+	bra .add
+.at
+	tyx
+.add
+	lda.w #$0023
+	jmp Add
 
 ; The scoring team: the one shooting at the end the puck is in (pucky >= 0 the top). A: 0 home, 4 visitors.
 Scorers:
@@ -387,8 +441,8 @@ SetKind:
 .out
 	rts
 
-; A note of kind A (bits 0-1, and bit 5) for the player at object X, where they are. A = its number, $FFFF if none.
-; Keeps X and Y.
+; A note of kind A (bits 0-1, and bit 5) where object X is (a player, or the puck), for the team of object Y (its
+; side, and its pfgoal for the way it shoots). A = its number, $FFFF if none. Keeps X and Y.
 Add:
 	sta.l !LOG+!L_KIND
 	phx
@@ -456,19 +510,19 @@ Add:
 	asl a
 	asl a
 	ora.l !LOG+!L_KIND
-	cpx.w #$000C
+	cpy.w #$000C
 	bcc +
 	ora.w #$0004			; visitors
 +
 	sta.l !LOG+!L_KIND
-	lda.w !PFGOAL,x			; flip both: shooting at the bottom goal, then again for visitors
+	lda.w !PFGOAL,y			; flip both: shooting at the bottom goal, then again for visitors
 	beq +
 	lda.w #$0000
 	bra ++
 +
 	lda.w #$0001
 ++
-	cpx.w #$000C
+	cpy.w #$000C
 	bcc +
 	eor.w #$0001
 +
