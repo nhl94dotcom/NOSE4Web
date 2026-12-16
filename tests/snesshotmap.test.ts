@@ -158,6 +158,9 @@ function game(shift: number, rom = madeRom(shift), base = BASE) {
   w(0x1632, 1200)
   w(0x1c9a, 0)
   w(0x1c98, 1)
+  // tmtouch1 (each team's last toucher, a roster number): none.
+  w(0x179a, 0xffff)
+  w(0x179c, 0xffff)
   return { cpu, video, v, w, log, presses, screens, calls, call, place, shoot, count, touch, goal, sflags, notes, show }
 }
 
@@ -270,7 +273,48 @@ describe('the code', () => {
     g.count()
     g.w(0x1632, 1192)
     g.goal()
-    expect(g.notes().map((n) => n.kind)).toEqual(['goal', 'goal', 'save'])
+    // 4 seconds on, the save stays; the goal is noted all the same (where the puck is: no scorer credited).
+    const notes = g.notes()
+    expect(notes.map((n) => [n.kind, n.visitors, n.uncounted])).toEqual([['goal', true, true], ['goal', true, false], ['save', true, false], ['goal', true, true]])
+  })
+
+  it.each([0, 0x6000])('notes a goal the other team last touched, long after any shot: at the scorer, else the puck (+%s)', (shift) => {
+    // MV, 2026-12-15: a visitors' goal last touched by the home goalie, their last note 2:08 before, was not noted.
+    const g = game(shift)
+    g.call(SNES_SHOTMAP_START)
+    g.place(0, 0, -260, true, 0)
+    g.place(16, -100, -200, false)
+    g.place(18, 50, -150, false)
+    g.w(0x12a3 + 16, 0x0007)
+    g.w(0x12a3 + 18, 0x0009)
+    g.shoot(16)
+    g.count()
+    g.w(0x1632, 1200 - 128)
+    g.w(0x0cf3, 0)
+    g.w(0x0dd3, 0xff00)
+    // The credited scorer: roster number 9, object 18.
+    g.w(0x179c, 0x0009)
+    g.goal()
+    let notes = g.notes()
+    expect(notes.map((n) => [n.kind, n.visitors, n.uncounted])).toEqual([['save', true, false], ['goal', true, true]])
+    expect([notes[1].x, notes[1].y]).toEqual([128 - 57, 96 + 21])
+    // None credited: where the puck is (object $1C), for the scoring team.
+    g.w(0x179c, 0xffff)
+    g.w(0x0d55 + 0x1c, 10)
+    g.w(0x0db7 + 0x1c, -250 & 0xffff)
+    g.goal()
+    notes = g.notes()
+    expect(notes.map((n) => [n.kind, n.visitors, n.uncounted])).toEqual([['save', true, false], ['goal', true, true], ['goal', true, true]])
+    expect([notes[2].x, notes[2].y]).toEqual([128 - 94, 96 + 4])
+    // A home goal the same way (scorer roster number 3, object 4), shooting to the right.
+    g.place(4, -40, 200, true)
+    g.w(0x12a3 + 4, 0x0003)
+    g.w(0x179a, 0x0003)
+    g.w(0x0cf3, 8)
+    g.w(0x0dd3, 0x0100)
+    g.goal()
+    notes = g.notes()
+    expect([notes[3].kind, notes[3].visitors, notes[3].uncounted, notes[3].x, notes[3].y]).toEqual(['goal', false, true, 128 + 75, 96 - 18])
   })
 
   it('starts again by itself in a new game it missed the start of, and stops at 184 notes', () => {
@@ -400,6 +444,23 @@ describe.skipIf(ROMS.length === 0)('the ROMs', () => {
       expect(list.texts).toEqual([...lists[k].texts, 'Shot Map'])
       expect(list.handlers.slice(0, -1)).toEqual(lists[k].handlers)
     })
+    // ChoosePauseMenu's window clamp: adc #5 (the window's last five come back one up) becomes adc #4, and back.
+    const clamp = (bytes: Uint8Array) => [...Buffer.from(bytes).toString('hex').matchAll(/a9..008d....a905008d....80..a9..008d....a900008d....ad....1869(..)00cd....9003ce/g)].filter((m) => m.index % 2 === 0).map((m) => m[1])
+    expect([clamp(rom.bytes), clamp(on.bytes)]).toEqual([['05'], ['04']])
+    // Run from its list 0 part (lda #count / sta pmenucount / stz-like / clamp / rtl): the window on the last five
+    // comes back where it was; one past the end (list 5 to list 0) one up.
+    const window = (bytes: Uint8Array, first: number) => {
+      const at = Buffer.from(bytes).indexOf(Buffer.from(clampHex(bytes), 'hex')) + 14
+      const cpu = new Snes(bytes, snesHomeTeamAddress(bytes)! !== 0x1c98)
+      const psfirst = bytes[at + 13] | (bytes[at + 14] << 8)
+      const count = bytes[at + 1]
+      cpu.setWord(psfirst, count - 5 + first)
+      cpu.run(snesAddress(at))
+      return cpu.word(psfirst) - (count - 5)
+    }
+    const clampHex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex').match(/a9..008d....a905008d....80..a9..008d....a900008d....ad....1869..00cd....9003ce/)![0]
+    expect([window(rom.bytes, 0), window(rom.bytes, 1)]).toEqual([-1, 0])
+    expect([window(on.bytes, 0), window(on.bytes, 1)]).toEqual([0, 0])
     const item = onLists[2].handlers.at(-1)!
     const off = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + (address & 0x7fff)
     const itemAt = off(item)

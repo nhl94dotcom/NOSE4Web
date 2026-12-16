@@ -6148,7 +6148,14 @@ function snesQrMenuMissing(rom: Uint8Array): boolean {
 // before this changes and goes back after (applySnesHacks). The notes: $7E:EA00-$ECFB, or in the SA-1 builds
 // $40:5D00-$5FFB (BW-RAM; their gameplay runs on the SA-1, which has no work RAM at $7E).
 const SM_SHOT = 'a9....1c(....)9d....8e(....)ec....f0034c....a901008301'
-const SM_CHOOSE = 'a9..008d....a905008d....80..a9..008d....a900008d....'
+// ChoosePauseMenu, then its window clamp: lda psfirst / clc / adc #5 / cmp pmenucount / bcc / dec psfirst.
+const SM_CHOOSE = 'a9..008d....a905008d....80..a9..008d....a900008d....ad....1869..00cd....9003ce....'
+// The clamp's 5 (MV, 2026-12-15): Pausemode_menu calls ChoosePauseMenu (lists 0 and 5) each time the menu comes back
+// from an item, and the clamp takes psfirst one back when psfirst + 5 >= pmenucount, so a window on the list's last
+// five items comes back one up, its last item (with the shot map, Shot Map, where the cursor still is) under the box.
+// The game-over list (1) does not go through it. With 4 the clamp moves the window only when it would run past the
+// list's end (psfirst + 5 > pmenucount, after a time-out shortens list 5 to list 0), so the window comes back as it was.
+const SM_WINDOW = 31
 const SM_ITEM_TEXT = 'Shot Map'
 const SM_RECORD = 30
 const SM_ITEM_CODE = 46
@@ -6341,6 +6348,7 @@ function shotMapApply(rom0: Uint8Array): Uint8Array {
     }
   })
   shotMapHooks(sites, at).forEach((hook, i) => rom.set(hook, sites.at[i]))
+  if (rom[choose + SM_WINDOW] === 5) rom[choose + SM_WINDOW] = 4
   return rom
 }
 
@@ -6367,6 +6375,7 @@ function shotMapRemove(rom: Uint8Array): void {
       }
       rom[list.count] = readU16(rom, record + 8)
     })
+    if (rom[choose + SM_WINDOW] === 4) rom[choose + SM_WINDOW] = 5
   }
   sites.at.forEach((at, i) => rom.set(sites.originals[i], at))
   rom.fill(0xff, base, base + length)

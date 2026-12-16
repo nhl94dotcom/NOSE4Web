@@ -3358,7 +3358,15 @@ the tiles (4 bits a pixel, mirror flips), the colours (BGR555 of the Genesis's) 
   touching a pending shot: a skater of the other team (object `$0C` up visitors, position not 0) blocked, a teammate
   or the goalie leaves it missed. A goal with no shot pending (a tip): lastplayer's, uncounted (info bit 5), if they
   are of the scoring team (pfgoal of object 0 against pucky's sign); else the scoring team's last note within 3
-  seconds becomes the goal (a save stays counted). Shots column = saves + goals − uncounted, as Game Stats counts.
+  seconds becomes the goal (a save stays counted); else (MV's first trial, 2026-12-15: a visitors' goal last touched
+  by the home goalie, their last note 2:08 before, was missing) an uncounted goal for the scoring team where its
+  credited scorer is (tmtouch1 `$179A`/`$179C`, a roster number, matched with pnum `$12A3,x` among the team's
+  objects), or where the puck is (object `$1C`). Shots column = saves + goals − uncounted, as Game Stats counts.
+- Pause menu window (MV's first trial): Pausemode_menu calls ChoosePauseMenu each time the in-play menu comes back
+  from an item (lists 0 and 5; the game-over list does not), and its clamp `lda psfirst / clc / adc #5 / cmp
+  pmenucount / bcc / dec psfirst` moves a window on the last five items one up, so Shot Map (last, the cursor on
+  it) came back under the box (Other Scores comes back the same way). The option makes it `adc #4` (ROM: the
+  `SM_CHOOSE` match + 31): the window moves only when it would run past the end (list 5 shortened to list 0).
 - RAM: the notes at `$7E:EA00-$ECFB` (LoROM builds) or `$40:5D00-$5FFB` (SA-1 BW-RAM; MV: `$40:46F4-$60FF` never
   written): count, pending, shooter, gsp, clock, `SM` mark, goal flag; 184 shots of 4 bytes (x word, y byte, info:
   kind bits 0-1, visitors bit 2, period bits 3-4, uncounted bit 5); last note and clock, work words. The screen's
