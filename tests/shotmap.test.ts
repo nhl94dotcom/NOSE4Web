@@ -1,9 +1,20 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { genesisMenuList } from '../src/core/boxqr'
+import { BOXQR68K_PARAMS, genesisMenuList, genesisQrTarget, NHL94_QR } from '../src/core/boxqr'
 import { readU16, readU32 } from '../src/core/bytes'
-import { applyHacks, detectHacks, HackError, hacksSupported, NO_HACKS } from '../src/core/hacks'
+import {
+  applyHacks,
+  boxScoreQrOutdated,
+  detectHacks,
+  HackError,
+  hacksSupported,
+  NO_HACKS,
+  shotMapOutdated,
+  STICK_BCLR,
+  STICK_CODE,
+  stickIn,
+} from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import {
@@ -12,6 +23,7 @@ import {
   NHL95_SHOTMAP,
   RINK_CX,
   RINK_CY,
+  SHOTMAP68K_V1,
   SHOTMAP_COLOURS,
   SHOTMAP_COUNT,
   SHOTMAP_LOG,
@@ -45,6 +57,8 @@ const LAYOUTS = [
     log: SHOTMAP_LOG,
     ...{ objs: 0xffb04a, sflags2: 0xffc2ee, sflags4: 0xffc2f4, gmode: 0xffc2ea, gsp: 0xffc466, clock: 0xffc468, shotpl: 0xffbed8 },
     ...{ home: 0xffc6ce, away: 0xffca32, vdpVars: 0xffb000, setupD1: 0x16, mirror: false },
+    // puckbody's .hit: bsr.w a2touchpuck returns here.
+    bodyHit: 0x153ec as number | undefined,
   },
   {
     name: "NHL '95",
@@ -52,6 +66,7 @@ const LAYOUTS = [
     log: NHL95_SHOTMAP.log!,
     ...{ objs: 0xffac62, sflags2: 0xffbef4, sflags4: 0xffbefa, gmode: 0xffbef0, gsp: 0xffc020, clock: 0xffc022, shotpl: 0xffbad6 },
     ...{ home: 0xffc288, away: 0xffc5ee, vdpVars: 0xffac00, setupD1: 0x18, mirror: true },
+    bodyHit: undefined as number | undefined,
   },
 ]
 type Layout = (typeof LAYOUTS)[number]
@@ -166,10 +181,16 @@ function makeGame(L: Layout) {
     w(o + 0x62, 1, (up ? 0x80 : 0) | (n >= 6 ? 0x40 : 0))
     return o
   }
-  const call = (entry: number, regs: { a2?: number; a3?: number } = {}) => {
+  // `caller`: where a2touchpuck returns to (the hooked bclr is its first push-free stretch, so it sits just above the
+  // code's own return address).
+  const call = (entry: number, regs: { a2?: number; a3?: number; caller?: number } = {}) => {
     if (regs.a2 !== undefined) cpu.a[2] = regs.a2
     if (regs.a3 !== undefined) cpu.a[3] = regs.a3
+    if (regs.caller === undefined) return void cpu.call(AT + entry)
+    cpu.a[7] -= 4
+    cpu.write(cpu.a[7], 4, regs.caller)
     cpu.call(AT + entry)
+    cpu.a[7] += 4
   }
   // A shot by player `n`: doshot sets sf2shot, then calls the code.
   const shoot = (n: number) => {
@@ -217,10 +238,10 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     g.w(SFLAGS4, 1, 1)
     g.call(SHOTMAP_COUNT)
     g.w(SFLAGS4, 1, 0)
-    // Touched by a skater of the other team: blocked. By their goalie or a teammate: missed (the game never counts
-    // a shot the goalie touches while it is still a shot, Match Viewer, 2026-12-15).
+    // Stopped by the body of a skater of the other team (puckbody's call): blocked. By their goalie or a teammate:
+    // missed (the game never counts a shot the goalie touches while it is still a shot, Match Viewer, 2026-12-15).
     g.shoot(4)
-    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128 })
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128, caller: L.bodyHit })
     g.shoot(4)
     g.call(SHOTMAP_TOUCH, { a2: OBJS + 6 * 128 })
     g.shoot(4)
@@ -234,6 +255,19 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     expect(g.cpu.d[0] & 0xffff).toBe(3)
     expect(g.log().map((s) => s.kind)).toEqual(['save', 'goal', 'blocked', 'missed', 'missed', 'goal'])
     expect(g.log()[5]).toMatchObject({ x: RINK_CX + 105, y: RINK_CY + 5 })
+  })
+
+  it.skipIf(L.bodyHit === undefined)("blocks only a body stop, as Blocked Shots counts them: a stick's touch stays missed", () => {
+    const g = makeGame(L)
+    g.player(4, 0, 200)
+    g.player(7, 5, 220, { up: false })
+    // a2touchpuck called from elsewhere (puckstick's deflection or catch, the carrier's pickup): missed.
+    g.shoot(4)
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128, caller: L.bodyHit! + 0x40 })
+    g.shoot(4)
+    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128, caller: L.bodyHit })
+    expect(g.log().map((s) => s.kind)).toEqual(['missed', 'blocked'])
+    expect(g.cpu.read(SFLAGS2, 1) & 0x10).toBe(0)
   })
 
   it('notes nothing with the clock stopped or in a highlight, and starts again with a new game', () => {
@@ -404,6 +438,70 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
     for (const slot of [1, 4, 9]) expect(menuItems(mapOnly.bytes, slot).at(-1)).toBe('Shot Map')
     expect(changed(buildRom(applyHacks(mapOnly, NO_HACKS)), buildRom(before))).toEqual([])
     expect(changed(buildRom(applyHacks(qrOnly, NO_HACKS)), buildRom(before))).toEqual([])
+  })
+
+  it('hands the saves Count stick deflections as shots counts to the map, either taken out alone', () => {
+    const before = original()
+    const stick = applyHacks(before, { ...NO_HACKS, stickShots: true })
+    const both = applyHacks(before, { ...NO_HACKS, stickShots: true, shotMap: true })
+    const state = detectHacks(both.bytes)
+    expect([state.choices.stickShots, state.choices.shotMap]).toEqual([true, true])
+    expect(state.unknown).toEqual(detectHacks(before.bytes).unknown)
+    // The stick code's bclr of the shot flag: a jsr to the map's Count.
+    const base = readU32(both.bytes, 0xc346 + 2) - SHOTMAP_SHOT
+    const s = stickIn(both.bytes)!
+    expect(readU16(both.bytes, s.target + STICK_BCLR)).toBe(0x4eb9)
+    expect(s.count).toBe(base + SHOTMAP_COUNT)
+    expect(shotMapOutdated(both.bytes)).toBe(false)
+    expect(changed(buildRom(applyHacks(both, { ...NO_HACKS, stickShots: true, shotMap: true })), buildRom(both))).toEqual([])
+    expect(changed(buildRom(applyHacks(both, { ...NO_HACKS, stickShots: true })), buildRom(stick))).toEqual([])
+    const mapOnly = applyHacks(before, { ...NO_HACKS, shotMap: true })
+    expect(changed(buildRom(applyHacks(both, { ...NO_HACKS, shotMap: true })), buildRom(mapOnly))).toEqual([])
+    expect(changed(buildRom(applyHacks(both, NO_HACKS)), buildRom(before))).toEqual([])
+    // Made before the map took the stick's saves: both on, and offered the current version, which puts the jsr in.
+    const old = both.bytes.slice()
+    old.set(STICK_CODE.subarray(STICK_BCLR, STICK_BCLR + 6), s.target + STICK_BCLR)
+    expect(detectHacks(old).choices).toEqual(state.choices)
+    expect(shotMapOutdated(old)).toBe(true)
+    expect(changed(buildRom(applyHacks({ ...both, bytes: old }, state.choices)), buildRom(both))).toEqual([])
+  })
+
+  it('recognises the first version, and offers the current one', () => {
+    const before = original()
+    const on = applyHacks(before, { ...NO_HACKS, shotMap: true, boxScoreQr: true })
+    const base = readU32(on.bytes, 0xc346 + 2) - SHOTMAP_SHOT
+    // The first version's block where the current one is, the rest of its room free.
+    const old = on.bytes.slice()
+    const first = shotMapBlob(base, { ...NHL94_SHOTMAP, code: SHOTMAP68K_V1 })
+    old.fill(0xff, base, base + shotMapBlob(base).length)
+    old.set(first, base)
+    expect(detectHacks(old).choices).toEqual(detectHacks(on.bytes).choices)
+    expect(shotMapOutdated(old)).toBe(true)
+    expect(shotMapOutdated(on.bytes)).toBe(false)
+    const current = applyHacks({ ...on, bytes: old }, detectHacks(old).choices)
+    expect(changed(buildRom(current), buildRom(on))).toEqual([])
+    expect(changed(buildRom(applyHacks({ ...on, bytes: old }, NO_HACKS)), buildRom(before))).toEqual([])
+  })
+
+  it("keeps the screens' work RAM clear of the plus-minus log (60 goals of 14 bytes from $FFDEF6)", () => {
+    const end = 0xffdef6 + 60 * 14
+    // The QR code's buffer (1,156 codeword bytes and 128 of colours), from a new ROM; one made before is outdated.
+    const before = original()
+    const qr = applyHacks(before, { ...NO_HACKS, boxScoreQr: true })
+    const target = genesisQrTarget(qr.bytes, NHL94_QR) as number
+    expect(readU32(qr.bytes, target + BOXQR68K_PARAMS)).toBeGreaterThanOrEqual(end)
+    expect(readU32(qr.bytes, target + BOXQR68K_PARAMS) + 1156 + 128).toBeLessThanOrEqual(0xffe800)
+    expect(boxScoreQrOutdated(qr.bytes)).toBe(false)
+    const old = qr.bytes.slice()
+    old.set([0x00, 0xff, 0xe0, 0x00], target + BOXQR68K_PARAMS)
+    expect(boxScoreQrOutdated(old)).toBe(true)
+    expect(changed(buildRom(applyHacks({ ...qr, bytes: old }, detectHacks(old).choices)), buildRom(qr))).toEqual([])
+    // The shot map's screen: drawn on the test CPU with the log full, which it must leave as it was.
+    const g = makeGame(LAYOUTS[0])
+    for (let at = 0xffdef4; at < end; at += 2) g.w(at, 2, at & 0xffff)
+    g.presses.push(0x10)
+    g.call(SHOTMAP_MENU)
+    for (let at = 0xffdef4; at < end; at += 2) expect(g.cpu.read(at, 2)).toBe(at & 0xffff)
   })
 
   it("goes into the league ROMs that have the game's code, and says why not where they do not", () => {

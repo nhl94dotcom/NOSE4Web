@@ -3297,7 +3297,21 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   note, view, mark `'SM'` at +12; from +16 four bytes a shot: x (screen pixels, word), y (byte), info (bits 0-1 kind:
   0 missed, 1 save, 2 blocked, 3 goal; bit 2 visitors; bits 3-4 period, gsp 0-3). 184 shots at most. A new game is
   seen when the mark is wrong, gsp drops, or gsp is 0 with more time on the clock than the last note. The screen
-  uses `$FFE000-$E7FF` while it shows (cells, counts, text buffer, the saved palfadenew), the QR code's room.
+  uses `$FFE240-$E7FB` while it shows (cells `$E240`, counts `$E7E4`, text buffer `$E7F4`) and `$FFF900-$F97F` (the
+  saved palfadenew). Until the review of 2026-12-15 it used `$FFE000-$E7FF`, where smozROM's plus-minus log (14 bytes
+  a goal from `$FFDEF6`; the scoring summary stops at 60 goals, so the log ends by `$FFE23E`) reaches from a game's
+  20th goal: opening the map then wiped those entries. The QR code moved likewise (NHL 94 only, `$FFE240-$E743`);
+  ROMs with the old RAM (`SHOTMAP68K_V1`, a QR buffer of `$FFE000`) are recognised and offered the current version.
+- Blocks (the review of 2026-12-15, the user's decision): only a body stop, as Blocked Shots counts them: `Touch`
+  marks a pending shot blocked only when a2touchpuck's caller (24(sp) past its own return and five saved registers)
+  is puckbody's `.hit` (`bsr.w a2touchpuck` at `$153E8`, returning to `$153EC`; the same in every NHL 94 ROM).
+  a2touchpuck pushes nothing before its `bclr`; the hooks before it there (giveaways' at `$1013E`, the regain-assist
+  fix's, which swaps its return address for `$101A4`) leave the stack balanced. A stick or catch by an opposing
+  skater leaves the shot missed.
+- Stick shots (`stickShots`): its code clears sf2shot itself and goes to ChkShotStat's `.addShot`, past the bclr the
+  map hooks, so its saves stayed missed on the map. With both on, the stick code's `bclr` (its `+22`) is a `jsr` to
+  the map's `Count` (which does the same test and clear and leaves Z the same); the shot map writes it and takes it
+  out (`stickIn`, `STICK_BCLR`). A ROM with both but the `bclr` is offered the current version.
 - Position: object x / y (`+0`, `+$14`), negated unless pfgoal (`$62` bit 7: shooting at the top goal), halved,
   negated again for the visitors (bit 6); screen x = 160 + y/2, y = 108 + x/2.
 - The screen: SetupScreen (`$9BD8`, d0 `$D`, d1 `$16`), the tiles from tile `$A0`, plane B the rink, the window the
@@ -3730,7 +3744,8 @@ bit, bit 14 = mask invert, $8000 / $8001 fixed white / black. Four one-bit pictu
 shown through four palette lines (black where the line's bit is set), so the 26 x 26 cells take 169 tiles and a blank.
 
 - Genesis (`docs/asm/boxqr68k.asm`, `BOXQR68K`): hook NHL 94 `$9508` (a `jsr` to the menu's joypad read), NHL '95
-  `$9269A`; RAM `$FFE000-$FFE503`; tiles `$A0-$149`; a 28 x 28 map on plane B from column 6, the window over plane A,
+  `$9269A`; RAM NHL 94 `$FFE240-$FFE743` (clear of smozROM's plus-minus log; `$FFE000` until the review of
+  2026-12-15, recognised and offered the current version), NHL '95 `$FFE000-$FFE503`; tiles `$A0-$149`; a 28 x 28 map on plane B from column 6, the window over plane A,
   palettes 0-3. Leaves through ExitStatsScreen. Gate: C, gsp = game over, period 4, not Playoff Stats, gmhl (bit 4 of
   gmode's FIRST byte, `btst #gmhl,(gmode).w`) clear. The first version (2026-12-12, `BOXQR68K_V1`) tested `1(a0)`,
   gmode's second byte, so a highlight's stats were not kept out; found by a review 2026-12-14, fixed at code + $23

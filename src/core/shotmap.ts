@@ -2,10 +2,10 @@
 // between periods and after the game that draws them on a rink, all at once or a period at a time. The machine code
 // is docs/asm/shotmap68k.asm; this file makes the rink's picture, the font and the code's parameters.
 
-import { SHOTMAP68K } from './shotmap68k'
+import { SHOTMAP68K, SHOTMAP68K_V1 } from './shotmap68k'
 import { SHOTMAP95 } from './shotmap95'
 
-export { SHOTMAP68K }
+export { SHOTMAP68K, SHOTMAP68K_V1 }
 
 // The code's entries (each a bra.w).
 export const SHOTMAP_SHOT = 0

@@ -33,10 +33,15 @@ OBJS		equ	$FFFFB04A	; SortCords: 128 bytes an object
 HOMEST		equ	$FFFFC6CE
 AWAYST		equ	$FFFFCA32
 LOG		equ	$FFFFED00
-CELLS		equ	$FFFFE000	; the drawing's tile for each cell of rows 5-23 (38 a row), 0 none
-COUNTS		equ	$FFFFE600	; 8 words: visitors' missed, saves, blocked, goals, then home's
-BUF		equ	$FFFFE620	; 8 bytes of text
-PALSAVE		equ	$FFFFE700
+; The screen's work RAM is clear of smozROM's plus-minus log, 14 bytes a goal from $FFDEF6: the game's scoring
+; summary stops at 60 goals, so the log ends by $FFE23E (from $FFE000 the screen wiped the log of a game's 20th
+; goal on). Match Viewer found $FFE000-$FFFEBF unwritten; NOSE4Web's own RAM starts at $FFE800 (giveaways) and
+; $FFF000 ($FFF760-$FFF82F, $FFF9A0 the nearest).
+CELLS		equ	$FFFFE240	; the drawing's tile (a word) for each cell of rows 5-23 (38 a row), 0 none: to $FFE7E3
+COUNTS		equ	$FFFFE7E4	; 8 words: visitors' missed, saves, blocked, goals, then home's
+BUF		equ	$FFFFE7F4	; 8 bytes of text
+PALSAVE		equ	$FFFFF900	; 128 bytes
+BODYHIT		equ	$000153EC	; puckbody's .hit bsr.w a2touchpuck returns here: a body stop
 VDATA		equ	$C00000
 
 L_COUNT		equ	0
@@ -156,6 +161,8 @@ Touch
 		beq.s	.clear			; a teammate: it stays missed
 		tst.w	$34(a2)			; their goalie: missed too (ChkShotStat never counts this shot)
 		beq.s	.clear
+		cmpi.l	#BODYHIT,24(sp)		; a2touchpuck's caller (past our return and the 5 registers): only a
+		bne.s	.clear			; body stop is a block, as Blocked Shots counts them; a stick or catch: missed
 		moveq	#2,d2			; a skater of the other team: blocked
 		bsr.w	SetKind
 .clear

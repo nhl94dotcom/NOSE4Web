@@ -59,7 +59,19 @@ import { genesisOptionLimits } from './menuteams'
 import { claimSpace, fullRomReason } from './space'
 import { BOX_CAPACITY, BOXQR68K_SHOW, genesisMenuList, genesisQrApply, genesisQrEarlier, genesisQrRemove, genesisQrTarget, NHL94_QR } from './boxqr'
 import { genesisBoxSpec, type BoxExtras } from './boxscore'
-import { SHOTMAP68K, SHOTMAP_COUNT, SHOTMAP_MENU, SHOTMAP_SECOND, SHOTMAP_SHOT, SHOTMAP_START, SHOTMAP_TOUCH, shotMapBlob, shotMapSize } from './shotmap'
+import {
+  NHL94_SHOTMAP,
+  SHOTMAP68K,
+  SHOTMAP68K_V1,
+  SHOTMAP_COUNT,
+  SHOTMAP_MENU,
+  SHOTMAP_SECOND,
+  SHOTMAP_SHOT,
+  SHOTMAP_START,
+  SHOTMAP_TOUCH,
+  shotMapBlob,
+  shotMapSize,
+} from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -2521,13 +2533,28 @@ export const STICK_CODE = bytes(
   '4A6A 0034 662A 0838 0000 C2EA 6622 0838 0004 C2EA 661A 08B8 0004 C2EE 6712 487A 0010 48E7 C070 3038 BED8 4EF9 0001 2FD0 4EB9 0001 013E 588F 4EF9 0001 5704',
 )
 
+// With the shot map in, the code's bclr of the shot flag (STICK_CODE + 22) is a jsr to the shot map's Count, which
+// does the same test and clear and leaves Z as the bclr does: the stick code goes to .addShot past ChkShotStat's bclr,
+// where the shot map settles a shot, so its saves stayed missed on the map (the review of 2026-12-15). The shot map
+// writes and takes out the jsr.
+export const STICK_BCLR = 22
+// Where the code is, and where its jsr to the shot map's Count goes (null: the bclr as it was).
+export function stickIn(rom: Uint8Array): { target: number; count: number | null } | null {
+  const target = hooked(rom, STICK_HOOK, STICK_CODE.subarray(0, STICK_BCLR))
+  if (target === null) return null
+  const rest = STICK_BCLR + 6
+  if (!is(rom, target + rest, STICK_CODE.subarray(rest))) return null
+  if (is(rom, target + STICK_BCLR, STICK_CODE.subarray(STICK_BCLR, rest))) return { target, count: null }
+  return readU16(rom, target + STICK_BCLR) === OP_JSR ? { target, count: readU32(rom, target + STICK_BCLR + 2) } : null
+}
+
 const stickShots: Part<boolean> = {
   detect(rom) {
     if (is(rom, STICK_HOOK.at, STICK_HOOK.original)) return false
-    return hooked(rom, STICK_HOOK, STICK_CODE) === null ? undefined : true
+    return stickIn(rom) === null ? undefined : true
   },
   remove(rom) {
-    const target = hooked(rom, STICK_HOOK, STICK_CODE)
+    const target = stickIn(rom)?.target ?? null
     if (target === null) return
     erase(rom, target, STICK_CODE.length)
     rom.set(STICK_HOOK.original, STICK_HOOK.at)
@@ -6187,10 +6214,25 @@ function shotMapMenuApply(work: Work, entry: number): void {
 
 // Where the code is, if the first hook calls it.
 function shotMapIn(rom: Uint8Array): number | null {
+  return shotMapVersion(rom)?.base ?? null
+}
+// Its version: the first (SHOTMAP68K_V1, recognised and replaced when the hacks are next applied) or the current one;
+// the size of its block.
+function shotMapVersion(rom: Uint8Array): { base: number; first: boolean; size: number } | null {
   const [hook, entry] = SHOTMAP_HOOKS[0]
   if (readU16(rom, hook.at) !== OP_JSR) return null
   const base = readU32(rom, hook.at + 2) - entry
-  return base >= 0 && is(rom, base, SHOTMAP68K) ? base : null
+  if (base < 0) return null
+  if (is(rom, base, SHOTMAP68K)) return { base, first: false, size: shotMapSize() }
+  return is(rom, base, SHOTMAP68K_V1) ? { base, first: true, size: shotMapSize({ ...NHL94_SHOTMAP, code: SHOTMAP68K_V1 }) } : null
+}
+
+// Whether the shot map is an earlier version, or stick shots' saves do not reach it (a ROM made before they did).
+export function shotMapOutdated(rom: Uint8Array): boolean {
+  const found = shotMapVersion(rom)
+  if (!found || shotMap.detect(rom) !== true) return false
+  const stick = stickIn(rom)
+  return found.first || (stick !== null && stick.count !== found.base + SHOTMAP_COUNT)
 }
 const smHooked = (rom: Uint8Array, hook: Hook, target: number) =>
   readU16(rom, hook.at) === OP_JSR &&
@@ -6205,13 +6247,16 @@ const shotMap: Part<boolean> = {
     return shotMapMenuBase(rom) !== null ? true : undefined
   },
   remove(rom) {
-    const base = shotMapIn(rom)
-    if (base === null) return
+    const found = shotMapVersion(rom)
+    if (found === null) return
+    const { base } = found
     // The QR code's menu item sits on top of this one's lists: out first (its step puts it back).
     qrMenuRemove(rom)
+    const stick = stickIn(rom)
+    if (stick?.count === base + SHOTMAP_COUNT) rom.set(STICK_CODE.subarray(STICK_BCLR, STICK_BCLR + 6), stick.target + STICK_BCLR)
     for (const [hook, entry] of SHOTMAP_HOOKS) if (smHooked(rom, hook, base + entry)) rom.set(hook.original, hook.at)
     shotMapMenuRemove(rom)
-    erase(rom, base, shotMapSize())
+    erase(rom, base, found.size)
   },
   apply(work, value) {
     if (!value) return
@@ -6225,6 +6270,12 @@ const shotMap: Part<boolean> = {
     work.rom.set(shotMapBlob(base), base)
     for (const [hook, entry] of SHOTMAP_HOOKS) writeHook(work.rom, hook, base + entry)
     writeU16(work.rom, SHOTMAP_HOOKS[2][0].at + 6, SHOTMAP_SECOND_TAIL)
+    // Stick shots (its step comes before): its saves settled by the shot map too.
+    const stick = stickIn(work.rom)
+    if (stick) {
+      writeU16(work.rom, stick.target + STICK_BCLR, OP_JSR)
+      writeU32(work.rom, stick.target + STICK_BCLR + 2, base + SHOTMAP_COUNT)
+    }
     shotMapMenuApply(work, base + SHOTMAP_MENU)
   },
 }

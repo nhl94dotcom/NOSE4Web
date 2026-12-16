@@ -192,10 +192,14 @@ export interface GenesisQrSite {
   game: GenesisQrGame
 }
 const QR_RAM = 0xffe000
+// NHL 94's from $FFE240, past smozROM's plus-minus log (14 bytes a goal from $FFDEF6; the scoring summary stops at 60
+// goals, so it ends by $FFE23E): at $FFE000 the code wiped the log of a game's 20th goal on (the review of
+// 2026-12-15). To $FFE743. A ROM made before keeps working and is offered the current version.
+export const NHL94_QR_RAM = 0xffe240
 export const NHL94_QR: GenesisQrSite = {
   hook: 0x9508,
   original: hex('61000F14 08030007'),
-  game: { game: 'nhl94', buffer: QR_RAM, gsp: 0xffc466, gmode: 0xffc2ea, joy: 0xa41e, exit: 0x9cd8, black: 0x10f32, wait: 0x80ba, palette: 0xffbd28, vdpVars: 0xffb000, kind: 1, firstTile: 0xa0 },
+  game: { game: 'nhl94', buffer: NHL94_QR_RAM, gsp: 0xffc466, gmode: 0xffc2ea, joy: 0xa41e, exit: 0x9cd8, black: 0x10f32, wait: 0x80ba, palette: 0xffbd28, vdpVars: 0xffb000, kind: 1, firstTile: 0xa0 },
 }
 export const NHL95_QR: GenesisQrSite = {
   hook: 0x9269a,
@@ -216,10 +220,12 @@ export function genesisQrTarget(rom: Uint8Array, site: GenesisQrSite): number | 
   return [BOXQR68K, BOXQR68K_V1].some((code) => code.every((b, i) => rom[target + i] === b)) ? target : undefined
 }
 
-// Whether the code is the first version's.
+// Whether the code is the first version's, or its RAM is not this game's now.
 export function genesisQrEarlier(rom: Uint8Array, site: GenesisQrSite): boolean {
   const target = genesisQrTarget(rom, site)
-  return typeof target === 'number' && BOXQR68K_V1.every((b, i) => rom[target + i] === b)
+  if (typeof target !== 'number') return false
+  if (BOXQR68K_V1.every((b, i) => rom[target + i] === b)) return true
+  return target + BOXQR68K_PARAMS + 4 <= rom.length && u32(rom, target + BOXQR68K_PARAMS) !== site.game.buffer
 }
 
 // A Genesis menu item list at `at` (NHL 94's and '95's menus): control strings (a length word of 4 or 6, then $FE

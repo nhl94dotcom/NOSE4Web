@@ -18,6 +18,7 @@ import {
   titleLetteringOutdated,
   noFansOutdated,
   plusMinusOutdated,
+  shotMapOutdated,
   shootoutOutdated,
   threeStarsOutdated,
   baseWeightForYear,
@@ -738,8 +739,11 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'shotMap',
-          onOff('shotMap'),
-          'Adds Shot Map to the menu between periods and after the game. It shows where each shot was taken, on a rink where the visitors shoot to the left and the home team to the right: goals, saves, missed shots, and shots blocked by a skater of the other team. Under the rink are each team\'s counts. Left and Right step through the periods; A, B, C or Start goes back. A shot a teammate tips on the way stays a missed shot. A shot off the post shows as a save, as the game counts it as a shot on goal, so the shots match Game Stats. Nothing counts after the whistle, in highlights or in a shootout. Each new game starts with an empty map. Tested in the game by the NHL94 Match Viewer project.',
+          <>
+            {onOff('shotMap')}
+            {shotMapOutdated(project.bytes) && putInCurrent}
+          </>,
+          'Adds Shot Map to the menu between periods and after the game. It shows where each shot was taken, on a rink where the visitors shoot to the left and the home team to the right: goals, saves, missed shots, and shots blocked by the body of a skater of the other team, as Blocked Shots counts them. Under the rink are each team\'s counts. Left and Right step through the periods; A, B, C or Start goes back. A shot a teammate tips on the way, or a skater of the other team stops with their stick, stays a missed shot. A shot off the post shows as a save, as the game counts it as a shot on goal, so the shots match Game Stats, also with stick deflections counted as shots. Nothing counts after the whistle, in highlights or in a shootout. Each new game starts with an empty map. Not yet tested in the game.',
         )}
         {hack(
           'boxScoreQr',
