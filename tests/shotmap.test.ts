@@ -318,6 +318,23 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     // The palette is put back as it was.
     for (let i = 0; i < 64; i++) expect(g.cpu.read(L.game.palette + 2 * i, 2)).toBe(i * 3)
   })
+
+  it("gives the period being played its view once it has a shot (NHL '95's pause during play)", () => {
+    const g = makeGame(L)
+    g.player(4, 20, 200)
+    g.w(GSP, 2, 1)
+    g.shoot(4)
+    // Right twice: NHL '95 shows the 2nd period it is in; NHL 94, whose map shows only between periods, keeps to the
+    // periods played (here the 1st) and wraps round to all periods, as Match Viewer tested it.
+    g.presses.push(0x08, 0x08, 0x10)
+    g.call(SHOTMAP_MENU)
+    const fontFirst = L.game.firstTile + pictureTiles(rinkPicture()).tiles.length
+    const title = Array.from({ length: 11 }, (_, i) => {
+      const at = 0xb000 + (1 * 64 + 27 + i) * 2
+      return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
+    }).join('')
+    expect(title).toBe(L.mirror ? ' 2ND PERIOD' : 'ALL PERIODS')
+  })
 })
 
 // In the game's ROM: the hooks, the menu and the QR code's item with it.

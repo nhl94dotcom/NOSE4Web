@@ -375,7 +375,8 @@ Shots
 .out
 		rts
 
-; d0 = the last view: periods played (3 at most), overtime too if a shot was noted in it.
+; d0 = the last view: periods played (3 at most), and any period (overtime too) a shot was noted in, so that in a
+; pause during play the period being played has its view once it has a shot (Match Viewer, 2026-12-15).
 Views
 		movem.l	d1/d7/a0,-(sp)
 		move.w	(GSP).w,d1
@@ -389,10 +390,12 @@ Views
 		bra.s	.next
 .loop
 		move.b	3(a0),d0
-		andi.b	#$18,d0
-		cmpi.b	#$18,d0
-		bne.s	.n
-		moveq	#4,d1
+		lsr.b	#3,d0
+		andi.w	#3,d0
+		addq.w	#1,d0			; the shot's period's view
+		cmp.w	d0,d1
+		bhs.s	.n
+		move.w	d0,d1
 .n
 		addq.w	#4,a0
 .next
