@@ -3,7 +3,17 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { openRom } from '../src/core/rom'
 import { hacksForDiscord, menuLineChanges, NO_HACKS, RECOMMENDED_FIXES, withRecommendedFixes } from '../src/core/hacks'
-import { applySnesHacks, detectSnesHacks, RECOMMENDED_SNES_FIXES, SNES_HACKS, withRecommendedSnesFixes, type SnesHack, type SnesHackChoices } from '../src/core/sneshacks'
+import {
+  applySnesHacks,
+  detectSnesHacks,
+  RECOMMENDED_SNES_FIXES,
+  recommendedSnesAmounts,
+  SNES_AMOUNT_OFF,
+  SNES_HACKS,
+  withRecommendedSnesFixes,
+  type SnesHack,
+  type SnesHackChoices,
+} from '../src/core/sneshacks'
 
 describe('the recommended fixes', () => {
   it('turns on the tested fixes, takes out the legacy one and leaves the rest', () => {
@@ -31,6 +41,13 @@ describe('the recommended fixes', () => {
     const snes = withRecommendedSnesFixes(off, ['extraAttackerFix'])
     expect(SNES_HACKS.filter((hack) => snes[hack]).sort()).toEqual(RECOMMENDED_SNES_FIXES.filter((hack) => hack !== 'extraAttackerFix').sort())
     // Bodychecks shown needs the counts: where those cannot go in, it is left too.
+    // The three stars' way follows the menu's line changes (off where it does not say); one chosen already is kept.
+    expect(recommendedSnesAmounts(snes, SNES_AMOUNT_OFF, true).threeStars).toBe(2)
+    expect(recommendedSnesAmounts(snes, SNES_AMOUNT_OFF, false).threeStars).toBe(1)
+    expect(recommendedSnesAmounts(snes, SNES_AMOUNT_OFF).threeStars).toBe(1)
+    expect(recommendedSnesAmounts(snes, { ...SNES_AMOUNT_OFF, threeStars: 2 }, false).threeStars).toBe(2)
+    expect(snes.hybridIcing).toBe(false)
+    expect(RECOMMENDED_FIXES.hybridIcing).toBeUndefined()
     const noCounts = withRecommendedSnesFixes(off, ['bodychecks'])
     expect(noCounts.bodychecks).toBe(false)
     expect(noCounts.bodychecksShown).toBe(false)

@@ -8266,7 +8266,16 @@ export const RECOMMENDED_SNES_FIXES: SnesHack[] = ['ppPkFix', 'comebackFix', 'pe
   'timeoutBothTeams',
   // The commissioner's choice (2026-12-16): the SA-1 timing fixes, with their puck part (offered only on the SA-1
   // builds without McMarkis's own).
-  'sixtyFpsFixes', 'puckFrictionFix']
+  'sixtyFpsFixes', 'puckFrictionFix',
+  // The commissioner's additions of 2026-12-16 (the bot ROM suite's SA-1 fixed ROM); hybrid icing, also in that ROM,
+  // left out on purpose. The three stars' way follows the menu's line changes (recommendedSnesAmounts).
+  'postsFix', 'giveaways', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'threeStars']
+
+// The amounts for recommended choices that hold one: the improved three stars for the way the ROM's menu starts
+// (line changes on or off; off where the menu does not say), unless one is chosen already.
+export function recommendedSnesAmounts(choices: SnesHackChoices, amounts: Record<SnesAmount, number>, lineChanges?: boolean): Record<SnesAmount, number> {
+  return choices.threeStars && amounts.threeStars === 0 ? { ...amounts, threeStars: lineChanges ? 2 : 1 } : amounts
+}
 
 // `choices` with the recommended fixes on, except where this ROM has other code.
 // `notOffered`: hacks this build does not take (its own bodycheck counts, say), left as they are too.
