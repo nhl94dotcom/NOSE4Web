@@ -503,12 +503,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       Adds SHOT MAP to the pause menu's STATS tab (between periods, after the game and in a pause). It shows where each
       shot was taken, on a rink where the visitors shoot to the left and the home team to the right: goals, saves,
       missed shots, and shots a skater of the other team blocks with their body (with Skaters block the puck on, as
-      without it pucks pass through skaters). Under the rink are each team's counts.
+      without it pucks pass through skaters). Under the rink are each team's counts of its own shots (so its BLOCK is
+      the other team's Blocked Shots).
       Left and Right step through the periods; in a pause, the period being played has its own view once it has a
       shot. A, B, C or Start goes back. A shot a teammate tips on the way, or a skater of the other team stops with
       their stick, stays a missed shot, and a shot off the post shows as a save, as the game counts it as a shot on
       goal. With stick deflections counted as shots, those saves are saves on the map too. Nothing counts after the
-      whistle, in highlights or in a shootout. Each new game starts with an empty map. Not yet tested in the game.
+      whistle, in highlights or in a shootout. Each new game starts with an empty map. Tested in the game by the NHL94
+      Match Viewer project.
     </>
   ),
   intermissionReport: () => (
