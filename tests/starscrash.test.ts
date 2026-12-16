@@ -45,14 +45,14 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stars of the Game crash fix
     return made
   }
 
-  it('switches on and off byte for byte, and is not among the recommended fixes', () => {
+  it('switches on and off byte for byte, and is among the recommended fixes (2026-12-16)', () => {
     const { rom, on } = both()
     expect(hacksSupported(rom.game)).toBe(true)
     expect(detectHacks(rom.bytes).choices.starsCrashFix).toBe(false)
     expect(detectHacks(on.bytes).choices.starsCrashFix).toBe(true)
     expect(Buffer.from(on.bytes.subarray(0x185e8, 0x185fe)).toString('hex')).toBe('70ff7433b09c6c00000843ecfffc201151cafff24691')
     expect(Buffer.compare(buildRom(applyHacks(on, NO_HACKS)), buildRom(rom))).toBe(0)
-    expect(RECOMMENDED_FIXES.starsCrashFix).toBeUndefined()
+    expect(RECOMMENDED_FIXES.starsCrashFix).toBe(true)
   })
 
   it('takes the same stars as the original whenever three scores are above 0', () => {

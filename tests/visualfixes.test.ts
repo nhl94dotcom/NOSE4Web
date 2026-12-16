@@ -206,7 +206,7 @@ const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const LEAGUE = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'IDL5_v02.bin', 'GDL_Season4.bin', '2on2_update.bin'].filter((name) => existsSync(path(name)))
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('the two fixes in ROMs', () => {
-  it('go in and out byte for byte, alone and together, and are not among the recommended fixes', () => {
+  it('go in and out byte for byte, alone and together, and are among the recommended fixes (2026-12-16)', () => {
     const rom = open('nhl94.bin')
     expect(detectHacks(rom.bytes).choices).toMatchObject({ matchupColourFix: false, faceoffFadeFix: false })
     for (const wanted of [{ matchupColourFix: true }, { faceoffFadeFix: true }, { matchupColourFix: true, faceoffFadeFix: true }]) {
@@ -222,7 +222,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the two fixes in ROMs', () => {
     const fades = FACEOFF_FADE_HOOKS.map((h) => readU32(both.bytes, h.at + 2))
     expect(fades[0]).toBe(fades[1])
     expect(Buffer.from(both.bytes.subarray(fades[0], fades[0] + FACEOFF_FADE_CODE.length)).equals(Buffer.from(FACEOFF_FADE_CODE))).toBe(true)
-    expect([RECOMMENDED_FIXES.matchupColourFix, RECOMMENDED_FIXES.faceoffFadeFix]).toEqual([undefined, undefined])
+    expect([RECOMMENDED_FIXES.matchupColourFix, RECOMMENDED_FIXES.faceoffFadeFix]).toEqual([true, true])
   })
 
   it.skipIf(LEAGUE.length === 0)('go into league ROMs with what they have', () => {

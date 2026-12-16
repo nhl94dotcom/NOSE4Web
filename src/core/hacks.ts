@@ -6747,6 +6747,22 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   skatersFix: true,
   benchHopFix: true,
   bCheckPenaltiesOff: 'asPenaltiesOn',
+  // Added by the commissioner 2026-12-16 (the bot ROM suite's fixed ROM).
+  centreDefenceFix: true,
+  goalieTurnFix: true,
+  goalieBladeFix: true,
+  shotScatterFix: true,
+  starsCrashFix: true,
+  matchupColourFix: true,
+  faceoffFadeFix: true,
+  timeOnIce: true,
+  giveaways: true,
+  blockedShots: true,
+  posts: true,
+  fightsPage: true,
+  bonuses: 'linesMatchPlayers',
+  delayedCalls: true,
+  hybridIcing: true,
 }
 
 // `choices` with the recommended fixes, except where this ROM's code is not known.
@@ -6757,6 +6773,8 @@ export function withRecommendedFixes(choices: HackChoices, unknown: HackPart[], 
   for (const [key, value] of Object.entries(RECOMMENDED_FIXES) as [keyof HackChoices, never][]) {
     if (!unknown.includes(HACK_PARTS[key])) next[key] = value
   }
+  // The Fights page only goes with fighting in the ROM.
+  if (next.fighting === 'none') next.fightsPage = choices.fightsPage
   // An improved version already chosen is kept: leagues often set line changes at Game Setup, not by the menu's start.
   if (lineChanges !== undefined && choices.threeStars === 'original' && !unknown.includes(HACK_PARTS.threeStars)) next.threeStars = lineChanges ? 'linesOn' : 'linesOff'
   return next
