@@ -218,7 +218,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   barrPick: () => "Ron Barr names the team that came out hotter before every game, not only when one is much hotter.",
   barrCoin: () => 'Ron Barr names a team before every game by a coin flip, whatever their form.',
-  fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash.`,
+  fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, and a player back from the penalty box is no extra skater.`,
   bCheckPenaltiesOff: (c) =>
     c.bCheckPenaltiesOff === 'forum'
       ? "B-checks with penalties off trip players as they do with penalties on, and with penalties on the computer's B-checks trip less often (the forum's version)."
@@ -342,7 +342,7 @@ const SNES: Record<SnesHack, string> = {
   shootoutInjuries: 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt: the next on the list shoots.',
   lockedChangeFix: 'Pressing B while your skater is checking or bursting now switches to another skater, where the press was often lost.',
   openNetFix: "A computer player's shot at an open net, with the goalie out of position, is aimed at the middle of the net, not just under the crossbar.",
-  releaseFix: 'A player leaving the penalty box when their team already has six on the ice goes to the bench, where they could take the place of a net.',
+  releaseFix: "A player leaving the penalty box when their team already has six on the ice, or the ROM's number of skaters, goes to the bench, where they could take the place of a net or be an extra skater.",
   lockedDefenceFix: 'L and R take a defenceman even while your skater is checking, bursting, down or otherwise busy, where the press was lost.',
   shotFix: 'A shooter who gets the puck back during their wind-up, after it was knocked loose, now still shoots.',
   oneTimerFix: 'A one-timer whose pass comes late no longer leaves the player swinging with the puck and never shooting: they take the pass and can shoot it.',

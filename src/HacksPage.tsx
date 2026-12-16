@@ -1726,7 +1726,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
               the order LD, RD, LW, C, RW{fitted === null ? ', which they do not in this ROM' : ''}. A ROM with smozoma's
               version is updated to this when its hacks are next applied. From smozoma's forum post for 2 on 2, made to
               work for any number of skaters by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match
-              Viewer project, for 1 on 1 and 2 on 2.
+              Viewer project, for 1 on 1 and 2 on 2. It also stops a team getting an extra skater after a penalty: a
+              player whose penalty ends now comes back on only if their team is short of the ROM's number of skaters,
+              otherwise at the next whistle. Not yet tested in the game.
             </>,
           )
         })()}

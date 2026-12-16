@@ -4654,7 +4654,24 @@ function lineViewBytes(first: number, count: number, earlier = false): [number, 
 const fitsView = (first: number, count: number) => first >= 1 && count >= 1 && first + count - 1 <= 5
 const viewCode = (first: number, count: number) => (first === 1 && count === 5 ? 0 : first * 10 + count)
 
+// With it, the way back from the box too (Match Viewer's bot games, 2026-12-16). A penalty takes a skater off only
+// where the position it drops is played: tmap goes down by one, and SetPlList takes the positions priolist (G, LD, RD,
+// C, LW, RW) gives the first tmap of. In 2 on 2 (LW, C) the first penalty drops RW, which no one plays, so the team
+// stays at two. But releasepl, the served player's way back, puts them on at once at the position for the old tmap
+// (RW), and the team had three until the next whistle (3 on 2, 2 on 1 in 1 on 1, 4 on 3 in 3 on 3). Its clr.w
+// position(a3) / move.b 0(a0,d1.w),position+1(a3) at $12A10 becomes jsr / nops to code that puts them on only where
+// the team's first line in RAM (tmlines, $16A: line 1 or Sc1, which a ROM for five skaters always fills) has a player
+// at that position; else it drops the return and leaves as releasepl does (tmap already up by one, as the original),
+// and the player waits on the bench for the next whistle:
+//   moveq #0,d2 / move.b 0(a0,d1.w),d2 / lea tmlines(a2),a1 / tst.b 0(a1,d2.w) / beq.s .no / clr.w position(a3) /
+//   move.b d2,position+1(a3) / rts / .no addq.l #4,sp / movem.l (sp)+,d0-d3/a0-a3 / rts
+// 3 on 3 overtime gives releasepl its own priolist ($12A00), which this takes as it is.
+const FEWER_RELEASE_HOOK: Hook = { at: 0x12a10, original: bytes('426B 0034 1770 1000 0035') }
+export const FEWER_RELEASE_CODE = bytes('7400 1430 1000 43EA 016A 4A31 2000 670A 426B 0034 1742 0035 4E75 588F 4CDF 0F0F 4E75')
+
 const fewerSkaterLines: Part<number> = {
+  // The way back from the box goes with the Edit Lines bytes; a ROM fitted before it had it is given it when its hacks
+  // are next applied.
   detect(rom) {
     const first = rom[0x82f3]
     const count = rom[0x879d] + 1
@@ -4662,12 +4679,19 @@ const fewerSkaterLines: Part<number> = {
     const holds = (earlier: boolean) => lineViewBytes(first, count, earlier).every(([at, bytes]) => bytes.every((byte, i) => rom[at + i] === byte))
     return holds(false) || holds(true) ? viewCode(first, count) : undefined
   },
-  remove: (rom) => lineViewBytes(1, 5).forEach(([at, bytes]) => rom.set(bytes, at)),
+  remove(rom) {
+    lineViewBytes(1, 5).forEach(([at, bytes]) => rom.set(bytes, at))
+    const target = hooked(rom, FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE)
+    if (target === null) return
+    erase(rom, target, FEWER_RELEASE_CODE.length)
+    rom.set(FEWER_RELEASE_HOOK.original, FEWER_RELEASE_HOOK.at)
+  },
   apply(work, value) {
     if (value === 0) return
     const [first, count] = [Math.floor(value / 10), value % 10]
     if (!fitsView(first, count)) throw new HackError('Edit Lines can only be fitted to positions that follow each other.')
     lineViewBytes(first, count).forEach(([at, bytes]) => work.rom.set(bytes, at))
+    if (is(work.rom, FEWER_RELEASE_HOOK.at, FEWER_RELEASE_HOOK.original)) hook(work, FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE)
   },
 }
 
