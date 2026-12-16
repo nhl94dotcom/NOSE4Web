@@ -104,6 +104,10 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       const guard = (0xf4071 & ~0x7fff) | ((old[0xf4072] | (old[0xf4073] << 8)) & 0x7fff)
       old.fill(0xff, guard, guard + 18)
       old.set(rom.bytes.subarray(0xf4071, 0xf4076), 0xf4071)
+      // Nor the return fix's second part (2026-12-16): its jsl at $F40CB and its 47 bytes.
+      const late = (old[0xf40ce] & 0x7f) * 0x8000 + ((old[0xf40cc] | (old[0xf40cd] << 8)) & 0x7fff)
+      old.fill(0xff, late, late + 47)
+      old.set(rom.bytes.subarray(0xf40cb, 0xf40d5), 0xf40cb)
       const all = Buffer.from(old.buffer, old.byteOffset, old.length)
       let copies = 0
       for (const [now, then] of [['8da817a90600eaeaeac90300', '8da817a9060038e301c90300'], ['8da617a90600eaeaeac90300', '8da617a9060038e5a9c90300']]) {
