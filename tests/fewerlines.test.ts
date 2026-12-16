@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, FEWER_RELEASE_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
 import { emptyLineSlots } from '../src/core/lines'
 import { openRom } from '../src/core/rom'
 
@@ -65,6 +65,24 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Edit Lines for fewer skaters', 
     expect(detectHacks(smozoma).choices.fewerSkaterLines).toBe(32)
     expect(Buffer.compare(applyHacks({ ...stock, bytes: smozoma }, { ...NO_HACKS, fewerSkaterLines: 32 }).bytes, two)).toBe(0)
     expect(() => applyHacks(stock, { ...NO_HACKS, fewerSkaterLines: 46 })).toThrow('follow each other')
+  })
+
+  it("puts a served player back on the ice only at a position the team's first line plays (Match Viewer, 2026-12-16)", () => {
+    const stock = open('nhl94.bin')
+    // releasepl's clr.w position(a3) / move.b 0(a0,d1.w),position+1(a3).
+    expect(Buffer.from(stock.bytes.subarray(0x12a10, 0x12a1a)).toString('hex')).toBe('426b003417701000' + '0035')
+    const two = applyHacks(stock, { ...NO_HACKS, fewerSkaterLines: 32 }).bytes
+    expect(Buffer.from(two.subarray(0x12a10, 0x12a1a)).toString('hex').slice(0, 4)).toBe('4eb9')
+    expect(Buffer.from(two.subarray(0x12a16, 0x12a1a)).toString('hex')).toBe('4e714e71')
+    const target = new DataView(two.buffer, two.byteOffset).getUint32(0x12a12)
+    expect(Buffer.from(two.subarray(target, target + FEWER_RELEASE_CODE.length))).toEqual(Buffer.from(FEWER_RELEASE_CODE))
+    // Taken out with the rest, and a ROM fitted before (no hook) is given it.
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: two }, NO_HACKS).bytes, stock.bytes)).toBe(0)
+    const before = two.slice()
+    before.set(stock.bytes.subarray(0x12a10, 0x12a1a), 0x12a10)
+    before.fill(0xff, target, target + FEWER_RELEASE_CODE.length)
+    expect(detectHacks(before).choices.fewerSkaterLines).toBe(32)
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 32 }).bytes, two)).toBe(0)
   })
 
   it.skipIf(fewer.length === 0)('reads and fits the fewer-skater ROMs on this computer', () => {

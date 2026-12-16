@@ -2457,6 +2457,22 @@ function shotPlaces(rom: Uint8Array): Placed[] | null {
 // five bytes (stx xsave / ldx #0) become jsr / nops to 18 bytes in the same bank that, with tmap at 6, drop the return
 // and leave (the player goes to the bench); else they do the two instructions. 3 on 3 overtime always takes this with it:
 // since it stopped holding a team to 6 less its boxed players, a team can fill up in overtime too.
+// The way back for a ROM with fewer skaters too (Match Viewer's bot games, 2026-12-16; the Genesis's in hacks.ts,
+// FEWER_RELEASE_CODE): a penalty takes a skater off only where the position it drops is played, so in 2 on 2 (LW, C) the
+// first penalty drops RW and no one leaves; but releasepl put the served player on at once at RW, and the team had three
+// until the next whistle. Its ldy d1 / lda [a0],y / and #$00FF / sta position,x becomes jsl / six nops to code that puts
+// them on only where the team's first line in RAM (GetTeamLines' homelines / awaylines, in bank 0; a ROM for five skaters
+// fills it) has a player at that position; else it drops the jsl's return and goes on at releasepl's restore of the
+// registers (.resta's stx xsave), tmap already up by one as in the original, and the player waits on the bench:
+//   ldy d1 / lda [a0],y / and #$FF / phx / pha / tax / lda a2 / beq .h / lda.l awaylines,x / bra .t / .h lda.l homelines,x /
+//   .t and #$FF / beq .no / pla / plx / sta position,x / rtl / .no pla / plx / tsc / clc / adc #3 / tcs / jml .resta
+// A ROM with the first part only (before 2026-12-16) is NOSE4Web's earlier version, given this one when next applied.
+function releaseLateCode(d1: number, a0: number, a2: number, position: number, away: number, home: number, resta: number): Uint8Array {
+  return bytesOf(
+    'A4', d1, 'B7', a0, '29 FF00 DA 48 AA A5', a2, 'F0 06 BF', word(away), '00 80 04 BF', word(home), '00',
+    '29 FF00 F0 06 68 FA 9D', word(position), '6B 68 FA 3B 18 69 0300 1B 5C', word(loRomAddress(resta)), loRomBank(resta, 0x80),
+  )
+}
 function releasePlaces(rom: Uint8Array): Placed[] | null {
   // After the five bytes: the loop that saves d0 on, and so on to .find, then (past lda d0 / lsr a / sta d3, which fights
   // 4 on 4 hooks) tmap read and one more stored.
@@ -2465,7 +2481,35 @@ function releasePlaces(rom: Uint8Array): Placed[] | null {
   const [xsave, a2, tmap] = found[0].groups
   const original = bytesOf('86', xsave, 'A2 0000')
   const code = bytesOf('A4', a2, 'B9', word(tmap), 'C9 0600 B006', original, '60 68 6B')
-  return withNewCode(rom, found[0].at - 5, jsrPadded(5), original, code)
+  const first = withNewCode(rom, found[0].at - 5, jsrPadded(5), original, code)
+  if (!first) return null
+  // The second part: the site, as the game has it or with the jsl, then stx a3 / jsl Setplass / jsl setplayer / pflags'
+  // ora #pf2unav / .resta stx xsave / ldx #$000E; and GetTeamLines (lda #0 / sta a3+2 / lda a2 / beq / lda #awaylines /
+  // bra / lda #homelines / sta a3 / rtl).
+  const after = '86..22......22......bd....09....9d....86..a20e00'
+  const plain = findCodeAll(rom, 'a4(..)b7(..)29ff009d(....)' + after)
+  const hooked = findCodeAll(rom, '22(......)eaeaeaeaeaea' + after)
+  const lines = findCodeAll(rom, 'a9000085..a5(..)f0..a9(....)80..a9(....)85..6b')
+  // A build without them (none known) keeps the first part alone.
+  if (plain.length + hooked.length !== 1 || lines.length !== 1 || lines[0].groups[0] !== a2) return first
+  const away = readU16(rom, lines[0].at + 10)
+  const home = readU16(rom, lines[0].at + 15)
+  const site = (plain[0] ?? hooked[0]).at
+  const resta = site + 29
+  let siteOriginal: Uint8Array
+  if (plain.length) {
+    siteOriginal = rom.slice(site, site + 10)
+  } else {
+    const at = loRomOffset(rom[site + 3], readU16(rom, site + 1))
+    if (rom[at] !== 0xa4 || rom[at + 2] !== 0xb7 || rom[at + 31] !== 0x9d) return null
+    siteOriginal = bytesOf('A4', rom[at + 1], 'B7', rom[at + 3], '29 FF00 9D', rom[at + 32], rom[at + 33])
+  }
+  const position = readU16(siteOriginal, 8)
+  const lateCode = releaseLateCode(siteOriginal[1], siteOriginal[3], a2, position, away, home, resta)
+  // The earlier version: the first part in, this one not.
+  if (plain.length && same(rom, first[0].at, first[0].hacked)) return [first[0], { ...first[1], earlier: true }]
+  const late = withFarCode(rom, site, siteOriginal, 6, lateCode)
+  return late && [...first, ...late]
 }
 
 // ------------------------------------------- B and L / R while the skater is busy

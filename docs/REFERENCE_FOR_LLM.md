@@ -1382,6 +1382,19 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   same bank: `A4 91 B9 <tmap> C9 0600 B006 86 87 A2 0000 60 68 6B` (at 6, pla / rtl). Among the recommended fixes.
   `threeOnThree` always takes it with it (`applySnesHacks`), as without its old limit a team can fill up in overtime (12 of
   13 such cases reached 7, 0 of 15 with the guard); its earlier version, left as it is, does not.
+- **Fewer-skater ROMs, a served player back** (added 2026-12-16 from Match Viewer's bot games; not yet tested in the game).
+  A penalty takes a skater off only where the position it drops is played: `tmap` goes down by one and SetPlList fills the
+  first `tmap` positions of priolist (G, LD, RD, C, LW, RW). In 2 on 2 (LW, C) the first penalty drops RW, so no one
+  leaves; but releasepl put the served player on at once at priolist[old `tmap`] (RW), and the team had an extra skater
+  until the next whistle (2 on 1 in 1 on 1, 3 on 2 in 2 on 2, 4 on 3 in 3 on 3, also in overtime). Fix: the player goes on
+  only where the team's first line in RAM has a player at that position (a ROM for five skaters always fills it); else
+  releasepl leaves with `tmap` up by one, as the original, and the player waits on the bench. NHL 94 Genesis: part of
+  `fewerSkaterLines` (`hacks.ts`, `FEWER_RELEASE_CODE`), `$12A10` `426B 0034 1770 1000 0035` becomes `jsr` / 2 nop to
+  `7400 1430 1000 43EA 016A 4A31 2000 670A 426B 0034 1742 0035 4E75 588F 4CDF 0F0F 4E75` (tmlines `$16A`). SNES: the
+  second part of `releaseFix` (`releaseLateCode`): `ldy d1 / lda [a0],y / and #$FF / sta position,x` (file `$F40CB` on
+  the 1 MB game, `$F4133` on the SA-1) becomes `jsl` / 6 nop to code that reads GetTeamLines' homelines / awaylines
+  (`$1CE4` / `$1D1C` on the 1 MB, `$7CE4` / `$7D1C` on the SA-1) and on the skip drops the `jsl` return and `jml`s to
+  `.resta` (29 bytes after the site). A ROM with the first part only is NOSE4Web's earlier version (update on the page).
 - **SNES, setpersonel**: no fix needed (Match Viewer: never outside the team in all 4,032 states of six objects). It (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.
   Only NOSE4Web's own `threeOnThree` gave a team at most 6 less its boxed players (two skaters with three in the box):
   since 2026-12-02 `38 E3 01` (sec / sbc 1,s) and `38 E5 d1` in both copies of its count are `EA EA EA` (tested in the
