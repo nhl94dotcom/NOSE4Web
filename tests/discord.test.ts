@@ -9,7 +9,9 @@ describe('the recommended fixes', () => {
   it('turns on the tested fixes, takes out the legacy one and leaves the rest', () => {
     const before = { ...NO_HACKS, weightFix: 'on' as const, faceoffFix: true, goalieHold: 300 }
     const after = withRecommendedFixes(before, ['aggressionFix'])
-    expect(after).toEqual({ ...before, ...RECOMMENDED_FIXES, aggressionFix: false })
+    // The Fights page goes in only with fighting in the ROM.
+    expect(after).toEqual({ ...before, ...RECOMMENDED_FIXES, aggressionFix: false, fightsPage: false })
+    expect(withRecommendedFixes({ ...before, fighting: 'off' }, []).fightsPage).toBe(true)
     expect(after.weightFix).toBe('off')
     expect(after.faceoffFix).toBe(true)
     expect(after.goaliePullFix).toBe(false)
