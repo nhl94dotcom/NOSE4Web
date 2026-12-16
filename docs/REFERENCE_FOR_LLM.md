@@ -3344,9 +3344,22 @@ The same code at NHL '95's places: `docs/asm/shotmap95.asm` (bytes `src/core/sho
   where that ends the list). So SHOT MAP shows at every break, after the game and in a pause; with the QR code,
   "SHOT MAP, QR CODE" after the game. Steps: `boxScoreQr` before `shotMap`; the QR code's remove takes the shot map
   out first (`qrMenu95Remove`), and `qrMenu95Base` sees through the shot map's code to the QR code's.
+- Review fixes (2026-12-16): (1) blocked only by the body, as the Blocked Shots option counts: `Touch` marks a
+  shot blocked only when a2touchpuck's return address (24(sp) past Touch's return and movem) is puckbody's `.hit`
+  `$7BCCC` (its `jsr (a2touchpuck).l`; the same in NHL_95, W18, W18p and the league set; a2touchpuck pushes nothing
+  before the bclr, and giveaways' `$8142C`, the assist fixes' `$81476`/`$82F28` and the regain fix (which swaps its
+  return address to `$81492`) all leave the stack as they found it); a stick or catch by the other team leaves the
+  shot missed. Retail '95 never reaches puckbody without `bodyBlockFix` (pucks pass through skaters), so the map has
+  blocks only with that on, as the Blocked Shots option. (2) Stick saves: "Count stick deflections as shots"
+  (`stickShots`) clears sf2shot itself (its code's bclr at offset 22) and jumps to `.addShot`, past the Count hook, so its saves stayed missed. With both in, that
+  bclr becomes `jsr` to the shot map's Count (`stickLink`; Count tests and clears the flag itself and leaves Z as the
+  bclr would, for the stick code's beq). The shot map's apply links (its step comes after the stick's), both removes
+  unlink first, and the stick's detect recognises the linked form. (3) `nhl95BoxScoreQrOutdated` sees through the
+  shot map's list code (Prev 0) to tell an earlier QR code without the QR CODE item.
 - Tests: `tests/shotmap.test.ts` runs the '95 code through the same CPU tests as 94's (plus the plane A copy and
   d1 `$18`), and runs the ROMs' own SetStatsMenuItems on the test CPU for the tab's items at gsp 1-4, alone and with
-  the QR code in both orders; `tests/nhl95alltogether.test.ts` with every option.
+  the QR code in both orders; the stick link in either order and out, and the earlier-QR case;
+  `tests/nhl95alltogether.test.ts` with every option.
 
 ### Shot map (NHL '94 SNES, `shotMap`; ported from the Genesis 2026-12-15; MV-confirmed in the game 2026-12-15: first trial 11 games on five builds passed RAM, screen, leaving, counts, new game, QR and SA-1, with two problems fixed in 46e2ce2 (a goal with no note to turn now noted as a bit-5 goal at the scorer or puck; ChoosePauseMenu's clamp so the list comes back with Shot Map shown); second trial passed incl. forced tips and goals soon after a save; shootout build 2C0FB7AC: nothing noted in the shootout, the winner's extra Game Stats goal is not on the map, the shootout menu has no Shot Map)
 

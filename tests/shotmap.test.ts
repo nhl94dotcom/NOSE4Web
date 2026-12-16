@@ -2,9 +2,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { genesisMenuList } from '../src/core/boxqr'
-import { readU16, readU32 } from '../src/core/bytes'
+import { readU16, readU32, writeU32 } from '../src/core/bytes'
 import { applyHacks, detectHacks, HackError, hacksSupported, NO_HACKS } from '../src/core/hacks'
-import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95BoxScoreQrOutdated } from '../src/core/nhl95hacks'
+import { SHOTMAP_MENU95 } from '../src/core/shotmap95'
 import { buildRom, openRom } from '../src/core/rom'
 import {
   MARK_COLOURS,
@@ -44,14 +45,14 @@ const LAYOUTS = [
     game: { ...NHL94_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT },
     log: SHOTMAP_LOG,
     ...{ objs: 0xffb04a, sflags2: 0xffc2ee, sflags4: 0xffc2f4, gmode: 0xffc2ea, gsp: 0xffc466, clock: 0xffc468, shotpl: 0xffbed8 },
-    ...{ home: 0xffc6ce, away: 0xffca32, vdpVars: 0xffb000, setupD1: 0x16, mirror: false },
+    ...{ home: 0xffc6ce, away: 0xffca32, vdpVars: 0xffb000, setupD1: 0x16, mirror: false, bodyHit: 0x153ec },
   },
   {
     name: "NHL '95",
     game: { ...NHL95_SHOTMAP, setup: SETUP, exit: EXIT, joy: JOY, wait: WAIT },
     log: NHL95_SHOTMAP.log!,
     ...{ objs: 0xffac62, sflags2: 0xffbef4, sflags4: 0xffbefa, gmode: 0xffbef0, gsp: 0xffc020, clock: 0xffc022, shotpl: 0xffbad6 },
-    ...{ home: 0xffc288, away: 0xffc5ee, vdpVars: 0xffac00, setupD1: 0x18, mirror: true },
+    ...{ home: 0xffc288, away: 0xffc5ee, vdpVars: 0xffac00, setupD1: 0x18, mirror: true, bodyHit: 0x7bccc },
   },
 ]
 type Layout = (typeof LAYOUTS)[number]
@@ -178,7 +179,13 @@ function makeGame(L: Layout) {
     call(SHOTMAP_SHOT, { a3: OBJS + n * 128 })
   }
   const log = () => readShotLog((at, size) => cpu.read(at, size), L.log)
-  return { cpu, vdp, presses, w, player, call, shoot, log, exited: () => exited, setupD1: () => setupD1, readJoy: () => readJoy }
+  // Player `n` touches the puck: a2touchpuck called from `from` (its return address, under the code's own).
+  const touch = (n: number, from: number) => {
+    w(cpu.a[7], 4, from)
+    call(SHOTMAP_TOUCH, { a2: OBJS + n * 128 })
+    w(cpu.a[7], 4, 0)
+  }
+  return { cpu, vdp, presses, w, player, call, shoot, touch, log, exited: () => exited, setupD1: () => setupD1, readJoy: () => readJoy }
 }
 
 describe.each(LAYOUTS)('the shot map in $name', (L) => {
@@ -217,14 +224,15 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     g.w(SFLAGS4, 1, 1)
     g.call(SHOTMAP_COUNT)
     g.w(SFLAGS4, 1, 0)
-    // Touched by a skater of the other team: blocked. By their goalie or a teammate: missed (the game never counts
-    // a shot the goalie touches while it is still a shot, Match Viewer, 2026-12-15).
+    // Stopped by the body of a skater of the other team (puckbody's .hit): blocked. Touched by their goalie or a
+    // teammate: missed (the game never counts a shot the goalie touches while it is still a shot, Match Viewer,
+    // 2026-12-15).
     g.shoot(4)
-    g.call(SHOTMAP_TOUCH, { a2: OBJS + 7 * 128 })
+    g.touch(7, L.bodyHit)
     g.shoot(4)
-    g.call(SHOTMAP_TOUCH, { a2: OBJS + 6 * 128 })
+    g.touch(6, L.bodyHit)
     g.shoot(4)
-    g.call(SHOTMAP_TOUCH, { a2: OBJS + 3 * 128 })
+    g.touch(3, L.bodyHit)
     // Not settled by a later count once touched.
     g.call(SHOTMAP_COUNT)
     // A goal credited to its scorer without a shot: noted where the scorer is.
@@ -234,6 +242,26 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     expect(g.cpu.d[0] & 0xffff).toBe(3)
     expect(g.log().map((s) => s.kind)).toEqual(['save', 'goal', 'blocked', 'missed', 'missed', 'goal'])
     expect(g.log()[5]).toMatchObject({ x: RINK_CX + 105, y: RINK_CY + 5 })
+  })
+
+  it.skipIf(L.name === 'NHL 94')("counts a block only where the body stops it, as Blocked Shots does, and a stick save as a save", () => {
+    const g = makeGame(L)
+    g.player(4, 0, 200)
+    g.player(7, 5, 220, { up: false })
+    // A skater of the other team's stick or catch (a2touchpuck called from anywhere but puckbody's .hit): missed.
+    g.shoot(4)
+    g.touch(7, L.bodyHit + 0x40)
+    g.shoot(4)
+    g.touch(7, L.bodyHit)
+    // "Count stick deflections as shots" calls Count in place of its own bclr: a save, the flag cleared, Z clear for
+    // its beq as the bclr leaves it; with no shot standing, Z set and nothing noted.
+    const z = () => (g.cpu as unknown as { z: boolean }).z
+    g.shoot(4)
+    g.call(SHOTMAP_COUNT)
+    expect([z(), g.cpu.read(SFLAGS2, 1) & 0x10]).toEqual([false, 0])
+    g.call(SHOTMAP_COUNT)
+    expect(z()).toBe(true)
+    expect(g.log().map((s) => s.kind)).toEqual(['missed', 'blocked', 'save'])
   })
 
   it('notes nothing with the clock stopped or in a highlight, and starts again with a new game', () => {
@@ -487,5 +515,40 @@ describe.skipIf(NHL95_ROMS.length === 0)("the shot map in NHL '95", () => {
       expect(statsItems95(mapOnly.bytes, 0, 4)).toEqual([...statsItems95(rom.bytes, 0, 4), 'SHOT MAP'])
       expect(changed(buildRom(applyNhl95Hacks(both, before.choices)), buildRom(rom))).toEqual([])
     }
+  })
+
+  it.each(NHL95_ROMS)("%s: with stick deflections counted, the stick code's bclr calls the shot map's Count, in either order and out", (name) => {
+    const rom = open(`NHL95/${name}`)
+    const before = detectNhl95Hacks(rom.bytes)
+    const want = { ...before.choices, shotMap: true, stickShots: true }
+    const stickAlone = applyNhl95Hacks(rom, { ...before.choices, stickShots: true })
+    const mapAlone = applyNhl95Hacks(rom, { ...before.choices, shotMap: true })
+    for (const both of [applyNhl95Hacks(rom, want), applyNhl95Hacks(stickAlone, want), applyNhl95Hacks(mapAlone, want)]) {
+      expect(detectNhl95Hacks(both.bytes)).toEqual({ ...before, choices: want })
+      const stick = readU32(both.bytes, 0x7ba04)
+      const map = readU32(both.bytes, 0x84bf0) - SHOTMAP_SHOT
+      expect([readU16(both.bytes, stick + 22), readU32(both.bytes, stick + 24)]).toEqual([0x4eb9, map + SHOTMAP_COUNT])
+      // Applied again, the same ROM; either taken out, the other as if alone.
+      expect(changed(buildRom(applyNhl95Hacks(both, want)), buildRom(both))).toEqual([])
+      expect(changed(buildRom(applyNhl95Hacks(both, { ...before.choices, stickShots: true })), buildRom(stickAlone))).toEqual([])
+      expect(changed(buildRom(applyNhl95Hacks(both, { ...before.choices, shotMap: true })), buildRom(mapAlone))).toEqual([])
+      expect(changed(buildRom(applyNhl95Hacks(both, before.choices)), buildRom(rom))).toEqual([])
+    }
+    // Alone, the stick code keeps its own bclr.
+    expect(readU16(stickAlone.bytes, readU32(stickAlone.bytes, 0x7ba04) + 22)).toBe(0x08b8)
+  })
+
+  it.each(NHL95_ROMS)('%s: an earlier QR code (no QR CODE item) still shows as one with the shot map in', (name) => {
+    const rom = open(`NHL95/${name}`)
+    const before = detectNhl95Hacks(rom.bytes).choices
+    const both = applyNhl95Hacks(rom, { ...before, boxScoreQr: true, shotMap: true })
+    expect(nhl95BoxScoreQrOutdated(both.bytes)).toBe(false)
+    // The shot map's list code with no QR code's under it, as where the shot map went over a QR code without the item.
+    const old = both.bytes.slice()
+    const lists = readU32(old, 0x7e7aa)
+    expect(readU32(old, lists + SHOTMAP_MENU95.length)).not.toBe(0)
+    writeU32(old, lists + SHOTMAP_MENU95.length, 0)
+    expect(statsItems95(old, 0, 4)).not.toContain('QR CODE')
+    expect(nhl95BoxScoreQrOutdated(old)).toBe(true)
   })
 })

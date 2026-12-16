@@ -631,7 +631,46 @@ const STICK_AROUND = [
   { at: 0x7b9f8, bytes: hex('3F3C 0006 4EB9 0006 77AC') }, // move.w #SFXstdef,-(sp) / jsr sfx
   { at: 0x8ac66, bytes: hex('48E7 C070 0678 0064 B4B4 0678 000A B4BA 3038 BAD6') }, // ChkShotStat, before .addShot
 ]
-const stick = once(() => hookedFix(STICK_HOOK, STICK_CODE, [], placeCode))
+const stickFix = once(() => hookedFix(STICK_HOOK, STICK_CODE, [], placeCode))
+// With the shot map in too, the code's bclr #sf2shot (6 bytes at STICK_BCLR) is a jsr to the shot map's Count, which
+// does the same test and clear and leaves Z as the bclr would, and notes the stick save: this code skips ChkShotStat's
+// bclr, where the shot map otherwise sees a shot counted (Count's other hook). The shot map's step comes after this
+// one's: its apply links, and both removes unlink first.
+const STICK_BCLR = 22
+function stickLinked(rom: Uint8Array): number | null {
+  if (readU16(rom, STICK_HOOK.at) !== 0x4eb9) return null
+  const map = shotMapIn95(rom)
+  if (map === null) return null
+  const at = readU32(rom, STICK_HOOK.at + 2)
+  if (at + STICK_CODE.length > rom.length || readU16(rom, at + STICK_BCLR) !== 0x4eb9 || readU32(rom, at + STICK_BCLR + 2) !== map + SHOTMAP_COUNT) return null
+  if (!matches(rom, at, STICK_CODE.subarray(0, STICK_BCLR)) || !matches(rom, at + STICK_BCLR + 6, STICK_CODE.subarray(STICK_BCLR + 6))) return null
+  for (let o = 6; o < STICK_HOOK.original.length; o += 2) if (readU16(rom, STICK_HOOK.at + o) !== 0x4e71) return null
+  return at
+}
+function stickUnlink(rom: Uint8Array): void {
+  const at = stickLinked(rom)
+  if (at !== null) rom.set(STICK_CODE.subarray(STICK_BCLR, STICK_BCLR + 6), at + STICK_BCLR)
+}
+function stickLink(rom: Uint8Array): void {
+  const at = hooked(rom, STICK_HOOK, STICK_CODE)
+  const map = shotMapIn95(rom)
+  if (at === null || map === null) return
+  writeU16(rom, at + STICK_BCLR, 0x4eb9)
+  writeU32(rom, at + STICK_BCLR + 2, map + SHOTMAP_COUNT)
+}
+const stick = once(
+  (): Part<boolean> => ({
+    detect: (rom) => (stickLinked(rom) !== null ? true : stickFix().detect(rom)),
+    remove(rom) {
+      stickUnlink(rom)
+      stickFix().remove(rom)
+    },
+    apply(work, value) {
+      stickFix().apply(work, value)
+      if (value) stickLink(work.rom)
+    },
+  }),
+)
 const stickState = (rom: Uint8Array) => (STICK_AROUND.every((around) => matches(rom, around.at, around.bytes)) ? stick().detect(rom) : undefined)
 
 function switchState(rom: Uint8Array, hack: Nhl95Hack): boolean | undefined {
@@ -2692,9 +2731,11 @@ const QR_ITEM95_TEXT = '    QR CODE     '
 // The tab shows 4 items at a time and scrolls; the PAUSE tab has 7.
 const statsList95 = (rom: Uint8Array, at: number) => genesisMenuList(rom, at, QR_ITEM95, 8)
 
-function qrMenu95Site(rom: Uint8Array): boolean {
+// `throughShotMap`: the shot map's list code, with no QR code's under it, holding the hook counts as the original's.
+function qrMenu95Site(rom: Uint8Array, throughShotMap = false): boolean {
+  const shotMap = throughShotMap ? shotMapMenu95(rom) : null
   return (
-    matches(rom, QR_LISTS_HOOK95.at, QR_LISTS_HOOK95.original) &&
+    (matches(rom, QR_LISTS_HOOK95.at, QR_LISTS_HOOK95.original) || (shotMap !== null && readU32(rom, shotMap + SM_PREV95) === 0)) &&
     QR_MENU95_CHECKS.every(([at, code]) => matches(rom, at, code)) &&
     STATS_LIST_OFFSETS95.every((o) => statsList95(rom, STATS_MENUS95 + o) !== null)
   )
@@ -2752,7 +2793,7 @@ function qrMenu95Apply(work: Work, show: number): void {
 // An earlier version of the QR code: the first one's highlight test, or no QR CODE item where the lists could take it.
 export function nhl95BoxScoreQrOutdated(rom: Uint8Array): boolean {
   if (boxScoreQr95.detect(rom) !== true) return false
-  return genesisQrEarlier(rom, NHL95_QR) || (qrMenu95Base(rom) === null && qrMenu95Site(rom))
+  return genesisQrEarlier(rom, NHL95_QR) || (qrMenu95Base(rom) === null && qrMenu95Site(rom, true))
 }
 
 const boxScoreQrAfter95: Part<boolean> = {
@@ -2885,6 +2926,7 @@ const shotMap95: Part<boolean> = {
   remove(rom) {
     const base = shotMapIn95(rom)
     if (base === null) return
+    stickUnlink(rom)
     for (const [hook, entry] of SHOTMAP_HOOKS95) if (smHooked95(rom, hook, base + entry)) rom.set(hook.original, hook.at)
     shotMapMenuRemove95(rom)
     rom.fill(0xff, base, base + shotMapSize(NHL95_SHOTMAP))
@@ -2904,6 +2946,7 @@ const shotMap95: Part<boolean> = {
     for (const [hook, entry] of SHOTMAP_HOOKS95) writeHook(work.rom, hook, base + entry)
     writeU16(work.rom, SHOTMAP_HOOKS95[2][0].at + 6, SHOTMAP_SECOND_TAIL95)
     shotMapMenuApply95(work, base + SHOTMAP_MENU)
+    stickLink(work.rom)
   },
 }
 
