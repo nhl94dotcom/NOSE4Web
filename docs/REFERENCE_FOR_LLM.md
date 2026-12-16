@@ -3337,7 +3337,7 @@ The same code at NHL '95's places: `docs/asm/shotmap95.asm` (bytes `src/core/sho
   d1 `$18`), and runs the ROMs' own SetStatsMenuItems on the test CPU for the tab's items at gsp 1-4, alone and with
   the QR code in both orders; `tests/nhl95alltogether.test.ts` with every option.
 
-### Shot map (NHL '94 SNES, `shotMap`; ported from the Genesis 2026-12-15; not yet tested in the game)
+### Shot map (NHL '94 SNES, `shotMap`; ported from the Genesis 2026-12-15; MV-confirmed in the game 2026-12-15: first trial 11 games on five builds passed RAM, screen, leaving, counts, new game, QR and SA-1, with two problems fixed in 46e2ce2 (a goal with no note to turn now noted as a bit-5 goal at the scorer or puck; ChoosePauseMenu's clamp so the list comes back with Shot Map shown); second trial passed incl. forced tips and goals soon after a save; shootout build 2C0FB7AC: nothing noted in the shootout, the winner's extra Game Stats goal is not on the map, the shootout menu has no Shot Map)
 
 The same notes and screen as the Genesis's, with "Shot Map" last in the pause menu's lists 0 (between periods, and in
 play with no time-out left), 5 (a pause with a time-out) and 1 (game over). B, Y, A, X or Start goes back. Offered on
