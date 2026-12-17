@@ -7,9 +7,14 @@
 ; (a press let go, or held 15 frames) sets sflags5 bit 3, the flip, then goes to setpassmode (with bra or jsr);
 ; B (an ordinary pass) does not. For a person's carrier (pflags bit 3, pfjoycon) with the flip set, the flip is cleared
 ; and setpassmode left at once: no pass mode, the puck kept. A held, the line change box still opens (SetLCmode).
+; A still held with its count at 0 goes there every frame (then SetLCmode); in the original game the puck was gone by
+; then. So the pad's count (d4, from doinput) is set to $80: held, it counts down 128 frames (about 2 seconds) before
+; the box can open again, so picking the A row with A held a few frames no longer brings the box straight back (Match
+; Viewer, 2026-12-17). A new press of A sets the count to 15 as before.
 ; The computer's flips go to dopass without setpassmode; dopass's bclr #3,(sflags5).w / beq.w .noot becomes
 ; bra.w ($BC84), so they are ordinary passes.
 
+aholdtimer	equ	$FFFFD41E	; A's hold count, a byte a pad (d4 0: the first, else the second)
 sflags5		equ	$FFFFC2F6	; bit 3: the flip
 passdir		equ	$FFFFBEDC
 facedir		equ	$54
@@ -20,7 +25,12 @@ pflags		equ	$62		; bit 3 pfjoycon (a person plays him)
 		btst	#3,pflags(a3)
 		beq.s	.go
 		bclr	#3,(sflags5).w
-		addq.l	#4,sp
+		tst.w	d4
+		bne.s	.pad2
+		move.b	#$80,(aholdtimer).w
+		bra.s	.out
+.pad2		move.b	#$80,(aholdtimer+1).w
+.out		addq.l	#4,sp
 		rts
 .go		move.w	facedir(a3),(passdir).w
 		rts

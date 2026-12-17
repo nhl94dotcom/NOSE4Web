@@ -93,26 +93,29 @@ const SFLAGS5 = 0xffc2f6 // bit 3 the flip
 const PASSDIR = 0xffbedc
 const CARRIER = 0xffb04a + 3 * 0x80
 describe.skipIf(!existsSync(path('nhl94.bin')))('no flip passes in play', () => {
-  const run = (moves: { noFlips: boolean }, person: boolean, flip: boolean) => {
+  const AHOLD = 0xffd41e // A's hold count, a byte a pad
+  const run = (moves: { noFlips: boolean }, person: boolean, flip: boolean, pad = 0) => {
     const before = new Uint8Array(readFileSync(path('nhl94.bin')))
     const rom = hackRom(before, { ...detectHacks(before).choices, ...moves })
     const cpu = new Genesis(rom)
     cpu.a[7] = 0xfff000
     cpu.a[3] = CARRIER
+    cpu.d[4] = pad
     cpu.write(CARRIER + 0x54, 5, 2) // facedir
     cpu.write(CARRIER + 0x62, person ? 8 : 0, 1)
     cpu.write(SFLAGS5, flip ? 8 : 0, 1)
     cpu.run(SETPASSMODE)
-    return { passMode: (cpu.read(SFLAGS, 1) & 4) !== 0, flip: (cpu.read(SFLAGS5, 1) & 8) !== 0, passdir: cpu.read(PASSDIR, 2), sp: cpu.a[7] }
+    return { passMode: (cpu.read(SFLAGS, 1) & 4) !== 0, flip: (cpu.read(SFLAGS5, 1) & 8) !== 0, passdir: cpu.read(PASSDIR, 2), sp: cpu.a[7], counts: cpu.read(AHOLD, 2) }
   }
 
-  it("a person's flip: no pass mode and the flip cleared; the original game goes into pass mode", () => {
-    expect(run({ noFlips: true }, true, true)).toEqual({ passMode: false, flip: false, passdir: 0, sp: 0xfff000 })
-    expect(run({ noFlips: false }, true, true)).toEqual({ passMode: true, flip: true, passdir: 5, sp: 0xfff000 })
+  it("a person's flip: no pass mode, the flip cleared and that pad's A count $80; the original game goes into pass mode", () => {
+    expect(run({ noFlips: true }, true, true)).toEqual({ passMode: false, flip: false, passdir: 0, sp: 0xfff000, counts: 0x8000 })
+    expect(run({ noFlips: true }, true, true, 2)).toEqual({ passMode: false, flip: false, passdir: 0, sp: 0xfff000, counts: 0x0080 })
+    expect(run({ noFlips: false }, true, true)).toEqual({ passMode: true, flip: true, passdir: 5, sp: 0xfff000, counts: 0 })
   })
 
   it("B's passes, and the computer's, go into pass mode as before", () => {
-    expect(run({ noFlips: true }, true, false)).toEqual({ passMode: true, flip: false, passdir: 5, sp: 0xfff000 })
-    expect(run({ noFlips: true }, false, true)).toEqual({ passMode: true, flip: true, passdir: 5, sp: 0xfff000 })
+    expect(run({ noFlips: true }, true, false)).toEqual({ passMode: true, flip: false, passdir: 5, sp: 0xfff000, counts: 0 })
+    expect(run({ noFlips: true }, false, true)).toEqual({ passMode: true, flip: true, passdir: 5, sp: 0xfff000, counts: 0 })
   })
 })
