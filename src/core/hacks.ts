@@ -4531,6 +4531,19 @@ const viewCode = (first: number, count: number) => (first === 1 && count === 5 ?
 // 3 on 3 overtime gives releasepl its own priolist ($12A00), which this takes as it is.
 const FEWER_RELEASE_HOOK: Hook = { at: 0x12a10, original: bytes('426B 0034 1770 1000 0035') }
 export const FEWER_RELEASE_CODE = bytes('7400 1430 1000 43EA 016A 4A31 2000 670A 426B 0034 1742 0035 4E75 588F 4CDF 0F0F 4E75')
+// The shootout's shooters (Shootout mode and the season shootout): InitShooters ($FC570) fills the list (homeshooters
+// $D57A or awayshooters: RW, C, LW, RD, LD, G) from the team data's first line, an empty place as -1, and NextShooter
+// sent a -1 to setplayer, an address error at $15B9E (Match Viewer, 2026-12-16, every fewer-skater build). Its
+// dbf d0,.loop / rts at $FC5A8 becomes jsr to code that goes on with the loop, then moves the skaters' entries that
+// hold a player to the front and repeats them over the rest (1 on 1: the centre every time; 3 on 3: C, LW, RD, C, LW):
+//   addq.l #4,sp / dbf d0,.more / moveq #0,d0 / moveq #0,d1 / .c tst.w 0(a0,d0.w) / bmi.s .n /
+//   move.w 0(a0,d0.w),0(a0,d1.w) / addq.w #2,d1 / .n addq.w #2,d0 / cmpi.w #10,d0 / blt.s .c / tst.w d1 / beq.s .x /
+//   move.w d1,d0 / .f cmpi.w #10,d0 / bge.s .x / lea 0(a0,d0.w),a1 / suba.w d1,a1 / move.w (a1),0(a0,d0.w) /
+//   addq.w #2,d0 / bra.s .f / .x rts / .more jmp $FC5A0
+const FEWER_SHOOTERS_HOOK: Hook = { at: 0xfc5a8, original: bytes('51C8 FFF6 4E75') }
+export const FEWER_SHOOTERS_CODE = bytes(
+  '588F 51C8 0038 7000 7200 4A70 0000 6B08 31B0 0000 1000 5441 5440 0C40 000A 6DEA 4A41 6716 3001 0C40 000A 6C0E 43F0 0000 92C1 3191 0000 5440 60EC 4E75 4EF9 000F C5A0',
+)
 
 const fewerSkaterLines: Part<number> = {
   // The way back from the box goes with the Edit Lines bytes; a ROM fitted before it had it is given it when its hacks
@@ -4544,10 +4557,12 @@ const fewerSkaterLines: Part<number> = {
   },
   remove(rom) {
     lineViewBytes(1, 5).forEach(([at, bytes]) => rom.set(bytes, at))
-    const target = hooked(rom, FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE)
-    if (target === null) return
-    erase(rom, target, FEWER_RELEASE_CODE.length)
-    rom.set(FEWER_RELEASE_HOOK.original, FEWER_RELEASE_HOOK.at)
+    for (const [from, code] of [[FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE], [FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE]] as const) {
+      const target = hooked(rom, from, code)
+      if (target === null) continue
+      erase(rom, target, code.length)
+      rom.set(from.original, from.at)
+    }
   },
   apply(work, value) {
     if (value === 0) return
@@ -4555,6 +4570,7 @@ const fewerSkaterLines: Part<number> = {
     if (!fitsView(first, count)) throw new HackError('Edit Lines can only be fitted to positions that follow each other.')
     lineViewBytes(first, count).forEach(([at, bytes]) => work.rom.set(bytes, at))
     if (is(work.rom, FEWER_RELEASE_HOOK.at, FEWER_RELEASE_HOOK.original)) hook(work, FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE)
+    if (is(work.rom, FEWER_SHOOTERS_HOOK.at, FEWER_SHOOTERS_HOOK.original)) hook(work, FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE)
   },
 }
 

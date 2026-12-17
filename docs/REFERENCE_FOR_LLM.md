@@ -1398,6 +1398,21 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   the 1 MB game, `$F4133` on the SA-1) becomes `jsl` / 6 nop to code that reads GetTeamLines' homelines / awaylines
   (`$1CE4` / `$1D1C` on the 1 MB, `$7CE4` / `$7D1C` on the SA-1) and on the skip drops the `jsl` return and `jml`s to
   `.resta` (29 bytes after the site). A ROM with the first part only is NOSE4Web's earlier version (update on the page).
+- **Fewer-skater ROMs, the shootout's shooters** (added 2026-12-16 from Match Viewer's bot games of the suite with a
+  shootout after one overtime; not yet tested in the game). InitShooters fills each team's list from the team data's
+  first line in ROM (NLC, or Sc1 with `shootoutSc1`), an empty place as player -1. Genesis: the list (`homeshooters`
+  `$FFD57A`, RW, C, LW, RD, LD, G words) sent -1 to setplayer, ADDRESS ERROR at `$15B9E` (address `$C26F`) as Start
+  Shootout was chosen, on every Genesis 1 on 1, 2 on 2 and 3 on 3 build (Shootout mode too). SNES: the list (8 bytes, G,
+  LD, RD, LW, C, RW, ..., rounds 1-5 reading LD to RW, the byte less one) gave the SA-1 1 on 1 its goalies as shooters
+  and attempts with no shot (2 on 2 and 3 on 3 played). Fix: after the copy the skaters that are there move to the front
+  and repeat over the rest (1 on 1 the centre each round; 2 on 2 C, LW, ...; 3 on 3 C, LW, RD, C, LW on the Genesis,
+  RD, LW, C, RD, LW on the SNES); a full line is left as it was. Genesis: part of `fewerSkaterLines`
+  (`FEWER_SHOOTERS_CODE`, 66 bytes), InitShooters' `dbf d0,.loop / rts` `$FC5A8` (`51C8 FFF6 4E75`) becomes `jsr`; the
+  code drops its return, `jmp`s back to the loop (`$FC5A0`) until it ends, then fixes the list and `rts`s to
+  ClearShootout. SNES: part of `seasonShootout` (`shooterListPlaces`), InitShooters' `dec d0 / bpl .loop / rtl` (`$4E05`
+  in the 1 MB game, 37 bytes after `SHOOTOUT_LIST`) becomes `jsl` / `rtl` to code that runs the rest of the copy loop
+  itself, then fixes the list. A shootout without it is NOSE4Web's earlier version (update on the page). Checked by
+  running InitShooters in `tests/cpus.ts` (`tests/fewerlines.test.ts`, `tests/snesshootout.test.ts`).
 - **SNES, setpersonel**: no fix needed (Match Viewer: never outside the team in all 4,032 states of six objects). It (`dec d3` / `bpl`) stops at the team's sixth object and keeps the last free one.
   Only NOSE4Web's own `threeOnThree` gave a team at most 6 less its boxed players (two skaters with three in the box):
   since 2026-12-02 `38 E3 01` (sec / sbc 1,s) and `38 E5 d1` in both copies of its count are `EA EA EA` (tested in the

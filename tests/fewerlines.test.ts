@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, FEWER_RELEASE_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, FEWER_RELEASE_CODE, FEWER_SHOOTERS_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
 import { emptyLineSlots } from '../src/core/lines'
 import { openRom } from '../src/core/rom'
+import { Genesis } from './cpus'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
@@ -83,6 +84,47 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Edit Lines for fewer skaters', 
     before.fill(0xff, target, target + FEWER_RELEASE_CODE.length)
     expect(detectHacks(before).choices.fewerSkaterLines).toBe(32)
     expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 32 }).bytes, two)).toBe(0)
+  })
+
+  it("gives the shootout only the skaters a first line has, repeated, never an empty place (Match Viewer, 2026-12-16)", () => {
+    const stock = open('nhl94.bin')
+    // InitShooters' dbf d0,.loop / rts.
+    expect(Buffer.from(stock.bytes.subarray(0xfc5a8, 0xfc5ae)).toString('hex')).toBe('51c8fff64e75')
+    const one = applyHacks(stock, { ...NO_HACKS, fewerSkaterLines: 41 }).bytes
+    expect(Buffer.from(one.subarray(0xfc5a8, 0xfc5aa)).toString('hex')).toBe('4eb9')
+    const target = new DataView(one.buffer, one.byteOffset).getUint32(0xfc5aa)
+    expect(Buffer.from(one.subarray(target, target + FEWER_SHOOTERS_CODE.length))).toEqual(Buffer.from(FEWER_SHOOTERS_CODE))
+    // The list as InitShooters leaves it (RW, C, LW, RD, LD, G as roster indexes), for a home team whose first line in
+    // ROM keeps only some places (G, LD, RD, LW, C, RW).
+    const home = 3
+    const lists = (rom: Uint8Array, keep: number[]) => {
+      const bytes = rom.slice()
+      const view = new DataView(bytes.buffer)
+      const team = view.getUint32(0x30e + home * 4)
+      const line = team + view.getUint16(team + 6)
+      for (let i = 1; i < 6; i++) if (!keep.includes(i)) bytes[line + i] = 0
+      const cpu = new Genesis(bytes)
+      cpu.a[7] = 0xfffff0
+      cpu.write(0xffc330, home, 2)
+      cpu.write(0xffd594, 0, 2)
+      cpu.run(0xfc570)
+      return Array.from({ length: 6 }, (_, i) => cpu.read(0xffd57a + i * 2, 2))
+    }
+    const full = lists(stock.bytes, [1, 2, 3, 4, 5])
+    const [rw, c, lw, rd, ld, g] = full
+    // The game's own: an empty place is -1, which crashed the shootout.
+    expect(lists(stock.bytes, [4])).toEqual([0xffff, c, 0xffff, 0xffff, 0xffff, g])
+    expect(lists(one, [4])).toEqual([c, c, c, c, c, g])
+    expect(lists(one, [3, 4])).toEqual([c, lw, c, lw, c, g])
+    expect(lists(one, [2, 3, 4])).toEqual([c, lw, rd, c, lw, g])
+    expect(lists(one, [1, 2, 3, 4, 5])).toEqual([rw, c, lw, rd, ld, g])
+    // Taken out with the rest; a ROM fitted before it (no hook) is given it.
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: one }, NO_HACKS).bytes, stock.bytes)).toBe(0)
+    const before = one.slice()
+    before.set(stock.bytes.subarray(0xfc5a8, 0xfc5ae), 0xfc5a8)
+    before.fill(0xff, target, target + FEWER_SHOOTERS_CODE.length)
+    expect(detectHacks(before).choices.fewerSkaterLines).toBe(41)
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 41 }).bytes, one)).toBe(0)
   })
 
   it.skipIf(fewer.length === 0)('reads and fits the fewer-skater ROMs on this computer', () => {

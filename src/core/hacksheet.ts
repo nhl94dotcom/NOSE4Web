@@ -214,7 +214,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   barrPick: () => "Ron Barr names the team that came out hotter before every game, not only when one is much hotter.",
   barrCoin: () => 'Ron Barr names a team before every game by a coin flip, whatever their form.',
-  fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, and a player back from the penalty box is no extra skater.`,
+  fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, a player back from the penalty box is no extra skater, and the shootout's shooters are the skaters the ROM plays.`,
   bCheckPenaltiesOff: (c) =>
     c.bCheckPenaltiesOff === 'forum'
       ? "B-checks with penalties off trip players as they do with penalties on, and with penalties on the computer's B-checks trip less often (the forum's version)."

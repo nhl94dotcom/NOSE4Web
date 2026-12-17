@@ -5,6 +5,7 @@ import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { buildRom, openRom } from '../src/core/rom'
 import { findCodeAll } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
+import { Snes } from './cpus'
 import { isSa1, isSa1File } from './sneshelp'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -120,6 +121,57 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('the SNES shootout for tied regu
         expect(detectSnesHacks(on.bytes).amounts?.seasonShootout).toBe(choice)
         expect(Buffer.compare(buildRom(applySnesHacks(on, {}, false, { seasonShootout: 0 })), buildRom(rom))).toBe(0)
       }
+    })
+
+    it(`SNES ROM ${n + 1}: the shooters are the skaters a first line has, repeated, never an empty place (Match Viewer, 2026-12-16)`, () => {
+      const project = open(name)
+      const on = applySnesHacks(project, {}, false, { seasonShootout: 1 })
+      const list = findCodeAll(on.bytes, 'a4..a9..0085..b9....85..a0..001877..85..a9070085..e220a7..87')[0].at
+      const begin = list - 24
+      // The loop's end, dec d0 / bpl .loop / rtl, is jsl / rtl.
+      expect(hex(project.bytes, list + 37, 5)).toBe(`c6${hex(project.bytes, list + 24, 1)}10f06b`)
+      expect(on.bytes[list + 37]).toBe(0x22)
+      expect(on.bytes[list + 41]).toBe(0x6b)
+      const u16 = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8)
+      const homeList = u16(on.bytes, begin + 6)
+      const table = u16(on.bytes, list + 8)
+      const bank = on.bytes[list + 3]
+      // The home team's list (G, LD, RD, LW, C, RW and two more) for team 0, whose line 1 keeps only some places.
+      const lists = (rom: Uint8Array, keep: number[]) => {
+        const bytes = rom.slice()
+        const team = u16(bytes, offset(bank, project.game.teamTableOffset))
+        const line = offset(bank, team + u16(bytes, offset(bank, team) + 0x0c))
+        for (let i = 1; i < 6; i++) if (!keep.includes(i)) bytes[line + i] = 0
+        const cpu = new Snes(bytes, isSa1(bytes))
+        cpu.setWord(0x800000 | table, team)
+        cpu.setWord(bytes[list + 1], 0)
+        cpu.run(((0x80 | (begin >> 15)) << 16) | (begin % 0x8000) | 0x8000)
+        return Array.from({ length: 8 }, (_, i) => cpu.read(0x800000 | (homeList + i)))
+      }
+      const [g, ld, rd, lw, c, rw, x, y] = lists(project.bytes, [1, 2, 3, 4, 5])
+      if ([ld, rd, lw, c, rw].includes(0)) {
+        // A fewer-skater ROM of its own (2 on 2): every round has a skater of the line.
+        const skaters = lists(on.bytes, [1, 2, 3, 4, 5]).slice(1, 6)
+        expect(skaters).not.toContain(0)
+        expect(new Set(skaters)).toEqual(new Set([ld, rd, lw, c, rw].filter((p) => p !== 0)))
+      } else {
+        // The game's own: an empty place is 0, a shooter of -1.
+        expect(lists(project.bytes, [4])).toEqual([g, 0, 0, 0, c, 0, x, y])
+        expect(lists(on.bytes, [4])).toEqual([g, c, c, c, c, c, x, y])
+        expect(lists(on.bytes, [3, 4])).toEqual([g, lw, c, lw, c, lw, x, y])
+        expect(lists(on.bytes, [2, 3, 4])).toEqual([g, rd, lw, c, rd, lw, x, y])
+        expect(lists(on.bytes, [1, 2, 3, 4, 5])).toEqual([g, ld, rd, lw, c, rw, x, y])
+      }
+      // A shootout from before (no list part) is NOSE4Web's earlier version, brought up to date when next applied.
+      const target = offset(on.bytes[list + 40], u16(on.bytes, list + 38))
+      const end = Buffer.from(on.bytes).indexOf(Buffer.from('c220fa6b', 'hex'), target) + 4
+      const before = on.bytes.slice()
+      before.set(project.bytes.subarray(list + 37, list + 42), list + 37)
+      before.fill(0xff, target, end)
+      const state = detectSnesHacks(before)
+      expect(state.amounts?.seasonShootout).toBe(1)
+      expect(state.vaultVersions).toContain('seasonShootout')
+      expect(Buffer.compare(applySnesHacks({ ...on, bytes: before }, { seasonShootout: true }, true).bytes, on.bytes)).toBe(0)
     })
   })
 })
