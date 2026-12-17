@@ -1698,7 +1698,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'noFlips',
           onOff('noFlips'),
-          "No flip passes. Tapping A with the puck, which lifts it to a teammate, does nothing. Held, A still opens the line change box, and the carrier keeps the puck. A still hooks and holds without the puck. When the computer would flip the puck out of its end, it makes an ordinary pass. Not yet tested in the game.",
+          "No flip passes. Tapping A with the puck, which lifts it to a teammate, does nothing. Held, A still opens the line change box, and the carrier keeps the puck. A still hooks and holds without the puck. When the computer would flip the puck out of its end, it makes an ordinary pass. Tested in the game by the NHL94 Match Viewer project.",
         )}
       </section>
 
