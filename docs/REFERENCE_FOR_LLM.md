@@ -1302,7 +1302,7 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     `jsr +$C` / 2 nops (a3 the one hit, a0 the puncher): the bset, d0 = 2 if the puncher's temp2 bit 14, else 1, both
     fighters' temp2 cleared, `sub.w d0,temp3(a3)` (its N for `.fall`'s bmi). A charged hit from 1 leaves -1, a loss as
     before (the winner's temp3 is still set to `$FFFF`).
-- **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 186 bytes, three entries; no RAM):
+- **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 190 bytes, three entries; no RAM):
   - `$20074A` chkhit's `.grab`, `exg a0,a3 / bset #pf2aip,pflags2(a3)` (8 bytes) -> `jsr +8` / nop (added 2026-12-17
     after Match Viewer's trial): SPAfheldM shows the grab's own frame (SPFfight+4, +9 the other way), so chkhit took the
     one held for a grabber when their frame changed to it and put the grabber in SPAfheldM in turn, usually within 0-4
@@ -1314,7 +1314,9 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     (SPA `$1BC8`) with the other (impactp) in SPAfheldM: C the high punch, B the low; then the bset (its Z for
     fightinput's bne.w: set, so fightinput ends).
   - `$20062C` assfight's `cmpi.w #SPAfheldM,SPA(a3)` (after chkhit) -> `jsr +4`: the computer's fighter in the grab with
-    a0 held, SPAnum 0 and SPAcnt (unsigned) 18 or less, i.e. 10 frames into the grab: high or low by randomd0(2); then the
+    a0 held, SPAnum 0 and SPAcnt (unsigned) 18 or less, i.e. 10 frames into the grab: each such frame randomd0(96), 0 a
+    high punch, 1 a low one, else none (about 1 grab in 3; the first version punched every grab, and Match Viewer's
+    trial 2 of 2026-12-17 had every fight end in a knockout: 26 of 26, baseline 4 of 34, ratings held at 14); then the
     cmpi.
   - The punch: SPA set, SPAnum 4 (the hit frame), SPAcnt `$FFxx` (load its time), temp2 cleared (never charged). The next
     frame shows the hit frame (glitch allowing), and chkhit tests the hit: the one held is in reach and hit for 1.

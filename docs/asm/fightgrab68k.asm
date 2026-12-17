@@ -28,6 +28,7 @@ SPAfhighM	equ	$1C0C
 SPAflowM	equ	$1C3E
 randomd0	equ	$11086		; d0 = 0 .. d0 - 1, keeps d1-d2
 CPUWAIT		equ	18		; the computer punches once the grab's 28 frames are down to this
+CPUODDS		equ	96		; randomd0(96): 0 a high punch, 1 a low one, else none this frame
 CHKHITEX	equ	$20070E		; chkhit's .ex: movem.l (sp)+,d0/a0-a3 / rts
 
 		bra.w	input
@@ -55,8 +56,10 @@ input		cmpi.w	#SPAfgrabM,SPA(a3)
 .done		bset	#1,pflags2(a3)
 		rts
 
-; assfight, every frame for each fighter, a0 the other. The computer in the grab with the other held: a high or low
-; punch once CPUWAIT frames of the grab are left. Then the cmpi the hook took the place of.
+; assfight, every frame for each fighter, a0 the other. The computer in the grab with the other held: once CPUWAIT
+; frames of the grab are left, each frame a chance of 2 in CPUODDS of a punch, high or low (about 1 grab in 3 over the
+; grab's last 18 frames; always punching made every fight a knockout, Match Viewer 2026-12-17). Then the cmpi the hook
+; took the place of.
 cpu		btst	#3,pflags(a3)
 		bne.s	.done
 		cmpi.w	#SPAfgrabM,SPA(a3)
@@ -67,12 +70,14 @@ cpu		btst	#3,pflags(a3)
 		bne.s	.done
 		cmpi.w	#CPUWAIT,SPAcnt(a3)
 		bhi.s	.done
-		moveq	#2,d0
+		moveq	#CPUODDS,d0
 		jsr	(randomd0).l
 		move.w	#SPAfhighM,d2
 		tst.w	d0
 		beq.s	.go
 		move.w	#SPAflowM,d2
+		subq.w	#1,d0
+		bne.s	.done
 .go		bsr.s	punch
 .done		cmpi.w	#SPAfheldM,SPA(a3)
 		rts

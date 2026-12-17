@@ -1442,7 +1442,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: a grab (A) holds the other fighter for about half a second, but neither can punch, so a
             grab only stalls. With this on, the fighter grabbing can press C for a high punch or B for a low one while
             they hold. It comes at once, with no wind-up, and the fighter held cannot answer it. It counts as a usual
-            punch, never a charged one. The computer always punches out of its grabs. It also stops the fighter held
+            punch, never a charged one. The computer punches out of about one grab in three. It also stops the fighter held
             from grabbing back, which in the original fighting turned most grabs into both fighters holding each other.
             Not yet tested in the game.
           </>,

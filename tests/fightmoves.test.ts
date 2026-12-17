@@ -365,18 +365,20 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     }
   })
 
-  it('punch out of a grab: the computer always punches, 10 frames into the grab', () => {
+  it('punch out of a grab: from 10 frames into the grab, the computer punches on a roll of 0 or 1 in 96', () => {
     const rom = built({ fightGrabPunch: true })
     const code = target(rom, FIGHT_HELD_TEST_AT)
-    for (const [count, roll, spa] of [[19, 0, SPA.grab], [0xff1c, 0, SPA.grab], [18, 0, SPA.high], [3, 1, SPA.low]]) {
+    for (const [count, roll, spa] of [[19, 0, SPA.grab], [0xff1c, 0, SPA.grab], [18, 0, SPA.high], [3, 1, SPA.low], [18, 2, SPA.grab], [5, 95, SPA.grab]]) {
       const cpu = fighters(rom, false)
       cpu.write(ME + F.spa, SPA.grab, 2)
       cpu.write(ME + F.spacnt, count, 2)
       cpu.write(THEM + F.spa, SPA.held, 2)
       cpu.a[3] = ME
       cpu.a[0] = THEM
-      cpu.run(code, new Map([[RANDOM, () => void (cpu.d[0] = roll)]]))
-      expect(word(cpu, ME + F.spa), `${count}`).toBe(spa)
+      let asked = -1
+      cpu.run(code, new Map([[RANDOM, () => void ((asked = cpu.d[0] & 0xffff), (cpu.d[0] = roll))]]))
+      expect(word(cpu, ME + F.spa), `${count} ${roll}`).toBe(spa)
+      if (count <= 18) expect(asked).toBe(96)
     }
     // A person's grabber is left to the person.
     const cpu = fighters(rom, true)
