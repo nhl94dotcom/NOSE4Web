@@ -1382,7 +1382,10 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   same bank: `A4 91 B9 <tmap> C9 0600 B006 86 87 A2 0000 60 68 6B` (at 6, pla / rtl). Among the recommended fixes.
   `threeOnThree` always takes it with it (`applySnesHacks`), as without its old limit a team can fill up in overtime (12 of
   13 such cases reached 7, 0 of 15 with the guard); its earlier version, left as it is, does not.
-- **Fewer-skater ROMs, a served player back** (added 2026-12-16 from Match Viewer's bot games; not yet tested in the game).
+- **Fewer-skater ROMs, a served player back** (added 2026-12-16 from Match Viewer's bot games; MV-confirmed in the game 2026-12-16: 24 bot games on
+  the Genesis and SA-1 3 on 3, 2 on 2 and 1 on 1 builds, never over the build's count after a penalty, overtime too, the
+  2 on 2 player taken off by a second minor back at once; three SA-1 5 on 5 games with penalties, returns at once, never
+  6 with a goalie in net, pulled goalies as before).
   A penalty takes a skater off only where the position it drops is played: `tmap` goes down by one and SetPlList fills the
   first `tmap` positions of priolist (G, LD, RD, C, LW, RW). In 2 on 2 (LW, C) the first penalty drops RW, so no one
   leaves; but releasepl put the served player on at once at priolist[old `tmap`] (RW), and the team had an extra skater

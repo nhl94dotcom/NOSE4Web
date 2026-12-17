@@ -1674,7 +1674,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
               work for any number of skaters by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match
               Viewer project, for 1 on 1 and 2 on 2. It also stops a team getting an extra skater after a penalty: a
               player whose penalty ends now comes back on only if their team is short of the ROM's number of skaters,
-              otherwise at the next whistle. Not yet tested in the game.
+              otherwise at the next whistle. Also tested in the game by the NHL94 Match Viewer project.
             </>,
           )
         })()}
