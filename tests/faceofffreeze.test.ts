@@ -41,7 +41,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the face-off freeze fix', () =>
     return made
   }
 
-  it('switches on and off byte for byte, and is not among the recommended fixes yet', () => {
+  it('switches on and off byte for byte, and is among the recommended fixes (the user, 2026-12-17)', () => {
     const { rom, on } = both()
     expect(detectHacks(rom.bytes).choices.faceoffFreezeFix).toBe(false)
     expect(detectHacks(on.bytes).choices.faceoffFreezeFix).toBe(true)
@@ -49,7 +49,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the face-off freeze fix', () =>
     const target = Buffer.from(on.bytes.subarray(AT + 2, AT + 6)).readUInt32BE(0)
     expect(Buffer.from(on.bytes.subarray(target, target + FACEOFF_FREEZE_CODE.length))).toEqual(Buffer.from(FACEOFF_FREEZE_CODE))
     expect(Buffer.compare(buildRom(applyHacks(on, NO_HACKS)), buildRom(rom))).toBe(0)
-    expect(RECOMMENDED_FIXES.faceoffFreezeFix).toBeFalsy()
+    expect(RECOMMENDED_FIXES.faceoffFreezeFix).toBe(true)
   })
 
   it('gives the original frames for the face-off animations, and frame 1 or 4 for a left-over count', () => {

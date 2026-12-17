@@ -7029,6 +7029,7 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   goalieBladeFix: true,
   shotScatterFix: true,
   starsCrashFix: true,
+  faceoffFreezeFix: true,
   matchupColourFix: true,
   faceoffFadeFix: true,
   timeOnIce: true,

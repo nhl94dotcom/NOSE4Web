@@ -660,7 +660,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'faceoffFreezeFix',
           onOff('faceoffFreezeFix'),
           <>
-            Very rarely, a skater is left with part of a one-timer&apos;s animation. If that skater then takes a
+            Among the recommended fixes. Very rarely, a skater is left with part of a one-timer&apos;s animation. If that skater then takes a
             face-off, the original game can freeze with the penalty or face-off picture on screen. With this on the
             face-off goes ahead as usual. Found and tested in the game by the NHL94 Match Viewer project.
           </>,
