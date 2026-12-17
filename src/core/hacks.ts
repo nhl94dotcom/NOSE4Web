@@ -300,6 +300,8 @@ export interface HackChoices {
   clutchTime: boolean
   // The puck slows a little more as each period goes on.
   choppyIce: boolean
+  // No flip passes: a person's A with the puck does nothing; the computer's flips are ordinary passes.
+  noFlips: boolean
   // Each player's giveaways and takeaways, counted, and the teams' in Game Stats.
   giveaways: boolean
   // Each skater's shots blocked (the other team's shots their body stops), and the teams' in Game Stats.
@@ -459,6 +461,7 @@ export type HackPart =
   | 'shootoutInjuries'
   | 'clutchTime'
   | 'choppyIce'
+  | 'noFlips'
   | 'giveaways'
   | 'blockedShots'
   | 'posts'
@@ -592,6 +595,7 @@ export const NO_HACKS: HackChoices = {
   shootoutInjuries: false,
   clutchTime: false,
   choppyIce: false,
+  noFlips: false,
   giveaways: false,
   blockedShots: false,
   posts: false,
@@ -4821,6 +4825,39 @@ const choppyIce: Part<boolean> = {
   apply: (work, value) => void (value && hook(work, CHOPPY_HOOK, CHOPPY_CODE)),
 }
 
+// ------------------------------------------------------------- no flip passes
+// The user's request (2026-12-17): no flips at all. A carrier's A (let go, or held 15 frames; holdALines's too) sets
+// sflags5 bit 3, the flip, and goes to setpassmode; dopass then sees the bit (bclr #3,(sflags5).w / beq.w .noot,
+// $BC7E) and lifts the puck to a one-timer target (OneTimerTarget / OneTimerPass, onetimerheight $12 or $3A) instead
+// of the ordinary pass. The computer sets it to clear the puck ($E2D4, then jmp dopass). setpassmode's first
+// instruction (move.w facedir(a3),(passdir).w, $BC06) becomes jsr to code (docs/asm/noflip68k.asm) that, for a person's
+// carrier (pflags bit 3) with the flip set, clears it and leaves setpassmode: no pass, the puck kept; A held still opens
+// the line change box (SetLCmode). dopass's beq.w becomes bra.w: the computer's flips are ordinary passes. B's passes,
+// and A without the puck (hook, hold), are as before.
+const NO_FLIP_HOOK: Hook = { at: 0xbc06, original: bytes('31EB 0054 BEDC') }
+export const NO_FLIP_CODE = bytes('0838 0003 C2F6 6712 082B 0003 0062 670A 08B8 0003 C2F6 588F 4E75 31EB 0054 BEDC 4E75')
+const NO_FLIP_PASS = switchPart(0xbc84, bytes('6700 0028'), bytes('6000 0028'))
+const noFlips: Part<boolean> = {
+  detect(rom) {
+    const pass = NO_FLIP_PASS.detect(rom)
+    if (pass === false && is(rom, NO_FLIP_HOOK.at, NO_FLIP_HOOK.original)) return false
+    return pass === true && hooked(rom, NO_FLIP_HOOK, NO_FLIP_CODE) !== null ? true : undefined
+  },
+  remove(rom) {
+    const target = hooked(rom, NO_FLIP_HOOK, NO_FLIP_CODE)
+    if (target !== null) {
+      erase(rom, target, NO_FLIP_CODE.length)
+      rom.set(NO_FLIP_HOOK.original, NO_FLIP_HOOK.at)
+    }
+    if (NO_FLIP_PASS.detect(rom) === true) NO_FLIP_PASS.remove(rom)
+  },
+  apply(work, value) {
+    if (!value) return
+    hook(work, NO_FLIP_HOOK, NO_FLIP_CODE)
+    NO_FLIP_PASS.apply(work, true)
+  },
+}
+
 // --------------------------------------------------------------- clutch time
 // In the last 2:00 of the third period (gsp 2, not overtime), with the score
 // within a goal, everyone on the ice plays half a rating point better: +3 (of
@@ -6489,6 +6526,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     shootoutInjuries: found('shootoutInjuries', shootoutInjuries.detect(rom), NO_HACKS.shootoutInjuries),
     clutchTime: found('clutchTime', clutchTime.detect(rom), NO_HACKS.clutchTime),
     choppyIce: found('choppyIce', choppyIce.detect(rom), NO_HACKS.choppyIce),
+    noFlips: found('noFlips', noFlips.detect(rom), NO_HACKS.noFlips),
     giveaways: found('giveaways', giveaways.detect(rom), NO_HACKS.giveaways),
     blockedShots: found('blockedShots', blockedShots.detect(rom), NO_HACKS.blockedShots),
     posts: found('posts', posts.detect(rom), NO_HACKS.posts),
@@ -6670,6 +6708,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['shootoutInjuries', () => shootoutInjuries.remove(work.rom), () => shootoutInjuries.apply(work, wanted.shootoutInjuries)],
     ['clutchTime', () => clutchTime.remove(work.rom), () => clutchTime.apply(work, wanted.clutchTime)],
     ['choppyIce', () => choppyIce.remove(work.rom), () => choppyIce.apply(work, wanted.choppyIce)],
+    ['noFlips', () => noFlips.remove(work.rom), () => noFlips.apply(work, wanted.noFlips)],
     ['giveaways', () => giveaways.remove(work.rom), () => giveaways.apply(work, wanted.giveaways)],
     // After giveaways, whose Game Stats row comes first.
     ['blockedShots', () => blockedShots.remove(work.rom), () => blockedShots.apply(work, wanted.blockedShots)],
@@ -7058,6 +7097,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   shootoutInjuries: 'The injured sit out the shootout',
   clutchTime: 'Clutch time',
   choppyIce: 'Choppy ice',
+  noFlips: 'No flip passes',
   giveaways: 'Giveaways and takeaways',
   blockedShots: 'Blocked shots',
   posts: 'Posts',
@@ -7186,6 +7226,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   shootoutInjuries: 'shootoutInjuries',
   clutchTime: 'clutchTime',
   choppyIce: 'choppyIce',
+  noFlips: 'noFlips',
   giveaways: 'giveaways',
   blockedShots: 'blockedShots',
   posts: 'posts',

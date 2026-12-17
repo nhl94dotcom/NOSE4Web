@@ -105,6 +105,7 @@ export const ALL_HACKS: HackChoices = {
   shootoutInjuries: true,
   clutchTime: true,
   choppyIce: true,
+  noFlips: true,
   giveaways: true,
   blockedShots: true,
   posts: true,

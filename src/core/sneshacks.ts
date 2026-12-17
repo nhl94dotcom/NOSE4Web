@@ -53,6 +53,7 @@ export type SnesHack =
   | 'oneMinutePenalties'
   | 'thirtySecondPeriods'
   | 'noInterference'
+  | 'noFlips'
   | 'noPenaltyShots'
   | 'noGoalPosts'
   | 'skipEaIntro'
@@ -228,6 +229,16 @@ const SITES: Partial<Record<SnesHack, Site[]>> = {
   // The main menu's period lengths include a hidden fourth: 30 seconds.
   thirtySecondPeriods: [{ at: 0x9dacd7, original: '0300', hacked: '0400' }],
   noInterference: [{ at: 0x9ebaa8, original: '30BD', hacked: '80BD' }],
+  // No flip passes (the user's request, 2026-12-17). The SNES flip is the dump-in (assignment adumpin, $14,
+  // assdumpin: puckvz $10E0 + random and puckflip, at the corner or a target). A person's carrier starts it with Y in
+  // doinput's .18 (bit #$4000 / bne .t3, after B's pass test): the branch goes nowhere, so Y with the puck does
+  // nothing (without the puck, hold, and the line box's row, are other code). The computer starts it in chk4shot under
+  // threat, 1 in 4 (lda seed / and #3 / bne / jmp StartDumpIn): the bne becomes bra, and it goes on to its shot and
+  // pass checks. Nothing else starts a dump-in.
+  noFlips: [
+    { at: 0x9fc300, original: '18', hacked: '00' },
+    { at: 0x9edf07, original: 'D0', hacked: '80' },
+  ],
   noPenaltyShots: [{ at: 0x9ec063, original: 'D003', hacked: 'D008' }],
   // A puck that reaches the net between the posts is always a goal.
   noGoalPosts: [{ at: 0x9e9230, original: 'ADF90D', hacked: '4C0F92' }],
@@ -366,6 +377,7 @@ export const SNES_HACKS: SnesHack[] = [
   'oneMinutePenalties',
   'thirtySecondPeriods',
   'noInterference',
+  'noFlips',
   'noPenaltyShots',
   'noGoalPosts',
   'skipEaIntro',
@@ -469,6 +481,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   oneMinutePenalties: 'One-minute penalties',
   thirtySecondPeriods: '30-second periods',
   noInterference: 'No interference penalties',
+  noFlips: 'No flip passes',
   noPenaltyShots: 'No penalty shots',
   noGoalPosts: 'No goal posts',
   skipEaIntro: 'Skip the EA intro',
@@ -7462,6 +7475,16 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   noInterference: (rom) => {
     const found = only(rom, '38e91f00' + '....' + 'bd....890040d0b5a9140038fd....22')
     return found < 0 ? null : [{ at: found + 4, original: hexBytes('30BD'), hacked: hexBytes('80BD') }]
+  },
+  noFlips: (rom) => {
+    // The bytes changed are wildcards, so the places are found either way.
+    const human = only(rom, 'c5..f0..a5..890080d0..890040d0..bd....f0')
+    const computer = only(rom, 'ad....290300..034c....a92000')
+    if (human < 0 || computer < 0) return null
+    return [
+      { at: human + 15, original: hexBytes('18'), hacked: hexBytes('00') },
+      { at: computer + 6, original: hexBytes('D0'), hacked: hexBytes('80') },
+    ]
   },
   noPenaltyShots: (rom) => {
     // (After it releasepl, whose first five bytes the return fix, releasePlaces, changes.)
