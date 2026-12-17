@@ -1238,7 +1238,9 @@ testing, 2026-12-07.)
   where something else is; not offered (off, apply does nothing) on NOSE4Web's builds or tool builds with the clock
   test. Late checks (above) do the same test in their own code. Tests: `tests/fighttool.test.ts`.
 
-### No flip passes (`noFlips`, all three games; added 2026-12-17 at the user's request; MV-confirmed in the game 2026-12-17 on NHL '95 and the SNES, NHL 94's A-count fix awaiting its retest)
+### No flip passes (`noFlips`, all three games; added 2026-12-17 at the user's request; MV-confirmed in the game 2026-12-17 on all three, NHL 94's A-count fix included: an A pick held 2-20 frames shuts the
+box for good, held on it opens again after 128 frames (never with `holdALines`), a new press after 14; a carrier left
+standing with A held can lose the puck to a computer poke, as with the box open)
 
 The carrier's flip, a lifted pass, is gone: a person's button for it does nothing with the puck, the button's other
 uses stay, and the computer's flips become ordinary passes (or, on the SNES, never start).
