@@ -162,7 +162,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightNoKnockback: () => 'A landed punch no longer pushes the fighter hit back: they flinch in place.',
   fightCharge: () =>
     'Hold C to wind up a punch. Let go after half a second or more and a punch that lands counts double. A tap of C is the usual punch, and a punch taken while winding up cancels the charge. The computer winds up some punches too.',
-  fightGrabPunch: () => 'During a grab (A), B or C throws a quick punch that the fighter held cannot answer. The computer always punches out of its grabs.',
+  fightGrabPunch: () => 'During a grab (A), B or C throws a quick punch that the fighter held cannot answer, and the fighter held cannot grab back. The computer always punches out of its grabs.',
   referees: (c) =>
     c.referees === 'veryLenient' || c.referees === 'lenient'
       ? `The referee is more lenient: holding, hooking, tripping, charging, roughing and goalie interference are called ${c.referees === 'veryLenient' ? 'about half' : 'about three quarters'} as often.`

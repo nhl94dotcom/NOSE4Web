@@ -46,6 +46,7 @@ import {
   FIGHT_HIT_LOW_AT,
   FIGHT_INPUT_PUNCH_AT,
   FIGHT_HELD_TEST_AT,
+  FIGHT_GRAB_AT,
   fightCodeIn,
   fightRam,
   fightState,
@@ -4105,23 +4106,28 @@ const fightCharge = entriesPart(CHARGE_HOOKS, CHARGE_CODE, 'Charged punch')
 //   new C starts the high punch, B the low one, at its hit frame (SPAnum 4), so chkhit tests the hit at once (the
 //   game's 4-frame minimum between frame changes aside). The computer's grabber (FIGHT_HELD_TEST_AT, after chkhit)
 //   always punches, high or low by randomd0, once 10 of the grab's 28 frames have gone. It costs 1, never a charged
-//   punch's 2.
+//   punch's 2. The held animation shows the grab's frame, which chkhit took for a grab of the one held: they took hold
+//   of the grabber in turn, often within 4 frames, and neither could punch (Match Viewer, 2026-12-17, in chaos's patch
+//   alone too). chkhit's .grab (FIGHT_GRAB_AT) now takes hold only for a fighter in the grab's animation.
 const GRAB_CODE = bytes(
   [
-    '6000 0006 6000 003E',
-    // +8 input
-    '0C6B 1BC8 0058 662C 2F08 342B 002E EF4A 41F8 B04A 0C70 1BEA 2058 205F 6616 343C 1C0C 0801 0005 660A 343C 1C3E 0801 0004 6702 614C',
+    '6000 000A 6000 0042 6000 0082',
+    // +$C input
+    '0C6B 1BC8 0058 662C 2F08 342B 002E EF4A 41F8 B04A 0C70 1BEA 2058 205F 6616 343C 1C0C 0801 0005 660A 343C 1C3E 0801 0004 6702 6166',
     '08EB 0001 0063 4E75',
-    // +$42 cpu
+    // +$48 cpu
     '082B 0003 0062 6634 0C6B 1BC8 0058 662C 0C68 1BEA 0058 6624 4A6B 005A 661E 0C6B 0012 005C 6216 7002 4EB9 0001 1086 343C 1C0C 4A40 6704',
-    '343C 1C3E 6108 0C6B 1BEA 0058 4E75',
-    // +$8C punch
+    '343C 1C3E 6122 0C6B 1BEA 0058 4E75',
+    // +$8A grab: not in the grab's animation, out through chkhit's .ex ($20070E)
+    '0C6B 1BC8 0058 6708 588F 4EF9 0020 070E C14B 08EB 0001 0063 4E75',
+    // +$A4 punch
     '3742 0058 377C 0004 005A 50EB 005C 426B 0042 4E75',
   ].join(' '),
 )
 const GRAB_HOOKS: EntryHook[] = [
   [{ at: FIGHT_INPUT_PUNCH_AT, original: bytes('08EB 0001 0063') }, 0],
   [{ at: FIGHT_HELD_TEST_AT, original: bytes('0C6B 1BEA 0058') }, 4],
+  [{ at: FIGHT_GRAB_AT, original: bytes('C14B 08EB 0001 0063') }, 8],
 ]
 export const fightGrabCode = GRAB_CODE
 const fightGrabPunch = entriesPart(GRAB_HOOKS, GRAB_CODE, 'Punch out of a grab')

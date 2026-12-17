@@ -77,8 +77,8 @@ export const FIGHT_INSTIGATOR_CALL_AT = 0x20052a
 // - fightinput's first test, tst.w temp3(a3) / bmi.w rts, and assfight's computer test, btst #pfjoycon,pflags(a3), its
 //   computer punch's jsr SetSPA, and chkhit's .hithigh and .hitlow bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3),
 //   which the charged punch makes jsrs;
-// - fightinput's bset #pf2aip,pflags2(a3), before it starts a punch, and assfight's cmpi.w #SPAfheldM,SPA(a3), after
-//   chkhit, which the punch out of a grab makes jsrs.
+// - fightinput's bset #pf2aip,pflags2(a3), before it starts a punch, assfight's cmpi.w #SPAfheldM,SPA(a3), after
+//   chkhit, and chkhit's .grab exg a0,a3 / bset #pf2aip,pflags2(a3), which the punch out of a grab makes jsrs.
 export const FIGHT_KNOCKBACK_AT = 0x2008a6
 export const FIGHT_INPUT_AT = 0x200140
 export const FIGHT_CPU_TEST_AT = 0x2005cc
@@ -87,6 +87,7 @@ export const FIGHT_HIT_HIGH_AT = 0x200764
 export const FIGHT_HIT_LOW_AT = 0x20078e
 export const FIGHT_INPUT_PUNCH_AT = 0x2001a6
 export const FIGHT_HELD_TEST_AT = 0x20062c
+export const FIGHT_GRAB_AT = 0x20074a
 // The menu's pointers, as above, and where the patch has Fighting's caption and choices.
 const CAPTIONS_AT = 0xf807c
 const CHOICES_AT = 0x209638
@@ -159,6 +160,7 @@ const SKIPPED: [number, number][] = [
   [FIGHT_HIT_LOW_AT, FIGHT_HIT_LOW_AT + 10],
   [FIGHT_INPUT_PUNCH_AT, FIGHT_INPUT_PUNCH_AT + 6],
   [FIGHT_HELD_TEST_AT, FIGHT_HELD_TEST_AT + 6],
+  [FIGHT_GRAB_AT, FIGHT_GRAB_AT + 8],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],

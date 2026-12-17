@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
+import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_GRAB_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
 import { detectHacks, fightChargeCode, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { Genesis } from './cpus'
@@ -41,6 +41,9 @@ describe.skipIf(roms.length === 0)('fight moves, in NHL 94 ROMs', () => {
     expect(hex(fights, FIGHT_HIT_LOW_AT - 6, 20)).toBe('c14b610000f808eb00010063536b00446b00001a')
     expect(hex(fights, FIGHT_INPUT_PUNCH_AT - 2, 12)).toBe('321f08eb000100636600ff90')
     expect(hex(fights, FIGHT_HELD_TEST_AT, 10)).toBe('0c6b1bea005867000016')
+    // chkhit's .grab, and its .ex, where the grab test goes out.
+    expect(hex(fights, FIGHT_GRAB_AT, 18)).toBe('c14b08eb00010063323c1bea4eb90001073a')
+    expect(hex(fights, 0x20070e, 6)).toBe('4cdf0f014e75')
     for (const key of MOVES) expect(plain[key]).toBe(false)
 
     for (const key of MOVES) {
@@ -62,7 +65,8 @@ describe.skipIf(roms.length === 0)('fight moves, in NHL 94 ROMs', () => {
     expect(hex(on, FIGHT_INPUT_AT + 6, 2) + hex(on, FIGHT_HIT_HIGH_AT + 6, 4) + hex(on, FIGHT_HIT_LOW_AT + 6, 4)).toBe('4e71' + '4e714e71'.repeat(2))
     const grab = target(on, FIGHT_INPUT_PUNCH_AT)
     expect(hex(on, grab, fightGrabCode.length)).toBe(Buffer.from(fightGrabCode).toString('hex'))
-    expect(target(on, FIGHT_HELD_TEST_AT) - grab).toBe(4)
+    expect([FIGHT_HELD_TEST_AT, FIGHT_GRAB_AT].map((at) => target(on, at) - grab)).toEqual([4, 8])
+    expect(hex(on, FIGHT_GRAB_AT + 6, 2)).toBe('4e71')
     // One by one, in either order, the same ROM; and off again, the bytes of none.
     const [a, b, c] = MOVES
     const forward = hackRom(hackRom(hackRom(fights, { ...plain, [a]: true }), { ...plain, [a]: true, [b]: true }), all)
@@ -336,6 +340,28 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
       cpu.a[3] = ME
       cpu.run(FIGHT_INPUT_AT, new Map([[PLAYERACC, () => {}]]))
       expect(word(cpu, ME + F.spa)).toBe(SPA.grab)
+    }
+  })
+
+  it('punch out of a grab: the one held, showing the grab frame, does not take hold in turn', () => {
+    // ME's frame changes to the grab's (SPFfight+4, $353; +9 $358 the other way).
+    for (const frame of [0x353, 0x358]) {
+      for (const [moves, mine, held] of [
+        [{}, SPA.held, true], // chaos's patch: the one held grabs back
+        [{ fightGrabPunch: true }, SPA.held, false],
+        [{ fightGrabPunch: true }, SPA.grab, true], // a real grab still takes hold
+        [{}, SPA.grab, true],
+      ] as const) {
+        const cpu = fighters(built(moves))
+        cpu.write(ME + F.spa, mine, 2)
+        cpu.write(THEM + F.spa, SPA.grab, 2)
+        const sp = cpu.a[7]
+        punch(cpu, frame)
+        expect(word(cpu, THEM + F.spa), `${frame} ${JSON.stringify(moves)} ${mine}`).toBe(held ? SPA.held : SPA.grab)
+        expect(cpu.read(THEM + F.pflags2, 1) & 2).toBe(held ? 2 : 0)
+        // chkhit's registers and stack come back as they were.
+        expect([cpu.a[7], cpu.a[3], cpu.a[0]]).toEqual([sp, ME, THEM])
+      }
     }
   })
 

@@ -3,9 +3,14 @@
 ; cannot answer (their animation runs). The source of GRAB_CODE in src/core/hacks.ts.
 ; Assembled with SNASM68k (assembler/Assembler.exe in the abdulahmad NHL94Genesis repository):
 ;   Assembler.exe /p /o l. /o op- /o os- /o ow- fightgrab68k.asm,fightgrab68k.bin
-; Two entries (bra.w), reached by jsr from chaos's fight code (labels as Abdul's fight94.asm has them):
+; Three entries (bra.w), reached by jsr from chaos's fight code (labels as Abdul's fight94.asm has them):
 ;   +0   fightinput's bset #pf2aip,pflags2(a3) ($2001A6), before it starts a punch
 ;   +4   assfight's cmpi.w #SPAfheldM,SPA(a3) ($20062C), after chkhit
+;   +8   chkhit's .grab, exg a0,a3 / bset #pf2aip,pflags2(a3) ($20074A)
+; The held animation shows the grab's own frame (SPFfight+4, +9 the other way), which chkhit takes for a grab that
+; reached: the one held took hold of the grabber in turn, within a few frames, and neither could punch (Match Viewer,
+; 2026-12-17: 143 of 387 grabs in a game with fighting, in chaos's patch alone). Only a fighter in the grab's
+; animation takes hold now.
 ; The punch starts at its hit frame (SPAnum 4), which chkhit then tests as for any punch: in reach, the one held
 ; is hit (1 of their strength, never a charged punch's 2: temp2, the charge, is cleared).
 
@@ -23,9 +28,11 @@ SPAfhighM	equ	$1C0C
 SPAflowM	equ	$1C3E
 randomd0	equ	$11086		; d0 = 0 .. d0 - 1, keeps d1-d2
 CPUWAIT		equ	18		; the computer punches once the grab's 28 frames are down to this
+CHKHITEX	equ	$20070E		; chkhit's .ex: movem.l (sp)+,d0/a0-a3 / rts
 
 		bra.w	input
 		bra.w	cpu
+		bra.w	grab
 
 ; fightinput (a person's fighter), d1 = new presses (kept). In the grab with the other held: C a high punch, B a low
 ; one. Then the bset the hook took the place of, whose Z fightinput's bne.w reads.
@@ -68,6 +75,17 @@ cpu		btst	#3,pflags(a3)
 		move.w	#SPAflowM,d2
 .go		bsr.s	punch
 .done		cmpi.w	#SPAfheldM,SPA(a3)
+		rts
+
+; chkhit's .grab: a3's frame is the grab's, a0 within reach. A fighter in the grab's animation takes hold (the exg
+; and bset the hook took the place of; chkhit then sets the other's held animation); any other (the one held) does
+; not: out through chkhit's .ex, dropping this jsr's return.
+grab		cmpi.w	#SPAfgrabM,SPA(a3)
+		beq.s	.hold
+		addq.l	#4,sp
+		jmp	(CHKHITEX).l
+.hold		exg	a0,a3
+		bset	#1,pflags2(a3)
 		rts
 
 ; a3 throws punch d2 from its hit frame.
