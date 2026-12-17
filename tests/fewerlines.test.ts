@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, FEWER_RELEASE_CODE, FEWER_SHOOTERS_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, FEWER_GOALIE_CODE, FEWER_RELEASE_CODE, FEWER_SHOOTERS_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
 import { emptyLineSlots } from '../src/core/lines'
 import { openRom } from '../src/core/rom'
 import { Genesis } from './cpus'
@@ -125,6 +125,57 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Edit Lines for fewer skaters', 
     before.fill(0xff, target, target + FEWER_SHOOTERS_CODE.length)
     expect(detectHacks(before).choices.fewerSkaterLines).toBe(41)
     expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 41 }).bytes, one)).toBe(0)
+  })
+
+  it("gives the shootout the defending team's goalie wherever setpersonel put them (Match Viewer, 2026-12-17)", () => {
+    const stock = open('nhl94.bin')
+    // SetupPenaltyShot's loop start: move.w SCnum(a3),d0 / cmp.w (BA_Sktr_SCnum).w,d0.
+    expect(Buffer.from(stock.bytes.subarray(0x15936, 0x1593e)).toString('hex')).toBe('302b0052b078d406')
+    const one = applyHacks(stock, { ...NO_HACKS, fewerSkaterLines: 41, penaltyShotFixes: true }).bytes
+    expect(Buffer.from(one.subarray(0x15936, 0x1593e)).toString('hex').slice(0, 4)).toBe('4eb9')
+    expect(Buffer.from(one.subarray(0x1593c, 0x1593e)).toString('hex')).toBe('4e71')
+    // Penalty shot fixes keeps its hook just before.
+    expect(Buffer.from(one.subarray(0x15930, 0x15932)).toString('hex')).toBe('4eb9')
+    const target = new DataView(one.buffer, one.byteOffset).getUint32(0x15938)
+    expect(Buffer.from(one.subarray(target, target + FEWER_GOALIE_CODE.length))).toEqual(Buffer.from(FEWER_GOALIE_CODE))
+    // The code alone: objects (SortCords $FFB04A, $80 each, SCnum +$52, newpos +$60) with the goalies asked for at
+    // `goalies`, the shootout's goalie slot `slot`, SetupPenaltyShot's first pass for the team of object `first`.
+    const run = (goalies: number[], slot: number, first: number, shootout = true) => {
+      const cpu = new Genesis(one)
+      cpu.a[7] = 0xfffff0
+      for (let n = 0; n < 12; n++) {
+        cpu.write(0xffb04a + n * 0x80 + 0x52, n, 2)
+        cpu.write(0xffb04a + n * 0x80 + 0x60, goalies.includes(n) ? 0 : n % 6 === 0 ? 4 : 0xff, 1)
+      }
+      // gmode2's bit 0 as the game tests it (btst #0,(gmode2).w: the word's first byte).
+      cpu.write(0xffc2fa, shootout ? 1 : 0, 1)
+      cpu.write(0xffd406, slot === 11 ? 0 : 6, 2)
+      cpu.write(0xffd408, slot, 2)
+      cpu.d[4] = 5
+      cpu.a[3] = 0xffb04a + first * 0x80
+      cpu.run(target)
+      expect(cpu.d[4], 'd4 kept').toBe(5)
+      expect(cpu.a[3], 'a3 kept').toBe(0xffb04a + first * 0x80)
+      expect(cpu.d[0] & 0xffff, 'd0 the SCnum').toBe(first)
+      return cpu.read(0xffd408, 2)
+    }
+    // 1 on 1: the goalies in objects 1 and 7.
+    expect(run([1, 7], 11, 6)).toBe(7)
+    expect(run([1, 7], 11, 0)).toBe(11)
+    expect(run([1, 7], 5, 0)).toBe(1)
+    expect(run([1, 7], 5, 6)).toBe(5)
+    // Not a shootout (a penalty shot): as it was.
+    expect(run([1, 7], 11, 6, false)).toBe(11)
+    // Five skaters: the last objects, as before.
+    expect(run([5, 11], 11, 6)).toBe(11)
+    expect(run([5, 11], 5, 0)).toBe(5)
+    // Out with the rest, and given to a ROM fitted before it.
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: one }, { ...NO_HACKS, penaltyShotFixes: true }).bytes, applyHacks(stock, { ...NO_HACKS, penaltyShotFixes: true }).bytes)).toBe(0)
+    const before = one.slice()
+    before.set(stock.bytes.subarray(0x15936, 0x1593e), 0x15936)
+    before.fill(0xff, target, target + FEWER_GOALIE_CODE.length)
+    expect(detectHacks(before).choices.fewerSkaterLines).toBe(41)
+    expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 41, penaltyShotFixes: true }).bytes, one)).toBe(0)
   })
 
   it.skipIf(fewer.length === 0)('reads and fits the fewer-skater ROMs on this computer', () => {

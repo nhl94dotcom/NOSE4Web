@@ -1089,7 +1089,7 @@ const SELF_EXCEPTIONS: Record<string, { bytes: number; relocated?: boolean; fewe
   'Franchise Mode 1990 Final Exi.bin': { bytes: 259, relocated: true },
   'IDL5_v02.bin': { bytes: 259, relocated: true },
   'RGDL_S01_FINAL.bin': { bytes: 260, relocated: true },
-  '2on2_update.bin': { bytes: 417, relocated: true, fewerLines: true, tape: true },
+  '2on2_update.bin': { bytes: 497, relocated: true, fewerLines: true, tape: true },
 }
 // The ROMs NOSE4Web cannot hack.
 const NOT_HACKABLE = ['NHL 94 [h] EVO v0.2.1 - 2026 10 06.bin', 'NHL 94 [h] EVO v0.4.0 - 2026 10 28.bin']
@@ -1136,9 +1136,9 @@ describe.skipIf(leagueNames.length === 0)("a league ROM's own hacks applied agai
     // The room the added code is in: from the lowest place it is called at, before or after.
     const codeRoom = Math.min(...moved.flatMap((at) => [readU32(before, at + 2), readU32(after, at + 2)]))
     const pointer = (i: number) => moved.some((at) => i >= at + 2 && i < at + 6)
-    // With the way back from the box (2026-12-16) at $12A10 and the shootout's shooter list at $FC5A8.
+    // With the way back from the box (2026-12-16) at $12A10, the shootout's shooter list at $FC5A8 and its goalie at $15936.
     const fewerLines = (i: number) =>
-      (i >= 0x87a0 && i < 0x87d0) || (i >= 0x8c82 && i < 0x8c84) || (i >= 0x12a10 && i < 0x12a1a) || (i >= 0xfc5a8 && i < 0xfc5ae)
+      (i >= 0x87a0 && i < 0x87d0) || (i >= 0x8c82 && i < 0x8c84) || (i >= 0x12a10 && i < 0x12a1a) || (i >= 0xfc5a8 && i < 0xfc5ae) || (i >= 0x15936 && i < 0x1593e)
     // Clockwise's records and NOSE4Web's tape are in the sprite tiles, from $5DE84 to the end of the first MB.
     const sprites = (i: number) => i >= 0x5de84 && i < 0x100000 && !fewerLines(i)
     let count = 0
