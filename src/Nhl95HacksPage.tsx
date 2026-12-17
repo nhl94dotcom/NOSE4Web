@@ -89,6 +89,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck slows down.',
   choppyIce: 'The puck slows a little more as each period wears on, and the ice is fresh again after each intermission.',
+  noFlips: 'A with the puck no longer flips it; the computer makes ordinary passes instead.',
   fighting: 'Players can fight. Adds a Fighting setting to Game Setup: Off, On, or On - Arcade Mode.',
   threeOnThree: 'Overtime is 3 on 3, as in the NHL; a penalty makes it 4 on 3. Playoff games stay 5 on 5.',
   threeOnThreeAll: 'Every overtime is 3 on 3, playoffs included; a penalty makes it 4 on 3.',
@@ -741,6 +742,13 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
     <>
       From a community idea: the ice wears as each period goes on, so the puck slows a little more, up to a quarter more by
       the period's end, and is fresh again after each intermission. Only the puck. It goes with Puck friction above.
+    </>
+  ),
+  noFlips: () => (
+    <>
+      No flip passes. Letting go of A with the puck outside the attacking zone, which lifts it to a teammate, does nothing.
+      In the attacking zone A still makes its fake shot, and A held still opens the line change box. When the computer
+      would flip the puck out of its end, it makes an ordinary pass. Not yet tested in the game.
     </>
   ),
   baseWeight: (c) => (

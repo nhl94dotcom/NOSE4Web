@@ -1238,6 +1238,31 @@ testing, 2026-12-07.)
   where something else is; not offered (off, apply does nothing) on NOSE4Web's builds or tool builds with the clock
   test. Late checks (above) do the same test in their own code. Tests: `tests/fighttool.test.ts`.
 
+### No flip passes (`noFlips`, all three games; added 2026-12-17 at the user's request; not yet tested in the game)
+
+The carrier's flip, a lifted pass, is gone: a person's button for it does nothing with the puck, the button's other
+uses stay, and the computer's flips become ordinary passes (or, on the SNES, never start).
+
+- **NHL 94 Genesis:** doinput_ispc's A (let go; or held 15 frames, with the line change box; `holdALines`'s too)
+  does `bset #3,(sflags5).w` (`$C2F6`) and goes to setpassmode (`$BC06`); dopass's `bclr #3,(sflags5).w / beq.w .noot`
+  (`$BC7E`) takes OneTimerTarget / OneTimerPass (onetimerheight `$12`, or `$3A` with sflags6 bit 2) when the bit was
+  set. The computer sets it to clear the puck (`$E2D4`, then `jmp dopass`). setpassmode's `move.w facedir(a3),(passdir).w`
+  (`31EB 0054 BEDC`) becomes `jsr` to `NO_FLIP_CODE` (`docs/asm/noflip68k.asm`, 34 bytes): with the bit set and a
+  person's carrier (pflags bit 3), the bit is cleared and setpassmode left (`addq.l #4,sp / rts`): no pass mode, the puck
+  kept; A held still opens the box (SetLCmode). Else the move and rts. dopass's `beq.w` at `$BC84` becomes `bra.w`
+  (`6000 0028`): any flip left is an ordinary pass. B's passes go to setpassmode without the bit, as before.
+- **NHL '95:** the same code with '95's RAM (`NO_FLIP_CODE95`: sflags5 `$BEFC`, passdir `$BADA`) at setpassmode
+  `$844C0`; dopass's `bclr` at `$84522`, its `beq.w` at `$84528` becomes `bra.w`. '95 flips only on A let go outside the
+  attacking zone (in it A is a fake shot, kept); A held opens the box without a flip already.
+- **SNES:** no lifted pass in dopass; the flip is the dump-in (assignment `adumpin` `$14`, assdumpin: puckvz `$10E0`
+  + random, `jsl puckflip`). doinput's `.18` for a carrier: `bit #$4000 / bne .t3` (Y; .t3 `lda #adumpin / jml
+  assinsert`) becomes `bne +0` (`D0 18` -> `D0 00`, retail `$9F:C300`); chk4shot's `lda seed / and #3 / bne / jmp
+  StartDumpIn` (under threat, 1 in 4) becomes `bra` (`D0` -> `80`, retail `$9E:DF07`), on to its shot and chk4pass.
+  Patterns `c5..f0..a5..890080d0..890040d0..bd....f0` (+15) and `ad....290300..034c....a92000` (+6), the changed byte
+  a wildcard; found once in every local SNES ROM (retail, Classic, McMarkis's 2 MB and SA-1).
+- Tests: `tests/noflips.test.ts` (Genesis 94 and '95: bytes in and out, with `holdALines`; setpassmode on the 68000
+  model), `tests/snesnoflips.test.ts`.
+
 ### Fight moves: no knock-back (`fightNoKnockback`), charged punch (`fightCharge`), punch out of a grab (`fightGrabPunch`) (NHL 94 Genesis with fighting; added 2026-12-16 at 77's request; not yet tested in the game)
 
 77 found the fights "back and forth, almost turn based: bounce, hit, bounce, hit". Three separate options, each on its
