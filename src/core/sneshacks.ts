@@ -4666,6 +4666,62 @@ function shootoutSc1Places(rom: Uint8Array): Placed[] | null {
   return found.length === 1 ? [{ at: found[0].at + SHOOTOUT_LIST_LINE, original: hexBytes('0c'), hacked: hexBytes('06') }] : null
 }
 
+// The shooter list in a ROM with fewer skaters (Match Viewer's bot games, 2026-12-16; the Genesis's in hacks.ts,
+// FEWER_SHOOTERS_CODE): InitShooters copies the line's 8 bytes (G, LD, RD, LW, C, RW, ...), and a round's shooter is
+// its byte less one (rounds 1-5: LD to RW), so an empty place gave shooter -1, and a 1 on 1 shootout sent the goalies
+// out to shoot. A part of the season shootout, as that is where fewer-skater ROMs reach a shootout. The loop's end,
+// dec d0 / bpl .loop / rtl, becomes jsl / rtl to code that does the rest of the loop itself, then moves the skaters
+// (bytes 1-5) that are there to the front and repeats them over the rest (1 on 1: the centre every time; 3 on 3: C,
+// LW, RD, C, LW):
+//   .loop dec d0 / bmi .done / sep #$20 / lda [a1] / sta [a3] / rep #$20 / inc a1 / inc a3 / bra .loop /
+//   .done phx / lda a3 / sec / sbc #8 / sta a3 / sep #$20 / ldy #1 / ldx #1 / .c lda [a3],y / beq .n /
+//   phy / txy / sta [a3],y / ply / inx / .n iny / cpy #6 / bcc .c / cpx #1 / beq .x / txy / ldx #1 / .f cpy #6 / bcs .x /
+//   phy / txy / lda [a3],y / ply / sta [a3],y / inx / iny / bra .f / .x rep #$20 / plx / rtl
+// With every skater there (five-skater ROMs) the list stays as it was.
+function shooterListPlaces(rom: Uint8Array): Placed[] | null {
+  // The loop's end as the game has it, or with the jsl.
+  const found = findCodeAll(rom, SHOOTOUT_LIST + '..c220e6..e6..' + '..........').filter(({ at }) =>
+    rom[at + 37] === 0x22 ? rom[at + 41] === 0x6b : same(rom, at + 37, bytesOf('C6', rom[at + 24], '10 F0 6B')))
+  if (found.length !== 1) return null
+  const at = found[0].at
+  const d0 = rom[at + 24]
+  const a1 = rom[at + 28]
+  const a3 = rom[at + 30]
+  if (rom[at + 34] !== a1 || rom[at + 36] !== a3) return null
+  const code = asm65([
+    { label: 'loop' },
+    bytesOf('C6', d0),
+    { branch: BMI, to: 'done' },
+    bytesOf('E2 20 A7', a1, '87', a3, 'C2 20 E6', a1, 'E6', a3),
+    { branch: BRA, to: 'loop' },
+    { label: 'done' },
+    bytesOf('DA A5', a3, '38 E9 0800 85', a3, 'E2 20 A0 0100 A2 0100'),
+    { label: 'c' },
+    bytesOf('B7', a3),
+    { branch: BEQ, to: 'n' },
+    bytesOf('5A 9B 97', a3, '7A E8'),
+    { label: 'n' },
+    'C8 C0 0600',
+    { branch: BCC, to: 'c' },
+    'E0 0100',
+    { branch: BEQ, to: 'x' },
+    '9B A2 0100',
+    { label: 'f' },
+    'C0 0600',
+    { branch: BCS, to: 'x' },
+    bytesOf('5A 9B B7', a3, '7A 97', a3, 'E8 C8'),
+    { branch: BRA, to: 'f' },
+    { label: 'x' },
+    'C2 20 FA 6B',
+  ])
+  const placed = withFarCode(rom, at + 37, bytesOf('C6', d0, '10 F0 6B'), 1, code)
+  if (!placed) return null
+  // jsl, then rtl where the loop's rtl was.
+  const hacked = placed[0].hacked.slice()
+  hacked[4] = 0x6b
+  return [{ ...placed[0], hacked }, placed[1]]
+}
+
 // Playoffs start in round 2, as on the Genesis (hacks.ts, playoffsRound2): NewPO's lda #0 / sta.l playoffRoundIdx
 // becomes lda #1. MakeTree, GetShifter, FigureJoy, ResolveGames, the password, the playoff screen, InitScores and the
 // ticker all go by playoffRoundIdx, as on the Genesis, and need the same draws, each of 8 teams twice side by side
@@ -7147,12 +7203,20 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
     const hook = shape === 1 ? after(address + hookLength) : now3(address + hookLength)
     const jsl = bytesOf('22', word(address), loRomBank(codeRoom, 0x80), 'EAEA')
     const lockCall = bytesOf('22', word(address + hookLength + run.length), loRomBank(codeRoom, 0x80))
+    // The list's code is placed with the shootout's room taken, so that the two never share it.
+    const taken = rom.slice()
+    if (!now) taken.fill(0, codeRoom, codeRoom + length)
+    const shooters = shooterListPlaces(taken)
+    // In without the shooter list's part (before 17 December 2026): NOSE4Web's earlier version.
+    const listIn = shooters !== null && same(rom, shooters[0].at, shooters[0].hacked)
+    const earlier = !(extras && withStars) || (now !== 0 && shooters !== null && !listIn)
     return [
       { at: sites.exit, original: bytesOf('22', askExit), hacked: choice ? lockCall : bytesOf('22', askExit) },
       { at: sites.afterOvertime, original: original.afterOvertime, hacked: choice === 1 ? jsl : original.afterOvertime, amount: choice },
       { at: sites.tieTest, original: tieTest, hacked: choice === 2 ? jsl : tieTest },
       { at: sites.clock, original: original.clock, hacked: choice === 1 ? hexBytes('EAEA') : original.clock },
-      { at: codeRoom, original: unused(length), hacked: bytesOf(hook, run, lock), ...(extras && withStars ? {} : { earlier: true }) },
+      { at: codeRoom, original: unused(length), hacked: bytesOf(hook, run, lock), ...(earlier ? { earlier: true } : {}) },
+      ...(shooters && (now === 0 || listIn) ? shooters : []),
     ]
   },
   // Referee strictness, as on the Genesis (hacks.ts, referees). checkagr rolls d0 = randomd0((20 - Agr) x 16), doubled
