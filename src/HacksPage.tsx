@@ -1730,7 +1730,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
               player whose penalty ends now comes back on only if their team is short of the ROM's number of skaters,
               otherwise at the next whistle. Also tested in the game by the NHL94 Match Viewer project. And it stops
               the shootout crashing as it starts: the shooters are the skaters the first line has, taking turns (in 1
-              on 1, the centre every time), against the other team's goalie. Not yet tested in the game.
+              on 1, the centre every time), against the other team's goalie. This was tested in the game by the NHL94
+              Match Viewer project too.
             </>,
           )
         })()}

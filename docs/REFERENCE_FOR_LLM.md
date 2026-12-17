@@ -1453,7 +1453,10 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   (`$1CE4` / `$1D1C` on the 1 MB, `$7CE4` / `$7D1C` on the SA-1) and on the skip drops the `jsl` return and `jml`s to
   `.resta` (29 bytes after the site). A ROM with the first part only is NOSE4Web's earlier version (update on the page).
 - **Fewer-skater ROMs, the shootout's shooters** (added 2026-12-16 from Match Viewer's bot games of the suite with a
-  shootout after one overtime; not yet tested in the game). InitShooters fills each team's list from the team data's
+  shootout after one overtime; MV-confirmed in the game: SNES SA-1 1 on 1, 2 on 2, 3 on 3, SA-1 and 1 MB five-skater
+  builds 2026-12-16, shooters from the lists, never a goalie; Genesis 1 on 1, 2 on 2, 3 on 3 2026-12-17, tied games
+  and Shootout mode, every attempt one skater against the other team's goalie (objects 1 / 7, 2 / 8, 3 / 9), no
+  crash, a winner each time; forced ordinary penalty shots 42, 18 goals, against the fouling team's goalie). InitShooters fills each team's list from the team data's
   first line in ROM (NLC, or Sc1 with `shootoutSc1`), an empty place as player -1. Genesis: the list (`homeshooters`
   `$FFD57A`, RW, C, LW, RD, LD, G words) sent -1 to setplayer, ADDRESS ERROR at `$15B9E` (address `$C26F`) as Start
   Shootout was chosen, on every Genesis 1 on 1, 2 on 2 and 3 on 3 build (Shootout mode too). SNES: the list (8 bytes, G,
