@@ -1269,7 +1269,7 @@ uses stay, and the computer's flips become ordinary passes (or, on the SNES, nev
 - Tests: `tests/noflips.test.ts` (Genesis 94 and '95: bytes in and out, with `holdALines`; setpassmode on the 68000
   model), `tests/snesnoflips.test.ts`.
 
-### Fight moves: no knock-back (`fightNoKnockback`), charged punch (`fightCharge`), punch out of a grab (`fightGrabPunch`) (NHL 94 Genesis with fighting; added 2026-12-16 at 77's request; not yet tested in the game)
+### Fight moves: no knock-back (`fightNoKnockback`), charged punch (`fightCharge`), punch out of a grab (`fightGrabPunch`) (NHL 94 Genesis with fighting; added 2026-12-16 at 77's request; MV-confirmed in the game 2026-12-17: knock-back and charge in trial 1; the grab punch in trial 3, a person's 78 of 78 landing, the computer's on 27-32% of its grabs, no mutual holds, fights again running to their time with ratings held at 14)
 
 77 found the fights "back and forth, almost turn based: bounce, hit, bounce, hit". Three separate options, each on its
 own, all off by default; NOSE4Web's builds and tool builds (`fightCodeIn`) alike. Labels as in Abdul's `fight94.asm`

@@ -1404,8 +1404,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             With fighting on: every punch that lands pushes the fighter hit back, so fights go hit, back off, close in,
-            hit. With this on, the fighter hit flinches in place and the two stay close. The crowd still reacts. Not
-            yet tested in the game.
+            hit. With this on, the fighter hit flinches in place and the two stay close. The crowd still reacts. Tested in
+            the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1424,7 +1424,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Let go after half a second or more and the punch, if it lands, counts double: it takes 2 off the other
             fighter's strength, not 1. Let go sooner and it is the usual punch, and a tap of C is the usual punch too.
             Getting hit while winding up cancels the charge, and a punch held 2 seconds is thrown by itself. The
-            computer winds up about 1 high punch in 4. Not yet tested in the game.
+            computer winds up about 1 high punch in 4. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1444,7 +1444,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             they hold. It comes at once, with no wind-up, and the fighter held cannot answer it. It counts as a usual
             punch, never a charged one. The computer punches out of about one grab in three. It also stops the fighter held
             from grabbing back, which in the original fighting turned most grabs into both fighters holding each other.
-            Not yet tested in the game.
+            Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
