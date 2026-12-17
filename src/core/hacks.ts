@@ -4677,10 +4677,32 @@ export const FEWER_RELEASE_CODE = bytes('7400 1430 1000 43EA 016A 4A31 2000 670A
 //   move.w 0(a0,d0.w),0(a0,d1.w) / addq.w #2,d1 / .n addq.w #2,d0 / cmpi.w #10,d0 / blt.s .c / tst.w d1 / beq.s .x /
 //   move.w d1,d0 / .f cmpi.w #10,d0 / bge.s .x / lea 0(a0,d0.w),a1 / suba.w d1,a1 / move.w (a1),0(a0,d0.w) /
 //   addq.w #2,d0 / bra.s .f / .x rts / .more jmp $FC5A0
+// And the shootout's goalie: NextShooter takes the defending goalie to be the team's last object (BA_Goalie_SCnum 5 or
+// 11), where setpersonel puts them with five skaters; with fewer it fills the objects from the first, so the goalie is
+// in an earlier one (1 on 1: 1 or 7), and SetupPenaltyShot sent the empty last object's newpnum $FF to setplayer, the
+// address error at $15B9E (Match Viewer, 2026-12-17, after the list fix; Shootout mode too). SetupPenaltyShot's loop
+// start, move.w SCnum(a3),d0 / cmp.w (BA_Sktr_SCnum).w,d0 at $15936 (just past penaltyShotFixes' hook), becomes
+// jsr / nop to code that, on the loop's first pass in a shootout (gmode2 bit 0), makes the object of this team with
+// newpos 0 (the goalie setpersonel just asked for) BA_Goalie_SCnum when it is the defending team; then the two
+// instructions, their flags kept through the rts. With five skaters it finds the last object, as before:
+//   cmpi.w #5,d4 / bne.s .go / btst #0,(gmode2).w / beq.s .go / movem.l d4/a3,-(sp) / .l tst.b newpos(a3) / bne.s .n /
+//   move.w SCnum(a3),d0 / move.w (BA_Goalie_SCnum).w,d1 / moveq #6,d2 / cmp.w d2,d0 / scc d3 / cmp.w d2,d1 / scc d5 /
+//   cmp.b d3,d5 / bne.s .d / move.w d0,(BA_Goalie_SCnum).w / bra.s .d / .n adda.w #$80,a3 / dbf d4,.l /
+//   .d movem.l (sp)+,d4/a3 / .go move.w SCnum(a3),d0 / cmp.w (BA_Sktr_SCnum).w,d0 / rts
+const FEWER_GOALIE_HOOK: Hook = { at: 0x15936, original: bytes('302B 0052 B078 D406') }
+export const FEWER_GOALIE_CODE = bytes(
+  '0C44 0005 663A 0838 0000 C2FA 6732 48E7 0810 4A2B 0060 661C 302B 0052 3238 D408 7406 B042 54C3 B242 54C5 BA03 660E 31C0 D408 6008 D6FC 0080 51CC FFD8 4CDF 0810 302B 0052 B078 D406 4E75',
+)
 const FEWER_SHOOTERS_HOOK: Hook = { at: 0xfc5a8, original: bytes('51C8 FFF6 4E75') }
 export const FEWER_SHOOTERS_CODE = bytes(
   '588F 51C8 0038 7000 7200 4A70 0000 6B08 31B0 0000 1000 5441 5440 0C40 000A 6DEA 4A41 6716 3001 0C40 000A 6C0E 43F0 0000 92C1 3191 0000 5440 60EC 4E75 4EF9 000F C5A0',
 )
+
+const FEWER_HOOKS = [
+  [FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE],
+  [FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE],
+  [FEWER_GOALIE_HOOK, FEWER_GOALIE_CODE],
+] as const
 
 const fewerSkaterLines: Part<number> = {
   // The way back from the box goes with the Edit Lines bytes; a ROM fitted before it had it is given it when its hacks
@@ -4694,7 +4716,7 @@ const fewerSkaterLines: Part<number> = {
   },
   remove(rom) {
     lineViewBytes(1, 5).forEach(([at, bytes]) => rom.set(bytes, at))
-    for (const [from, code] of [[FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE], [FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE]] as const) {
+    for (const [from, code] of FEWER_HOOKS) {
       const target = hooked(rom, from, code)
       if (target === null) continue
       erase(rom, target, code.length)
@@ -4706,8 +4728,7 @@ const fewerSkaterLines: Part<number> = {
     const [first, count] = [Math.floor(value / 10), value % 10]
     if (!fitsView(first, count)) throw new HackError('Edit Lines can only be fitted to positions that follow each other.')
     lineViewBytes(first, count).forEach(([at, bytes]) => work.rom.set(bytes, at))
-    if (is(work.rom, FEWER_RELEASE_HOOK.at, FEWER_RELEASE_HOOK.original)) hook(work, FEWER_RELEASE_HOOK, FEWER_RELEASE_CODE)
-    if (is(work.rom, FEWER_SHOOTERS_HOOK.at, FEWER_SHOOTERS_HOOK.original)) hook(work, FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE)
+    for (const [from, code] of FEWER_HOOKS) if (is(work.rom, from.at, from.original)) hook(work, from, code)
   },
 }
 

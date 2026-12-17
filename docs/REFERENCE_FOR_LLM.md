@@ -1463,7 +1463,17 @@ always have three skaters. Match Viewer saw teams with two and one in games full
   RD, LW, C, RD, LW on the SNES); a full line is left as it was. Genesis: part of `fewerSkaterLines`
   (`FEWER_SHOOTERS_CODE`, 66 bytes), InitShooters' `dbf d0,.loop / rts` `$FC5A8` (`51C8 FFF6 4E75`) becomes `jsr`; the
   code drops its return, `jmp`s back to the loop (`$FC5A0`) until it ends, then fixes the list and `rts`s to
-  ClearShootout. SNES: part of `seasonShootout` (`shooterListPlaces`), InitShooters' `dec d0 / bpl .loop / rtl` (`$4E05`
+  ClearShootout. The Genesis also had a second fault, found by Match Viewer with the list fixed (2026-12-17: still the
+  address error at `$15B9E`, address `$BF4B`, the defending goalie's object 11 with roster place `$FF`): NextShooter
+  takes the defending goalie to be the team's last object (`BA_Goalie_SCnum` `$D408` 5 or 11), where setpersonel's
+  second pass puts them with five skaters; with fewer it fills the objects from the first, so the goalie is in an earlier
+  one (1 on 1: 1 or 7) and SetupPenaltyShot gave setplayer the empty last object's newpnum `$FF`. Fix, also part of
+  `fewerSkaterLines` (`FEWER_GOALIE_CODE`, 74 bytes): SetupPenaltyShot's loop start `move.w SCnum(a3),d0 / cmp.w
+  (BA_Sktr_SCnum).w,d0` `$15936` (`302B 0052 B078 D406`, just past `penaltyShotFixes`' hook at `$15930`) becomes `jsr` /
+  nop to code that, on the loop's first pass with gmode2 bit 0 set (byte `$C2FA`), takes this team's object with newpos
+  0 as `BA_Goalie_SCnum` when it is the defending team (both SCnums under 6, or both 6 or more), then does the two
+  instructions (flags kept through the `rts`). Not in a penalty shot; with five skaters it finds the last object, as
+  before. SortCords is `$FFB04A` (`$80` an object; SCnum `+$52`, newpos `+$60`). SNES: part of `seasonShootout` (`shooterListPlaces`), InitShooters' `dec d0 / bpl .loop / rtl` (`$4E05`
   in the 1 MB game, 37 bytes after `SHOOTOUT_LIST`) becomes `jsl` / `rtl` to code that runs the rest of the copy loop
   itself, then fixes the list. A shootout without it is NOSE4Web's earlier version (update on the page). Checked by
   running InitShooters in `tests/cpus.ts` (`tests/fewerlines.test.ts`, `tests/snesshootout.test.ts`).
