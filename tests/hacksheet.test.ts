@@ -11,7 +11,7 @@ describe('the hack sheet', () => {
       weightFix: 'on', bodychecks: 'on', secondAssist: true, oneTimerAssist: true, regainAssist: true, plusMinus: true, wideRatings: true, bonuses: 'disabled',
       threeStars: 'linesOn', baseWeight: 144, checkFix: 'all120', aggressionFix: true, ppPkFix: true, comebackFix: true,
       passFix: true, openNetFix: true, repeatCheckFix: true, fighting: 'arcade', faceoffFix: true, paintedDots: true, longNames: true, runawayFix: true, penaltyShotTableFix: true, penaltyShotFixes: true,
-      goaliePullFix: true, blindRingFix: true, snipingFix: true, awarenessFix: true, centreDefenceFix: true, goalieTurnFix: true, goalieBladeFix: true, shotScatterFix: true, crowdFix: true, skatersFix: true, benchHopFix: true, starsCrashFix: true, matchupColourFix: true, faceoffFadeFix: true, stickShots: true,
+      goaliePullFix: true, blindRingFix: true, snipingFix: true, awarenessFix: true, centreDefenceFix: true, goalieTurnFix: true, goalieBladeFix: true, shotScatterFix: true, crowdFix: true, skatersFix: true, benchHopFix: true, starsCrashFix: true, faceoffFreezeFix: true, matchupColourFix: true, faceoffFadeFix: true, stickShots: true,
       goalieHold: 0, goalieWidth: 40, goalieOut: 224, goalieLine: 144, stamina: true, energyDrain: 65,
       diveHold: 30,
       noFlips: true,

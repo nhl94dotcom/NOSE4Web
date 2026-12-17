@@ -1408,6 +1408,29 @@ smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, 
   counter).
 - Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
 
+### Face-off freeze fix (`faceoffFreezeFix`) (NHL 94 Genesis; added 2026-12-17 from Match Viewer's freeze report; not yet tested in the game; off by default)
+
+Match Viewer's computer game on the fight trial ROM froze at a stopped clock with the penalty picture up, RAM `$C038`-
+`$E05F` overwritten; the same from that state on retail. The cause, found on Match Viewer's state with its emulator:
+
+- The one-timer catch (collide94, `cmpi.w #$18,SPAnum(a2) / bge / move.w #$18,SPAnum(a2)`, `$1520E` and `$1527C`) sets
+  SPAnum 24 on a skater with the one-timer flag (pflags3 `$64` bit 3) whatever their animation. The visiting centre was
+  gliding (SPAglide `$050C`, one frame a direction, time -8) with the flag on and SPAnum 40: updateanim had walked on
+  past the glide's table. Match Viewer (2026-12-17): never in 62 recorded people's games; in 14 logged computer games
+  the flag was set outside a one-timer 4 times in 432 and cleared each time on the way into the glide.
+- assfaceoffpl (`$CB84`) sets each centre's big face-off picture (fofdata2 `$BDA8`, the visitors' `+4`) to SPAnum / 4
+  + 1, +3 right-handed, before it starts the face-off stance (SetSPA). The face-off animations reach SPAnum 8, so
+  frames 1-6; FaceOffSprites (`$A78AE`) has frames 0-11. The centre's frame was 12, whose sprite count (from the next
+  offset, garbage) is 8190, and checkfo (`$16044`, a6 = Satt `$C018`) wrote that many sprites over RAM.
+- With the centre's SPAnum set to 0 or 28 in the state, no freeze. The penalty box was not involved (`tmboxlist` holds
+  roster index x 2), nor `skatersFix`.
+- The fix: `move.w SPAnum(a3),d0 / lsr.w #2,d0` (`302B 005A E448`, `$CB84`, the same in retail and the league ROMs; not
+  in the EVO builds, unknown there) becomes `jsr` to `FACEOFF_FREEZE_CODE` (`docs/asm/faceofffreeze68k.asm`, 16
+  bytes): the same, then an index over 2 (unsigned) is 0. Every frame the original can show is unchanged; a left-over
+  count gives frame 1 or 4. The left-over count itself is kept (the skater's own picture is the original's).
+- Tests: `tests/faceofffreeze.test.ts` (runs `$CB84` to the store on the test CPU: frames for SPAnum 0-8 as the
+  original, 12-44 and negative as 1 or 4).
+
 ### Matchup pictures colour fix (`matchupColourFix`) and face-off fade-in fix (`faceoffFadeFix`) (NHL 94 Genesis; added 2026-12-15; MV-confirmed in the game 2026-12-15 after three trials (EEE989A6, 931ADFEE, 94586842): the matchup screen fades in over 19 frames as retail, no wrong-colour pictures; the face-off fade as below; off by default)
 
 Both flaws were found by Abdul Ahmad's NHL94Genesis project (its mods `matchupsync` and `fadehold`, measured frame by

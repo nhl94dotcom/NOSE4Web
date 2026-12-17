@@ -76,6 +76,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   skatersFix: () => 'A team always has at least three skaters, however many of its players are in the box.',
   benchHopFix: () => 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
   starsCrashFix: () => 'The Stars of the Game box no longer crashes the game after a tied game in which almost no one had a shot, a check or a point.',
+  faceoffFreezeFix: () => 'A face-off no longer freezes the game when the centre still has an animation left over from a one-timer.',
   matchupColourFix: () => "The scouting report's matchup pictures no longer flash in the last picture's colours or show half loaded.",
   faceoffFadeFix: () => 'After a whistle, the face-off fades in once it is drawn and the camera has stopped, not while it is still loading.',
   stickShots: () => "A hard low shot the goalie's stick knocks away now counts as a shot on goal, as one the goalie catches already does.",

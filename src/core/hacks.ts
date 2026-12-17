@@ -179,6 +179,8 @@ export interface HackChoices {
   benchHopFix: boolean
   // The Stars of the Game box never crashes when fewer than three players earned a star score.
   starsCrashFix: boolean
+  // A centre's big face-off picture is never past the face-off pictures (a left-over animation count froze the game).
+  faceoffFreezeFix: boolean
   // The scouting report's matchup pictures show only in their own colours, never half loaded.
   matchupColourFix: boolean
   // After a whistle the face-off fades in once it is drawn and the camera has stopped.
@@ -413,6 +415,7 @@ export type HackPart =
   | 'skatersFix'
   | 'benchHopFix'
   | 'starsCrashFix'
+  | 'faceoffFreezeFix'
   | 'matchupColourFix'
   | 'faceoffFadeFix'
   | 'stickShots'
@@ -549,6 +552,7 @@ export const NO_HACKS: HackChoices = {
   skatersFix: false,
   benchHopFix: false,
   starsCrashFix: false,
+  faceoffFreezeFix: false,
   matchupColourFix: false,
   faceoffFadeFix: false,
   stickShots: false,
@@ -4434,6 +4438,18 @@ const starsCrashFix = switchPart(
   bytes('70FF 7433 B09C 6C00 0008 43EC FFFC 2011 51CA FFF2 4691'),
 )
 
+// The faceoff freeze fix (faceoffFreezeFix), from Match Viewer's freeze report (2026-12-17, a computer game on the
+// fight trial ROM; the same freeze from that state on retail). assfaceoffpl sets each centre's big faceoff picture
+// (fofdata2 $BDA8, the visitors' +4) to SPAnum / 4 + 1, +3 right-handed, before it starts the faceoff stance; the
+// faceoff animations reach SPAnum 8, so frames 1-6. The one-timer catch (collide94, move.w #$18,SPAnum(a2), $1520E and
+// $1527C) sets SPAnum 24 on a skater with the one-timer flag left on, whatever their animation; on the glide (one frame
+// a direction) updateanim then walks it on (40 seen). That centre's picture was frame 12, past FaceOffSprites' 0-11,
+// whose sprite count then is 8190: checkfo ($16044) wrote sprites from Satt ($C018) on over RAM, and the game froze.
+// `move.w SPAnum(a3),d0 / lsr.w #2,d0` ($CB84) becomes jsr to code that does the same and takes an index over 2
+// (unsigned) as 0: every frame the original could show is the same, a left-over count gives frame 1 or 4.
+export const FACEOFF_FREEZE_CODE = bytes('302B 005A E448 0C40 0002 6302 7000 4E75')
+const faceoffFreezeFix = hookedFix({ at: 0xcb84, original: bytes('302B 005A E448') }, FACEOFF_FREEZE_CODE, [])
+
 // The matchup pictures fix (matchupColourFix); the flaw was found by Abdul Ahmad's NHL94Genesis project (mods/
 // matchupsync), this is NOSE4Web's own code (docs/asm/matchupsync68k.asm). On the scouting report's matchups screen
 // DrawMatchupBitmap draws each side's 6 x 6 picture with dobitmap ($1169A): the map at once, the tiles over more than a
@@ -6609,6 +6625,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
     benchHopFix: found('benchHopFix', benchHopFix.detect(rom), NO_HACKS.benchHopFix),
     starsCrashFix: found('starsCrashFix', starsCrashFix.detect(rom), NO_HACKS.starsCrashFix),
+    faceoffFreezeFix: found('faceoffFreezeFix', faceoffFreezeFix.detect(rom), NO_HACKS.faceoffFreezeFix),
     matchupColourFix: found('matchupColourFix', matchupColourFix.detect(rom), NO_HACKS.matchupColourFix),
     faceoffFadeFix: found('faceoffFadeFix', faceoffFadeFix.detect(rom), NO_HACKS.faceoffFadeFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
@@ -6832,6 +6849,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['skatersFix', () => skatersFix.remove(work.rom), () => skatersFix.apply(work, wanted.skatersFix)],
     ['benchHopFix', () => benchHopFix.remove(work.rom), () => benchHopFix.apply(work, wanted.benchHopFix)],
     ['starsCrashFix', () => starsCrashFix.remove(work.rom), () => starsCrashFix.apply(work, wanted.starsCrashFix)],
+    ['faceoffFreezeFix', () => faceoffFreezeFix.remove(work.rom), () => faceoffFreezeFix.apply(work, wanted.faceoffFreezeFix)],
     ['matchupColourFix', () => matchupColourFix.remove(work.rom), () => matchupColourFix.apply(work, wanted.matchupColourFix)],
     ['faceoffFadeFix', () => faceoffFadeFix.remove(work.rom), () => faceoffFadeFix.apply(work, wanted.faceoffFadeFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
@@ -7191,6 +7209,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   skatersFix: 'Short-handed lineup fix',
   benchHopFix: 'Line change freeze fix',
   starsCrashFix: 'Stars of the Game crash fix',
+  faceoffFreezeFix: 'Face-off freeze fix',
   matchupColourFix: 'Matchup pictures colour fix',
   faceoffFadeFix: 'Face-off fade-in fix',
   stickShots: 'Count stick deflections as shots',
@@ -7323,6 +7342,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   skatersFix: 'skatersFix',
   benchHopFix: 'benchHopFix',
   starsCrashFix: 'starsCrashFix',
+  faceoffFreezeFix: 'faceoffFreezeFix',
   matchupColourFix: 'matchupColourFix',
   faceoffFadeFix: 'faceoffFadeFix',
   stickShots: 'stickShots',
