@@ -1238,7 +1238,7 @@ testing, 2026-12-07.)
   where something else is; not offered (off, apply does nothing) on NOSE4Web's builds or tool builds with the clock
   test. Late checks (above) do the same test in their own code. Tests: `tests/fighttool.test.ts`.
 
-### No flip passes (`noFlips`, all three games; added 2026-12-17 at the user's request; not yet tested in the game)
+### No flip passes (`noFlips`, all three games; added 2026-12-17 at the user's request; MV-confirmed in the game 2026-12-17 on NHL '95 and the SNES, NHL 94's A-count fix awaiting its retest)
 
 The carrier's flip, a lifted pass, is gone: a person's button for it does nothing with the puck, the button's other
 uses stay, and the computer's flips become ordinary passes (or, on the SNES, never start).
@@ -1247,9 +1247,13 @@ uses stay, and the computer's flips become ordinary passes (or, on the SNES, nev
   does `bset #3,(sflags5).w` (`$C2F6`) and goes to setpassmode (`$BC06`); dopass's `bclr #3,(sflags5).w / beq.w .noot`
   (`$BC7E`) takes OneTimerTarget / OneTimerPass (onetimerheight `$12`, or `$3A` with sflags6 bit 2) when the bit was
   set. The computer sets it to clear the puck (`$E2D4`, then `jmp dopass`). setpassmode's `move.w facedir(a3),(passdir).w`
-  (`31EB 0054 BEDC`) becomes `jsr` to `NO_FLIP_CODE` (`docs/asm/noflip68k.asm`, 34 bytes): with the bit set and a
-  person's carrier (pflags bit 3), the bit is cleared and setpassmode left (`addq.l #4,sp / rts`): no pass mode, the puck
-  kept; A held still opens the box (SetLCmode). Else the move and rts. dopass's `beq.w` at `$BC84` becomes `bra.w`
+  (`31EB 0054 BEDC`) becomes `jsr` to `NO_FLIP_CODE` (`docs/asm/noflip68k.asm`, 52 bytes): with the bit set and a
+  person's carrier (pflags bit 3), the bit is cleared, the pad's A count (aholdtimer `$D41E`, `$D41F` for d4 not 0)
+  set to `$80`, and setpassmode left (`addq.l #4,sp / rts`): no pass mode, the puck kept; A held still opens the box
+  (SetLCmode). The count: retail's hold path, A held with the count at 0, comes back every frame; with the puck kept,
+  picking the A row with A held 2 frames or more shut the box for one frame and opened it again (MV, 2026-12-17). $80
+  counts down 128 frames before it can open again (signed: subq / bpl / clamp at 0); a new press of A sets 15 as before.
+  With `holdALines` its count is cleared by its own code. Else the move and rts. dopass's `beq.w` at `$BC84` becomes `bra.w`
   (`6000 0028`): any flip left is an ordinary pass. B's passes go to setpassmode without the bit, as before.
 - **NHL '95:** the same code with '95's RAM (`NO_FLIP_CODE95`: sflags5 `$BEFC`, passdir `$BADA`) at setpassmode
   `$844C0`; dopass's `bclr` at `$84522`, its `beq.w` at `$84528` becomes `bra.w`. '95 flips only on A let go outside the

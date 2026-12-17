@@ -160,7 +160,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   thirtySecondPeriods: 'Adds 30 seconds to the period lengths on the main menu, after 20 Minutes. It is in the original game, but hidden.',
   noInterference: 'Interference is never called.',
   noFlips:
-    "No flip passes. Y with the puck, which flips it high down the ice, does nothing. Y still holds without the puck and picks a line in the line change box. The computer no longer flips the puck out of its end: it shoots, passes or skates instead. Not yet tested in the game.",
+    "No flip passes. Y with the puck, which flips it high down the ice, does nothing. Y still holds without the puck and picks a line in the line change box. The computer no longer flips the puck out of its end: it shoots, passes or skates instead. Tested in the game by the NHL94 Match Viewer project.",
   referees:
     "How often the referee calls the penalties that are their judgement: holding, hooking, tripping, charging, roughing and goalie interference. A player's Aggression still counts as before, for people's players and the computer's alike. Goalie interference can only change in whole steps: half as often when very lenient, as before when lenient, one and a half times as often when strict, twice when very strict. Offsides, icing and the other calls are unchanged. Works on McMarkis's SA-1 and 32-team builds too. Tested in the game by the NHL94 Match Viewer project.",
   evenUpCalls:

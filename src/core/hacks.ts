@@ -4979,7 +4979,10 @@ const choppyIce: Part<boolean> = {
 // the line change box (SetLCmode). dopass's beq.w becomes bra.w: the computer's flips are ordinary passes. B's passes,
 // and A without the puck (hook, hold), are as before.
 const NO_FLIP_HOOK: Hook = { at: 0xbc06, original: bytes('31EB 0054 BEDC') }
-export const NO_FLIP_CODE = bytes('0838 0003 C2F6 6712 082B 0003 0062 670A 08B8 0003 C2F6 588F 4E75 31EB 0054 BEDC 4E75')
+// The pad's A count (aholdtimer, $D41E / $D41F by d4) is set to $80 there: A held with the count at 0 came back to
+// setpassmode every frame, so picking the A row with A held brought the box straight back (Match Viewer, 2026-12-17);
+// now it can open again only after about 2 seconds more of holding, or at a new press.
+export const NO_FLIP_CODE = bytes('0838 0003 C2F6 6724 082B 0003 0062 671C 08B8 0003 C2F6 4A44 6608 11FC 0080 D41E 6006 11FC 0080 D41F 588F 4E75 31EB 0054 BEDC 4E75')
 const NO_FLIP_PASS = switchPart(0xbc84, bytes('6700 0028'), bytes('6000 0028'))
 const noFlips: Part<boolean> = {
   detect(rom) {
