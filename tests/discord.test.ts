@@ -51,6 +51,13 @@ describe('the recommended fixes', () => {
     const noCounts = withRecommendedSnesFixes(off, ['bodychecks'])
     expect(noCounts.bodychecks).toBe(false)
     expect(noCounts.bodychecksShown).toBe(false)
+    // Game Stats has room for one of the giveaways' and blocked shots' rows: a ROM showing giveaways keeps them
+    // (review of 2026-12-17: Apply refused both).
+    const giveaways = withRecommendedSnesFixes({ ...off, giveaways: true, giveawaysShown: true }, [])
+    expect(giveaways.giveawaysShown).toBe(true)
+    expect(giveaways.blockedShotsShown).toBe(false)
+    expect(giveaways.blockedShots).toBe(true)
+    expect(snes.blockedShotsShown).toBe(true)
   })
 })
 

@@ -4684,8 +4684,8 @@ function shootoutSc1Places(rom: Uint8Array): Placed[] | null {
 // its byte less one (rounds 1-5: LD to RW), so an empty place gave shooter -1, and a 1 on 1 shootout sent the goalies
 // out to shoot. A part of the season shootout, as that is where fewer-skater ROMs reach a shootout. The loop's end,
 // dec d0 / bpl .loop / rtl, becomes jsl / rtl to code that does the rest of the loop itself, then moves the skaters
-// (bytes 1-5) that are there to the front and repeats them over the rest (1 on 1: the centre every time; 3 on 3: C,
-// LW, RD, C, LW):
+// (bytes 1-5) that are there to the front and repeats them over the rest (1 on 1: the centre every time; 3 on 3: RD,
+// LW, C, RD, LW):
 //   .loop dec d0 / bmi .done / sep #$20 / lda [a1] / sta [a3] / rep #$20 / inc a1 / inc a3 / bra .loop /
 //   .done phx / lda a3 / sec / sbc #8 / sta a3 / sep #$20 / ldy #1 / ldx #1 / .c lda [a3],y / beq .n /
 //   phy / txy / sta [a3],y / ply / inx / .n iny / cpy #6 / bcc .c / cpx #1 / beq .x / txy / ldx #1 / .f cpy #6 / bcs .x /
@@ -8416,6 +8416,9 @@ export function withRecommendedSnesFixes(choices: SnesHackChoices, unknown: Snes
   for (const hack of RECOMMENDED_SNES_FIXES) if (!unknown.includes(hack) && !notOffered.includes(hack)) next[hack] = true
   // One that needs another this ROM cannot take (the checks shown without their counts) stays as it was.
   for (const [needer, needed] of Object.entries(NEEDS) as [SnesHack, SnesHack][]) if (next[needer] && !next[needed]) next[needer] = choices[needer]
+  // Two that cannot both be on: the one the ROM already has stays (giveaways shown in Game Stats keeps its row, the
+  // blocked shots' row is left off); Apply refused both (review of 2026-12-17).
+  for (const [one, other] of EXCLUDES) if (next[one] && next[other]) next[choices[other] && !choices[one] ? one : other] = false
   return next
 }
 

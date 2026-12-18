@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, FEWER_GOALIE_CODE, FEWER_RELEASE_CODE, FEWER_SHOOTERS_CODE, fewerSkaterLinesFor, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, FEWER_GOALIE_CODE, FEWER_RELEASE_CODE, FEWER_SHOOTERS_CODE, fewerSkaterLinesFor, fewerSkaterLinesOutdated, fewerSkaterLinesText, NO_HACKS } from '../src/core/hacks'
 import { emptyLineSlots } from '../src/core/lines'
 import { openRom } from '../src/core/rom'
 import { Genesis } from './cpus'
@@ -84,6 +84,10 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Edit Lines for fewer skaters', 
     before.fill(0xff, target, target + FEWER_RELEASE_CODE.length)
     expect(detectHacks(before).choices.fewerSkaterLines).toBe(32)
     expect(Buffer.compare(applyHacks({ ...stock, bytes: before }, { ...NO_HACKS, fewerSkaterLines: 32 }).bytes, two)).toBe(0)
+    // The page offers to put the current version in (review of 2026-12-17): only for a fitted ROM missing a part.
+    expect(fewerSkaterLinesOutdated(before)).toBe(true)
+    expect(fewerSkaterLinesOutdated(two)).toBe(false)
+    expect(fewerSkaterLinesOutdated(stock.bytes)).toBe(false)
   })
 
   it("gives the shootout only the skaters a first line has, repeated, never an empty place (Match Viewer, 2026-12-16)", () => {

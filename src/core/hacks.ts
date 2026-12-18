@@ -4127,9 +4127,9 @@ const GRAB_CODE = bytes(
     // +$48 cpu: each frame of the window randomd0(96), 0 a high punch, 1 a low one
     '082B 0003 0062 6638 0C6B 1BC8 0058 6630 0C68 1BEA 0058 6628 4A6B 005A 6622 0C6B 0012 005C 621A 7060 4EB9 0001 1086 343C 1C0C 4A40 6708',
     '343C 1C3E 5340 6602 6122 0C6B 1BEA 0058 4E75',
-    // +$8E grab: not in the grab's animation, out through chkhit's .ex ($20070E)
+    // +$90 grab: not in the grab's animation, out through chkhit's .ex ($20070E)
     '0C6B 1BC8 0058 6708 588F 4EF9 0020 070E C14B 08EB 0001 0063 4E75',
-    // +$A8 punch
+    // +$AA punch
     '3742 0058 377C 0004 005A 50EB 005C 426B 0042 4E75',
   ].join(' '),
 )
@@ -4730,6 +4730,11 @@ const FEWER_HOOKS = [
   [FEWER_SHOOTERS_HOOK, FEWER_SHOOTERS_CODE],
   [FEWER_GOALIE_HOOK, FEWER_GOALIE_CODE],
 ] as const
+
+// Whether this ROM has Edit Lines for fewer skaters from before the way back from the box and the shootout fixes
+// (2026-12-16): it reads as on, and they go in whenever the hacks are applied.
+export const fewerSkaterLinesOutdated = (rom: Uint8Array): boolean =>
+  !!fewerSkaterLines.detect(rom) && FEWER_HOOKS.some(([from]) => is(rom, from.at, from.original))
 
 const fewerSkaterLines: Part<number> = {
   // The way back from the box goes with the Edit Lines bytes; a ROM fitted before it had it is given it when its hacks

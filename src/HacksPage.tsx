@@ -60,6 +60,7 @@ import {
   type ThreeStars,
   type WeightFix,
   fewerSkaterLinesFor,
+  fewerSkaterLinesOutdated,
   fewerSkaterLinesText,
   FULL_ENERGY,
   HITS_ONLY,
@@ -1719,6 +1720,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           if (fitted === 0 && wanted.fewerSkaterLines === 0) return null
           return hack(
             'fewerSkaterLines',
+            <>
             <select
               aria-label={HACK_TITLES.fewerSkaterLines}
               className="wide"
@@ -1732,7 +1734,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
                   Only {fewerSkaterLinesText(value)}
                 </option>
               ))}
-            </select>,
+            </select>
+            {fewerSkaterLinesOutdated(project.bytes) && putInCurrent}
+            </>,
             <>
               For a ROM that puts fewer skaters on the ice. The game's Edit Lines and the Team Rosters line view still
               show all five skaters' positions, and crash as they open when the ROM leaves a position empty. This makes
