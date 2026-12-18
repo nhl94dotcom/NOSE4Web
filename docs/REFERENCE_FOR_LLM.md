@@ -1244,7 +1244,10 @@ standing with A held can lose the puck to a computer poke, as with the box open)
 
 The carrier's flip, a lifted pass, is gone: a person's button for it does nothing with the puck, the button's other
 uses stay. On the Genesis the computer's flips (its clears) are as in the original game since 2026-12-18 (people-only
-version, not yet tested in the game); on the SNES the computer's dump-ins never start.
+version, MV-confirmed in the game 2026-12-18 on NHL 94 retail, a 1-on-1 build and '95: no flip by a person, and all 23
+saved computer clears, 10 in NHL 94 and 13 in '95, the same as the original's; in the 1-on-1 build the computer never
+flipped in the games played, so its clear there is confirmed by the bytes only); on the SNES the computer's dump-ins
+never start.
 
 The first Genesis version (2026-12-17, the one MV confirmed) also made dopass's `beq.w .noot` a `bra.w` (`6700 0028` ->
 `6000 0028`, NHL 94 `$BC84`, '95 `$84528`), so the computer's clears were ordinary passes. But the computer sets no

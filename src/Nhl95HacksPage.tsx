@@ -749,7 +749,8 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
     <>
       No flip passes for players. Letting go of A with the puck outside the attacking zone, which lifts it to a teammate,
       does nothing. In the attacking zone A still makes its fake shot, and A held still opens the line change box. The
-      computer still flips the puck out of its end, as in the original game. Not yet tested in the game.
+      computer still flips the puck out of its end, as in the original game. Tested in the game by the NHL94 Match
+      Viewer project.
     </>
   ),
   baseWeight: (c) => (
