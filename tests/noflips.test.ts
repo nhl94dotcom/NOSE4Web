@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, hackRom, HACK_TITLES, NO_FLIP_CODE, NO_HACKS } from '../src/core/hacks'
-import { applyNhl95Hacks, detectNhl95Hacks, NO_FLIP_CODE95 } from '../src/core/nhl95hacks'
+import { detectHacks, hackRom, HACK_TITLES, NO_FLIP_CODE, NO_HACKS, noFlipsOutdated } from '../src/core/hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95NoFlipsOutdated, NO_FLIP_CODE95 } from '../src/core/nhl95hacks'
 import { openRom } from '../src/core/rom'
 import { Genesis } from './cpus'
 import { expectSameBytes } from './samebytes'
@@ -36,8 +36,19 @@ describe.skipIf(roms.length === 0)('no flip passes, in NHL 94 ROMs', () => {
     const target = Buffer.from(on.buffer, on.byteOffset).readUInt32BE(SETPASSMODE + 2)
     expect(hex(on, SETPASSMODE, 2)).toBe('4eb9')
     expect(hex(on, target, NO_FLIP_CODE.length)).toBe(Buffer.from(NO_FLIP_CODE).toString('hex'))
-    expect(hex(on, DOPASS_FLIP, 10)).toBe('08b80003c2f660000028')
+    expect(hex(on, DOPASS_FLIP, 10)).toBe('08b80003c2f667000028') // the computer's clears as they were
     expectSameBytes(hackRom(on, choices), hackRom(before, choices), 'off again')
+    // The first version, with dopass's bra.w: on, outdated, and replaced when applied again or taken out.
+    const first = on.slice()
+    first[0xbc84] = 0x60
+    expect(detectHacks(first)).toEqual({ choices: { ...choices, noFlips: true }, unknown: [] })
+    expect([first, on, before].map(noFlipsOutdated)).toEqual([true, false, false])
+    expectSameBytes(hackRom(first, { ...choices, noFlips: true }), on, 'the first version replaced')
+    expectSameBytes(hackRom(first, choices), hackRom(before, choices), 'the first version off')
+    // dopass's bra.w without the hook is not the option.
+    const half = before.slice()
+    half[0xbc84] = 0x60
+    expect(detectHacks(half).unknown).toEqual(['noFlips'])
     const both = { ...choices, noFlips: true, holdALines: true }
     const withHold = hackRom(before, both)
     expect(detectHacks(withHold)).toEqual({ choices: both, unknown: [] })
@@ -66,9 +77,16 @@ describe.skipIf(roms95.length === 0)("no flip passes, in NHL '95 ROMs", () => {
     expect(state.unknown).toEqual(before.unknown)
     const target = Buffer.from(on.bytes.buffer, on.bytes.byteOffset).readUInt32BE(0x844c0 + 2)
     expect(hex(on.bytes, target, NO_FLIP_CODE95.length)).toBe(Buffer.from(NO_FLIP_CODE95).toString('hex'))
-    expect(hex(on.bytes, 0x84528, 4)).toBe('60000028')
+    expect(hex(on.bytes, 0x84528, 4)).toBe('67000028')
     const off = applyNhl95Hacks(on, { noFlips: false })
     expectSameBytes(off.bytes, applyNhl95Hacks(project, {}).bytes, 'off again')
+    // The first version, with dopass's bra.w, as for NHL 94; the page's button applies the ROM's own choices.
+    const first = { ...on, bytes: on.bytes.slice() }
+    first.bytes[0x84528] = 0x60
+    expect(detectNhl95Hacks(first.bytes)).toEqual(state)
+    expect([first, on, project].map(({ bytes }) => nhl95NoFlipsOutdated(bytes))).toEqual([true, false, false])
+    expectSameBytes(applyNhl95Hacks(first, state.choices).bytes, on.bytes, 'the first version replaced')
+    expectSameBytes(applyNhl95Hacks(first, { noFlips: false }).bytes, off.bytes, 'the first version off')
 
     // setpassmode: a person's flip leaves no pass mode; B's pass and the computer's go on as before.
     const run = (person: boolean, flip: boolean) => {

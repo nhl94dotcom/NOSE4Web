@@ -21,6 +21,8 @@ import {
   holdSeconds,
   hooked,
   hookedFix,
+  noFlipPass,
+  noFlipsPart,
   INJURY_TEXTS,
   isLineEntry,
   LINELIST_SIZE,
@@ -1860,11 +1862,14 @@ const choppyIce95 = once(() => hookedFix(CHOPPY_HOOK95, CHOPPY_CODE95, [], place
 // attacking zone a fake shot) sets sflags5 ($BEFC) bit 3, the flip, and goes to setpassmode ($844C0); dopass's
 // bclr #3,(sflags5).w / beq.w .noot ($84522) lifts the puck to a one-timer target. The computer sets it to clear the
 // puck (logic95). setpassmode's move.w facedir(a3),(passdir).w becomes jsr to the same code with '95's RAM: a person's
-// flip is cleared and setpassmode left (no pass, the puck kept); dopass's beq.w ($84528) becomes bra.w, so the
-// computer's flips are ordinary passes.
+// flip is cleared and setpassmode left (no pass, the puck kept). The computer's clears are as before; the first version
+// (2026-12-17) made dopass's beq.w ($84528) a bra.w, so they were ordinary passes, as NHL 94's did.
 const NO_FLIP_HOOK95: Hook = { at: 0x844c0, original: hex('31EB 0054 BADA') }
 export const NO_FLIP_CODE95 = hex('0838 0003 BEFC 6712 082B 0003 0062 670A 08B8 0003 BEFC 588F 4E75 31EB 0054 BADA 4E75')
-const noFlips95 = once(() => hookedFix(NO_FLIP_HOOK95, NO_FLIP_CODE95, [{ at: 0x84528, original: hex('6700 0028'), hacked: hex('6000 0028') }], placeCode))
+const NO_FLIP_PASS_AT95 = 0x84528
+const noFlips95 = once(() => noFlipsPart(NO_FLIP_HOOK95, NO_FLIP_CODE95, NO_FLIP_PASS_AT95, placeCode))
+// Whether this ROM has the first version, which changed the computer's clears too.
+export const nhl95NoFlipsOutdated = (rom: Uint8Array): boolean => noFlips95().detect(rom) === true && noFlipPass(NO_FLIP_PASS_AT95).detect(rom) === true
 
 // ----------------------------------------------------- energy from hits
 // The knockdown hook at FallDown's .cont2 ($7B14A: tst.w position(a3) / beq.w .chkpos, returning to .chkpos $7B184
@@ -3417,6 +3422,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   for (const hack of ['seasonShootout', 'seasonShootoutNow'] as const) if (choices[hack] && wanted[hack] === true && nhl95ShootoutOutdated(project.bytes)) change.push(hack)
   // And late checks' first version, which let injured players be checked into a fight.
   if (choices.lateCheckFights && wanted.lateCheckFights === true && nhl95LateCheckFightsOutdated(project.bytes)) change.push('lateCheckFights')
+  // And no flip passes' first version, which changed the computer's clears too.
+  if (choices.noFlips && wanted.noFlips === true && nhl95NoFlipsOutdated(project.bytes)) change.push('noFlips')
   for (const hack of change) {
     if (unknown.includes(hack)) throw new Nhl95HackError(`${NHL95_HACK_TITLES[hack]}: something else has already changed this part of the ROM, so it is left as it is.`)
     const bad = nhl95BadValue(hack, wanted[hack])
@@ -3741,7 +3748,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   turnRate: (c) => `Skaters ${more(c.turnRate, N.turnRate, 'stop and turn more sharply', 'take a longer, sliding stop')} when they reverse (${c.turnRate}, where the original has ${N.turnRate}).`,
   puckFriction: (c) => `The puck slows ${c.puckFriction < N.puckFriction ? 'faster' : 'more slowly'} on the ice than in the original game; skaters glide as before.`,
   choppyIce: 'The puck slows a little more as each period wears on, up to a quarter more by its end, and the ice is fresh again after each intermission.',
-  noFlips: "No flip passes: A with the puck in your own end or the neutral zone does nothing, and the computer's flips are ordinary passes.",
+  noFlips: 'No flip passes: A with the puck in your own end or the neutral zone does nothing. The computer still flips the puck out of its end.',
   ppPkFix:
     "A team's power play and penalty kill ratings work as set: the original game mixes the two up, so teams meant to be weak at both had the best power play.",
   faceoffFix:

@@ -317,7 +317,7 @@ export interface HackChoices {
   clutchTime: boolean
   // The puck slows a little more as each period goes on.
   choppyIce: boolean
-  // No flip passes: a person's A with the puck does nothing; the computer's flips are ordinary passes.
+  // No flip passes: a person's A with the puck does nothing; the computer still flips the puck to clear it.
   noFlips: boolean
   // Each player's giveaways and takeaways, counted, and the teams' in Game Stats.
   giveaways: boolean
@@ -4997,33 +4997,41 @@ const choppyIce: Part<boolean> = {
 // of the ordinary pass. The computer sets it to clear the puck ($E2D4, then jmp dopass). setpassmode's first
 // instruction (move.w facedir(a3),(passdir).w, $BC06) becomes jsr to code (docs/asm/noflip68k.asm) that, for a person's
 // carrier (pflags bit 3) with the flip set, clears it and leaves setpassmode: no pass, the puck kept; A held still opens
-// the line change box (SetLCmode). dopass's beq.w becomes bra.w: the computer's flips are ordinary passes. B's passes,
-// and A without the puck (hook, hold), are as before.
+// the line change box (SetLCmode). B's passes, A without the puck (hook, hold) and the computer's clears are as before.
+// The first version (2026-12-17) also made dopass's beq.w a bra.w, so the computer's clears were ordinary passes; but
+// the computer sets no passdir for a clear, and 19 of 28 went more than 45 degrees off up-ice, against 2 in the
+// original game (Match Viewer, 2026-12-18). It reads as on, and is replaced when the hacks are next applied.
 const NO_FLIP_HOOK: Hook = { at: 0xbc06, original: bytes('31EB 0054 BEDC') }
 // The pad's A count (aholdtimer, $D41E / $D41F by d4) is set to $80 there: A held with the count at 0 came back to
 // setpassmode every frame, so picking the A row with A held brought the box straight back (Match Viewer, 2026-12-17);
 // now it can open again only after about 2 seconds more of holding, or at a new press.
 export const NO_FLIP_CODE = bytes('0838 0003 C2F6 6724 082B 0003 0062 671C 08B8 0003 C2F6 4A44 6608 11FC 0080 D41E 6006 11FC 0080 D41F 588F 4E75 31EB 0054 BEDC 4E75')
-const NO_FLIP_PASS = switchPart(0xbc84, bytes('6700 0028'), bytes('6000 0028'))
-const noFlips: Part<boolean> = {
-  detect(rom) {
-    const pass = NO_FLIP_PASS.detect(rom)
-    if (pass === false && is(rom, NO_FLIP_HOOK.at, NO_FLIP_HOOK.original)) return false
-    return pass === true && hooked(rom, NO_FLIP_HOOK, NO_FLIP_CODE) !== null ? true : undefined
-  },
-  remove(rom) {
-    const target = hooked(rom, NO_FLIP_HOOK, NO_FLIP_CODE)
-    if (target !== null) {
-      erase(rom, target, NO_FLIP_CODE.length)
-      rom.set(NO_FLIP_HOOK.original, NO_FLIP_HOOK.at)
-    }
-    if (NO_FLIP_PASS.detect(rom) === true) NO_FLIP_PASS.remove(rom)
-  },
-  apply(work, value) {
-    if (!value) return
-    hook(work, NO_FLIP_HOOK, NO_FLIP_CODE)
-    NO_FLIP_PASS.apply(work, true)
-  },
+const NO_FLIP_PASS_AT = 0xbc84
+const noFlips = noFlipsPart(NO_FLIP_HOOK, NO_FLIP_CODE, NO_FLIP_PASS_AT)
+// Whether this ROM has the first version, which changed the computer's clears too.
+export const noFlipsOutdated = (rom: Uint8Array): boolean => noFlips.detect(rom) === true && noFlipPass(NO_FLIP_PASS_AT).detect(rom) === true
+
+// dopass's beq.w .noot, a bra.w in the first version.
+export function noFlipPass(at: number): Part<boolean> {
+  return switchPart(at, bytes('6700 0028'), bytes('6000 0028'))
+}
+
+// The hook, with dopass's branch as the first version had it or as the game has it; only the hook goes in. NHL '95's too.
+export function noFlipsPart(from: Hook, code: Uint8Array, passAt: number, placeCode: (work: Work, code: Uint8Array) => number = place): Part<boolean> {
+  const pass = noFlipPass(passAt)
+  const now = hookedFix(from, code, [], placeCode)
+  return {
+    detect(rom) {
+      const first = pass.detect(rom)
+      const on = now.detect(rom)
+      return first === undefined || (first && !on) ? undefined : on
+    },
+    remove(rom) {
+      now.remove(rom)
+      if (pass.detect(rom) === true) pass.remove(rom)
+    },
+    apply: now.apply,
+  }
 }
 
 // --------------------------------------------------------------- clutch time

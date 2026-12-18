@@ -1243,7 +1243,14 @@ box for good, held on it opens again after 128 frames (never with `holdALines`),
 standing with A held can lose the puck to a computer poke, as with the box open)
 
 The carrier's flip, a lifted pass, is gone: a person's button for it does nothing with the puck, the button's other
-uses stay, and the computer's flips become ordinary passes (or, on the SNES, never start).
+uses stay. On the Genesis the computer's flips (its clears) are as in the original game since 2026-12-18 (people-only
+version, not yet tested in the game); on the SNES the computer's dump-ins never start.
+
+The first Genesis version (2026-12-17, the one MV confirmed) also made dopass's `beq.w .noot` a `bra.w` (`6700 0028` ->
+`6000 0028`, NHL 94 `$BC84`, '95 `$84528`), so the computer's clears were ordinary passes. But the computer sets no
+passdir before its clear, so they went in a stale direction: 19 of 28 more than 45 degrees off up-ice, against 2 in the
+original (MV, 2026-12-18, NHL 94). It reads as on (`noFlipsOutdated`, `nhl95NoFlipsOutdated`) and is replaced when the
+hacks are next applied (on '95, when `noFlips` is asked for).
 
 - **NHL 94 Genesis:** doinput_ispc's A (let go; or held 15 frames, with the line change box; `holdALines`'s too)
   does `bset #3,(sflags5).w` (`$C2F6`) and goes to setpassmode (`$BC06`); dopass's `bclr #3,(sflags5).w / beq.w .noot`
@@ -1255,10 +1262,11 @@ uses stay, and the computer's flips become ordinary passes (or, on the SNES, nev
   (SetLCmode). The count: retail's hold path, A held with the count at 0, comes back every frame; with the puck kept,
   picking the A row with A held 2 frames or more shut the box for one frame and opened it again (MV, 2026-12-17). $80
   counts down 128 frames before it can open again (signed: subq / bpl / clamp at 0); a new press of A sets 15 as before.
-  With `holdALines` its count is cleared by its own code. Else the move and rts. dopass's `beq.w` at `$BC84` becomes `bra.w`
-  (`6000 0028`): any flip left is an ordinary pass. B's passes go to setpassmode without the bit, as before.
+  With `holdALines` its count is cleared by its own code. Else the move and rts. All three of a
+  person's `bset`s (`$B7AC`, `$B7D2`, `$B7F2`) go through setpassmode; the computer's does not. B's passes go to
+  setpassmode without the bit, as before.
 - **NHL '95:** the same code with '95's RAM (`NO_FLIP_CODE95`: sflags5 `$BEFC`, passdir `$BADA`) at setpassmode
-  `$844C0`; dopass's `bclr` at `$84522`, its `beq.w` at `$84528` becomes `bra.w`. '95 flips only on A let go outside the
+  `$844C0`; dopass's `bclr` at `$84522` and `beq.w` at `$84528` as they were. '95 flips only on A let go outside the
   attacking zone (in it A is a fake shot, kept); A held opens the box without a flip already.
 - **SNES:** no lifted pass in dopass; the flip is the dump-in (assignment `adumpin` `$14`, assdumpin: puckvz `$10E0`
   + random, `jsl puckflip`). doinput's `.18` for a carrier: `bit #$4000 / bne .t3` (Y; .t3 `lda #adumpin / jml

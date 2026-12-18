@@ -19,6 +19,7 @@ import {
   nhl95BoxScoreQrOutdated,
   nhl95GiveawaysOutdated,
   nhl95LateCheckFightsOutdated,
+  nhl95NoFlipsOutdated,
   nhl95ShootoutOutdated,
   nhl95ThreeStarsOutdated,
   nhl95HackSheet,
@@ -89,7 +90,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck slows down.',
   choppyIce: 'The puck slows a little more as each period wears on, and the ice is fresh again after each intermission.',
-  noFlips: 'A with the puck no longer flips it; the computer makes ordinary passes instead.',
+  noFlips: 'A with the puck no longer flips it. The computer still flips the puck out of its end.',
   fighting: 'Players can fight. Adds a Fighting setting to Game Setup: Off, On, or On - Arcade Mode.',
   threeOnThree: 'Overtime is 3 on 3, as in the NHL; a penalty makes it 4 on 3. Playoff games stay 5 on 5.',
   threeOnThreeAll: 'Every overtime is 3 on 3, playoffs included; a penalty makes it 4 on 3.',
@@ -746,10 +747,9 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   ),
   noFlips: () => (
     <>
-      No flip passes. Letting go of A with the puck outside the attacking zone, which lifts it to a teammate, does nothing.
-      In the attacking zone A still makes its fake shot, and A held still opens the line change box. When the computer
-      would flip the puck out of its end, it makes an ordinary pass. Tested in the game by the NHL94 Match Viewer
-      project.
+      No flip passes for players. Letting go of A with the puck outside the attacking zone, which lifts it to a teammate,
+      does nothing. In the attacking zone A still makes its fake shot, and A held still opens the line change box. The
+      computer still flips the puck out of its end, as in the original game. Not yet tested in the game.
     </>
   ),
   baseWeight: (c) => (
@@ -898,6 +898,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
     seasonShootout: nhl95ShootoutOutdated(project.bytes) && putInCurrent,
     seasonShootoutNow: nhl95ShootoutOutdated(project.bytes) && putInCurrent,
     lateCheckFights: nhl95LateCheckFightsOutdated(project.bytes) && putInCurrent,
+    noFlips: nhl95NoFlipsOutdated(project.bytes) && putInCurrent,
     holdEnergy: <p>{button(`Use the recommended ${RECOMMENDED_HOLD_ENERGY}`, { holdEnergy: RECOMMENDED_HOLD_ENERGY })}</p>,
     baseWeight: (
       <span className="by-year">
