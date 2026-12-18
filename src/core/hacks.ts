@@ -4051,18 +4051,21 @@ const entriesBase = (rom: Uint8Array, hooks: EntryHook[], code: Uint8Array): num
 }
 const entryHooked = (rom: Uint8Array, [h, entry]: EntryHook, base: number) =>
   readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === base + entry && Array.from({ length: (h.original.length - 6) / 2 }, (_, i) => readU16(rom, h.at + 6 + i * 2)).every((op) => op === OP_NOP)
-const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string): Part<boolean> => ({
+// `first`: an earlier version of the code, at the same hooks and entries; it reads as on too, and comes out the same way.
+const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string, first?: Uint8Array): Part<boolean> => ({
   detect(rom) {
     if (!fightCodeIn(rom)) return false
-    const base = entriesBase(rom, hooks, code)
+    const base = entriesBase(rom, hooks, code) ?? (first ? entriesBase(rom, hooks, first) : null)
     if (base === null) return hooks.every(([h]) => is(rom, h.at, h.original)) ? false : undefined
     return hooks.every((h) => entryHooked(rom, h, base)) ? true : undefined
   },
   remove(rom) {
-    const base = entriesBase(rom, hooks, code)
-    if (base === null) return
-    for (const h of hooks) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
-    erase(rom, base, code.length)
+    for (const there of first ? [code, first] : [code]) {
+      const base = entriesBase(rom, hooks, there)
+      if (base === null) continue
+      for (const h of hooks) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+      erase(rom, base, there.length)
+    }
   },
   // After fighting, whose code it hooks. Without fighting there are no fights: nothing to do.
   apply(work, value) {
@@ -4078,12 +4081,29 @@ const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string): Part<b
 //   the fight starts, and the fight code does not use it). fightinput's first test (FIGHT_INPUT_AT) notes each frame
 //   whether C is still held (d3, ReadJoy's held buttons, kept through doinput); assfight (FIGHT_CPU_TEST_AT, each
 //   frame for each fighter) holds the high punch's wind-up frame (SPAnum 0, SPAcnt kept at 6) while C is held, or for
-//   30 frames for the computer, at most 120; then the punch goes (SPAcnt 0), charged where it was wound up 30 frames or
-//   more. Any animation but the high punch clears the charge: a hit taken while winding up cancels it. The computer's
-//   punch (FIGHT_CPU_PUNCH_AT, its jsr SetSPA) winds up 1 high punch in 4 (randomd0). chkhit's .hithigh and .hitlow
-//   (FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT) take 2 from the strength of the fighter hit for a charged punch, else 1, and
-//   end both fighters' charges; below 0 loses, as before.
+//   30 frames for the computer, at most 120; then the punch goes after what is left of the wind-up frame's 6 frames, so a
+//   tap is the usual punch to the frame, charged where it was wound up 30 frames or more. The first version (2026-12-17)
+//   set SPAcnt 0 instead: a tap landed about 4 frames sooner. Any animation but the high punch clears the charge: a
+//   hit taken while winding up cancels it. The computer's punch (FIGHT_CPU_PUNCH_AT, its jsr SetSPA) winds up 1 high punch
+//   in 4 (randomd0). chkhit's .hithigh and .hitlow (FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT) take 2 from the
+//   strength of the fighter hit for a charged punch, else 1, and end both fighters' charges; below 0 loses, as before.
 const CHARGE_CODE = bytes(
+  [
+    '6000 000E 6000 0044 6000 00B8 6000 00D2',
+    // +$10 input
+    '4A6B 0044 6B30 342B 0042 6A14 0882 000D 0803 0005 6704 08C2 000D 3742 0042 4E75 0801 0005 670E 082B 0001 0063 6606 377C A000 0042 4E75 588F 4E75',
+    // +$4A frame
+    '0C6B 1C0C 0058 6664 302B 0042 6A62 4A6B 005A 6658 D007 6402 50C0 0C00 0078 6416 082B 0003 0062 6708 0800 000D 6632 6006 0C00 001E 652A',
+    // .throw: SPAcnt = 6 + 2 x d7 - the frames wound up, at least 0
+    '0240 00FF 377C 0006 005C DF6B 005C DF6B 005C 916B 005C 6A04 426B 005C',
+    '0C00 001E 6514 377C 4000 0042 6010 3740 0042 377C 0006 005C 6004 426B 0042 082B 0003 0062 4E75',
+    // +$C2 cpu
+    '0C41 1C0C 6612 7004 4EB9 0001 1086 4A40 6606 377C 8000 0042 4EF9 0001 073A',
+    // +$E0 hit
+    '08EB 0001 0063 7001 0828 0006 0042 6702 7002 4268 0042 426B 0042 916B 0044 4E75',
+  ].join(' '),
+)
+const CHARGE_FIRST = bytes(
   [
     '6000 000E 6000 0044 6000 00A0 6000 00BA',
     // +$10 input
@@ -4106,7 +4126,10 @@ const CHARGE_HOOKS: EntryHook[] = [
   [{ at: FIGHT_HIT_LOW_AT, original: HIT_ORIGINAL }, 0xc],
 ]
 export const fightChargeCode = CHARGE_CODE
-const fightCharge = entriesPart(CHARGE_HOOKS, CHARGE_CODE, 'Charged punch')
+export const fightChargeFirst = CHARGE_FIRST
+const fightCharge = entriesPart(CHARGE_HOOKS, CHARGE_CODE, 'Charged punch', CHARGE_FIRST)
+// Whether this ROM has the first version, whose tap of C landed sooner than the usual punch.
+export const fightChargeOutdated = (rom: Uint8Array): boolean => fightCharge.detect(rom) === true && entriesBase(rom, CHARGE_HOOKS, CHARGE_FIRST) !== null
 
 // - Punch out of a grab (docs/asm/fightgrab68k.asm): A's grab leaves the grabber in SPAfgrabM (28 frames, then 4)
 //   and the one held in SPAfheldM (30, then 4), both with an animation running, so neither could punch. With the

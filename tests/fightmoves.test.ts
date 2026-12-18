@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_GRAB_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, fightChargeCode, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { detectHacks, fightChargeCode, fightChargeFirst, fightChargeOutdated, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { Genesis } from './cpus'
 import { expectSameBytes } from './samebytes'
 
@@ -280,6 +280,53 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     over.a[3] = ME
     over.run(FIGHT_INPUT_AT, new Map([[PLAYERACC, () => {}]]))
     expect([word(over, ME + F.spa), word(over, ME + F.temp2)]).toEqual([0, 0])
+  })
+
+  it('charged punch: a tap of C lands on the same frame as the usual punch; held longer, right after C is let go', () => {
+    // Whole updates of ME: updateanim, then fightinput, then assfight, d7 frames each. C is pressed at update 0 and let go
+    // at update `release`: the update where the hit frame (SPAnum 4) comes.
+    const UPDATEANIM = 0xaee4
+    const lands = (rom: Uint8Array, charge: boolean, release: number, d7: number) => {
+      const cpu = fighters(rom)
+      const step = (start: number) => {
+        cpu.a[3] = ME
+        cpu.a[0] = THEM
+        cpu.d[7] = d7
+        cpu.run(start, new Map([[PLAYERACC, () => {}]]))
+      }
+      for (let update = 0; update < 60; update++) {
+        step(UPDATEANIM)
+        if (word(cpu, ME + F.spanum) === 4) return update
+        cpu.d[0] = 8
+        cpu.d[1] = update === 0 ? 0x20 : 0
+        cpu.d[3] = update < release ? 0x20 : 0
+        step(FIGHT_INPUT_AT)
+        if (charge) step(target(rom, FIGHT_CPU_TEST_AT))
+      }
+      return -1
+    }
+    const usual = built({})
+    const on = built({ fightCharge: true })
+    expect(hex(on, UPDATEANIM, 6)).toBe('4a6b00586600')
+    for (const d7 of [1, 2, 3]) {
+      const punchAt = lands(usual, false, 1, d7)
+      for (let release = 1; release < 20; release++) expect(lands(on, true, release, d7), `${d7} ${release}`).toBe(Math.max(punchAt, release + 1))
+    }
+    expect(lands(usual, false, 1, 1)).toBe(8)
+  })
+
+  it('charged punch: the first version reads as on, and is replaced when the hacks are applied', () => {
+    const on = built({ fightCharge: true })
+    const { choices } = detectHacks(on)
+    const base = target(on, FIGHT_INPUT_AT)
+    const first = on.slice()
+    first.fill(0xff, base, base + fightChargeCode.length)
+    first.set(fightChargeFirst, base)
+    expect(detectHacks(first)).toEqual({ choices, unknown: [] })
+    expect([first, on, built({})].map(fightChargeOutdated)).toEqual([true, false, false])
+    expectSameBytes(hackRom(first, choices), on, 'replaced')
+    expectSameBytes(hackRom(first, { ...choices, fightCharge: false }), built({}), 'off')
+    expectSameBytes(hackRom(first, { ...choices, fightCharge: false, fighting: 'none' }), hackRom(on, { ...choices, fightCharge: false, fighting: 'none' }), 'fighting off')
   })
 
   it('charged punch: the computer winds up 1 high punch in 4 for 30 frames', () => {

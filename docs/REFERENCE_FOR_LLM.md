@@ -1303,7 +1303,7 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
 - **No knock-back:** `.cwd`'s `add.w d0,Xvel(a3)` (`D16B 0028` at `$2008A6`; d0 = (5 + the puncher's strength) x 500,
   negated for facedir 2) becomes `4E71 4E71`. The crowd is as before; the fighter hit keeps their speed and flinches in
   place (the hit animation). No new code.
-- **Charged punch** (`docs/asm/fightcharge68k.asm`, 232 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
+- **Charged punch** (`docs/asm/fightcharge68k.asm`, 256 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
   which assfight clears as the fight starts and the fight code does not use: bit 15 winding up, bit 14 charged, bit 13
   a person's C held, low byte frames wound up):
   - `$200140` `tst.w temp3(a3) / bmi.w rts` (8 bytes) -> `jsr +0` / nop: the test, then for a fighter winding up, bit 13
@@ -1311,8 +1311,13 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
   - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
     SPA but the high punch clears temp2 (so a hit taken while winding up cancels it, and a charge never outlives its
     punch); winding up, frames += d7 (up to 255), and while C is held (a person) or under 30 frames (the computer),
-    at most 120, SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt 0 (the punch goes at
-    once) and temp2 `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst.
+    at most 120, SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt = 6 + 2 x d7 - the
+    frames wound up, at least 0 (what is left of the wind-up, so a tap lands on the usual punch's frame: updateanim runs
+    before both entries, loads SPAcnt at the update after the press and counts from the one after that) and temp2
+    `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst. The first version (2026-12-17, 232
+    bytes, the one MV confirmed) set SPAcnt 0: a tap landed about 4 frames sooner than the usual punch. It reads as on
+    (`fightChargeOutdated`) and is replaced when the hacks are next applied. The current one (2026-12-18) is not yet
+    tested in the game.
   - `$200622` the computer's `jsr SetSPA` -> `jsr +8`: for the high punch, randomd0(4) = 0 (1 in 4) writes `$8000`, then
     `jmp SetSPA`. So the computer holds 30 frames, then throws a charged punch.
   - `$200764` (`.hithigh`) and `$20078E` (`.hitlow`), `bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3)` (10 bytes) ->

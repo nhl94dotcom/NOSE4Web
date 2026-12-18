@@ -74,8 +74,18 @@ frame		cmpi.w	#SPAfhighM,SPA(a3)
 		bra.s	.throw
 .cpu		cmpi.b	#CHARGE,d0
 		bcs.s	.hold
-.throw		clr.w	SPAcnt(a3)
-		cmpi.b	#CHARGE,d0
+; What is left of the wind-up frame's time, so that a tap is the usual punch to the frame: without the option updateanim,
+; which comes before both entries, loads SPAcnt at the frame after the press and counts it down from the one after
+; that, so the press's frames and the next's (d7 each) do not count. The first version went at once (clr.w SPAcnt):
+; a tap landed about 4 frames sooner.
+.throw		andi.w	#$FF,d0
+		move.w	#WINDUP,SPAcnt(a3)
+		add.w	d7,SPAcnt(a3)
+		add.w	d7,SPAcnt(a3)
+		sub.w	d0,SPAcnt(a3)
+		bpl.s	.left
+		clr.w	SPAcnt(a3)
+.left		cmpi.b	#CHARGE,d0
 		bcs.s	.clear
 		move.w	#$4000,temp2(a3)
 		bra.s	.done

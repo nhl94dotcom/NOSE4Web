@@ -11,6 +11,7 @@ import {
   blockedShotsOutdated,
   boxScoreQrOutdated,
   giveawaysOutdated,
+  fightChargeOutdated,
   fightLimitOutdated,
   injuredFightFixOffered,
   intermissionReportOutdated,
@@ -1421,15 +1422,18 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'fightCharge',
-          <select
-            aria-label={HACK_TITLES.fightCharge}
-            disabled={unknown('fightCharge') || (wanted.fighting === 'none' && !wanted.fightCharge)}
-            value={wanted.fightCharge ? 'on' : 'off'}
-            onChange={(e) => set({ fightCharge: e.target.value === 'on' })}
-          >
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>,
+          <>
+            <select
+              aria-label={HACK_TITLES.fightCharge}
+              disabled={unknown('fightCharge') || (wanted.fighting === 'none' && !wanted.fightCharge)}
+              value={wanted.fightCharge ? 'on' : 'off'}
+              onChange={(e) => set({ fightCharge: e.target.value === 'on' })}
+            >
+              <option value="off">Off</option>
+              <option value="on">On</option>
+            </select>
+            {fightChargeOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             With fighting on: hold C to wind up the high punch. The fighter holds their fist back until C is let go.
             Let go after half a second or more and the punch, if it lands, counts double: it takes 2 off the other
