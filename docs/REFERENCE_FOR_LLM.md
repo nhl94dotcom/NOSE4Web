@@ -1315,9 +1315,11 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     frames wound up, at least 0 (what is left of the wind-up, so a tap lands on the usual punch's frame: updateanim runs
     before both entries, loads SPAcnt at the update after the press and counts from the one after that) and temp2
     `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst. The first version (2026-12-17, 232
-    bytes, the one MV confirmed) set SPAcnt 0: a tap landed about 4 frames sooner than the usual punch. It reads as on
-    (`fightChargeOutdated`) and is replaced when the hacks are next applied. The current one (2026-12-18) is not yet
-    tested in the game.
+    bytes, the one MV confirmed) set SPAcnt 0: a tap landed up to 3 frames sooner than the usual punch. It reads as on
+    (`fightChargeOutdated`) and is replaced when the hacks are next applied. The current one is MV-confirmed in the game
+    (2026-12-18): C held 1-7 frames hits 9 frames after the press as the usual punch does (NHL 94 252 of 252; CDL 12 155
+    of 168, the rest 1-2 frames off at one moment where d7 changes between updates, which the 2 x d7 takes as steady);
+    held 8 or more, as the first version. The cost of 2 starts at 29 frames held, as the count starts at the press.
   - `$200622` the computer's `jsr SetSPA` -> `jsr +8`: for the high punch, randomd0(4) = 0 (1 in 4) writes `$8000`, then
     `jmp SetSPA`. So the computer holds 30 frames, then throws a charged punch.
   - `$200764` (`.hithigh`) and `$20078E` (`.hitlow`), `bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3)` (10 bytes) ->

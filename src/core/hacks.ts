@@ -4083,7 +4083,7 @@ const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string, first?:
 //   frame for each fighter) holds the high punch's wind-up frame (SPAnum 0, SPAcnt kept at 6) while C is held, or for
 //   30 frames for the computer, at most 120; then the punch goes after what is left of the wind-up frame's 6 frames, so a
 //   tap is the usual punch to the frame, charged where it was wound up 30 frames or more. The first version (2026-12-17)
-//   set SPAcnt 0 instead: a tap landed about 4 frames sooner. Any animation but the high punch clears the charge: a
+//   set SPAcnt 0 instead: a tap landed up to 3 frames sooner. Any animation but the high punch clears the charge: a
 //   hit taken while winding up cancels it. The computer's punch (FIGHT_CPU_PUNCH_AT, its jsr SetSPA) winds up 1 high punch
 //   in 4 (randomd0). chkhit's .hithigh and .hitlow (FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT) take 2 from the
 //   strength of the fighter hit for a charged punch, else 1, and end both fighters' charges; below 0 loses, as before.
