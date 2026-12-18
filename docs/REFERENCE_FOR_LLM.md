@@ -1408,7 +1408,7 @@ smozROM's three stars (`threeStars` here, and many league ROMs: CDL, RGDL, IDL, 
   counter).
 - Tests: `tests/starscrash.test.ts` (runs TakeTopStarScore on the test CPU).
 
-### Face-off freeze fix (`faceoffFreezeFix`) (NHL 94 Genesis; added 2026-12-17 from Match Viewer's freeze report; MV-confirmed in the game 2026-12-17: the freeze state plays on, 41 saved whistles give identical pictures to the original's, SPAnum 40 poked 48 times shows frame 1 or 4 with no freeze, 12 whole games; play drifts a few frames after a face-off from the hook's extra cycles (Crowdcnt `$B8A0` first); off by default, among the recommended fixes from 2026-12-17 at the user's choice)
+### Face-off freeze fix (`faceoffFreezeFix`) (NHL 94 Genesis; added 2026-12-17 from Match Viewer's freeze report; MV-confirmed in the game 2026-12-17: the freeze state plays on, 41 saved whistles give identical pictures to the original's, SPAnum 40 poked at 48 face-offs shows frame 1 or 4 with no freeze (44 held it 102-483 frames; 4 held it only 1-7 frames before the pictures were set, so may not have tested the fix; MV's correction of 2026-12-17), 12 whole games; the freeze state's frame 12 was the visitors' centre's (`$BDAC`); no centre glided past the glide's table in 62 recorded games (both pictures, about 1.87 million samples); play drifts a few frames after a face-off from the hook's extra cycles (Crowdcnt `$B8A0` first); off by default, among the recommended fixes from 2026-12-17 at the user's choice)
 
 Match Viewer's computer game on the fight trial ROM froze at a stopped clock with the penalty picture up, RAM `$C038`-
 `$E05F` overwritten; the same from that state on retail. The cause, found on Match Viewer's state with its emulator:
