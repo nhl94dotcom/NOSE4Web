@@ -12,6 +12,7 @@ import {
   boxScoreQrOutdated,
   giveawaysOutdated,
   fightChargeOutdated,
+  fightGrabOutdated,
   fightLimitOutdated,
   injuredFightFixOffered,
   intermissionReportOutdated,
@@ -1440,21 +1441,23 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             fighter's strength, not 1. Let go sooner and it is the usual punch, and a tap of C is the usual punch too.
             Getting hit while winding up cancels the charge, and a punch held 2 seconds is thrown by itself. Press C
             while the fighter is still finishing a move and keep holding, and the wind-up starts as soon as they are
-            free. The computer winds up about 1 high punch in 4. Tested in the game by the NHL94 Match Viewer project,
-            except for starting the hold early: not yet tested in the game.
+            free. The computer winds up about 1 high punch in 4. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
           'fightGrabPunch',
-          <select
-            aria-label={HACK_TITLES.fightGrabPunch}
-            disabled={unknown('fightGrabPunch') || (wanted.fighting === 'none' && !wanted.fightGrabPunch)}
-            value={wanted.fightGrabPunch ? 'on' : 'off'}
-            onChange={(e) => set({ fightGrabPunch: e.target.value === 'on' })}
-          >
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>,
+          <>
+            <select
+              aria-label={HACK_TITLES.fightGrabPunch}
+              disabled={unknown('fightGrabPunch') || (wanted.fighting === 'none' && !wanted.fightGrabPunch)}
+              value={wanted.fightGrabPunch ? 'on' : 'off'}
+              onChange={(e) => set({ fightGrabPunch: e.target.value === 'on' })}
+            >
+              <option value="off">Off</option>
+              <option value="on">On</option>
+            </select>
+            {fightGrabOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             With fighting on: a grab (A) holds the other fighter for about half a second, but neither can punch, so a
             grab only stalls. With this on, the fighter grabbing can press C for a high punch or B for a low one while

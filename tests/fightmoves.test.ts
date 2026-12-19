@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_GRAB_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, fightChargeCode, fightChargeEarlier,fightChargeOutdated, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { detectHacks, fightChargeCode, fightChargeEarlier, fightChargeOutdated, fightGrabCode, fightGrabFirst, fightGrabOutdated, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { Genesis } from './cpus'
 import { expectSameBytes } from './samebytes'
 
@@ -429,7 +429,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
       cpu.d[3] = button
       cpu.a[3] = ME
       cpu.run(FIGHT_INPUT_AT, new Map([[PLAYERACC, () => {}]]))
-      expect([word(cpu, ME + F.spa), word(cpu, ME + F.spanum), signedWord(cpu, ME + F.spacnt) < 0, word(cpu, ME + F.temp2)]).toEqual([spa, 4, true, 0])
+      expect([word(cpu, ME + F.spa), word(cpu, ME + F.spanum), signedWord(cpu, ME + F.spacnt) < 0, word(cpu, ME + F.temp2)]).toEqual([spa, 4, true, spa === SPA.high ? 0x2000 : 0]) // C pressed and held is kept
       punch(cpu, spa === SPA.high ? 0x355 : 0x356)
       expect(word(cpu, THEM + F.spa)).toBe(spa === SPA.high ? SPA.hitHigh : SPA.hitLow)
       expect(word(cpu, THEM + F.temp3)).toBe(4)
@@ -446,6 +446,56 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
       cpu.run(FIGHT_INPUT_AT, new Map([[PLAYERACC, () => {}]]))
       expect(word(cpu, ME + F.spa)).toBe(SPA.grab)
     }
+  })
+
+  it('punch out of a grab: C kept down after it starts a wind-up when the punch ends; let go, nothing', () => {
+    const rom = built({ fightGrabPunch: true, fightCharge: true })
+    // ME in the grab, THEM held; C pressed at update 0, let go at `release`. The updates where the grab punch ends and a
+    // wind-up starts, and the charge at its hit frame.
+    const run = (release: number) => {
+      const cpu = fighters(rom)
+      cpu.write(ME + F.spa, SPA.grab, 2)
+      cpu.write(ME + F.spacnt, 20, 2)
+      cpu.write(ME + F.pflags2, 2, 1)
+      cpu.write(THEM + F.spa, SPA.held, 2)
+      let start = -1
+      for (let update = 0; update < 200; update++) {
+        const step = (at: number) => {
+          cpu.a[3] = ME
+          cpu.a[0] = THEM
+          cpu.d[7] = 1
+          cpu.run(at, new Map([[PLAYERACC, () => {}]]))
+        }
+        step(0xaee4)
+        if (start >= 0 && word(cpu, ME + F.spanum) === 4) return { start, charge: word(cpu, ME + F.temp2) & 0xc000 }
+        cpu.d[0] = 8
+        cpu.d[1] = update === 0 ? 0x20 : 0
+        cpu.d[3] = update < release ? 0x20 : 0
+        step(FIGHT_INPUT_AT)
+        step(target(rom, FIGHT_CPU_TEST_AT))
+        if (update === 0) expect([word(cpu, ME + F.spa), word(cpu, ME + F.spanum)]).toEqual([SPA.high, 4])
+        if (start < 0 && word(cpu, ME + F.temp2) & 0x8000) start = update
+      }
+      return null
+    }
+    const held = run(120)!
+    expect(held.start).toBeGreaterThan(30)
+    expect(held.charge).toBe(0x4000)
+    expect(run(held.start + 5)).toEqual({ start: held.start, charge: 0 })
+    expect(run(held.start)).toBeNull()
+  })
+
+  it('punch out of a grab: the first version reads as on, and is replaced when the hacks are applied', () => {
+    const on = built({ fightGrabPunch: true })
+    const { choices } = detectHacks(on)
+    const base = target(on, FIGHT_INPUT_PUNCH_AT)
+    const first = on.slice()
+    first.fill(0xff, base, base + fightGrabCode.length)
+    first.set(fightGrabFirst, base)
+    expect(detectHacks(first)).toEqual({ choices, unknown: [] })
+    expect([first, on, built({})].map(fightGrabOutdated)).toEqual([true, false, false])
+    expectSameBytes(hackRom(first, choices), on, 'replaced')
+    expectSameBytes(hackRom(first, { ...choices, fightGrabPunch: false }), built({}), 'off')
   })
 
   it('punch out of a grab: the one held, showing the grab frame, does not take hold in turn', () => {

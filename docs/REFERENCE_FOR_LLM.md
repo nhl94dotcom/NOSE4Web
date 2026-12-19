@@ -1310,8 +1310,8 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     (C held) clear, and set by a new C (d1 bit 5). With bit 13 set, not winding up and pf2aip clear: `$A000`, and d1 bit 5
     is set, so fightinput starts the high punch. So a C pressed during another animation (own punch 42 frames, hit 24,
     held 34) and still held starts the wind-up when that ends (updateanim clears pf2aip just before, in the same
-    update), the frames counted from there. Third version, 2026-12-19 (77: "like you have to double tap"); NOT yet tested
-    in the game. The first two took only a new C with pf2aip clear; both read as on (`fightChargeOutdated`,
+    update), the frames counted from there. Third version, 2026-12-19 (77: "like you have to double tap"); MV-confirmed in
+    the game 2026-12-19 (2,519 of 2,520 early presses; taps as before; 26 fights in whole games, nothing odd). The first two took only a new C with pf2aip clear; both read as on (`fightChargeOutdated`,
     `fightChargeEarlier`) and are replaced when the hacks are next applied. After a forced throw (120 frames) bit 13 is
     clear, so the next wind-up takes a new press; so does a C held from before the fight.
   - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
@@ -1332,7 +1332,7 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     `jsr +$C` / 2 nops (a3 the one hit, a0 the puncher): the bset, d0 = 2 if the puncher's temp2 bit 14, else 1, both
     fighters' temp2 cleared but for bit 13, `sub.w d0,temp3(a3)` (its N for `.fall`'s bmi). A charged hit from 1 leaves -1, a loss as
     before (the winner's temp3 is still set to `$FFFF`).
-- **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 190 bytes, three entries; no RAM):
+- **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 192 bytes, three entries; no RAM of its own):
   - `$20074A` chkhit's `.grab`, `exg a0,a3 / bset #pf2aip,pflags2(a3)` (8 bytes) -> `jsr +8` / nop (added 2026-12-17
     after Match Viewer's trial): SPAfheldM shows the grab's own frame (SPFfight+4, +9 the other way), so chkhit took the
     one held for a grabber when their frame changed to it and put the grabber in SPAfheldM in turn, usually within 0-4
@@ -1348,7 +1348,10 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     high punch, 1 a low one, else none (about 1 grab in 3; the first version punched every grab, and Match Viewer's
     trial 2 of 2026-12-17 had every fight end in a knockout: 26 of 26, baseline 4 of 34, ratings held at 14); then the
     cmpi.
-  - The punch: SPA set, SPAnum 4 (the hit frame), SPAcnt `$FFxx` (load its time), temp2 cleared (never charged). The next
+  - The punch: SPA set, SPAnum 4 (the hit frame), SPAcnt `$FFxx` (load its time), temp2 cleared but for the
+    charged punch's bit 13 (never charged; a C kept down starts a wind-up when the punch ends). The first version (190
+    bytes, `clr.w`) lost that bit: it reads as on (`fightGrabOutdated`) and is replaced when the hacks are next applied. MV
+    found it and tried the same change in scratch copies, 2026-12-19: 30 of 30. The next
     frame shows the hit frame (glitch allowing), and chkhit tests the hit: the one held is in reach and hit for 1.
 - Tests: `tests/fightmoves.test.ts` (bytes in and out in any order and with the other fight options; on the 68000 model,
   chaos's own fightinput and chkhit with the options: no push, 2 for a charged hit, the wind-up held and let go, the

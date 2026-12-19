@@ -93,9 +93,10 @@ grab		cmpi.w	#SPAfgrabM,SPA(a3)
 		bset	#1,pflags2(a3)
 		rts
 
-; a3 throws punch d2 from its hit frame.
+; a3 throws punch d2 from its hit frame. Of temp2 only bit 13 stays (C pressed and held since, fightcharge68k.asm), so
+; that a C kept down starts a wind-up after this punch; the first version cleared it all, and C had to be pressed again.
 punch		move.w	d2,SPA(a3)
 		move.w	#4,SPAnum(a3)
 		st	SPAcnt(a3)
-		clr.w	temp2(a3)
+		andi.w	#$2000,temp2(a3)
 		rts

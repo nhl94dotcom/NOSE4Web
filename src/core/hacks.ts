@@ -4162,8 +4162,10 @@ export const fightChargeOutdated = (rom: Uint8Array): boolean => fightCharge.det
 //   three (always punching made every fight a knockout: Match Viewer, 2026-12-17). It costs 1, never a charged
 //   punch's 2. The held animation shows the grab's frame, which chkhit took for a grab of the one held: they took hold
 //   of the grabber in turn, often within 4 frames, and neither could punch (Match Viewer, 2026-12-17, in chaos's patch
-//   alone too). chkhit's .grab (FIGHT_GRAB_AT) now takes hold only for a fighter in the grab's animation.
-const GRAB_CODE = bytes(
+//   alone too). chkhit's .grab (FIGHT_GRAB_AT) now takes hold only for a fighter in the grab's animation. The punch
+//   clears temp2 but for the charged punch's bit 13, so a C kept down starts a wind-up after it; the first version cleared
+//   it all (clr.w), and C had to be pressed again (Match Viewer, 2026-12-19).
+const grabCode = (clear: string) => bytes(
   [
     '6000 000A 6000 0042 6000 0086',
     // +$C input
@@ -4175,16 +4177,21 @@ const GRAB_CODE = bytes(
     // +$90 grab: not in the grab's animation, out through chkhit's .ex ($20070E)
     '0C6B 1BC8 0058 6708 588F 4EF9 0020 070E C14B 08EB 0001 0063 4E75',
     // +$AA punch
-    '3742 0058 377C 0004 005A 50EB 005C 426B 0042 4E75',
+    '3742 0058 377C 0004 005A 50EB 005C', clear, '4E75',
   ].join(' '),
 )
+const GRAB_CODE = grabCode('026B 2000 0042')
+const GRAB_FIRST = grabCode('426B 0042')
 const GRAB_HOOKS: EntryHook[] = [
   [{ at: FIGHT_INPUT_PUNCH_AT, original: bytes('08EB 0001 0063') }, 0],
   [{ at: FIGHT_HELD_TEST_AT, original: bytes('0C6B 1BEA 0058') }, 4],
   [{ at: FIGHT_GRAB_AT, original: bytes('C14B 08EB 0001 0063') }, 8],
 ]
 export const fightGrabCode = GRAB_CODE
-const fightGrabPunch = entriesPart(GRAB_HOOKS, GRAB_CODE, 'Punch out of a grab')
+export const fightGrabFirst = GRAB_FIRST
+const fightGrabPunch = entriesPart(GRAB_HOOKS, GRAB_CODE, 'Punch out of a grab', [GRAB_FIRST])
+// Whether this ROM has the first version, after whose punch a C kept down starts no wind-up.
+export const fightGrabOutdated = (rom: Uint8Array): boolean => fightGrabPunch.detect(rom) === true && entriesBase(rom, GRAB_HOOKS, GRAB_CODE) === null
 
 // ------------------------------------------------------- hot and cold range
 // Create_HotCold_Table fills each player's 16 hot and cold values with
