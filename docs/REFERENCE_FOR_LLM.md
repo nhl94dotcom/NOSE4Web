@@ -1303,28 +1303,34 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
 - **No knock-back:** `.cwd`'s `add.w d0,Xvel(a3)` (`D16B 0028` at `$2008A6`; d0 = (5 + the puncher's strength) x 500,
   negated for facedir 2) becomes `4E71 4E71`. The crowd is as before; the fighter hit keeps their speed and flinches in
   place (the hit animation). No new code.
-- **Charged punch** (`docs/asm/fightcharge68k.asm`, 256 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
+- **Charged punch** (`docs/asm/fightcharge68k.asm`, 272 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
   which assfight clears as the fight starts and the fight code does not use: bit 15 winding up, bit 14 charged, bit 13
-  a person's C held, low byte frames wound up):
-  - `$200140` `tst.w temp3(a3) / bmi.w rts` (8 bytes) -> `jsr +0` / nop: the test, then for a fighter winding up, bit 13
-    = d3 bit 5 (C held); otherwise a new C with pf2aip clear writes `$A000` (fightinput then starts the high punch).
+  a person's C pressed in this fight and held since, low byte frames wound up):
+  - `$200140` `tst.w temp3(a3) / bmi.w rts` (8 bytes) -> `jsr +0` / nop: the test, then bit 13 is cleared with d3 bit 5
+    (C held) clear, and set by a new C (d1 bit 5). With bit 13 set, not winding up and pf2aip clear: `$A000`, and d1 bit 5
+    is set, so fightinput starts the high punch. So a C pressed during another animation (own punch 42 frames, hit 24,
+    held 34) and still held starts the wind-up when that ends (updateanim clears pf2aip just before, in the same
+    update), the frames counted from there. Third version, 2026-12-19 (77: "like you have to double tap"); NOT yet tested
+    in the game. The first two took only a new C with pf2aip clear; both read as on (`fightChargeOutdated`,
+    `fightChargeEarlier`) and are replaced when the hacks are next applied. After a forced throw (120 frames) bit 13 is
+    clear, so the next wind-up takes a new press; so does a C held from before the fight.
   - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
-    SPA but the high punch clears temp2 (so a hit taken while winding up cancels it, and a charge never outlives its
+    SPA but the high punch clears temp2 but for bit 13 (so a hit taken while winding up cancels it, and a charge never outlives its
     punch); winding up, frames += d7 (up to 255), and while C is held (a person) or under 30 frames (the computer),
     at most 120, SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt = 6 + 2 x d7 - the
     frames wound up, at least 0 (what is left of the wind-up, so a tap lands on the usual punch's frame: updateanim runs
     before both entries, loads SPAcnt at the update after the press and counts from the one after that) and temp2
     `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst. The first version (2026-12-17, 232
     bytes, the one MV confirmed) set SPAcnt 0: a tap landed up to 3 frames sooner than the usual punch. It reads as on
-    (`fightChargeOutdated`) and is replaced when the hacks are next applied. The current one is MV-confirmed in the game
-    (2026-12-18): C held 1-7 frames hits 9 frames after the press as the usual punch does (NHL 94 252 of 252; CDL 12 155
+    (`fightChargeOutdated`) and is replaced when the hacks are next applied. The second is MV-confirmed in the game
+    (2026-12-18), and the third throws the same way: C held 1-7 frames hits 9 frames after the press as the usual punch does (NHL 94 252 of 252; CDL 12 155
     of 168, the rest 1-2 frames off at one moment where d7 changes between updates, which the 2 x d7 takes as steady);
     held 8 or more, as the first version. The cost of 2 starts at 29 frames held, as the count starts at the press.
   - `$200622` the computer's `jsr SetSPA` -> `jsr +8`: for the high punch, randomd0(4) = 0 (1 in 4) writes `$8000`, then
     `jmp SetSPA`. So the computer holds 30 frames, then throws a charged punch.
   - `$200764` (`.hithigh`) and `$20078E` (`.hitlow`), `bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3)` (10 bytes) ->
     `jsr +$C` / 2 nops (a3 the one hit, a0 the puncher): the bset, d0 = 2 if the puncher's temp2 bit 14, else 1, both
-    fighters' temp2 cleared, `sub.w d0,temp3(a3)` (its N for `.fall`'s bmi). A charged hit from 1 leaves -1, a loss as
+    fighters' temp2 cleared but for bit 13, `sub.w d0,temp3(a3)` (its N for `.fall`'s bmi). A charged hit from 1 leaves -1, a loss as
     before (the winner's temp3 is still set to `$FFFF`).
 - **Punch out of a grab** (`docs/asm/fightgrab68k.asm`, 190 bytes, three entries; no RAM):
   - `$20074A` chkhit's `.grab`, `exg a0,a3 / bset #pf2aip,pflags2(a3)` (8 bytes) -> `jsr +8` / nop (added 2026-12-17

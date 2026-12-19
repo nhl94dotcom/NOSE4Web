@@ -1438,8 +1438,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: hold C to wind up the high punch. The fighter holds their fist back until C is let go.
             Let go after half a second or more and the punch, if it lands, counts double: it takes 2 off the other
             fighter's strength, not 1. Let go sooner and it is the usual punch, and a tap of C is the usual punch too.
-            Getting hit while winding up cancels the charge, and a punch held 2 seconds is thrown by itself. The
-            computer winds up about 1 high punch in 4. Tested in the game by the NHL94 Match Viewer project.
+            Getting hit while winding up cancels the charge, and a punch held 2 seconds is thrown by itself. Press C
+            while the fighter is still finishing a move and keep holding, and the wind-up starts as soon as they are
+            free. The computer winds up about 1 high punch in 4. Tested in the game by the NHL94 Match Viewer project,
+            except for starting the hold early: not yet tested in the game.
           </>,
         )}
         {hack(

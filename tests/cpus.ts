@@ -544,6 +544,9 @@ export class Genesis {
       } else if ((op & 0xff00) === 0x4200 && size) {
         operand(mode, reg, size).set(0)
         logic(0, size)
+      } else if ((op & 0xff00) === 0x4400 && size) {
+        const it = operand(mode, reg, size)
+        it.set(minus(0, it.get(), size, false))
       } else if ((op & 0xff00) === 0x4a00 && size) {
         logic(operand(mode, reg, size).get(), size)
       } else if (line === 5 && size) {

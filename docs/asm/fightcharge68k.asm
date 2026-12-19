@@ -10,7 +10,9 @@
 ;   +$C  chkhit's .hithigh ($200764) and .hitlow ($20078E): bset #pf2aip,pflags2(a3) / subq.w #1,temp3(a3), + 2 nops
 ; The fighter's temp2 word ($42, cleared by assfight when the fight starts, not used by the fight code) holds the
 ; charge: bit 15 winding up, bit 14 the punch thrown is charged, bit 13 a person's C is held, the low byte the frames
-; wound up. Only while the fighter's animation is the high punch; any other clears it (getting hit cancels a charge).
+; wound up. Only while the fighter's animation is the high punch; any other clears it (getting hit cancels a charge), but
+; for bit 13: C pressed in this fight and not let go since, so a C pressed during another animation starts the wind-up
+; when that ends.
 
 SPA		equ	$58		; animation
 SPAnum		equ	$5A		; index into it (0: the wind-up frame)
@@ -33,24 +35,30 @@ WINDUP		equ	6		; the wind-up frame's time
 		bra.w	hit
 
 ; fightinput (a person's fighter), d1 = new presses, d3 = held buttons (ReadJoy, kept through doinput). First the
-; test the hook took the place of: a fighter whose fight is over leaves fightinput. Winding up: bit 13 = C held. Else a
-; new C with no animation running starts a charge (fightinput then starts the high punch).
+; test the hook took the place of: a fighter whose fight is over leaves fightinput. Bit 13: set by a new C, cleared when
+; C is let go. With it set, not winding up and no animation running, a charge starts: fightinput starts the high punch
+; from d1's C, set here where the press came during an earlier animation. (The first two versions took only a new C
+; with no animation running: one pressed sooner and held did nothing.) A C held from before the fight does not count.
 input		tst.w	temp3(a3)
 		bmi.s	.out
 		move.w	temp2(a3),d2
-		bpl.s	.new
-		bclr	#13,d2
 		btst	#5,d3
-		beq.s	.put
+		bne.s	.down
+		bclr	#13,d2
+		bra.s	.put
+.down		btst	#5,d1
+		beq.s	.kept
 		bset	#13,d2
+.kept		btst	#13,d2
+		beq.s	.put
+		tst.w	d2
+		bmi.s	.put
+		btst	#1,pflags2(a3)
+		bne.s	.put
+		move.w	#$A000,d2
+		bset	#5,d1
 .put		move.w	d2,temp2(a3)
 		rts
-.new		btst	#5,d1
-		beq.s	.done
-		btst	#1,pflags2(a3)
-		bne.s	.done
-		move.w	#$A000,temp2(a3)
-.done		rts
 .out		addq.l	#4,sp
 		rts
 
@@ -92,7 +100,7 @@ frame		cmpi.w	#SPAfhighM,SPA(a3)
 .hold		move.w	d0,temp2(a3)
 		move.w	#WINDUP,SPAcnt(a3)
 		bra.s	.done
-.clear		clr.w	temp2(a3)
+.clear		andi.w	#$2000,temp2(a3)
 .done		btst	#3,pflags(a3)
 		rts
 
@@ -112,7 +120,7 @@ hit		bset	#1,pflags2(a3)
 		btst	#6,temp2(a0)
 		beq.s	.one
 		moveq	#2,d0
-.one		clr.w	temp2(a0)
-		clr.w	temp2(a3)
+.one		andi.w	#$2000,temp2(a0)
+		andi.w	#$2000,temp2(a3)
 		sub.w	d0,temp3(a3)
 		rts

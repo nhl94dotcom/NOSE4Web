@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_GRAB_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
 import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, fightChargeCode, fightChargeFirst, fightChargeOutdated, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { detectHacks, fightChargeCode, fightChargeEarlier,fightChargeOutdated, fightGrabCode, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { Genesis } from './cpus'
 import { expectSameBytes } from './samebytes'
 
@@ -242,7 +242,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     frame()
     expect([word(cpu, ME + F.temp2), word(cpu, ME + F.spacnt)]).toEqual([0, 0])
 
-    // Hit while winding up: the charge ends.
+    // Hit while winding up: the charge ends (only that C is held stays), and a new one starts when the flinch does.
     cpu.write(ME + F.spa, 0, 2)
     cpu.write(ME + F.pflags2, 0, 1)
     input(0x20, 0x20)
@@ -250,6 +250,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     cpu.write(ME + F.spa, SPA.hitHigh, 2)
     input(0, 0x20)
     frame()
+    expect(word(cpu, ME + F.temp2)).toBe(0x2000)
+    input(0, 0)
     expect(word(cpu, ME + F.temp2)).toBe(0)
 
     // Held for 2 seconds, it goes by itself, charged.
@@ -264,6 +266,11 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     input(0, 0x20)
     frame()
     expect([word(cpu, ME + F.temp2), word(cpu, ME + F.spacnt)]).toEqual([0x4000, 0])
+    // C still held after that does not start another: it takes a new press.
+    cpu.write(ME + F.spa, 0, 2)
+    cpu.write(ME + F.pflags2, 0, 1)
+    input(0, 0x20)
+    expect([word(cpu, ME + F.spa), word(cpu, ME + F.temp2) & 0xa000]).toEqual([0, 0])
 
     // No new C, or a punch already going: no charge.
     const other = fighters(rom)
@@ -315,18 +322,69 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     expect(lands(usual, false, 1, 1)).toBe(8)
   })
 
-  it('charged punch: the first version reads as on, and is replaced when the hacks are applied', () => {
+  it('charged punch: C pressed during another animation and held starts the wind-up when it ends', () => {
+    // Whole updates of ME, d7 = 1: updateanim, fightinput, assfight. ME starts `before`; C is pressed at update `press`
+    // and held until `release`. The updates where ME's high punch starts, where its hit frame comes, and the charge then.
+    const rom = built({ fightCharge: true })
+    const run = (before: number, press: number, release: number, heldBefore = false) => {
+      const cpu = fighters(rom)
+      cpu.write(ME + F.spa, before, 2)
+      cpu.write(ME + F.spacnt, 0xffff, 2)
+      cpu.write(ME + F.pflags2, 2, 1)
+      let start = -1
+      for (let update = 0; update < 200; update++) {
+        const step = (at: number) => {
+          cpu.a[3] = ME
+          cpu.a[0] = THEM
+          cpu.d[7] = 1
+          cpu.run(at, new Map([[PLAYERACC, () => {}]]))
+        }
+        step(0xaee4)
+        if (start >= 0 && word(cpu, ME + F.spanum) === 4) return { start, hit: update, charge: word(cpu, ME + F.temp2) & 0xc000 }
+        cpu.d[0] = 8
+        cpu.d[1] = update === press && !heldBefore ? 0x20 : 0
+        cpu.d[3] = update >= press && update < release ? 0x20 : 0
+        step(FIGHT_INPUT_AT)
+        step(target(rom, FIGHT_CPU_TEST_AT))
+        if (start < 0 && word(cpu, ME + F.spa) === SPA.high) start = update
+      }
+      return null
+    }
+    for (const before of [SPA.low, SPA.hitHigh, SPA.hitLow, SPA.held]) {
+      // Free again at `free`: a press there starts at once, and one just before does too, held.
+      const free = [...Array(80).keys()].find((press) => run(before, press, press + 1)?.start === press)!
+      expect(free).toBeGreaterThan(15)
+      for (const press of [1, 10, free - 1, free]) {
+        const at = `${before.toString(16)} ${press}`
+        // Held 40 frames from there: charged. 5 frames: the usual punch, on its usual frame after the start.
+        expect(run(before, press, free + 40), at).toEqual({ start: free, hit: free + 41, charge: 0x4000 })
+        expect(run(before, press, free + 5), at).toEqual({ start: free, hit: free + 8, charge: 0 })
+      }
+      // Let go before the animation ends, or held from before the fight: nothing.
+      expect(run(before, 1, free)).toBeNull()
+      expect(run(before, 0, 200, true)).toBeNull()
+      // The time held during the other animation does not count to the charge.
+      expect(run(before, 1, free + 20)!.charge).toBe(0)
+    }
+  })
+
+  it('charged punch: the earlier versions read as on, and are replaced when the hacks are applied', () => {
     const on = built({ fightCharge: true })
     const { choices } = detectHacks(on)
     const base = target(on, FIGHT_INPUT_AT)
-    const first = on.slice()
-    first.fill(0xff, base, base + fightChargeCode.length)
-    first.set(fightChargeFirst, base)
-    expect(detectHacks(first)).toEqual({ choices, unknown: [] })
-    expect([first, on, built({})].map(fightChargeOutdated)).toEqual([true, false, false])
-    expectSameBytes(hackRom(first, choices), on, 'replaced')
-    expectSameBytes(hackRom(first, { ...choices, fightCharge: false }), built({}), 'off')
-    expectSameBytes(hackRom(first, { ...choices, fightCharge: false, fighting: 'none' }), hackRom(on, { ...choices, fightCharge: false, fighting: 'none' }), 'fighting off')
+    const plain = built({})
+    expect([on, plain].map(fightChargeOutdated)).toEqual([false, false])
+    for (const code of fightChargeEarlier) {
+      const was = on.slice()
+      was.fill(0xff, base, base + fightChargeCode.length)
+      was.set(code, base)
+      // Each version's own entries: the same offsets.
+      expect(detectHacks(was)).toEqual({ choices, unknown: [] })
+      expect(fightChargeOutdated(was)).toBe(true)
+      expectSameBytes(hackRom(was, choices), on, 'replaced')
+      expectSameBytes(hackRom(was, { ...choices, fightCharge: false }), plain, 'off')
+      expectSameBytes(hackRom(was, { ...choices, fightCharge: false, fighting: 'none' }), hackRom(on, { ...choices, fightCharge: false, fighting: 'none' }), 'fighting off')
+    }
   })
 
   it('charged punch: the computer winds up 1 high punch in 4 for 30 frames', () => {
