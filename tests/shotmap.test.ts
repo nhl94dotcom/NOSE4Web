@@ -25,6 +25,7 @@ import {
   RINK_CX,
   RINK_CY,
   SHOTMAP68K_V1,
+  SHOTMAP68K_V2,
   SHOTMAP_COLOURS,
   SHOTMAP_COUNT,
   SHOTMAP_LOG,
@@ -360,21 +361,36 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     for (let i = 0; i < 64; i++) expect(g.cpu.read(L.game.palette + 2 * i, 2)).toBe(i * 3)
   })
 
-  it("gives the period being played its view once it has a shot (NHL '95's pause during play)", () => {
-    const g = makeGame(L)
-    g.player(4, 20, 200)
-    g.w(GSP, 2, 1)
-    g.shoot(4)
-    // Right twice: NHL '95 shows the 2nd period it is in; NHL 94, whose map shows only between periods, keeps to the
-    // periods played (here the 1st) and wraps round to all periods, as Match Viewer tested it.
-    g.presses.push(0x08, 0x08, 0x10)
-    g.call(SHOTMAP_MENU)
-    const fontFirst = L.game.firstTile + pictureTiles(rinkPicture()).tiles.length
-    const title = Array.from({ length: 11 }, (_, i) => {
-      const at = 0xb000 + (1 * 64 + 27 + i) * 2
-      return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
-    }).join('')
-    expect(title).toBe(L.mirror ? ' 2ND PERIOD' : 'ALL PERIODS')
+  it('gives the period being played its view once it has a shot (a pause during play)', () => {
+    // The title after Right `rights` times, in period `gsp` with shots taken in `shots` (gsp each).
+    const title = (gsp: number, shots: number[], rights: number) => {
+      const g = makeGame(L)
+      g.player(4, 20, 200)
+      for (const period of shots) {
+        g.w(GSP, 2, period)
+        g.shoot(4)
+      }
+      g.w(GSP, 2, gsp)
+      g.presses.push(...Array(rights).fill(0x08), 0x10)
+      g.call(SHOTMAP_MENU)
+      const fontFirst = L.game.firstTile + pictureTiles(rinkPicture()).tiles.length
+      return Array.from({ length: 11 }, (_, i) => {
+        const at = 0xb000 + (1 * 64 + 27 + i) * 2
+        return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
+      }).join('').trim()
+    }
+    const views = (gsp: number, shots: number[]) => [0, 1, 2, 3, 4, 5].map((rights) => title(gsp, shots, rights))
+    const [all, first, second, third, overtime] = ['ALL PERIODS', '1ST PERIOD', '2ND PERIOD', '3RD PERIOD', 'OVERTIME']
+    // In the 1st period: no shot yet, then one.
+    expect(views(0, [])).toEqual([all, all, all, all, all, all])
+    expect(views(0, [0])).toEqual([all, first, all, first, all, first])
+    // In the 2nd, before and after its first shot (also with none in the 1st).
+    expect(views(1, [0])).toEqual([all, first, all, first, all, first])
+    expect(views(1, [1])).toEqual([all, first, second, all, first, second])
+    // In the 3rd and overtime.
+    expect(views(2, [0, 2])).toEqual([all, first, second, third, all, first])
+    expect(views(3, [0, 2])).toEqual([all, first, second, third, all, first])
+    expect(views(3, [0, 3])).toEqual([all, first, second, third, overtime, all])
   })
 })
 
@@ -394,9 +410,11 @@ function changed(a: Uint8Array, b: Uint8Array): number[] {
   }
   return out
 }
-function menuItems(rom: Uint8Array, slot: number): string[] {
-  const at = readU32(rom, SSLIST + 4 * slot)
-  const list = genesisMenuList(rom, at, 0x14, 16)!
+const menuItems = (rom: Uint8Array, slot: number) => itemsAt(rom, readU32(rom, SSLIST + 4 * slot))
+// Pausemode's list during play, the one once the timeout is used, and the one the Timeout item changes to.
+const PAUSE_LISTS = [0x7d1c, 0x7d44, 0x9d84]
+function itemsAt(rom: Uint8Array, at: number): string[] {
+  const list = genesisMenuList(rom, at, 0x14, 18)!
   const items: string[] = []
   let p = 0
   while (readU16(list, p) !== 0x14) p += readU16(list, p)
@@ -422,6 +440,62 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
     for (const slot of [0, 5]) expect(menuItems(on.bytes, slot)).not.toContain('Shot Map')
     expect(menuItems(on.bytes, 1)).toEqual([...menuItems(before.bytes, 1), 'Shot Map'])
     expect(changed(buildRom(applyHacks(on, NO_HACKS)), buildRom(before))).toEqual([])
+  })
+
+  it('adds Shot Map to the pause menu during play, before and after the timeout, not in a shootout', () => {
+    const before = original()
+    const on = applyHacks(before, { ...NO_HACKS, shotMap: true })
+    const target = readU32(on.bytes, 0xc346 + 2) - SHOTMAP_SHOT + SHOTMAP_MENU
+    for (const site of PAUSE_LISTS) {
+      const items = itemsAt(on.bytes, readU32(on.bytes, site))
+      expect(items).toEqual([...itemsAt(before.bytes, readU32(before.bytes, site)), 'Shot Map'])
+      expect(items.includes('Timeout')).toBe(site === PAUSE_LISTS[0])
+      // The last item's routine is the map's menu entry.
+      const at = readU32(on.bytes, site)
+      const list = genesisMenuList(on.bytes, at, 0x14, 18)!
+      expect(readU32(list, list.length - 4)).toBe(target)
+    }
+    expect(readU32(on.bytes, PAUSE_LISTS[1])).toBe(readU32(on.bytes, PAUSE_LISTS[2]))
+    // A shootout's pause list.
+    expect(readU32(on.bytes, 0x7d30)).toBe(readU32(before.bytes, 0x7d30))
+    // A ROM with its own code at the pause menu keeps it, and has the map between periods as before.
+    const own = before.bytes.slice()
+    own.set([0x4e, 0xb9, 0x00, 0x1a, 0x41, 0x00], 0x7d1a)
+    const other = applyHacks({ ...before, bytes: own }, { ...NO_HACKS, shotMap: true })
+    expect(detectHacks(other.bytes).choices.shotMap).toBe(true)
+    expect(shotMapOutdated(other.bytes)).toBe(false)
+    expect(menuItems(other.bytes, 1).at(-1)).toBe('Shot Map')
+    expect([0x7d1a, 0x7d44, 0x9d84].map((at) => readU32(other.bytes, at))).toEqual([0x7d1a, 0x7d44, 0x9d84].map((at) => readU32(own, at)))
+    expect(changed(applyHacks(other, NO_HACKS).bytes, own)).toEqual([])
+  })
+
+  it('recognises the second version, with no pause menu item, and offers the current one', () => {
+    const before = original()
+    const want = { ...NO_HACKS, shotMap: true, boxScoreQr: true }
+    const on = applyHacks(before, want)
+    // The second version: its code, and its menu block (no pause lists in the header) in the place of the current one.
+    const old = on.bytes.slice()
+    const base = readU32(old, 0xc346 + 2) - SHOTMAP_SHOT
+    old.set(SHOTMAP68K_V2, base)
+    const menu = readU32(old, SSLIST + 4) - 52
+    expect(String.fromCharCode(...old.subarray(menu, menu + 8))).toBe('NOSESMP2')
+    const size = readU32(old, menu + 8)
+    const block = old.slice(menu, menu + size)
+    PAUSE_LISTS.forEach((site) => writeU32(old, site, readU32(before.bytes, site)))
+    old.fill(0xff, menu, menu + size)
+    old.set(block.subarray(0, 44), menu)
+    old.set([...'NOSESMAP'].map((c) => c.charCodeAt(0)), menu)
+    old.set(block.subarray(52), menu + 44)
+    writeU32(old, menu + 8, size - 8)
+    for (const slot of [1, 2, 3, 6, 7, 8]) writeU32(old, SSLIST + 4 * slot, readU32(old, SSLIST + 4 * slot) - 8)
+    expect(menuItems(old, 1).at(-1)).toBe('Shot Map')
+    expect(detectHacks(old).choices).toEqual(detectHacks(on.bytes).choices)
+    expect([shotMapOutdated(old), shotMapOutdated(on.bytes)]).toEqual([true, false])
+    const current = applyHacks({ ...on, bytes: old }, detectHacks(old).choices)
+    expect(shotMapOutdated(current.bytes)).toBe(false)
+    for (const site of PAUSE_LISTS) expect(itemsAt(current.bytes, readU32(current.bytes, site)).at(-1)).toBe('Shot Map')
+    expect(changed(buildRom(current), buildRom(on))).toEqual([])
+    expect(changed(buildRom(applyHacks({ ...on, bytes: old }, NO_HACKS)), buildRom(before))).toEqual([])
   })
 
   it('shares the end-of-game menu with the QR code, either taken out alone', () => {
@@ -527,6 +601,11 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
         const on = applyHacks(project, { ...detectHacks(project.bytes).choices, shotMap: true })
         expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
         expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
+        // The EVO builds have their own code at the pause menu.
+        const pauses = readU16(project.bytes, 0x7d1a) === 0x207c
+        if (pauses) for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
+        expect(pauses || name.includes('EVO'), name).toBe(true)
+        expect(shotMapOutdated(on.bytes), name).toBe(false)
       } catch (e) {
         if (!(e instanceof HackError)) throw e
         expect(e.message, name).toMatch(/shot map|no room/)

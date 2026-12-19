@@ -1415,7 +1415,7 @@ export function HelpPage() {
           The box-score QR code and save states hold the counts. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Shot map</b> (NHL 94 Genesis): Shot Map in the menu between periods and after the game shows where each
+          <b>Shot map</b> (NHL 94 Genesis): Shot Map in the pause menu, between periods and after the game shows where each
           shot was taken: goals, saves, missed and blocked shots, with each team's counts. Left and Right step through
           the periods. Tested in the game by the NHL94 Match Viewer project. NHL '95 has it too, as SHOT MAP on the
           pause menu's STATS tab, tested in the game too.

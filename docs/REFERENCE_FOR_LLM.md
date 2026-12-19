@@ -3508,7 +3508,16 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   trial drew on plane A and showed an empty rink), so drawing on the window needs no register change; palette lines 0-1 (also
   written to palfadenew `$FFBD28`, put back on leaving); the stats screens' pad read `$A41E`, frame wait `$80BA`;
   ExitStatsScreen `$9CD8` to leave.
-- Menu: a block of `NOSESMAP`, its length and the 8 slots' original lists, then a copy of each distinct list with
+- Pause menu (added 2026-12-19 at the commissioner's request; NOT yet tested in the game): Shot Map is also last in the
+  menu of a pause during play. Pausemode's lists: Pausemode_mlist (`movea.l #,a0` at `$7D1A`) and, once the pausing
+  team's timeout is used, PauseText2 (`$7D42`, and TimeoutMenu's `move.l #,(menulist).l` at `$9D82`); all three point to
+  copies. A shootout's list (PauseMenuItems, `$7D2E`) is left alone. A ROM with its own code at one of the three (the
+  EVO builds, `jsr` at `$7D1A`) keeps its pause menu and has the map between periods only. The engine (HandleMenuInput,
+  Pausemode_Pmenu) has no limit on items; the first list now has 17. Views now gives any period with a shot noted
+  its view (as NHL '95's), so the period being played can be picked in a pause; same length, 12 bytes changed
+  (`SHOTMAP68K_V2` is the code before, recognised and offered the current version).
+- Menu: a block of `NOSESMP2` (`NOSESMAP` in the first two versions, without the pause menu's lists), its length, the
+  8 slots' original lists and the pause menu's two (0 if left alone), then a copy of each distinct list with
   "     Shot Map     " added. The QR code's menu item goes on top (the `shotMap` step comes before `boxScoreQr`, and
   its remove takes the QR item out first; the QR step puts it back).
 - Tests: `tests/shotmap.test.ts` (the code in `tests/m68k.ts` with a VDP that reads back: positions, kinds, the

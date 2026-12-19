@@ -12,7 +12,7 @@
 ;   +4  ChkShotStat's bclr #sf2shot,(sflags2).w ($12F44), before bne.w .Cwdupdate: Z as the bclr leaves it
 ;   +8  ChkShotStat's .foundplayer move.w SCnum(a2),d0 ($12FB4): the jsr is followed by bra.s .addShot
 ;   +12 a2touchpuck's bclr #sf2shot,(sflags2).w ($101A4): a2 = the player touching the puck
-;   +16 the menu item "Shot Map" (between periods and after the game)
+;   +16 the menu item "Shot Map" (in a pause, between periods and after the game)
 ;   +20 StartGame's clr.l (homedirpresses).w / clr.l (awaydirpresses).w ($774E; the jsr is followed by a nop)
 ;
 ; The screen is drawn on the window, which the menu leaves over all 28 rows (VDP register 18 = $1C), with the rink
@@ -382,7 +382,8 @@ Shots
 .out
 		rts
 
-; d0 = the last view: periods played (3 at most), overtime too if a shot was noted in it.
+; d0 = the last view: periods played (3 at most), and any period (overtime too) a shot was noted in, so that in a
+; pause during play the period being played has its view once it has a shot.
 Views
 		movem.l	d1/d7/a0,-(sp)
 		move.w	(GSP).w,d1
@@ -395,12 +396,14 @@ Views
 		lea	L_SHOTS(a5),a0
 		bra.s	.next
 .loop
-		move.b	3(a0),d0
-		andi.b	#$18,d0
-		cmpi.b	#$18,d0
-		bne.s	.n
-		moveq	#4,d1
+		move.b	3(a0),d0		; (bits 5-7 and d0's high byte are 0)
+		lsr.b	#3,d0
+		addq.w	#1,d0			; the shot's period's view
+		cmp.w	d0,d1
+		bhs.s	.n
+		move.w	d0,d1
 .n
+		nop				; the second version's length
 		addq.w	#4,a0
 .next
 		dbf	d7,.loop

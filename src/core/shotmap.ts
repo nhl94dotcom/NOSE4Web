@@ -1,11 +1,11 @@
-// The shot map (NHL 94 Genesis): every shot of the game noted where it was taken, and a Shot Map item in the menu
-// between periods and after the game that draws them on a rink, all at once or a period at a time. The machine code
+// The shot map (NHL 94 Genesis): every shot of the game noted where it was taken, and a Shot Map item in the pause menu
+// and the menu between periods and after the game that draws them on a rink, all at once or a period at a time. The machine code
 // is docs/asm/shotmap68k.asm; this file makes the rink's picture, the font and the code's parameters.
 
-import { SHOTMAP68K, SHOTMAP68K_V1 } from './shotmap68k'
+import { SHOTMAP68K, SHOTMAP68K_V1, SHOTMAP68K_V2 } from './shotmap68k'
 import { SHOTMAP95 } from './shotmap95'
 
-export { SHOTMAP68K, SHOTMAP68K_V1 }
+export { SHOTMAP68K, SHOTMAP68K_V1, SHOTMAP68K_V2 }
 
 // The code's entries (each a bra.w).
 export const SHOTMAP_SHOT = 0

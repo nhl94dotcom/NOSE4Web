@@ -72,6 +72,7 @@ import {
   NHL94_SHOTMAP,
   SHOTMAP68K,
   SHOTMAP68K_V1,
+  SHOTMAP68K_V2,
   SHOTMAP_COUNT,
   SHOTMAP_MENU,
   SHOTMAP_SECOND,
@@ -6458,8 +6459,8 @@ const boxScoreQrAfter: Part<boolean> = {
 
 // ------------------------------------------------------------- shot map
 // Every shot noted where it was taken (missed, then a save or a goal where ChkShotStat counts it, blocked where a
-// skater of the other team touches it first), and a Shot Map item in the menu between periods and after the game
-// that draws them on a rink (shotmap.ts, docs/asm/shotmap68k.asm). Five hooks, none another option's:
+// skater of the other team touches it first), and a Shot Map item in the pause menu and the menu between periods and
+// after the game that draws them on a rink (shotmap.ts, docs/asm/shotmap68k.asm). Five hooks, none another option's:
 // doshot's cmpi after the shot flag is set, ChkShotStat's bclr of the shot flag, its .foundplayer (a goal credited
 // to its scorer without a shot; the jsr is followed by bra.s .addShot), a2touchpuck's bclr of the shot flag and
 // two clr.l in StartGame.
@@ -6477,14 +6478,34 @@ const SHOTMAP_SECOND_TAIL = 0x6014
 
 // The menu: copies of the lists Intermission's .sslist gives for the ends of periods 1-3 and of the game (regular
 // season and playoffs; not the game's start), with "Shot Map" last. The copies follow a header: the mark, the
-// block's length and the eight slots' lists as they were. The QR code's item goes on top of these (its step comes
-// after, and this one's remove takes it out first).
+// block's length, the eight slots' lists as they were and the pause menu's two. The QR code's item goes on top of
+// these (its step comes after, and this one's remove takes it out first).
 const SM_SLOTS = [1, 2, 3, 4, 6, 7, 8, 9].map((i) => 0x131cc + 4 * i)
-const SM_MARK = 'NOSESMAP'
-const SM_HEADER = 8 + 4 + 4 * SM_SLOTS.length
+// The pause menu during play (2026-12-19): Pausemode's two lists, Pausemode_mlist and, once the team has used its
+// timeout, PauseText2 (which the Timeout item, TimeoutMenu, also changes to): where each one's address is in an
+// instruction. A shootout's own list (PauseMenuItems) is left as it is. A ROM whose own code is at one of these (the EVO
+// builds) keeps its pause menu; the header then has 0 for both.
+const SM_PAUSE: { op: [number, Uint8Array]; at: number }[] = [
+  { op: [0x7d1a, bytes('207C')], at: 0x7d1c }, // movea.l #Pausemode_mlist,a0
+  { op: [0x7d42, bytes('207C')], at: 0x7d44 }, // movea.l #PauseText2,a0
+  { op: [0x9d82, bytes('23FC')], at: 0x9d84 }, // move.l #PauseText2,(menulist).l
+]
+const SM_MARK = 'NOSESMP2'
+const SM_HEADER = 8 + 4 + 4 * SM_SLOTS.length + 8
+// The first two versions' block, without the pause menu's lists.
+const SM_MARK_EARLIER = 'NOSESMAP'
+const SM_HEADER_EARLIER = 8 + 4 + 4 * SM_SLOTS.length
 const SM_ITEM_TEXT = '     Shot Map     '
-// The menu between periods shows 16 items.
-const smList = (rom: Uint8Array, at: number) => (at + 4 <= rom.length ? genesisMenuList(rom, at, MENU_ITEM, 15) : null)
+// The lists between periods have 14 items in the original game, the pause menu's 16 and 15; the menu scrolls.
+const smList = (rom: Uint8Array, at: number, most = 15) => (at + 4 <= rom.length ? genesisMenuList(rom, at, MENU_ITEM, most) : null)
+const SM_PAUSE_MOST = 17
+
+// The pause menu's two lists, if its code is the original game's.
+function shotMapPauseLists(rom: Uint8Array): [number, number] | null {
+  if (!SM_PAUSE.every(({ op }) => is(rom, ...op))) return null
+  const [full, after, timeout] = SM_PAUSE.map(({ at }) => readU32(rom, at))
+  return after === timeout && full !== after && [full, after].every((at) => smList(rom, at, SM_PAUSE_MOST) !== null) ? [full, after] : null
+}
 
 function shotMapMenuSite(rom: Uint8Array): boolean {
   return (
@@ -6494,23 +6515,36 @@ function shotMapMenuSite(rom: Uint8Array): boolean {
   )
 }
 
-function shotMapMenuBase(rom: Uint8Array): number | null {
+function shotMapMenuBlock(rom: Uint8Array): { base: number; earlier: boolean } | null {
   if (!is(rom, ...QR_LIST_TABLE_BEFORE) || SM_SLOTS[0] + 4 > rom.length) return null
-  const base = readU32(rom, SM_SLOTS[0]) - SM_HEADER
-  return base >= 0 && base + SM_HEADER <= rom.length && readAscii(rom, base, 8) === SM_MARK ? base : null
+  for (const [mark, header] of [[SM_MARK, SM_HEADER], [SM_MARK_EARLIER, SM_HEADER_EARLIER]] as const) {
+    const base = readU32(rom, SM_SLOTS[0]) - header
+    if (base >= 0 && base + header <= rom.length && readAscii(rom, base, 8) === mark) return { base, earlier: mark === SM_MARK_EARLIER }
+  }
+  return null
 }
 
 function shotMapMenuRemove(rom: Uint8Array): void {
-  const base = shotMapMenuBase(rom)
-  if (base === null) return
+  const block = shotMapMenuBlock(rom)
+  if (block === null) return
+  const { base } = block
+  const size = readU32(rom, base + 8)
   SM_SLOTS.forEach((slot, i) => writeU32(rom, slot, readU32(rom, base + 12 + 4 * i)))
-  erase(rom, base, readU32(rom, base + 8))
+  if (!block.earlier) {
+    const [full, after] = [0, 4].map((i) => readU32(rom, base + SM_HEADER_EARLIER + i))
+    SM_PAUSE.forEach(({ op, at }, i) => {
+      const list = readU32(rom, at)
+      if (full !== 0 && is(rom, ...op) && list >= base && list < base + size) writeU32(rom, at, i === 0 ? full : after)
+    })
+  }
+  erase(rom, base, size)
 }
 
 function shotMapMenuApply(work: Work, entry: number): void {
   const originals = SM_SLOTS.map((slot) => readU32(work.rom, slot))
-  const distinct = [...new Set(originals)]
-  const lists = distinct.map((at) => smList(work.rom, at)!)
+  const pause = shotMapPauseLists(work.rom)
+  const distinct = [...new Set([...originals, ...(pause ?? [])])]
+  const lists = distinct.map((at) => smList(work.rom, at, pause?.includes(at) ? SM_PAUSE_MOST : undefined)!)
   const size = SM_HEADER + lists.reduce((sum, list) => sum + list.length + MENU_ITEM + 4 + MENU_LIST_END.length, 0)
   const claimed = claimSpace(work.rom, size, true)
   if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(work.rom)}`)
@@ -6521,6 +6555,7 @@ function shotMapMenuApply(work: Work, entry: number): void {
   blob.set(ascii(SM_MARK))
   view.setUint32(8, size)
   originals.forEach((at, i) => view.setUint32(12 + 4 * i, at))
+  pause?.forEach((at, i) => view.setUint32(SM_HEADER_EARLIER + 4 * i, at))
   const copies = new Map<number, number>()
   let at = SM_HEADER
   distinct.forEach((original, i) => {
@@ -6536,21 +6571,23 @@ function shotMapMenuApply(work: Work, entry: number): void {
   })
   work.rom.set(blob, base)
   SM_SLOTS.forEach((slot, i) => writeU32(work.rom, slot, copies.get(originals[i])!))
+  if (pause) SM_PAUSE.forEach(({ at: site }, i) => writeU32(work.rom, site, copies.get(pause[i === 0 ? 0 : 1])!))
 }
 
 // Where the code is, if the first hook calls it.
 function shotMapIn(rom: Uint8Array): number | null {
   return shotMapVersion(rom)?.base ?? null
 }
-// Its version: the first (SHOTMAP68K_V1, recognised and replaced when the hacks are next applied) or the current one;
-// the size of its block.
-function shotMapVersion(rom: Uint8Array): { base: number; first: boolean; size: number } | null {
+// Its version: an earlier one (SHOTMAP68K_V1 or _V2, recognised and replaced when the hacks are next applied) or the
+// current one; the size of its block.
+function shotMapVersion(rom: Uint8Array): { base: number; earlier: boolean; size: number } | null {
   const [hook, entry] = SHOTMAP_HOOKS[0]
   if (readU16(rom, hook.at) !== OP_JSR) return null
   const base = readU32(rom, hook.at + 2) - entry
   if (base < 0) return null
-  if (is(rom, base, SHOTMAP68K)) return { base, first: false, size: shotMapSize() }
-  return is(rom, base, SHOTMAP68K_V1) ? { base, first: true, size: shotMapSize({ ...NHL94_SHOTMAP, code: SHOTMAP68K_V1 }) } : null
+  if (is(rom, base, SHOTMAP68K)) return { base, earlier: false, size: shotMapSize() }
+  const code = [SHOTMAP68K_V2, SHOTMAP68K_V1].find((c) => is(rom, base, c))
+  return code ? { base, earlier: true, size: shotMapSize({ ...NHL94_SHOTMAP, code }) } : null
 }
 
 // Whether the shot map is an earlier version, or stick shots' saves do not reach it (a ROM made before they did).
@@ -6558,7 +6595,7 @@ export function shotMapOutdated(rom: Uint8Array): boolean {
   const found = shotMapVersion(rom)
   if (!found || shotMap.detect(rom) !== true) return false
   const stick = stickIn(rom)
-  return found.first || (stick !== null && stick.count !== found.base + SHOTMAP_COUNT)
+  return found.earlier || (stick !== null && stick.count !== found.base + SHOTMAP_COUNT)
 }
 const smHooked = (rom: Uint8Array, hook: Hook, target: number) =>
   readU16(rom, hook.at) === OP_JSR &&
@@ -6570,7 +6607,7 @@ const shotMap: Part<boolean> = {
     if (SHOTMAP_HOOKS.every(([hook]) => is(rom, hook.at, hook.original))) return false
     const base = shotMapIn(rom)
     if (base === null || !SHOTMAP_HOOKS.every(([hook, entry]) => smHooked(rom, hook, base + entry))) return undefined
-    return shotMapMenuBase(rom) !== null ? true : undefined
+    return shotMapMenuBlock(rom) !== null ? true : undefined
   },
   remove(rom) {
     const found = shotMapVersion(rom)
