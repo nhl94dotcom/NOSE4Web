@@ -3508,7 +3508,9 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   trial drew on plane A and showed an empty rink), so drawing on the window needs no register change; palette lines 0-1 (also
   written to palfadenew `$FFBD28`, put back on leaving); the stats screens' pad read `$A41E`, frame wait `$80BA`;
   ExitStatsScreen `$9CD8` to leave.
-- Pause menu (added 2026-12-19 at the commissioner's request; NOT yet tested in the game): Shot Map is also last in the
+- Pause menu (added 2026-12-19 at the commissioner's request; MV-confirmed in the game 2026-12-19, 274391A6 and
+  D53662E7: 89 pauses in play and 20 in penalty shots, plane A as after Game Stats each time; pads 3 and 4 not
+  tested. NHL '95's map overwrites plane A too, but the game puts it all back before play resumes: 92 pauses): Shot Map is also last in the
   menu of a pause during play. Pausemode's lists: Pausemode_mlist (`movea.l #,a0` at `$7D1A`) and, once the pausing
   team's timeout is used, PauseText2 (`$7D42`, and TimeoutMenu's `move.l #,(menulist).l` at `$9D82`); all three point to
   copies. A shootout's list (PauseMenuItems, `$7D2E`) is left alone. A ROM with its own code at one of the three (the
