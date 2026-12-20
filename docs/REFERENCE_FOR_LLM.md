@@ -3503,7 +3503,7 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
 - Position: object x / y (`+0`, `+$14`), negated unless pfgoal (`$62` bit 7: shooting at the top goal), halved,
   negated again for the visitors (bit 6); screen x = 160 + y/2, y = 108 + x/2.
 - The screen: SetupScreen (`$9BD8`, d0 `$D`, d1 `$16`), the tiles from tile `$A0`, plane B the rink, the window the
-  marks (a tile per 8×8 cell, read-modify-write in VRAM, up to tile `$257`) and the words; plane A blanked. The menu
+  marks (a tile per 8×8 cell, read-modify-write in VRAM, up to tile `$257`) and the words; plane A not touched (see Pause menu below). The menu
   leaves VDP register 18 at `$1C`, the window over all 28 rows, which hides plane A (MV, 2026-12-15: the first
   trial drew on plane A and showed an empty rink), so drawing on the window needs no register change; palette lines 0-1 (also
   written to palfadenew `$FFBD28`, put back on leaving); the stats screens' pad read `$A41E`, frame wait `$80BA`;
@@ -3515,7 +3515,10 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   EVO builds, `jsr` at `$7D1A`) keeps its pause menu and has the map between periods only. The engine (HandleMenuInput,
   Pausemode_Pmenu) has no limit on items; the first list now has 17. Views now gives any period with a shot noted
   its view (as NHL '95's), so the period being played can be picked in a pause; same length, 12 bytes changed
-  (`SHOTMAP68K_V2` is the code before, recognised and offered the current version).
+  (`SHOTMAP68K_V2` is the code before, recognised and offered the current version). MV's first trial (2026-12-19):
+  ShowMap blanked plane A with the font's blank tile (`$D2`), which is ice again in play, so after resuming the rink
+  was covered by grey stripes (Game Stats leaves plane A alone). The `bsr.w Blank` (code + `$298`) is now two nops.
+  Filling with tile `$7FF` instead is no good: the game keeps graphics in plane A's off-screen columns.
 - Menu: a block of `NOSESMP2` (`NOSESMAP` in the first two versions, without the pause menu's lists), its length, the
   8 slots' original lists and the pause menu's two (0 if left alone), then a copy of each distinct list with
   "     Shot Map     " added. The QR code's menu item goes on top (the `shotMap` step comes before `boxScoreQr`, and

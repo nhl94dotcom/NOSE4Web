@@ -16,7 +16,7 @@
 ;   +20 StartGame's clr.l (homedirpresses).w / clr.l (awaydirpresses).w ($774E; the jsr is followed by a nop)
 ;
 ; The screen is drawn on the window, which the menu leaves over all 28 rows (VDP register 18 = $1C), with the rink
-; on plane B; plane A, under the window, is blanked.
+; on plane B; plane A, under the window, is not touched.
 ;
 ; The notes, at LOG: count, the shot not yet settled (-1 none), its shooter's SCnum, gsp and clock at the last note,
 ; the view, a mark; from LOG+16 4 bytes a shot: x on the screen (word), y (byte), and kind (bits 0-1: 0 missed,
@@ -310,9 +310,10 @@ ShowMap
 		move.w	6(a4),d1
 		movea.l	P_MAPB(a6),a1
 		bsr.w	MapRows
-		move.w	4(a4),d0		; plane A, under the window: blank
-		move.w	6(a4),d1
-		bsr.w	Blank
+		move.w	4(a4),d0		; plane A, under the window: left as it is (in a pause during play
+		move.w	6(a4),d1		; the game doesn't draw it again, and it lies over the rink)
+		nop				; was bsr.w Blank
+		nop
 		moveq	#0,d0			; no scroll (SetupScreen put the table at 0)
 		bsr.w	VramAt
 		clr.l	(a2)

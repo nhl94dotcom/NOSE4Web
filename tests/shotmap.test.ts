@@ -353,10 +353,11 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
     // Home's row: no goals, 1 save, no misses or blocks, 1 shot on goal; the visitors' all 0 in period 1.
     expect(text(25, 1, 37)).toBe('MTL       0     1     0      0      1')
     expect(text(24, 1, 37)).toBe('BOS       0     0     0      0      0')
-    // NHL '95: the same on plane A, in case its screen shows plane A; NHL 94: plane A blank.
+    // NHL '95: the same on plane A, in case its screen shows plane A. NHL 94: all of plane A as it was (resuming a
+    // pause doesn't draw it again: Match Viewer, 2026-12-19).
     const rows = (plane: number) => Array.from({ length: 28 }, (_, r) => Buffer.from(g.vdp.vram.subarray(plane + r * 128, plane + r * 128 + 80)).toString('hex'))
     if (L.mirror) expect(rows(0xc000)).toEqual(rows(0xb000))
-    else expect(text(1, 1, 8, 0xc000)).toBe('        ')
+    else expect(g.vdp.vram.subarray(0xc000, 0xe000).every((b, i) => b === i % 2)).toBe(true)
     // The palette is put back as it was.
     for (let i = 0; i < 64; i++) expect(g.cpu.read(L.game.palette + 2 * i, 2)).toBe(i * 3)
   })
