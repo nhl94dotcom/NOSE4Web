@@ -602,10 +602,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
         const on = applyHacks(project, { ...detectHacks(project.bytes).choices, shotMap: true })
         expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
         expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
-        // The EVO builds have their own code at the pause menu.
-        const pauses = readU16(project.bytes, 0x7d1a) === 0x207c
-        if (pauses) for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
-        expect(pauses || name.includes('EVO'), name).toBe(true)
+        for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
         expect(shotMapOutdated(on.bytes), name).toBe(false)
       } catch (e) {
         if (!(e instanceof HackError)) throw e
@@ -707,5 +704,21 @@ describe.skipIf(NHL95_ROMS.length === 0)("the shot map in NHL '95", () => {
     writeU32(old, lists + SHOTMAP_MENU95.length, 0)
     expect(statsItems95(old, 0, 4)).not.toContain('QR CODE')
     expect(nhl95BoxScoreQrOutdated(old)).toBe(true)
+    // "Put in the current version" applies the ROM's own choices again: the item goes in.
+    const { choices } = detectNhl95Hacks(old)
+    const now = applyNhl95Hacks({ ...both, bytes: old }, choices)
+    expect(nhl95BoxScoreQrOutdated(now.bytes)).toBe(false)
+    expect(detectNhl95Hacks(now.bytes).choices).toEqual(choices)
+    expect(statsItems95(now.bytes, 0, 4).slice(-2)).toEqual(['SHOT MAP', 'QR CODE'])
+    // The same without the shot map: the STATS tab's hook as the original game's.
+    const alone = applyNhl95Hacks(rom, { ...before, boxScoreQr: true })
+    const was = alone.bytes.slice()
+    was.set(rom.bytes.subarray(0x7e7a8, 0x7e7b4), 0x7e7a8)
+    expect(nhl95BoxScoreQrOutdated(was)).toBe(true)
+    const put = applyNhl95Hacks({ ...alone, bytes: was }, detectNhl95Hacks(was).choices)
+    expect(nhl95BoxScoreQrOutdated(put.bytes)).toBe(false)
+    expect(statsItems95(put.bytes, 0, 4).at(-1)).toBe('QR CODE')
+    // A current one is left as it is.
+    expect(applyNhl95Hacks(both, detectNhl95Hacks(both.bytes).choices)).toBe(both)
   })
 })

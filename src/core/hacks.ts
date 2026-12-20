@@ -6483,8 +6483,8 @@ const SHOTMAP_SECOND_TAIL = 0x6014
 const SM_SLOTS = [1, 2, 3, 4, 6, 7, 8, 9].map((i) => 0x131cc + 4 * i)
 // The pause menu during play (2026-12-19): Pausemode's two lists, Pausemode_mlist and, once the team has used its
 // timeout, PauseText2 (which the Timeout item, TimeoutMenu, also changes to): where each one's address is in an
-// instruction. A shootout's own list (PauseMenuItems) is left as it is. A ROM whose own code is at one of these (the EVO
-// builds) keeps its pause menu; the header then has 0 for both.
+// instruction. A shootout's own list (PauseMenuItems) is left as it is. A ROM whose own code is at one of these keeps
+// its pause menu; the header then has 0 for both. (None of the league ROMs tried; EVO's is, but it takes no hacks.)
 const SM_PAUSE: { op: [number, Uint8Array]; at: number }[] = [
   { op: [0x7d1a, bytes('207C')], at: 0x7d1c }, // movea.l #Pausemode_mlist,a0
   { op: [0x7d42, bytes('207C')], at: 0x7d44 }, // movea.l #PauseText2,a0

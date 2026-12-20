@@ -3418,6 +3418,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   if (choices.threeStars !== 'original' && wanted.threeStars === choices.threeStars && nhl95ThreeStarsOutdated(project.bytes)) change.push('threeStars')
   // And the blocked shots page's first version.
   if (choices.blockedShots && wanted.blockedShots === true && nhl95BlockedShotsOutdated(project.bytes)) change.push('blockedShots')
+  // And an earlier QR code (the first one's highlight test, or no QR CODE item).
+  if (choices.boxScoreQr && wanted.boxScoreQr === true && nhl95BoxScoreQrOutdated(project.bytes)) change.push('boxScoreQr')
   // And the season shootout's first version.
   for (const hack of ['seasonShootout', 'seasonShootoutNow'] as const) if (choices[hack] && wanted[hack] === true && nhl95ShootoutOutdated(project.bytes)) change.push(hack)
   // And late checks' first version, which let injured players be checked into a fight.

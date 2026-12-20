@@ -1351,7 +1351,8 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
   - The punch: SPA set, SPAnum 4 (the hit frame), SPAcnt `$FFxx` (load its time), temp2 cleared but for the
     charged punch's bit 13 (never charged; a C kept down starts a wind-up when the punch ends). The first version (190
     bytes, `clr.w`) lost that bit: it reads as on (`fightGrabOutdated`) and is replaced when the hacks are next applied. MV
-    found it and tried the same change in scratch copies, 2026-12-19: 30 of 30. The next
+    found it and tried the same change in scratch copies, 2026-12-19: 30 of 30; then confirmed both options in whole
+    games (93363FAF, 6DA33D9A: 19 games, 43 fights, no freezes, 49 of a pad player's 51 grab punches landed). The next
     frame shows the hit frame (glitch allowing), and chkhit tests the hit: the one held is in reach and hit for 1.
 - Tests: `tests/fightmoves.test.ts` (bytes in and out in any order and with the other fight options; on the 68000 model,
   chaos's own fightinput and chkhit with the options: no push, 2 for a charged hit, the wind-up held and let go, the
@@ -3450,11 +3451,12 @@ licence, so NOSE4Web's code is its own, written from the disassembly).
 ### Shot map (NHL 94 Genesis, `shotMap`; added 2026-12-15 at the commissioner's request; MV-confirmed in the game 2026-12-15 (second trial A5787204, 422F813D, F85BEC75, 4DEDA5D5; with posts A3EF5C34): screen, views, leaving, shots on goal and goals matching Game Stats in 12 + 6 games, empty map after a new game or reset, QR code with it; with posts both counted and cleared, 11 scripted post shots shown as saves and counted by Game Stats)
 
 Every shot noted where it was taken, and a "Shot Map" item at the end of the menus between periods and after the
-game (Intermission's `.sslist` slots 1-4 and 6-9, regular season and playoffs; not the game's start) that draws them
-on a rink: goals (red discs), saves (black squares), missed (purple crosses), blocked (orange rings), with a key, a
+game (Intermission's `.sslist` slots 1-4 and 6-9, regular season and playoffs; not the game's start) and, since
+2026-12-19, of the pause menu (below) that draws them on a rink: goals (red discs), saves (black squares), missed (purple crosses), blocked (orange rings), with a key, a
 row of counts for each team (goals, saves, missed, blocked, shots on goal = saves + goals) and the team initials.
 The visitors shoot to the left, the home team to the right, whichever way they shot in the period. Left / Right steps
-through All periods, 1st, 2nd, 3rd (once played) and Overtime (once a shot was noted in it), wrapping; A, B, C or Start
+through All periods, 1st, 2nd, 3rd and Overtime (a period once played or once a shot was noted in it, overtime once a
+shot was), wrapping; A, B, C or Start
 goes back. Source `docs/asm/shotmap68k.asm` (bytes `src/core/shotmap68k.ts`); `src/core/shotmap.ts` makes the rink
 picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colours and the 48-byte Params.
 
@@ -3513,8 +3515,9 @@ picture (320×224, tiles deduplicated with mirror flips), a 5×7 font, the colou
   tested. NHL '95's map overwrites plane A too, but the game puts it all back before play resumes: 92 pauses): Shot Map is also last in the
   menu of a pause during play. Pausemode's lists: Pausemode_mlist (`movea.l #,a0` at `$7D1A`) and, once the pausing
   team's timeout is used, PauseText2 (`$7D42`, and TimeoutMenu's `move.l #,(menulist).l` at `$9D82`); all three point to
-  copies. A shootout's list (PauseMenuItems, `$7D2E`) is left alone. A ROM with its own code at one of the three (the
-  EVO builds, `jsr` at `$7D1A`) keeps its pause menu and has the map between periods only. The engine (HandleMenuInput,
+  copies. A shootout's list (PauseMenuItems, `$7D2E`) is left alone. A ROM with its own code at one of the three
+  keeps its pause menu and has the map between periods only (no league ROM tried; the EVO builds have a `jsr` at
+  `$7D1A`, but NOSE4Web offers them no hacks at all). The engine (HandleMenuInput,
   Pausemode_Pmenu) has no limit on items; the first list now has 17. Views now gives any period with a shot noted
   its view (as NHL '95's), so the period being played can be picked in a pause; same length, 12 bytes changed
   (`SHOTMAP68K_V2` is the code before, recognised and offered the current version). MV's first trial (2026-12-19):
