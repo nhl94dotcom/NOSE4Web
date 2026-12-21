@@ -84,6 +84,7 @@ import {
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
+import { PRACTICE_CODE, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -369,6 +370,8 @@ export interface HackChoices {
   organResume: boolean
   // After a goal the instant replay plays once by itself (goalreplay68k.ts).
   goalReplay: boolean
+  // Practice, a Play Mode on the Game Setup screen: an endless shootout (practice68k.ts).
+  practiceMode: boolean
 }
 
 export type PuckColours = 'rink' | 'crowd' | 'home' | 'away'
@@ -512,6 +515,7 @@ export type HackPart =
   | 'headBleeding'
   | 'organResume'
   | 'goalReplay'
+  | 'practiceMode'
 
 export interface HackState {
   choices: HackChoices
@@ -651,6 +655,7 @@ export const NO_HACKS: HackChoices = {
   headBleeding: false,
   organResume: false,
   goalReplay: false,
+  practiceMode: false,
 }
 
 // The least and most each number can be.
@@ -5837,6 +5842,149 @@ const goalReplay: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------ practice mode
+// Practice, a sixth Play Mode on the Game Setup screen (docs/asm/practice68k.asm, from Match Viewer's reading of the
+// code, 2026-12-21): the shootout, but the home team shoots every time, the shooters in turn, and it never ends;
+// Pause > End Practice goes back to Game Setup. The menu takes 5 as it takes 4 (Shootout): each cmpi.w #4,(OptPlayMode).w
+// in the menu, UpdatePlayoffLevel, TeamIcons and EncodePW is followed by a beq.w (made bge.w) or bne.w (made blt.w),
+// so Practice is never taken for the playoffs ("2 or more and not 4"); OptionLimits and OptionLimits4Way allow 6
+// modes. ChangeOption's mode part is the code's (PRACTICE_MODE): its bpl.w .0 becomes bra.w .1 and the restore's
+// bne.w .2 bra.w .2, so the menu's saved options are kept between Shootout and Practice. SetupStart starts both as
+// the shootout (OptPlayMode 0 and gmode2 bit 0) and marks Practice at PRACTICE_FLAG. The practice pause list, after
+// the code, is the ROM's PauseMenuItems with End Practice added; the code keeps that list's address at
+// PRACTICE_ORIG_LIST, for Pausemode's movea.l (put back by remove).
+const PRACTICE_FLIPS = [
+  0x17ad2, 0x17af8, 0x1810c, 0xf7402, 0xf7464, 0xf74ba, 0xf74e4, 0xf7504, 0xf7550, 0xf757a, 0xf758c, 0xf75c2,
+  0xf75e0, 0xf77a4, 0xf784e, 0xf788c, 0xf78a6, 0xf79d2, 0xf79ee, 0xf7a58, 0xf7af0, 0xf7bc2, 0xf7c10, 0xf8480,
+]
+const PRACTICE_CMPI = bytes('0C78 0004 D048')
+// beq.w -> bge.w, bne.w -> blt.w
+const PRACTICE_FLIP: Record<number, number> = { 0x67: 0x6c, 0x66: 0x6d }
+const PRACTICE_HOOKS: EntryHook[] = [
+  [{ at: 0xf848a, original: bytes('31FC 0000 D048') }, PRACTICE_START],
+  // EndPenaltyShotPlay's jsr (CountShootoutGoals).l: the NHL shootout hooks CountShootoutGoals' first test.
+  [{ at: 0xf3dc, original: bytes('4EB9 000F C516') }, PRACTICE_COUNT],
+  [{ at: 0xf7952, original: bytes('3038 D048 D042') }, PRACTICE_MODE],
+]
+const PRACTICE_PAUSE_AT = 0x7d2e // movea.l #PauseMenuItems,a0
+const PRACTICE_PRINT_AT = 0xf7bf4 // jmp print
+const PRACTICE_PRINT_ORIGINAL = bytes('4EF9 0001 1BA4')
+const PRACTICE_EDITS = [
+  { at: 0xf7958, original: bytes('6A00 0006'), hacked: bytes('6000 0020') },
+  { at: 0xf7990, original: bytes('6600 0014'), hacked: bytes('6000 0014') },
+]
+// The Play Mode line's limit: the first word of OptionLimits and OptionLimits4Way (which the fighting patch points at
+// its menu's copies).
+function practiceLimits(rom: Uint8Array): number[] | null {
+  const tables = genesisOptionLimits(rom)
+  return tables.length === 2 && tables.every((at) => at % 2 === 0) ? tables : null
+}
+const practiceLimitsAre = (rom: Uint8Array, value: number) => practiceLimits(rom)?.every((at) => readU16(rom, at) === value) ?? false
+// What must be as the original game has it: CountShootoutGoals' start, ExitToOpening.
+const PRACTICE_AROUND: [number, Uint8Array][] = [
+  [0xfc516, bytes('48E7 FFFE')],
+  [0x172e4, bytes('3F3C 0078')],
+]
+const PRACTICE_ITEM_TEXT = '  End Practice    '
+const PRACTICE_LIST_MOST = 15
+const practiceCode = PRACTICE_CODE.subarray(0, PRACTICE_ORIG_LIST)
+// Where the code is, if SetupStart's hook calls it.
+function practiceBase(rom: Uint8Array): number | null {
+  const base = entriesBase(rom, PRACTICE_HOOKS.slice(0, 1), practiceCode)
+  return base !== null && base + PRACTICE_CODE.length <= rom.length ? base : null
+}
+const practiceFlipped = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && Object.values(PRACTICE_FLIP).includes(rom[at + 6]) && rom[at + 7] === 0
+const practiceOriginal = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && rom[at + 6] in PRACTICE_FLIP && rom[at + 7] === 0
+const practiceMode: Part<boolean> = {
+  detect(rom) {
+    if (!PRACTICE_AROUND.every(([at, code]) => is(rom, at, code)) || PRACTICE_PRINT_AT + 6 > rom.length) return undefined
+    if (
+      PRACTICE_HOOKS.every(([h]) => is(rom, h.at, h.original)) &&
+      PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.original)) &&
+      practiceLimitsAre(rom, 5) &&
+      PRACTICE_FLIPS.every((at) => practiceOriginal(rom, at)) &&
+      readU16(rom, PRACTICE_PAUSE_AT) === 0x207c &&
+      is(rom, PRACTICE_PRINT_AT, PRACTICE_PRINT_ORIGINAL)
+    ) {
+      return false
+    }
+    const base = practiceBase(rom)
+    if (base === null) return undefined
+    const on =
+      PRACTICE_HOOKS.every((h) => entryHooked(rom, h, base)) &&
+      PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.hacked)) &&
+      practiceLimitsAre(rom, 6) &&
+      PRACTICE_FLIPS.every((at) => practiceFlipped(rom, at)) &&
+      readU16(rom, PRACTICE_PAUSE_AT) === OP_JSR &&
+      readU32(rom, PRACTICE_PAUSE_AT + 2) === base + PRACTICE_PAUSE &&
+      readU16(rom, PRACTICE_PRINT_AT) === 0x4ef9 &&
+      readU32(rom, PRACTICE_PRINT_AT + 2) === base + PRACTICE_PRINT &&
+      genesisMenuList(rom, base + PRACTICE_CODE.length, MENU_ITEM, PRACTICE_LIST_MOST) !== null
+    return on ? true : undefined
+  },
+  remove(rom) {
+    const base = practiceBase(rom)
+    if (base === null) return
+    for (const h of PRACTICE_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+    for (const edit of PRACTICE_EDITS) if (is(rom, edit.at, edit.hacked)) rom.set(edit.original, edit.at)
+    for (const at of practiceLimits(rom) ?? []) if (readU16(rom, at) === 6) writeU16(rom, at, 5)
+    for (const at of PRACTICE_FLIPS) {
+      if (practiceFlipped(rom, at)) rom[at + 6] = Number(Object.keys(PRACTICE_FLIP).find((k) => PRACTICE_FLIP[Number(k)] === rom[at + 6]))
+    }
+    if (readU16(rom, PRACTICE_PAUSE_AT) === OP_JSR && readU32(rom, PRACTICE_PAUSE_AT + 2) === base + PRACTICE_PAUSE) {
+      writeU16(rom, PRACTICE_PAUSE_AT, 0x207c)
+      writeU32(rom, PRACTICE_PAUSE_AT + 2, readU32(rom, base + PRACTICE_ORIG_LIST))
+    }
+    if (readU16(rom, PRACTICE_PRINT_AT) === 0x4ef9 && readU32(rom, PRACTICE_PRINT_AT + 2) === base + PRACTICE_PRINT) {
+      rom.set(PRACTICE_PRINT_ORIGINAL, PRACTICE_PRINT_AT)
+    }
+    const list = genesisMenuList(rom, base + PRACTICE_CODE.length, MENU_ITEM, PRACTICE_LIST_MOST)
+    erase(rom, base, PRACTICE_CODE.length + (list ? list.length + MENU_LIST_END.length : 0))
+  },
+  apply(work, value) {
+    if (!value) return
+    const rom = work.rom
+    const orig = readU16(rom, PRACTICE_PAUSE_AT) === 0x207c ? readU32(rom, PRACTICE_PAUSE_AT + 2) : -1
+    const list = orig >= 0 && orig < rom.length ? genesisMenuList(rom, orig, MENU_ITEM, PRACTICE_LIST_MOST - 1) : null
+    if (
+      !list ||
+      !PRACTICE_AROUND.every(([at, code]) => is(rom, at, code)) ||
+      !PRACTICE_HOOKS.every(([h]) => is(rom, h.at, h.original)) ||
+      !PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.original)) ||
+      !practiceLimitsAre(rom, 5) ||
+      !PRACTICE_FLIPS.every((at) => practiceOriginal(rom, at)) ||
+      !is(rom, PRACTICE_PRINT_AT, PRACTICE_PRINT_ORIGINAL)
+    ) {
+      throw new HackError("This ROM's Game Setup or shootout code is not the original game's, so Practice cannot be added.")
+    }
+    const size = PRACTICE_CODE.length + list.length + MENU_ITEM + 4 + MENU_LIST_END.length
+    const claimed = claimSpace(work.rom, size, true)
+    if (!claimed) throw new HackError(`There is no room left in this ROM for the code this needs.${fullRomReason(work.rom)}`)
+    work.rom = claimed.rom
+    const base = claimed.at
+    const blob = new Uint8Array(size)
+    const view = new DataView(blob.buffer)
+    blob.set(PRACTICE_CODE)
+    view.setUint32(PRACTICE_ORIG_LIST, orig)
+    let at = PRACTICE_CODE.length
+    blob.set(list, at)
+    at += list.length
+    view.setUint16(at, MENU_ITEM)
+    blob.set(ascii(PRACTICE_ITEM_TEXT), at + 2)
+    view.setUint32(at + MENU_ITEM, base + PRACTICE_END)
+    blob.set(MENU_LIST_END, at + MENU_ITEM + 4)
+    work.rom.set(blob, base)
+    for (const [h, entry] of PRACTICE_HOOKS) writeHook(work.rom, h, base + entry)
+    for (const edit of PRACTICE_EDITS) work.rom.set(edit.hacked, edit.at)
+    for (const limit of practiceLimits(work.rom) ?? []) writeU16(work.rom, limit, 6)
+    for (const flip of PRACTICE_FLIPS) work.rom[flip + 6] = PRACTICE_FLIP[work.rom[flip + 6]]
+    writeU16(work.rom, PRACTICE_PAUSE_AT, OP_JSR)
+    writeU32(work.rom, PRACTICE_PAUSE_AT + 2, base + PRACTICE_PAUSE)
+    writeU16(work.rom, PRACTICE_PRINT_AT, 0x4ef9)
+    writeU32(work.rom, PRACTICE_PRINT_AT + 2, base + PRACTICE_PRINT)
+  },
+}
+
 // ------------------------------------------------------ giveaways and takeaways
 // Each player's giveaways and takeaways, counted as the NHL94 Match Viewer
 // project counts them: the puck carrier changing from one team to the other
@@ -6896,6 +7044,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     headBleeding: found('headBleeding', bloodChoice(rom) ?? (injuries.detect(rom) === 'longFall' ? false : undefined), NO_HACKS.headBleeding),
     organResume: found('organResume', organResume.detect(rom), NO_HACKS.organResume),
     goalReplay: found('goalReplay', goalReplay.detect(rom), NO_HACKS.goalReplay),
+    practiceMode: found('practiceMode', practiceMode.detect(rom), NO_HACKS.practiceMode),
   }
   const [width, out] = [goalieWidth.detect(rom), goalieOut.detect(rom)]
   if (width === undefined || out === undefined) unknown.push('goalieBox')
@@ -7143,6 +7292,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['fightNoKnockback', () => fightNoKnockback.remove(work.rom), () => fightNoKnockback.apply(work, wanted.fightNoKnockback)],
     ['fightCharge', () => fightCharge.remove(work.rom), () => fightCharge.apply(work, wanted.fightCharge)],
     ['fightGrabPunch', () => fightGrabPunch.remove(work.rom), () => fightGrabPunch.apply(work, wanted.fightGrabPunch)],
+    // After fighting, whose menu's limits it changes and whose changes take in one of its branches (the room it
+    // claims in a 3 MB ROM is below 2 MB).
+    ['practiceMode', () => practiceMode.remove(work.rom), () => practiceMode.apply(work, wanted.practiceMode)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -7481,6 +7633,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   headBleeding: 'Head bleeding',
   organResume: 'Organ music after a pause',
   goalReplay: 'Replay after a goal',
+  practiceMode: 'Practice mode',
 }
 
 // Which part's code each choice is kept in.
@@ -7615,6 +7768,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   headBleeding: 'headBleeding',
   organResume: 'organResume',
   goalReplay: 'goalReplay',
+  practiceMode: 'practiceMode',
 }
 
 export const BONUS_TEXTS: Record<Bonuses, string> = {

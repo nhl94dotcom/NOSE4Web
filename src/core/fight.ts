@@ -161,6 +161,8 @@ const SKIPPED: [number, number][] = [
   [FIGHT_INPUT_PUNCH_AT, FIGHT_INPUT_PUNCH_AT + 6],
   [FIGHT_HELD_TEST_AT, FIGHT_HELD_TEST_AT + 6],
   [FIGHT_GRAB_AT, FIGHT_GRAB_AT + 8],
+  // The beq.w after the menu's cmpi.w #4,(OptPlayMode).w at $F757A, which practice mode (hacks.ts) makes bge.w.
+  [0xf7580, 0xf7581],
   // The patch's own copy of HotList ($208916, GetHot pointed at it): the bottom goalie's stick fix
   // (hacks.ts goalieBladeFix) changes frames 407-412 and 428-430 in it.
   [0x208916 + 2 * 407, 0x208916 + 2 * 413],
