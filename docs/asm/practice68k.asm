@@ -24,6 +24,8 @@
 ;       stack and the game's variables).
 
 OPTPLAYMODE	equ	$FFFFD048
+OPTNOP		equ	$FFFFD04A	; Players: 2 One - Visitor (with 4-Way Play too)
+GOALIEMODE1	equ	$FFFFD05A	; then goaliemode2: SetupStart copies OptGoalie (0 Manual, 1 Auto) to both
 OPTUSERREC	equ	$FFFFD054
 OPTPEN		equ	$FFFFD056
 OPTLINE		equ	$FFFFD058
@@ -54,6 +56,9 @@ Start
 		cmpi.w	#5,(OPTPLAYMODE).w
 		bne.s	.x
 		move.w	#MAGIC,(FLAG).w
+		cmpi.w	#2,(OPTNOP).w		; One - Visitor: the person plays goal,
+		bne.s	.x
+		clr.l	(GOALIEMODE1).w		; so Manual Control (goaliemode1 and 2: 0), as the menu's Manual
 .x		move.w	#0,(OPTPLAYMODE).w
 		rts
 

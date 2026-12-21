@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, NO_HACKS, practiceOutdated } from '../src/core/hacks'
 import { genesisMenuList } from '../src/core/boxqr'
-import { PRACTICE_CODE, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
+import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
 import { buildRom, openRom } from '../src/core/rom'
 import { ALL_HACKS } from './allhacks'
 import { M68k } from './m68k'
@@ -142,6 +142,39 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
       run.call(u32(on.bytes, START_AT + 2))
       expect([mode, run.read(PRACTICE_FLAG, 2), run.read(OPTPLAYMODE, 2)]).toEqual([mode, flag, 0])
     }
+    // One - Visitor (OptNOP 2) in Practice: both goaliemodes Manual (0), whatever Goalies is; else as SetupStart set them.
+    for (const [mode, players, goalies] of [
+      [5, 2, 0],
+      [5, 1, 1],
+      [5, 4, 1],
+      [4, 2, 1],
+    ]) {
+      const run = cpu(on.bytes)
+      run.write(OPTPLAYMODE, 2, mode)
+      run.write(0xffd04a, 2, players)
+      run.write(0xffd05a, 2, 1)
+      run.write(0xffd05c, 2, 1)
+      run.write(0xffd05e, 2, 0x1234)
+      run.call(u32(on.bytes, START_AT + 2))
+      expect([mode, players, run.read(0xffd05a, 2), run.read(0xffd05c, 2), run.read(0xffd05e, 2)]).toEqual([mode, players, goalies, goalies, 0x1234])
+    }
+  })
+
+  it('reads the first version as on, and replaces it when the hacks are applied', () => {
+    const { rom, on } = both()
+    const base = baseOf(on.bytes)
+    const list = genesisMenuList(on.bytes, base + PRACTICE_CODE.length, 0x14, 15)!
+    const was = on.bytes.slice()
+    was.fill(0xff, base, base + PRACTICE_CODE.length + list.length + 4)
+    was.set(PRACTICE_CODE_FIRST, base)
+    was.set(on.bytes.subarray(base + PRACTICE_ORIG_LIST, base + PRACTICE_ORIG_LIST + 4), base + PRACTICE_CODE_FIRST.length - 4)
+    was.set(on.bytes.subarray(base + PRACTICE_CODE.length, base + PRACTICE_CODE.length + list.length + 4), base + PRACTICE_CODE_FIRST.length)
+    // The End Practice item's handler: the entries are at the same offsets.
+    expect(detectHacks(was).choices.practiceMode).toBe(true)
+    expect([practiceOutdated(was), practiceOutdated(on.bytes), practiceOutdated(rom.bytes)]).toEqual([true, false, false])
+    const project = openRom(buildRom({ ...on, bytes: was }))
+    expect(Buffer.compare(buildRom(applyHacks(project, { ...NO_HACKS, practiceMode: true })), buildRom(on))).toBe(0)
+    expect(Buffer.compare(buildRom(applyHacks(project, NO_HACKS)), buildRom(rom))).toBe(0)
   })
 
   it('keeps the home team shooting, the shooters in turn, and never ends', () => {

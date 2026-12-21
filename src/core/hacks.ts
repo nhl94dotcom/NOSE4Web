@@ -84,7 +84,7 @@ import {
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
-import { PRACTICE_CODE, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
+import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -5850,7 +5850,9 @@ const goalReplay: Part<boolean> = {
 // so Practice is never taken for the playoffs ("2 or more and not 4"); OptionLimits and OptionLimits4Way allow 6
 // modes. ChangeOption's mode part is the code's (PRACTICE_MODE): its bpl.w .0 becomes bra.w .1 and the restore's
 // bne.w .2 bra.w .2, so the menu's saved options are kept between Shootout and Practice. SetupStart starts both as
-// the shootout (OptPlayMode 0 and gmode2 bit 0) and marks Practice at PRACTICE_FLAG. The practice pause list, after
+// the shootout (OptPlayMode 0 and gmode2 bit 0) and marks Practice at PRACTICE_FLAG; in Practice with One - Visitor
+// (OptNOP 2) it also makes both goaliemodes Manual (0), as a shootout leaves Goalies on Auto and the person would
+// play no one (Match Viewer, 2026-12-21; the first version, PRACTICE_CODE_FIRST, did not). The practice pause list, after
 // the code, is the ROM's PauseMenuItems with End Practice added; the code keeps that list's address at
 // PRACTICE_ORIG_LIST, for Pausemode's movea.l (put back by remove).
 const PRACTICE_FLIPS = [
@@ -5887,12 +5889,17 @@ const PRACTICE_AROUND: [number, Uint8Array][] = [
 ]
 const PRACTICE_ITEM_TEXT = '  End Practice    '
 const PRACTICE_LIST_MOST = 15
-const practiceCode = PRACTICE_CODE.subarray(0, PRACTICE_ORIG_LIST)
-// Where the code is, if SetupStart's hook calls it.
-function practiceBase(rom: Uint8Array): number | null {
-  const base = entriesBase(rom, PRACTICE_HOOKS.slice(0, 1), practiceCode)
-  return base !== null && base + PRACTICE_CODE.length <= rom.length ? base : null
+// Where the code is, if SetupStart's hook calls it, and its length (the current version's or the first's; the
+// entries are the same in both); its last long is OrigList, and the practice list follows it.
+function practiceFound(rom: Uint8Array): { base: number; length: number } | null {
+  for (const code of [PRACTICE_CODE, PRACTICE_CODE_FIRST]) {
+    const base = entriesBase(rom, PRACTICE_HOOKS.slice(0, 1), code.subarray(0, code.length - 4))
+    if (base !== null && base + code.length <= rom.length) return { base, length: code.length }
+  }
+  return null
 }
+// Whether this ROM has the first version, whose One - Visitor left the goalie on the menu's Goalies setting.
+export const practiceOutdated = (rom: Uint8Array): boolean => practiceMode.detect(rom) === true && practiceFound(rom)?.length !== PRACTICE_CODE.length
 const practiceFlipped = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && Object.values(PRACTICE_FLIP).includes(rom[at + 6]) && rom[at + 7] === 0
 const practiceOriginal = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && rom[at + 6] in PRACTICE_FLIP && rom[at + 7] === 0
 const practiceMode: Part<boolean> = {
@@ -5908,8 +5915,9 @@ const practiceMode: Part<boolean> = {
     ) {
       return false
     }
-    const base = practiceBase(rom)
-    if (base === null) return undefined
+    const found = practiceFound(rom)
+    if (found === null) return undefined
+    const { base, length } = found
     const on =
       PRACTICE_HOOKS.every((h) => entryHooked(rom, h, base)) &&
       PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.hacked)) &&
@@ -5919,12 +5927,13 @@ const practiceMode: Part<boolean> = {
       readU32(rom, PRACTICE_PAUSE_AT + 2) === base + PRACTICE_PAUSE &&
       readU16(rom, PRACTICE_PRINT_AT) === 0x4ef9 &&
       readU32(rom, PRACTICE_PRINT_AT + 2) === base + PRACTICE_PRINT &&
-      genesisMenuList(rom, base + PRACTICE_CODE.length, MENU_ITEM, PRACTICE_LIST_MOST) !== null
+      genesisMenuList(rom, base + length, MENU_ITEM, PRACTICE_LIST_MOST) !== null
     return on ? true : undefined
   },
   remove(rom) {
-    const base = practiceBase(rom)
-    if (base === null) return
+    const found = practiceFound(rom)
+    if (found === null) return
+    const { base, length } = found
     for (const h of PRACTICE_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
     for (const edit of PRACTICE_EDITS) if (is(rom, edit.at, edit.hacked)) rom.set(edit.original, edit.at)
     for (const at of practiceLimits(rom) ?? []) if (readU16(rom, at) === 6) writeU16(rom, at, 5)
@@ -5933,13 +5942,13 @@ const practiceMode: Part<boolean> = {
     }
     if (readU16(rom, PRACTICE_PAUSE_AT) === OP_JSR && readU32(rom, PRACTICE_PAUSE_AT + 2) === base + PRACTICE_PAUSE) {
       writeU16(rom, PRACTICE_PAUSE_AT, 0x207c)
-      writeU32(rom, PRACTICE_PAUSE_AT + 2, readU32(rom, base + PRACTICE_ORIG_LIST))
+      writeU32(rom, PRACTICE_PAUSE_AT + 2, readU32(rom, base + length - 4))
     }
     if (readU16(rom, PRACTICE_PRINT_AT) === 0x4ef9 && readU32(rom, PRACTICE_PRINT_AT + 2) === base + PRACTICE_PRINT) {
       rom.set(PRACTICE_PRINT_ORIGINAL, PRACTICE_PRINT_AT)
     }
-    const list = genesisMenuList(rom, base + PRACTICE_CODE.length, MENU_ITEM, PRACTICE_LIST_MOST)
-    erase(rom, base, PRACTICE_CODE.length + (list ? list.length + MENU_LIST_END.length : 0))
+    const list = genesisMenuList(rom, base + length, MENU_ITEM, PRACTICE_LIST_MOST)
+    erase(rom, base, length + (list ? list.length + MENU_LIST_END.length : 0))
   },
   apply(work, value) {
     if (!value) return

@@ -14,6 +14,7 @@ import {
   fightChargeOutdated,
   fightGrabOutdated,
   fightLimitOutdated,
+  practiceOutdated,
   injuredFightFixOffered,
   intermissionReportOutdated,
   lateCheckFightsOutdated,
@@ -1124,14 +1125,17 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'practiceMode',
-          onOff('practiceMode'),
+          <>
+            {onOff('practiceMode')}
+            {practiceOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             Adds Practice to the Play Mode list on the Game Setup screen. It works like the shootout, but the home team
             shoots every time, each shooter in turn, and it never ends. Choose One - Home to shoot against the computer's
-            goalie, One - Visitor to play goal, or Two - Head to Head for a shooter and a goalie. To play goal, set
-            Goalies to Manual Control: after a shootout the game sets them to Auto. Before the first shot, Shootout SetUp
-            picks the shooters and goalies. To stop, pause and choose End Practice. Nothing is saved to the records.
-            Tested in the game by the NHL94 Match Viewer project.
+            goalie, One - Visitor to play goal (you control the goalie whatever the Goalies setting), or Two - Head to
+            Head for a shooter and a goalie. Before the first shot, Shootout SetUp picks the shooters and goalies. To stop,
+            pause and choose End Practice. Nothing is saved to the records. Tested in the game by the NHL94 Match Viewer
+            project.
           </>,
         )}
       </section>
