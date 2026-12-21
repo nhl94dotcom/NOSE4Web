@@ -269,7 +269,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'noFlips' | 'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume') => (
+  const onOff = (key: 'noFlips' | 'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -2032,6 +2032,15 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Pausing the game stops the organ, and it stays quiet after the pause until the next song starts. With this on
             the organ carries on with its song from where it was. A note that was sounding when the game was paused is
             heard again at the song's next note. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'goalReplay',
+          onOff('goalReplay'),
+          <>
+            After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the
+            faceoff. Any button on any controller skips it. There is no replay after a penalty shot or shootout goal.
+            Not yet tested in the game.
           </>,
         )}
       </section>

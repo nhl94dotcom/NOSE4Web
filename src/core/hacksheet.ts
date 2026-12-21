@@ -218,6 +218,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   intermissionReport: () => 'Between periods, the ticker first shows a few facts about the game.',
   clockwiseSprites: () => "The players are drawn with Clockwise's touch-ups: stick tape, eye colour and other small details. NOSE4Web's own, in Clockwise's style, tape the sticks in frames Clockwise left untaped, in the faceoff close-up and in the fight frames, and colour three more eyes.",
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
+  goalReplay: () => 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
   barrPick: () => "Ron Barr names the team that came out hotter before every game, not only when one is much hotter.",
   barrCoin: () => 'Ron Barr names a team before every game by a coin flip, whatever their form.',
   fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, a player back from the penalty box is no extra skater, and the shootout's shooters are the skaters the ROM plays.`,

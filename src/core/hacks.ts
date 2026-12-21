@@ -83,6 +83,7 @@ import {
   shotMapSize,
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
+import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -366,6 +367,8 @@ export interface HackChoices {
   headBleeding: boolean
   // The organ song carries on from where it was after a pause.
   organResume: boolean
+  // After a goal the instant replay plays once by itself (goalreplay68k.ts).
+  goalReplay: boolean
 }
 
 export type PuckColours = 'rink' | 'crowd' | 'home' | 'away'
@@ -508,6 +511,7 @@ export type HackPart =
   | 'barrCoin'
   | 'headBleeding'
   | 'organResume'
+  | 'goalReplay'
 
 export interface HackState {
   choices: HackChoices
@@ -646,6 +650,7 @@ export const NO_HACKS: HackChoices = {
   barrCoin: false,
   headBleeding: false,
   organResume: false,
+  goalReplay: false,
 }
 
 // The least and most each number can be.
@@ -5763,6 +5768,75 @@ const organResume: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------ automatic goal replay
+// After a normal goal the instant replay plays the last few seconds once by itself, then the game goes on to the
+// face-off; any new press of A, B, C or Start on any pad ends it (docs/asm/goalreplay68k.asm, from Match Viewer's
+// reading of the code, 2026-12-21). Two hooks:
+// - Goal's .7 btst #gmclock,(gmode).w ($1481E), on a normal goal's path only (penalty shot and shootout goals branch
+//   past it): stops recording 10 game loops after the goal, as EndPenaltyShotPlay does for a penalty shot, so the
+//   buffer (458 records, a record a game loop, about 9 s) keeps the play before the goal rather than the
+//   celebration, which runs about 6.4 s to the face-off's setup; and marks the goal at GOAL_REPLAY_FLAG.
+// - InProgress's .4 bclr #6,(BA_PS_flags).w ($123BC), once the whistle's countdown, the referee and PenBuf are done
+//   and before puckfaceoff's first call, so before a period's, overtime's or the game's end: plays the marked goal's
+//   replay, 220 records back (about 4.4 s), with the pause menu's display (Pausemode's start and ending around
+//   ReplayMode's). Its misconduct neighbour (MIS_APPLY_HOOK, $123B2) is the instruction before.
+// The routines it calls must be the original game's; ReplayMap's place is read from ReplayMode's own movea.l.
+const GOAL_REPLAY_HOOKS: EntryHook[] = [
+  [{ at: 0x1481e, original: bytes('0838 0000 C2EA') }, GOAL_REPLAY_MARK],
+  [{ at: 0x123bc, original: bytes('08B8 0006 C2F2') }, GOAL_REPLAY_PLAY],
+]
+const GOAL_REPLAY_AROUND: [number, Uint8Array][] = [
+  [0x10f32, bytes('48E7 8080')], // forceblack
+  [0x12b40, bytes('48E7 FFFE')], // ClrHor
+  [0x12b94, bytes('48E7 FFFE')], // SetHor
+  [0x11544, bytes('48E7 1040')], // DoFill
+  [0x11738, bytes('42B8 CF32')], // DecompressGraphicsPlain
+  [0xa004, bytes('247C')], // ReplayMode's movea.l #ReplayMap+8,a2
+  [0xa448, bytes('31FC 00F0 DEB4')], // ShowReplayIcon
+  [0xa48a, bytes('4EB9 0001')], // EraseReplayIcon
+  [0xa4f6, bytes('B9FC FFFF 0000')], // suba4
+  [0xa528, bytes('08B8 0006 C2F4')], // adda4
+  [0xa68c, bytes('48E7 E082')], // RestoreReplayFrame
+  [0xa8de, bytes('4A78 DEF0')], // updatereplay's tst.w (replaydelay).w
+  [0x1702e, bytes('48E7 F8E0')], // SprSort
+  [0x15ec0, bytes('48E7 FFFE')], // setvideo
+  [0x11340, bytes('1038 BEF6')], // ReadJoy1-4
+  [0x11358, bytes('1038 BEF7')],
+  [0x11370, bytes('1038 BEF8')],
+  [0x11388, bytes('1038 BEF9')],
+  [0x9cdc, bytes('3F38 BF78')], // ReloadRinkGraphics
+  [0x16cac, bytes('3838 B020')], // setupEASportsMap
+  [0x16cc4, bytes('3838 B016')], // ReloadEnergyBarTiles
+  [0x16cd2, bytes('3838 B01A')], // ReloadCrowdTiles
+  [0x16cee, bytes('3838 B026')], // ReloadRefTiles
+  [0x16ce0, bytes('3838 B026')], // ReloadRefHorTiles
+  [0x16d0a, bytes('3838 B026')], // ReloadFaceOffMap
+  [0x16cfc, bytes('3838 B01C')], // ReloadFaceOffTiles
+  [0x12c04, bytes('48E7 E0F0')], // printscores1
+]
+const goalReplay: Part<boolean> = {
+  detect(rom) {
+    if (!GOAL_REPLAY_AROUND.every(([at, code]) => is(rom, at, code))) return undefined
+    const base = entriesBase(rom, GOAL_REPLAY_HOOKS, GOAL_REPLAY_CODE)
+    if (base === null) return GOAL_REPLAY_HOOKS.every(([h]) => is(rom, h.at, h.original)) ? false : undefined
+    return GOAL_REPLAY_HOOKS.every((h) => entryHooked(rom, h, base)) ? true : undefined
+  },
+  remove(rom) {
+    const base = entriesBase(rom, GOAL_REPLAY_HOOKS, GOAL_REPLAY_CODE)
+    if (base === null) return
+    for (const h of GOAL_REPLAY_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+    erase(rom, base, GOAL_REPLAY_CODE.length)
+  },
+  apply(work, value) {
+    if (!value) return
+    if (!GOAL_REPLAY_HOOKS.every(([h]) => is(work.rom, h.at, h.original))) {
+      throw new HackError("This ROM's goal or face-off code is not the original game's, so the goal replay cannot be added.")
+    }
+    const base = place(work, GOAL_REPLAY_CODE)
+    for (const [h, entry] of GOAL_REPLAY_HOOKS) writeHook(work.rom, h, base + entry)
+  },
+}
+
 // ------------------------------------------------------ giveaways and takeaways
 // Each player's giveaways and takeaways, counted as the NHL94 Match Viewer
 // project counts them: the puck carrier changing from one team to the other
@@ -6821,6 +6895,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     // With the long fall the injury animation is not the original's, so the blood cannot go in: off, not unknown.
     headBleeding: found('headBleeding', bloodChoice(rom) ?? (injuries.detect(rom) === 'longFall' ? false : undefined), NO_HACKS.headBleeding),
     organResume: found('organResume', organResume.detect(rom), NO_HACKS.organResume),
+    goalReplay: found('goalReplay', goalReplay.detect(rom), NO_HACKS.goalReplay),
   }
   const [width, out] = [goalieWidth.detect(rom), goalieOut.detect(rom)]
   if (width === undefined || out === undefined) unknown.push('goalieBox')
@@ -7035,6 +7110,7 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['barrPick', () => barrPick.remove(work.rom), () => barrPick.apply(work, wanted.barrPick)],
     ['barrCoin', () => barrCoin.remove(work.rom), () => barrCoin.apply(work, wanted.barrCoin)],
     ['organResume', () => organResume.remove(work.rom), () => organResume.apply(work, wanted.organResume)],
+    ['goalReplay', () => goalReplay.remove(work.rom), () => goalReplay.apply(work, wanted.goalReplay)],
     // Last, as it makes the ROM 3 MB; what the others add goes below 2 MB.
     ['fighting', removeFight, putFight],
     // After fighting, whose fight frames NOSE4Web's tape in Clockwise's style goes into (clockwise.ts). Taken out after
@@ -7404,6 +7480,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   barrCoin: "Ron Barr's pick by a coin flip",
   headBleeding: 'Head bleeding',
   organResume: 'Organ music after a pause',
+  goalReplay: 'Replay after a goal',
 }
 
 // Which part's code each choice is kept in.
@@ -7537,6 +7614,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   barrCoin: 'barrCoin',
   headBleeding: 'headBleeding',
   organResume: 'organResume',
+  goalReplay: 'goalReplay',
 }
 
 export const BONUS_TEXTS: Record<Bonuses, string> = {
