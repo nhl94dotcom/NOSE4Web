@@ -238,12 +238,14 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('giveaways and takeaways (Genesi
     const rom = open('nhl94.bin')
     const all: HackChoices = { ...ALL_HACKS, giveaways: false }
     const others = applyHacks(rom, all)
-    for (const at of [0x154ee, 0xbdd8, 0x1013e, 0xff86, 0x14664]) expect(hex(others.bytes, at, 10)).toBe(hex(rom.bytes, at, 10))
+    // Each place with its hook's length (the goalie let-through's hook starts right after the 6 bytes at $154EE).
+    const places = [[0x154ee, 6], [0xbdd8, 8], [0x1013e, 10], [0xff86, 8], [0x14664, 10]] as const
+    for (const [at, length] of places) expect(hex(others.bytes, at, length)).toBe(hex(rom.bytes, at, length))
     const on = applyHacks(openRom(buildRom(others)), { ...all, giveaways: true })
     expect(detectHacks(on.bytes)).toEqual({ choices: { ...all, giveaways: true }, unknown: [] })
     const off = applyHacks(openRom(buildRom(on)), all)
     expect(detectHacks(off.bytes)).toEqual({ choices: all, unknown: [] })
-    for (const at of [0x154ee, 0xbdd8, 0x1013e, 0xff86, 0x14664]) expect(hex(off.bytes, at, 10)).toBe(hex(rom.bytes, at, 10))
+    for (const [at, length] of places) expect(hex(off.bytes, at, length)).toBe(hex(rom.bytes, at, length))
   })
 
   it("goes with time on ice, the injury risk, hit energy and chaos's fighting patch", () => {
