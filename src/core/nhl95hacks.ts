@@ -21,6 +21,9 @@ import {
   holdSeconds,
   hooked,
   hookedFix,
+  letThroughPart,
+  NO_BOBBLES_CODE,
+  NO_BOBBLES_ORIGINAL,
   noFlipPass,
   noFlipsPart,
   INJURY_TEXTS,
@@ -52,6 +55,7 @@ import {
 } from './hacks'
 import { clockTime, fightTimeText, penaltyLengths, penaltyTimeText } from './penaltytime'
 import type { HackSheet } from './hacksheet'
+import { LETTHROUGH95_CHANCE_AT, LETTHROUGH95_CODE } from './letthrough68k'
 import { ROUND2_95 } from './menuteams'
 import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_LABELS_AT } from './nhl95fightdata'
 import { INTERMISSION_REPORT_CODE95 } from './nhl95intreportcode'
@@ -162,7 +166,11 @@ export interface Nhl95HackChoices {
   goalieOut: number
   goalieLine: number
   goalieDelay: number
+  goalieLetThrough: number
+  goalieLetThroughRatings: boolean
   // Skating and the puck.
+  shotsOnAim: boolean
+  noBobbles: boolean
   speedBurst: number
   turnRate: number
   puckFriction: number
@@ -194,7 +202,7 @@ export const NHL95_HACKS: Nhl95Hack[] = [
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
-  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'shotMap', 'timeOnIce',
+  'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'goalieLetThrough', 'goalieLetThroughRatings', 'shotsOnAim', 'noBobbles', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips', 'giveaways', 'blockedShots', 'boxScoreQr', 'boxScoreQrAfter', 'shotMap', 'timeOnIce',
   'baseWeight', 'hotColdRange', 'clutchTime', 'intermissionReport',
   'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames',
 ]
@@ -281,6 +289,10 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   goalieOut: 231,
   goalieLine: 170,
   goalieDelay: 17,
+  goalieLetThrough: 0,
+  goalieLetThroughRatings: false,
+  shotsOnAim: false,
+  noBobbles: false,
   speedBurst: 0,
   turnRate: 150,
   // The puck's own: NHL '95 takes 1/128 of its speed a frame, where NHL 94 takes 1/512 from the puck and gliding skaters alike.
@@ -407,6 +419,10 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   goalieOut: 'Goalie range up the ice',
   goalieLine: 'Goalie whistle line',
   goalieDelay: 'Goalie control delay',
+  goalieLetThrough: 'Goalies let some shots through',
+  goalieLetThroughRatings: "By the goalie's ratings",
+  shotsOnAim: 'Shots go where they are aimed',
+  noBobbles: 'Skaters never bobble the puck',
   speedBurst: 'Speed burst',
   turnRate: 'Stopping and turning',
   puckFriction: 'Puck friction',
@@ -509,6 +525,10 @@ const SWITCHES: Partial<Record<Nhl95Hack, { at: number; original: Uint8Array; ha
   //   adjustment of its aim, and for a shot at the bottom net (dy negative) tst.w 4(sp) / bpl.w / lsr.w #1,d0 at
   //   $84D38 halves the up-and-down one. The lsr at $84D40 -> nop. Retail, W18 and W18p alike.
   shotScatterFix: { at: 0x84d38, original: hex('4A6F 0004 6A00 0004 E248'), hacked: hex('4A6F 0004 6A00 0004 4E71') },
+  // - doshot (NHL 94's shotsOnAim): its first test, btst #gmhl,(gmode).w / bne.w .perf at $84CB4, the same perfect-
+  //   shot rules as NHL 94's (200, the goalie pulled, a shootout, randomd0(ShA + 16) > 14). bne.w -> bra.w at $84CBA:
+  //   every shot perfect. Retail, W18, W18p and the league's W18 set alike.
+  shotsOnAim: { at: 0x84cba, original: hex('6600 009E'), hacked: hex('6000 009E') },
   // - checkpuckcoll (NHL '95's own bugs; NHL 94 has neither). The stick test, after the box (ChkStickP /
   //   NegChkStickP), loads move.l #ChkStickSqP,d1 at $7B6A2: the RAM address, not the reach squared kept there, so
   //   the circle test always passes (the reach is a box) and the half reach while the puck's nopuck runs (lsr.w #2,d1)
@@ -567,6 +587,10 @@ const AROUND: Partial<Record<Nhl95Hack, { at: number; bytes: Uint8Array }[]>> = 
   bodyBlockFix: [
     { at: 0x7b6ee, bytes: hex('B278 DC6C 6E00 001C') }, // cmp.w (ChkBodyP).w,d1 / bgt.w .exit
     { at: 0x7b708, bytes: hex('6200 0006 6100 059A') }, // bhi.w .exit / bsr.w puckbody
+  ],
+  shotsOnAim: [
+    { at: 0x84cb4, bytes: hex('0838 0004 BEF0') }, // btst #gmhl,(gmode).w
+    { at: 0x84cbe, bytes: hex('B67C 00C8 6200 002A') }, // cmp.w #$C8,d3 / bhi.w .notperf
   ],
   shotScatterFix: [
     { at: 0x84d2c, bytes: hex('B07C 003C 6300 0006 703C 3E80') }, // cmp.w #$3C,d0 / bls.w / moveq #$3C,d0 / move.w d0,(sp)
@@ -1858,6 +1882,15 @@ const CHOPPY_CODE95 = hex(
   '48E7 5400 7600 0C6B 000E 0052 6622 3238 C026 671C 3A01 9A78 C022 6F14 E545 0285 0000 FFFF 8AC1 3605 0C43 0004 6302 7604 302B 0028 6748 4A6B 0034 6616 0C6B 000E 0052 670E 4A42 670A 0C6B 22BA 0058 6702 5342 E460 6602 7001 4A43 671E 3200 6A02 4441 C2C3 7A00 1A2B 0003 0245 000F D245 E849 4A40 6A02 4441 D041 916B 0028 302B 002A 672C E460 6602 7001 4A43 671E 3200 6A02 4441 C2C3 7A00 1A2B 0003 0245 000F D245 E849 4A40 6A02 4441 D041 916B 002A 4CDF 002A 2EBC 0008 BC16 4E75',
 )
 const choppyIce95 = once(() => hookedFix(CHOPPY_HOOK95, CHOPPY_CODE95, [], placeCode))
+
+// Skaters never bobble the puck, as NHL 94's (hacks.ts, noBobbles): puckstick's move.b stickhand(a2),d1 / mulu.w
+// #$15E,d1 at $7BA6C (the same code, stickhand $71, position $34) become a call to NHL 94's code.
+const noBobbles95 = once(() => hookedFix({ at: 0x7ba6c, original: NO_BOBBLES_ORIGINAL }, NO_BOBBLES_CODE, [], placeCode))
+// Goalies let some shots through, as NHL 94's (hacks.ts, letThroughPart): puckgoalie's jsr ChkShotStat / jsr
+// a2touchpuck at $7C1C4 (after giveaways' hook at $7C1BE) become a call to letthrough95.asm's code.
+const letThrough95 = once(() =>
+  letThroughPart({ at: 0x7c1c4, original: hex('4EB9 0008 ABDA 4EB9 0008 142C') }, LETTHROUGH95_CODE, LETTHROUGH95_CHANCE_AT, placeCode),
+)
 
 // No flip passes, as NHL 94's (hacks.ts, noFlips): A let go outside the attacking zone (doinput_ispc, in the
 // attacking zone a fake shot) sets sflags5 ($BEFC) bit 3, the flip, and goes to setpassmode ($844C0); dopass's
@@ -3374,6 +3407,10 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     goalieOut: goalieOut95.detect(rom),
     goalieLine: goalieLine95.detect(rom),
     goalieDelay: goalieDelay95.detect(rom),
+    goalieLetThrough: letThrough95().detect(rom)?.chance,
+    goalieLetThroughRatings: letThrough95().detect(rom)?.ratings,
+    shotsOnAim: switchState(rom, 'shotsOnAim'),
+    noBobbles: noBobbles95().detect(rom),
     speedBurst: speedBurst95.detect(rom),
     turnRate: turnRate95.detect(rom),
     puckFriction: puckFriction95.detect(rom),
@@ -3534,6 +3571,10 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
     settingStep('goalieOut'),
     settingStep('goalieLine'),
     settingStep('goalieDelay'),
+    ['goalieLetThrough', () => letThrough95().remove(work.rom), () => letThrough95().apply(work, { chance: want.goalieLetThrough, ratings: want.goalieLetThroughRatings })],
+    ['goalieLetThroughRatings', () => {}, () => {}],
+    ['shotsOnAim', () => work.rom.set(SWITCHES.shotsOnAim!.original, SWITCHES.shotsOnAim!.at), () => want.shotsOnAim && work.rom.set(SWITCHES.shotsOnAim!.hacked, SWITCHES.shotsOnAim!.at)],
+    ['noBobbles', () => noBobbles95().remove(work.rom), () => noBobbles95().apply(work, want.noBobbles)],
     settingStep('speedBurst'),
     settingStep('turnRate'),
     settingStep('puckFriction'),
@@ -3747,6 +3788,14 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
     `A goalie you control may carry the puck ${more(c.goalieLine, N.goalieLine, 'less far', 'farther')} up the ice before the whistle (to ${c.goalieLine} from centre ice, where the original has ${N.goalieLine}).`,
   goalieDelay: (c) =>
     `B is held ${more(c.goalieDelay, N.goalieDelay, 'longer', 'for less time')} before a player takes the goalie (${c.goalieDelay}, where the original has ${N.goalieDelay}, about a quarter of a second).`,
+  goalieLetThrough: (c) =>
+    c.goalieLetThroughRatings
+      ? `On average ${c.goalieLetThrough}% of shots that reach a goalie's body go through them: fewer for a goalie with high glove and stick ratings for where the puck hits, more for a weak one. Shots their stick stops are not affected.`
+      : `${c.goalieLetThrough}% of shots that reach a goalie's body go through them, whoever the goalie. Shots their stick stops are not affected.`,
+  goalieLetThroughRatings: (c) =>
+    c.goalieLetThroughRatings ? "The let-through chance depends on the goalie's glove and stick ratings." : 'The let-through chance is the same for every goalie.',
+  shotsOnAim: 'Every shot goes exactly where it is aimed, from any distance, so Shot Accuracy no longer matters.',
+  noBobbles: 'Skaters catch every pass or loose puck that reaches their stick, whatever their Stick Handling. Shots and goalies are not affected.',
   speedBurst: (c) => `The C-button speed burst gives every player the same push, ${c.speedBurst}, tired or not; the original gives a fresh player 32 and a tired one less.`,
   turnRate: (c) => `Skaters ${more(c.turnRate, N.turnRate, 'stop and turn more sharply', 'take a longer, sliding stop')} when they reverse (${c.turnRate}, where the original has ${N.turnRate}).`,
   puckFriction: (c) => `The puck slows ${c.puckFriction < N.puckFriction ? 'faster' : 'more slowly'} on the ice than in the original game; skaters glide as before.`,
@@ -3836,8 +3885,8 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
   },
   { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightingOff', 'fightingArcade', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator'] },
   { id: 'energy', title: 'Energy and injury risk', hacks: ['stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus', 'injuryCap'] },
-  { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay'] },
-  { id: 'skating', title: 'Skating and the puck', hacks: ['speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips'] },
+  { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'goalieLetThrough', 'goalieLetThroughRatings'] },
+  { id: 'skating', title: 'Skating and the puck', hacks: ['shotsOnAim', 'noBobbles', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips'] },
   { id: 'lines', title: 'Edit Lines and controls', hacks: ['anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['organResume'] },
 ]

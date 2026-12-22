@@ -37,7 +37,10 @@ const SHOOTOUT_INJURIES = '4A38 F000 6756 0C78 0003 C020 664E 48E7 7040 43F8 F06
 const FIGHT_300 = '0C10 0026 6706 0C10 0028 6608 0242 3000 0042 012C 3582 0068 0242 EFFF 4E75'
 const OT4_5999 = '4A78 CC4C 661C 0838 0003 BF08 6708 0838 0005 D1A7 6610 0C78 0003 CC54 6608 303C 176F 5C97 4E75 4E75 4E34 0003'
 const CHOPPY = '48E7 5400 7600 0C6B 000E 0052 6622 3238 C026 671C 3A01 9A78 C022 6F14 E545 0285 0000 FFFF 8AC1 3605 0C43 0004 6302 7604 302B 0028 6748 4A6B 0034 6616 0C6B 000E 0052 670E 4A42 670A 0C6B 22BA 0058 6702 5342 E460 6602 7001 4A43 671E 3200 6A02 4441 C2C3 7A00 1A2B 0003 0245 000F D245 E849 4A40 6A02 4441 D041 916B 0028 302B 002A 672C E460 6602 7001 4A43 671E 3200 6A02 4441 C2C3 7A00 1A2B 0003 0245 000F D245 E849 4A40 6A02 4441 D041 916B 002A 4CDF 002A 2EBC 0008 BC16 4E75'
-const HIT_204 = '0838 0000 BEF0 6636 4A78 CC5C 6630 0838 0004 BF02 6628 4A6A 0034 6722 0C6B 000B 0052 6E1A 48E7 E0F0 264A 4EB9 0007 CAD0 0440 00CC 4EB9 0007 DBCA 4CDF 0F07 4A6B 0034 6606 2EBC 0007 B184 4E75'
+const NO_BOBBLES = '122A 0071 C2FC 015E 4A6A 0034 6704 323C CD37 4E75'
+// Without its chance and mode words.
+const LET_THROUGH = '0838 0004 BEF4 673E 48E7 E000 343A 0046 6604 745A 6010 7403 0441 000F 7030 9041 6E02 7001 C4C0 C4FA 002A 303C 2328 4EB9 0007 C63A B042 4CDF 0007 640A 157C 0010 005E 588F 4E75 4EB9 0008 ABDA 4EF9 0008 142C'
+const HIT_204 ='0838 0000 BEF0 6636 4A78 CC5C 6630 0838 0004 BF02 6628 4A6A 0034 6722 0C6B 000B 0052 6E1A 48E7 E0F0 264A 4EB9 0007 CAD0 0440 00CC 4EB9 0007 DBCA 4CDF 0F07 4A6B 0034 6606 2EBC 0007 B184 4E75'
 const COUNTING_0 = '48E7 E0F0 0838 0000 BEF0 662C 4A6A 0034 6726 0C6B 000B 0052 6E1E 7200 122A 0066 082A 0006 0062 6704 0641 0020 41F8 F700 D0C1 5210 6402 5310 4CDF 0F07 4A6B 0034 6606 2EBC 0007 B184 4E75'
 const COUNTING_204 = '48E7 E0F0 0838 0000 BEF0 664C 4A6A 0034 6746 0C6B 000B 0052 6E3E 7200 122A 0066 082A 0006 0062 6704 0641 0020 41F8 F700 D0C1 5210 6402 5310 4A78 CC5C 661A 0838 0004 BF02 6612 264A 4EB9 0007 CAD0 0440 00CC 4EB9 0007 DBCA 4CDF 0F07 4A6B 0034 6606 2EBC 0007 B184 4E75'
 const HOLD_102 = '0838 0000 BEF0 6626 4A78 CC5C 6620 0838 0004 BF02 6618 48E7 E0F0 4EB9 0007 CAD0 0440 0066 4EB9 0007 DBCA 4CDF 0F07 323C 1F68 4EF9 0008 BC9A'
@@ -207,6 +210,10 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
       { set: { shootoutInjuries: true }, check: (b) => expectCode(b, 0x9dd82, 6, SHOOTOUT_INJURIES) },
       { set: { fightSeconds: 300 }, check: (b) => expectCode(b, 0x89448, 8, FIGHT_300) },
       { set: { choppyIce: true }, check: (b) => expectCode(b, 0x8bbca, 76, CHOPPY) },
+      { set: { noBobbles: true }, check: (b) => expectCode(b, 0x7ba6c, 8, NO_BOBBLES) },
+      { set: { goalieLetThrough: 6 }, check: (b) => expectCode(b, 0x7c1c4, 12, LET_THROUGH + ' 0006 0000') },
+      { set: { goalieLetThrough: 9, goalieLetThroughRatings: true }, check: (b) => expectCode(b, 0x7c1c4, 12, LET_THROUGH + ' 0009 0001') },
+      { set: { shotsOnAim: true }, check: (b) => expect(hex(b, 0x84cb4, 10)).toBe(clean('0838 0004 BEF0 6000 009E')) },
       {
         set: { fourthPeriodOvertime: 5999 },
         check: (b) => {
@@ -480,6 +487,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
       goalieOut: 220,
       goalieLine: 160,
       goalieDelay: 12,
+      goalieLetThrough: 7,
       speedBurst: 20,
       turnRate: 170,
       puckFriction: 8,
@@ -501,7 +509,9 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     for (const hack of Object.keys(settings) as (keyof Nhl95HackChoices)[]) {
       if (hack === 'injuryCap') continue
       const without = applyNhl95Hacks(on, { [hack]: base[hack] })
-      expect(detectNhl95Hacks(without.bytes)).toEqual({ choices: { ...all, [hack]: base[hack], ...(hack === 'injuryBonus' ? { injuryCap: NO_NHL95_HACKS.injuryCap } : {}) }, unknown: [] })
+      // The ratings switch goes with the let-through chance.
+      const along = hack === 'injuryBonus' ? { injuryCap: NO_NHL95_HACKS.injuryCap } : hack === 'goalieLetThrough' ? { goalieLetThroughRatings: false } : {}
+      expect(detectNhl95Hacks(without.bytes)).toEqual({ choices: { ...all, [hack]: base[hack], ...along }, unknown: [] })
     }
     expectSameBytes(applyNhl95Hacks(on, base).bytes, rom.bytes)
   })
@@ -514,7 +524,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     expect(sections.map((s) => s.id)).toEqual([...NHL95_HACK_SECTIONS.map((s) => s.id), 'apply'])
     const TESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Tested in the game by the NHL94 Match Viewer project.'
     const UNTESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Not yet tested in the game.'
-    const notYet: string[] = []
+    const notYet: string[] = ['goalieLetThrough', 'goalieLetThroughRatings', 'shotsOnAim', 'noBobbles']
     for (const section of NHL95_HACK_SECTIONS) {
       const shown = sections.find((s) => s.id === section.id)!.html
       for (const hack of section.hacks.filter((hack) => hack !== 'fightingArcade' && hack !== 'fightingOff')) {

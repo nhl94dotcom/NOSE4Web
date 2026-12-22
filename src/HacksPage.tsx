@@ -270,7 +270,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'noFlips' | 'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode') => (
+  const onOff = (key: 'shotsOnAim' | 'noBobbles' | 'goalieLetThroughRatings' | 'noFlips' |'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -1693,10 +1693,40 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             project.
           </>,
         )}
+        {hack(
+          'goalieLetThrough',
+          number('goalieLetThrough'),
+          <>
+            In the original game a goalie stops every shot that reaches their body. This lets the set share of those
+            shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off.
+            Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Not
+            yet tested in the game.
+          </>,
+        )}
+        {hack(
+          'goalieLetThroughRatings',
+          onOff('goalieLetThroughRatings'),
+          <>
+            With the setting above, makes its share an average: a goalie with high glove and stick ratings for where
+            the puck hits, or in a good stance (a glove save to that side), lets fewer through, and a weak one, or one
+            caught stacking the pads, more. These are save odds the original game works out and never uses. Does
+            nothing while the setting above is 0. Not yet tested in the game.
+          </>,
+        )}
       </section>
 
       <section id="hacks-skating">
         <h3>Skating and the puck</h3>
+        {hack(
+          'shotsOnAim',
+          onOff('shotsOnAim'),
+          'Every shot goes exactly where it is aimed, from any distance. In the original game a shot is sometimes exact and otherwise strays, more often and farther for a shooter with low Shot Accuracy, for a hard shot and for a long one; with this on, Shot Accuracy no longer matters. Not yet tested in the game.',
+        )}
+        {hack(
+          'noBobbles',
+          onOff('noBobbles'),
+          "Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in the original game. Not yet tested in the game.",
+        )}
         {hack(
           'speedBurst',
           number('speedBurst'),

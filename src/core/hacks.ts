@@ -84,7 +84,8 @@ import {
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
-import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
+import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
+import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -174,6 +175,15 @@ export interface HackChoices {
   goalieBladeFix: boolean
   // Shots at the bottom net scatter up and down the screen as much as shots at the top net.
   shotScatterFix: boolean
+  // Every shot goes exactly where it is aimed: no random scatter, from any distance.
+  shotsOnAim: boolean
+  // Skaters catch every pass or loose puck that reaches their stick, however fast, whatever their Stick Handling.
+  noBobbles: boolean
+  // A chance, in whole percent (0 off), that a shot reaching the goalie's body goes through him.
+  goalieLetThrough: number
+  // With goalieLetThrough: the chance is spread by the goalie's rating for where the puck hits (glove or stick, left
+  // or right) and his stance, the save odds the original game works out and never uses; the average stays the same.
+  goalieLetThroughRatings: boolean
   // The crowd's +2 Agility and Speed come only when the crowd meter is past its record, not always.
   crowdFix: boolean
   // A team always gets the skaters it is due, at least three, however many of its players are in the box.
@@ -418,6 +428,10 @@ export type HackPart =
   | 'goalieTurnFix'
   | 'goalieBladeFix'
   | 'shotScatterFix'
+  | 'shotsOnAim'
+  | 'noBobbles'
+  | 'goalieLetThrough'
+  | 'goalieLetThroughRatings'
   | 'crowdFix'
   | 'skatersFix'
   | 'benchHopFix'
@@ -557,6 +571,10 @@ export const NO_HACKS: HackChoices = {
   goalieTurnFix: false,
   goalieBladeFix: false,
   shotScatterFix: false,
+  shotsOnAim: false,
+  noBobbles: false,
+  goalieLetThrough: 0,
+  goalieLetThroughRatings: false,
   crowdFix: false,
   skatersFix: false,
   benchHopFix: false,
@@ -685,6 +703,7 @@ export const HACK_RANGES = {
   penaltySeconds: [1, 255],
   fightSeconds: [0, 2047],
   fightLimit: [0, 5],
+  goalieLetThrough: [0, 20],
   fightMisconduct: [0, 5],
   lineBoxSeconds: [0, 10],
   creditColour: [1, 15],
@@ -2540,6 +2559,66 @@ const goalieBladeFix: Part<boolean> = {
 // goal in a hundred at the bottom net (Match Viewer, in the game). NHL '95 has the
 // same code ($84D38) and the SNES halves there too.
 const shotScatterFix = switchPart(0xc48a, bytes('4A6F 0004 6A00 0004 E248'), bytes('4A6F 0004 6A00 0004 4E71'))
+
+// Shots exactly on aim (the user's idea, 2026-12-22). doshot makes a shot "perfect" (straight at the spot its
+// direction picks, shotsets) in a highlight, with the goalie pulled, in a shootout, or within 200 of the goal when
+// randomd0(ShA + 16) > 14; any other is scattered, more with distance and speed and less with accuracy, and twice as
+// much past 250. Its first test, btst #gmhl / bne.w .perf ($C40A), becomes bra.w .perf ($C410): every shot is perfect,
+// so Shot Accuracy no longer counts. A perfect shot passes about 12-13 from the goalie's centre, against his body
+// reach of 12-15 by agility (Match Viewer).
+const shotsOnAim = switchPart(0xc410, bytes('6600'), bytes('6000'))
+
+// Goalies let some shots through (the user's idea, 2026-12-22): a chance, in whole percent, that a shot reaching the
+// goalie's body goes through him, flat or spread by the save odds the game works out and never uses (his rating for
+// the spot and his stance; letthrough68k.ts, docs/asm/letthrough68k.asm). puckgoalie's bsr.w ChkShotStat / bsr.w
+// a2touchpuck ($154F4) become jsr to the code / nop. One part for both, so they are never on together: the chance (0
+// off) and the ratings switch, which only counts with a chance.
+export type LetThrough = { chance: number; ratings: boolean }
+// The part for a hook to the code, whose words at chanceAt and chanceAt + 2 are the chance and the mode (NHL '95 too).
+export function letThroughPart(from: Hook, code: Uint8Array, chanceAt: number, placeCode: (work: Work, code: Uint8Array) => number = place): Part<LetThrough> {
+  const target = (rom: Uint8Array): number | null => {
+    if (readU16(rom, from.at) !== OP_JSR) return null
+    const to = readU32(rom, from.at + 2)
+    if (to + code.length > rom.length) return null
+    const own = code.slice()
+    own.set(rom.subarray(to + chanceAt, to + chanceAt + 4), chanceAt)
+    return hooked(rom, from, own)
+  }
+  return {
+    detect(rom) {
+      if (is(rom, from.at, from.original)) return { chance: 0, ratings: false }
+      const at = target(rom)
+      if (at === null) return undefined
+      return { chance: readU16(rom, at + chanceAt), ratings: readU16(rom, at + chanceAt + 2) !== 0 }
+    },
+    remove(rom) {
+      const at = target(rom)
+      if (at === null) return
+      erase(rom, at, code.length)
+      rom.set(from.original, from.at)
+    },
+    apply(work, value) {
+      if (value.chance <= 0) return
+      const own = code.slice()
+      writeU16(own, chanceAt, value.chance)
+      writeU16(own, chanceAt + 2, value.ratings ? 1 : 0)
+      // The code first: placing it can replace work.rom with a larger copy.
+      const to = placeCode(work, own)
+      writeHook(work.rom, from, to)
+    },
+  }
+}
+const letThrough = letThroughPart({ at: 0x154f4, original: bytes('6100 DA3A 6100 AC44') }, LETTHROUGH_CODE, LETTHROUGH_CHANCE_AT)
+
+// Skaters never bobble the puck (the user's idea, 2026-12-22). puckstick catches a pass or loose puck at a skater's
+// stick (height <= 5) slower than 13000 + 350 x Stk and knocks a faster one away at random: the bobble (Match
+// Viewer). Its move.b stickhand(a2),d1 / mulu.w #$15E,d1 ($1523E, only on a pass or a loose puck) become a jsr to
+// code that does them and, for a skater, sets d1 to $CD37, so the addi.w #$32C8 after makes the limit $FFFF, past any
+// puck speed: every one is caught. Goalies keep their limit; shots (a flat 13000) and one-timers are as they were.
+// NHL '95 has the same code (nhl95hacks.ts).
+export const NO_BOBBLES_ORIGINAL = bytes('122A 0071 C2FC 015E')
+export const NO_BOBBLES_CODE = bytes('122A 0071 C2FC 015E 4A6A 0034 6704 323C CD37 4E75')
+const noBobbles = hookedFix({ at: 0x1523e, original: NO_BOBBLES_ORIGINAL }, NO_BOBBLES_CODE, [])
 
 // The crowd bonus (bug 21). When the crowd meter is past its record
 // (sflags7 bit 6) skaters get +2 Agility and +2 Speed in skating, a
@@ -6934,6 +7013,7 @@ export function detectHacks(rom: Uint8Array): HackState {
   const scale = found('ratings', ratings.detect(rom), { wide: NO_HACKS.wideRatings, bonuses: NO_HACKS.bonuses })
   // The knockdown hook counts exactly when the injury risk is in.
   const hit = hitHook.detect(rom)
+  const through = letThrough.detect(rom)
   const risk = injuryRisk.detect(rom)
   const injury = risk && hit && hit.counting === risk.bonus > 0 ? risk : undefined
   const choices: HackChoices = {
@@ -6970,6 +7050,10 @@ export function detectHacks(rom: Uint8Array): HackState {
     goalieTurnFix: found('goalieTurnFix', goalieTurnFix.detect(rom), NO_HACKS.goalieTurnFix),
     goalieBladeFix: found('goalieBladeFix', goalieBladeFix.detect(rom), NO_HACKS.goalieBladeFix),
     shotScatterFix: found('shotScatterFix', shotScatterFix.detect(rom), NO_HACKS.shotScatterFix),
+    shotsOnAim: found('shotsOnAim', shotsOnAim.detect(rom), NO_HACKS.shotsOnAim),
+    noBobbles: found('noBobbles', noBobbles.detect(rom), NO_HACKS.noBobbles),
+    goalieLetThrough: found('goalieLetThrough', through?.chance, NO_HACKS.goalieLetThrough),
+    goalieLetThroughRatings: found('goalieLetThroughRatings', through?.ratings, NO_HACKS.goalieLetThroughRatings),
     crowdFix: found('crowdFix', crowdFix.detect(rom), NO_HACKS.crowdFix),
     skatersFix: found('skatersFix', skatersFix.detect(rom), NO_HACKS.skatersFix),
     benchHopFix: found('benchHopFix', benchHopFix.detect(rom), NO_HACKS.benchHopFix),
@@ -7186,6 +7270,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     ['centreDefenceFix', () => centreDefenceFix.remove(work.rom), () => centreDefenceFix.apply(work, wanted.centreDefenceFix)],
     ['goalieTurnFix', () => goalieTurnFix.remove(work.rom), () => goalieTurnFix.apply(work, wanted.goalieTurnFix)],
     ['shotScatterFix', () => shotScatterFix.remove(work.rom), () => shotScatterFix.apply(work, wanted.shotScatterFix)],
+    ['shotsOnAim', () => shotsOnAim.remove(work.rom), () => shotsOnAim.apply(work, wanted.shotsOnAim)],
+    ['noBobbles', () => noBobbles.remove(work.rom), () => noBobbles.apply(work, wanted.noBobbles)],
+    ['goalieLetThrough', () => letThrough.remove(work.rom), () => letThrough.apply(work, { chance: wanted.goalieLetThrough, ratings: wanted.goalieLetThroughRatings })],
     ['crowdFix', () => crowdFix.remove(work.rom), () => crowdFix.apply(work, wanted.crowdFix)],
     ['stickShots', () => stickShots.remove(work.rom), () => stickShots.apply(work, wanted.stickShots)],
     ['injuries', () => injuries.remove(work.rom), () => injuries.apply(work, wanted.injuries)],
@@ -7561,6 +7648,10 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   goalieTurnFix: 'Goalie turning fix',
   goalieBladeFix: "Bottom goalie's stick fix",
   shotScatterFix: 'Bottom net shot aim fix',
+  shotsOnAim: 'Shots go where they are aimed',
+  noBobbles: 'Skaters never bobble the puck',
+  goalieLetThrough: 'Goalies let some shots through',
+  goalieLetThroughRatings: "By the goalie's ratings and stance",
   crowdFix: 'Crowd bonus fix',
   skatersFix: 'Short-handed lineup fix',
   benchHopFix: 'Line change freeze fix',
@@ -7696,6 +7787,10 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   goalieTurnFix: 'goalieTurnFix',
   goalieBladeFix: 'goalieBladeFix',
   shotScatterFix: 'shotScatterFix',
+  shotsOnAim: 'shotsOnAim',
+  noBobbles: 'noBobbles',
+  goalieLetThrough: 'goalieLetThrough',
+  goalieLetThroughRatings: 'goalieLetThroughRatings',
   crowdFix: 'crowdFix',
   skatersFix: 'skatersFix',
   benchHopFix: 'benchHopFix',

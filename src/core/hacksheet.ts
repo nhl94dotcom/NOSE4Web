@@ -71,6 +71,18 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   goalieTurnFix: () => 'A computer goalie turning to follow the puck never turns round through their own net, at either end.',
   goalieBladeFix: () => "In their ready stance and glove saves the bottom goalie's stick sits where the top goalie's does, so low shots beat them no more often.",
   shotScatterFix: () => 'Shots at the bottom net miss as often as shots at the top net.',
+  shotsOnAim: () => 'Every shot goes exactly where it is aimed, from any distance, so Shot Accuracy no longer matters.',
+  noBobbles: () => 'Skaters catch every pass or loose puck that reaches their stick, whatever their Stick Handling. Shots and goalies are not affected.',
+  goalieLetThrough: (c) =>
+    c.goalieLetThrough === 0
+      ? 'Goalies stop every shot that reaches their body, as in the original game.'
+      : c.goalieLetThroughRatings
+        ? `On average ${c.goalieLetThrough}% of shots that reach a goalie's body go through them: fewer for a goalie with high glove and stick ratings or in a good stance, more for a weak one. Shots their stick stops are not affected.`
+        : `${c.goalieLetThrough}% of shots that reach a goalie's body go through them, whoever the goalie. Shots their stick stops are not affected.`,
+  goalieLetThroughRatings: (c) =>
+    c.goalieLetThroughRatings
+      ? "The let-through chance depends on the goalie's glove and stick ratings and stance."
+      : 'The let-through chance is the same for every goalie.',
   crowdFix: () => "The crowd's speed boost comes only while the crowd is loud, so skaters are a little slower in quiet spells.",
   skatersFix: () => 'A team always has at least three skaters, however many of its players are in the box.',
   benchHopFix: () => 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
@@ -255,6 +267,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
   fightLimit: 'How many fights, won, lost or drawn, put a player out for the rest of the game.',
+  goalieLetThrough: "How many shots in a hundred that reach a goalie's body go through them.",
   fightMisconduct: 'From which fight of a game a player also gets a 10-minute misconduct.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
@@ -410,6 +423,10 @@ const SNES: Record<SnesHack, string> = {
   offPlaysSc1: 'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
   shootoutSc1: "The shootout's starting list of shooters comes from each team's Sc1 line, not NLC.",
   playoffsRound2: 'New playoffs start in round 2, with 8 teams.',
+  shotsOnAim: 'Every shot goes exactly where it is aimed, from any distance, so Shot Accuracy no longer matters.',
+  noBobbles: 'Skaters catch every pass or loose puck that reaches their stick, whatever their Stick Handling. Shots and goalies are not affected.',
+  goalieLetThrough: "Some shots that reach a goalie's body go through them. Shots their stick stops are not affected.",
+  goalieLetThroughRatings: "The let-through chance depends on the goalie's glove and stick ratings.",
 }
 
 // The goalie settings on the sheet, with their amounts.
@@ -426,6 +443,7 @@ const SNES_GOALIE_SHEET: Partial<Record<SnesHack, (amounts: Record<SnesAmount, n
     `A goalie you control may ${more(a.goalieOut, SNES_GOALIE_OUT, 'not come as far out of their net', 'come farther out of their net')} without the puck before being skated back (to ${a.goalieOut} from centre ice, where the original has ${SNES_GOALIE_OUT}).`,
   goalieLine: (a) =>
     `A goalie you control may carry the puck ${more(a.goalieLine, SNES_GOALIE_LINE, 'less far', 'farther')} up the ice before the whistle (to ${a.goalieLine} from centre ice, where the original has ${SNES_GOALIE_LINE}).`,
+  goalieLetThrough: (a) => `${a.goalieLetThrough}% of shots that reach a goalie's body go through them (on average, with the goalie's ratings below). Shots their stick stops are not affected.`,
 }
 
 // A sentence on what each SNES hack does: the Hacks page's summary.

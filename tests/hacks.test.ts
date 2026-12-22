@@ -258,6 +258,10 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
       { goalieTurnFix: true },
       { goalieBladeFix: true },
       { shotScatterFix: true },
+      { shotsOnAim: true },
+      { noBobbles: true },
+      { goalieLetThrough: 5 },
+      { goalieLetThrough: 3, goalieLetThroughRatings: true },
       { referees: 'veryLenient' },
       { referees: 'veryStrict' },
       { crowdFix: true },
@@ -421,6 +425,26 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     // A one-timer at an open net aimed at the middle, as with the goalie pulled (8), not high in the middle (0).
     expect(at(opened.bytes, 0xc5fc, 6)).toBe('4240b87c002c')
     expect(at(applyHacks(opened, { ...NO_HACKS, openNetFix: true }).bytes, 0xc5fc, 6)).toBe('7008b87c002c')
+    // Shots on aim: doshot's bne.w .perf after the highlight test becomes bra.w .perf.
+    expect(at(opened.bytes, 0xc40a, 8)).toBe('08380004c2ea6600')
+    expect(at(applyHacks(opened, { ...NO_HACKS, shotsOnAim: true }).bytes, 0xc410, 2)).toBe('6000')
+    // No bobbles: puckstick's stick handling limit becomes a call that keeps it for goalies only.
+    expect(at(opened.bytes, 0x1523e, 12)).toBe('122a0071c2fc015e064132c8')
+    const unbobbled = applyHacks(opened, { ...NO_HACKS, noBobbles: true }).bytes
+    const bobbleCode = readU32(unbobbled, 0x15240)
+    expect(at(unbobbled, 0x1523e, 2) + at(unbobbled, 0x15244, 2)).toBe('4eb94e71')
+    expect(at(unbobbled, bobbleCode, 20)).toBe('122a0071c2fc015e4a6a00346704323ccd374e75')
+    // Goalies let shots through: puckgoalie's two calls become a call to code with the chance and the mode.
+    expect(at(opened.bytes, 0x154f4, 8)).toBe('6100da3a6100ac44')
+    for (const [chance, ratings] of [[7, false], [12, true]] as const) {
+      const through = applyHacks(opened, { ...NO_HACKS, goalieLetThrough: chance, goalieLetThroughRatings: ratings }).bytes
+      const code = readU32(through, 0x154f6)
+      expect(at(through, 0x154f4, 2) + at(through, 0x154fa, 2)).toBe('4eb94e71')
+      expect(at(through, code + 84, 4)).toBe(`${chance.toString(16).padStart(4, '0')}000${ratings ? 1 : 0}`)
+      expect(detectHacks(through).choices).toMatchObject({ goalieLetThrough: chance, goalieLetThroughRatings: ratings })
+    }
+    // The ratings switch alone, with no chance, puts nothing in.
+    expect(at(applyHacks(opened, { ...NO_HACKS, goalieLetThroughRatings: true }).bytes, 0x154f4, 8)).toBe('6100da3a6100ac44')
     // Repeated checks: FallDown's pair test becomes a call, the rest NOPs, falling through to .cont.
     const repeat = applyHacks(opened, { ...NO_HACKS, repeatCheckFix: true }).bytes
     expect(at(opened.bytes, 0x140a8, 18)).toBe('b5f8dedc6600000cb7f8dee0660000044e75')

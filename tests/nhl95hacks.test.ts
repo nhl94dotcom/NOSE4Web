@@ -23,7 +23,8 @@ const names = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => existsSync(p
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const PASS_AT = 0x7c5b8
 // The on-or-off options (the others are settings with values of their own).
-const SWITCHES = NHL95_HACKS.filter((hack) => typeof NO_NHL95_HACKS[hack] === 'boolean')
+// The ratings switch of the goalie let-through counts only with a chance, so it is set with one.
+const SWITCHES = NHL95_HACKS.filter((hack) => typeof NO_NHL95_HACKS[hack] === 'boolean' && hack !== 'goalieLetThroughRatings')
 
 describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
   it.each(names)('puts the pass direction fix into %s and takes it out again', (name) => {
@@ -708,6 +709,8 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
       goalieOut: 200,
       goalieLine: 150,
       goalieDelay: 20,
+      goalieLetThrough: 4,
+      goalieLetThroughRatings: true,
       speedBurst: 24,
       turnRate: 120,
       puckFriction: 6,

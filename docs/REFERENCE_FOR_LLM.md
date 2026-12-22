@@ -1736,6 +1736,31 @@ the top (Up) once the home edge is taken out (home skates up in periods 1 and 3)
 
 Tests: `tests/readings.test.ts` (nhl94.bin, the 9 frames against their partners, and the league ROMs, EVO included).
 
+### Shots on aim, no bobbles, goalies let shots through (`shotsOnAim`, `noBobbles`, `goalieLetThrough`, `goalieLetThroughRatings`; added 2026-12-22 at the commissioner's request; not yet tested in the game)
+
+Options, all off by default, Genesis NHL 94 and NHL '95 (and the SNES, `sneshacks.ts`).
+
+- `shotsOnAim`: doshot's perfect-shot test (highlight; else within 200 and goalie pulled, shootout, or
+  randomd0(16 + ShA) > 14; past 200 never; past 250 double scatter) is skipped by making its first branch, `bne.w
+  .perf` after `btst #gmhl,(gmode).w`, a `bra.w`: NHL 94 `$C410`, NHL '95 `$84CBA` (`6600` -> `6000`). Every shot
+  goes exactly to its shotsets spot. A perfect shot passes about 12-13 from the goalie's centre against his body reach
+  of 12-15 (Match Viewer), so scoring is expected to change a lot.
+- `noBobbles`: puckstick's pass / loose-puck catch limit (13000 + 350 x Stk; faster pucks deflect at random, the
+  bobble) — `move.b stickhand(a2),d1 / mulu.w #$15E,d1` (`122A 0071 C2FC 015E`, NHL 94 `$1523E`, NHL '95 `$7BA6C`)
+  becomes a jsr to code that does them and, for a skater (`position(a2)` not 0), sets d1 = `$CD37`, so the `addi.w
+  #$32C8` after gives `$FFFF`, past any puck speed. Goalies keep their limit; shots (flat 13000, sf2shot) and
+  one-timers are not changed.
+- `goalieLetThrough` (0-20, whole percent; 0 off) and `goalieLetThroughRatings`: one part, so never both. puckgoalie's
+  `bsr.w ChkShotStat / bsr.w a2touchpuck` (NHL 94 `$154F4`, `6100 DA3A 6100 AC44`; the giveaways hook is the bclr just
+  before, `$154EE`) or `jsr` / `jsr` (NHL '95 `$7C1C4`) become a jsr to `docs/asm/letthrough68k.asm` /
+  `letthrough95.asm`. Only a shot rolls (sflags2 sf2shot). Out of 9000 against chance x weight: flat weight 90; ratings
+  (4 - frame odds) x (48 - rating), the unused save odds (d1 = 15 + glove/stick rating by puck height and side, d0 =
+  `.list2` / `.list3` 2-bit odds), so a rating-18 goalie in an ordinary frame (odds 1) gets the chance. NHL '95 has no
+  frame odds: weight 3 x (48 - rating). Through: the goalie's nopuck = 16 frames, and puckgoalie returns (no save, no
+  shot counted, no sound). The chance and mode are the code's last two words (offset 84 / 86; '95 82 / 84).
+
+Tests: `tests/hacks.test.ts`, `tests/nhl95settings.test.ts`.
+
 ### Organ after a pause (`organResume`)
 
 Two hooks (`organSave`, `organRestore`), both needed for "on":

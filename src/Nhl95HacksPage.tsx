@@ -86,6 +86,10 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   goalieOut: 'How far up the ice a goalie you control comes without the puck.',
   goalieLine: 'The line a goalie you control is whistled past.',
   goalieDelay: 'How long B is held before you take control of the goalie.',
+  goalieLetThrough: "How many shots in a hundred that reach a goalie's body go through them.",
+  goalieLetThroughRatings: "Makes the share above depend on the goalie's glove and stick ratings.",
+  shotsOnAim: 'Every shot goes exactly where it is aimed, from any distance.',
+  noBobbles: 'Skaters catch every pass or loose puck that reaches their stick.',
   speedBurst: 'How much speed a C-button burst gives.',
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck slows down.',
@@ -149,7 +153,7 @@ const FROM_94 = `The same fix as in NHL 94; it works on the WN95HL's ROMs too. $
 const SETTING_TESTED = `The same option as in NHL 94; it works on the WN95HL's ROMs too. ${TESTED}`
 const UNTESTED = "The same option as in NHL 94; it works on the WN95HL's ROMs too. Not yet tested in the game."
 // Those not played yet.
-const NOT_YET: Nhl95Hack[] = []
+const NOT_YET: Nhl95Hack[] = ['goalieLetThrough', 'goalieLetThroughRatings', 'shotsOnAim', 'noBobbles']
 
 const OT3_MORE = (
   <p className="note">
@@ -722,6 +726,34 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       The line a goalie you control may not skate past without a whistle, as a distance from centre ice, so a smaller number
       lets them go farther; NHL '95's end-zone faceoff dots are 215 from centre ice. In practice it is the line they may carry
       the puck to. {stock}
+    </>
+  ),
+  goalieLetThrough: () => (
+    <>
+      In the original game a goalie stops every shot that reaches their body. This lets the set share of those shots, in
+      percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick
+      stops are not affected. The same for every goalie, unless the next setting is on.
+    </>
+  ),
+  goalieLetThroughRatings: () => (
+    <>
+      With the setting above, makes its share an average: a goalie with high glove and stick ratings for where the puck
+      hits lets fewer through, a weak one more. NHL 94 also weighs the goalie's stance; NHL '95 has no stance odds to use.
+      Does nothing while the setting above is 0.
+    </>
+  ),
+  shotsOnAim: () => (
+    <>
+      Every shot goes exactly where it is aimed, from any distance. In the original game a shot is sometimes exact and
+      otherwise strays, more often and farther for a shooter with low Shot Accuracy, for a hard shot and for a long one;
+      with this on, Shot Accuracy no longer matters.
+    </>
+  ),
+  noBobbles: () => (
+    <>
+      Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater
+      can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in
+      the original game.
     </>
   ),
   goalieDelay: (_, stock) => <>How long a player holds B before they take control of their goalie; in sixtieths of a second: the original 17 is about a quarter of a second. The same for all four controllers. {stock}</>,

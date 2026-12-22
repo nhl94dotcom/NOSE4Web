@@ -147,6 +147,10 @@ export type SnesHack =
   | 'shootoutSc1'
   | 'playoffsRound2'
   | 'timeoutBothTeams'
+  | 'shotsOnAim'
+  | 'noBobbles'
+  | 'goalieLetThrough'
+  | 'goalieLetThroughRatings'
 
 interface Site {
   // The game's address.
@@ -472,6 +476,11 @@ export const SNES_HACKS: SnesHack[] = [
   'shootoutSc1',
   'playoffsRound2',
   'timeoutBothTeams',
+  'shotsOnAim',
+  'noBobbles',
+  // Its ratings switch after it: a word in its code (letThroughModePlaces).
+  'goalieLetThrough',
+  'goalieLetThroughRatings',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -575,6 +584,10 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   shootoutSc1: 'Shootout shooters from Sc1',
   playoffsRound2: 'Playoffs start in round 2',
   timeoutBothTeams: 'Timeouts rest both teams',
+  shotsOnAim: 'Shots go where they are aimed',
+  noBobbles: 'Skaters never bobble the puck',
+  goalieLetThrough: 'Goalies let some shots through',
+  goalieLetThroughRatings: "By the goalie's ratings",
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -582,7 +595,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
 // Energy taking all of a skater's speed needs skating to cost nothing: goalies never go to the bench, so the
 // drain would slow them more than the original game does (Match Viewer).
 // The SA-1 timing fixes take the puck friction fix with them, so the SA-1 game runs at the original's rate throughout.
-const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix', boxScoreQrAfter: 'boxScoreQr' }
+const NEEDS: Partial<Record<SnesHack, SnesHack>> = { forwardsAndDefence: 'extraAttackerFix', fourthPeriodOvertime: 'thirtySecondPeriods', energySpeed: 'noSkatingDrain', bodychecksShown: 'bodychecks', timeOnIceShown: 'timeOnIce', giveawaysShown: 'giveaways', giveawayPages: 'giveaways', blockedShotsShown: 'blockedShots', blockedShotPages: 'blockedShots', sixtyFpsFixes: 'puckFrictionFix', boxScoreQrAfter: 'boxScoreQr', goalieLetThroughRatings: 'goalieLetThrough' }
 // Game Stats has one row added by each, at the same places.
 const EXCLUDES: [SnesHack, SnesHack][] = [['showMaxBoost', 'hotColdFix'], ['seasonOvertime', 'seasonShootout'], ['barrPick', 'barrCoin'], ['giveawaysShown', 'blockedShotsShown']]
 
@@ -724,8 +737,8 @@ const FOURTH_OVERTIME = 99 * 60
 // The hacks whose new code holds an amount: energy (0 to $1000) a skater
 // loses. 0 is off. The recommended amounts are Match Viewer's, from measured
 // shifts: a burst's cost for a knockdown, half that for a hold; up to a quarter of full energy.
-export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds' | 'instigator' | 'fightInjuries'
-export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'instigator', 'fightInjuries']
+export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds' | 'instigator' | 'fightInjuries' | 'goalieLetThrough'
+export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'instigator', 'fightInjuries', 'goalieLetThrough']
 // The amount that is the original game, the hack off: none, but 60 seconds for each penalty minute.
 // Fighting's amount is its bonus to the fighting ratings, which can be 0 with the fights in: off is -1.
 // The injuries choice's amount: 0 the original game.
@@ -790,6 +803,8 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
       return String(value)
     case 'lineBoxSeconds':
       return value === 0 ? "the original game's (5 seconds home, 6 visitors)" : `${value} seconds`
+    case 'goalieLetThrough':
+      return value === 0 ? 'off' : `${value}%`
     default:
       return value === SNES_AMOUNT_OFF[hack] ? 'off' : String(value)
   }
@@ -806,7 +821,7 @@ export const SNES_GOALIE_WIDTH = 48
 export const SNES_GOALIE_OUT = 228
 export const SNES_GOALIE_LINE = 187
 export const SNES_GOALIE_LINE_MOST = 210
-export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0, instigator: 0, fightInjuries: 0 }
+export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0, instigator: 0, fightInjuries: 0, goalieLetThrough: 0 }
 export const RECOMMENDED_SNES_HIT_ENERGY = 204
 export const RECOMMENDED_SNES_HOLD_ENERGY = 102
 // Energy lost only to hits, as on the Genesis: skating and bursts cost nothing, a knockdown a third of full energy, a hold half that.
@@ -816,7 +831,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 5], fightInjuries: [0, 3] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 5], fightInjuries: [0, 3], goalieLetThrough: [0, 20] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -2609,6 +2624,155 @@ function lockedDefencePlaces(rom: Uint8Array): Placed[] | null {
     bytesOf('A5', d1, '89 0080 6B'),
   ])
   return withFarCode(rom, site, bytesOf('A5', d1, '89 0080'), 1, code)
+}
+
+// ------------------------------------------ shots on aim, no bobbles, goalies let shots through
+// The user's ideas of 2026-12-22, as on the Genesis (hacks.ts shotsOnAim, noBobbles, letThroughPart). Every address
+// is taken from the ROM's own code, so they go into every build (the SA-1's RAM is the 1 MB game's + $6000).
+//
+// Shots on aim. doshot: lda gmode / bit #gmhl / beq .t1 / jmp .6 (the perfect shot) / lda d3 / cmp #$C9 / bcs. The
+// SNES makes a shot perfect only in a highlight, or within 200 when randoma8(16 + shotacc) >= 15 (no goalie pulled or
+// shootout case, as the Genesis has); else it scatters, twice as much past 250. The beq .t1 -> nop nop: every shot
+// takes jmp .6.
+function shotsOnAimPlaces(rom: Uint8Array): Placed[] | null {
+  const found = findCodeAll(rom, 'ad....891000(....)4c....a5..c9c900b0').filter(({ groups: [branch] }) => branch === 0x03f0 || branch === 0xeaea)
+  if (found.length !== 1) return null
+  return [{ at: found[0].at + 6, original: bytesOf('F0 03'), hacked: bytesOf('EA EA') }]
+}
+
+// No bobbles. puckstick .5: d1 = 0 for a shot (sflags' sf2shot), else stickhand x $2BC; then .1xx: lda d1 / clc /
+// adc #$2710, + $BB8 where position,x is 0 or X is the pass's receiver; squared, it is the fastest puck the stick takes
+// (puckglue), and a faster one deflects (nopuck 8): the bobble. X is the puck there, not the player (a2), so the
+// position test reads the puck's, which is why every stick gets the + $BB8 (Match Viewer). lda d1 / clc / adc #$2710
+// becomes jsl / nop nop to code that, for a skater (position,y of a2 not 0) and not a shot, returns $F447 with carry
+// clear: $FFFF after the + $BB8, past any puck speed, so every pass or loose puck is caught. Shots and goalies as before.
+interface ShotEnv {
+  sflags: number
+  a2: number
+  d1: number
+  position: number
+  site: number
+}
+function shotEnv(rom: Uint8Array): ShotEnv | null {
+  // lda sflags / bit #sf2shot / bne .1xx / ldy a2 / lda stickhand,y / phx / ldx #$2BC / jsl Mul16x8U / lda r2 /
+  // sta d1 / plx; then .1xx (or the hack's jsl / nop nop) / ldy position,x.
+  const head = 'ad(....)890010d0..a4(..)b9....daa2bc0222......a5..85(..)fa'
+  const plain = findCodeAll(rom, head + 'a5..18691027bc(....)')
+  const hooked = findCodeAll(rom, head + '22......eaeabc(....)')
+  if (plain.length + hooked.length !== 1) return null
+  const { at, groups: [sflags, a2, d1, position] } = plain[0] ?? hooked[0]
+  return { sflags, a2, d1, position, site: at + 26 }
+}
+function noBobblesPlaces(rom: Uint8Array): Placed[] | null {
+  const env = shotEnv(rom)
+  if (!env) return null
+  const { sflags, a2, d1, position } = env
+  const code = asm65([
+    bytesOf('AD', word(sflags), '89 0010'),
+    { branch: BNE, to: 'o' },
+    bytesOf('A4', a2, 'B9', word(position)),
+    { branch: BEQ, to: 'o' },
+    'A9 47F4 18 6B',
+    { label: 'o' },
+    bytesOf('A5', d1, '18 69 1027 6B'),
+  ])
+  return withFarCode(rom, env.site, bytesOf('A5', d1, '18 69 1027'), 2, code)
+}
+
+// Goalies let some shots through. puckgoalie works out d1 = 15 + the goalie's save rating for where the puck is
+// (GGSleft, passacc, spodds, endurance by height and side: 0-15 on the SNES) and never uses it; there is no frame odds
+// table as on the Genesis, but a goalie in a dive frame lets a puck at height 5 or more through (.4, kept). .4's
+// lda frame,y / sec becomes a jsl to code that, for a shot (sf2shot, cleared by any touch), rolls randomd0A(1500)
+// against the chance (whole percent) x a weight: 15 (a set chance), or by his rating (mode 1) 24 - rating, so a goalie
+// rated 9 lets in the chance, 15 three-fifths of it, 0 1.6 times. Through: his nopuck 16 (as long as the Genesis) and
+// a return from puckgoalie, skipping the save, the shot count and the sound (not .t2's jsl ChkShotStat: the
+// giveaways hook that). Else lda frame,y / sec, as before. The chance and the mode are lda / ldy immediates in it.
+const LT_MODE_AT = 9
+const LT_CHANCE_AT = 36
+// Its length: it ends ldy a2 / lda frame,y / sec / rtl.
+const LT_LENGTH = 83
+interface LetThroughEnv {
+  site: number
+  frame: number
+  sflags: number
+  a2: number
+  d1: number
+  nopuck: number
+  random: number[]
+}
+function letThroughEnv(rom: Uint8Array): LetThroughEnv | null {
+  const shot = shotEnv(rom)
+  // .3: lda d1 / clc / adc #$0F / sta d1 / lda attribute,y / bit #$0800 / beq .4 / lda d2 / eor #2 / sta d2; .4 then
+  // sbc #SPFgdive / cmp #$10 / bcs .t2.
+  const head = 'a5(..)18690f0085..b9....890008f0..a5..49020085..'
+  const plain = findCodeAll(rom, head + 'b9(....)38e9....c91000b0')
+  const hooked = findCodeAll(rom, head + '22(....)(..)e9....c91000b0')
+  // puckgoalie .9's jsl randomd0A: lda #2 / clc / adc shotspd,y / xba / and #$FF00 / asl / jsl / adc #$2000.
+  const random = findCodeAll(rom, 'a902001879....eb2900ff0a22(....)(..)690020')
+  if (!shot || plain.length + hooked.length !== 1 || random.length !== 1) return null
+  const at = (plain[0] ?? hooked[0]).at
+  const site = at + 23
+  const d1 = (plain[0] ?? hooked[0]).groups[0]
+  // The hack's code ends lda frame,y / sec / rtl.
+  const code = hooked.length ? loRomOffset(hooked[0].groups[2], hooked[0].groups[1]) : -1
+  if (hooked.length && (code < 0 || code + LT_LENGTH > rom.length || rom[code + LT_LENGTH - 5] !== 0xb9)) return null
+  const frame = plain.length ? plain[0].groups[1] : readU16(rom, code + LT_LENGTH - 4)
+  // .t1xx: lda #$0014 / sta nopuck,y (the old carrier's) / tya / lsr / sta lastplayer.
+  const nopucks = findCodeAll(rom, 'a9140099(....)984a8d').filter((found) => found.at > site && found.at < site + 0x300)
+  if (nopucks.length !== 1) return null
+  const [lo, bank] = random[0].groups
+  return { site, frame, sflags: shot.sflags, a2: shot.a2, d1, nopuck: nopucks[0].groups[0], random: [...word(lo), bank] }
+}
+function letThroughCode(env: LetThroughEnv, chance: number, mode: number): Uint8Array {
+  return asm65([
+    bytesOf('AD', word(env.sflags), '89 0010'),
+    { branch: BEQ, to: 'o' },
+    bytesOf('A9', word(mode)),
+    { branch: BEQ, to: 'flat' },
+    bytesOf('A9 2700 38 E5', env.d1),
+    // At least 1 (ratings above 23 are not in the game).
+    { branch: BEQ, to: 'one' },
+    { branch: BPL, to: 'w' },
+    { label: 'one' },
+    'A9 0100',
+    { branch: BRA, to: 'w' },
+    { label: 'flat' },
+    'A9 0F00',
+    { label: 'w' },
+    '48 A9 0000',
+    bytesOf('A0', word(chance)),
+    { branch: BEQ, to: 'm' },
+    { label: 'lp' },
+    '18 63 01 88',
+    { branch: BNE, to: 'lp' },
+    { label: 'm' },
+    bytesOf('83 01 A9 DC05 22', env.random, 'C3 01'),
+    { branch: BCS, to: 'keep' },
+    bytesOf('A4', env.a2, 'A9 1000 99', word(env.nopuck)),
+    '68 68 E2 20 68 C2 20 6B',
+    { label: 'keep' },
+    '68',
+    { label: 'o' },
+    bytesOf('A4', env.a2, 'B9', word(env.frame), '38 6B'),
+  ])
+}
+function letThroughPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
+  const env = letThroughEnv(rom)
+  if (!env) return null
+  const code = farTarget(rom, env.site)
+  // In: its chance and mode as the ROM has them.
+  const had = code >= 0 ? { chance: readU16(rom, code + LT_CHANCE_AT), mode: readU16(rom, code + LT_MODE_AT) } : null
+  // Turned on without a number (as when every hack is chosen): 5%, unless the ROM has its own already.
+  const chance = amount ?? had?.chance ?? 5
+  const places = withFarCode(rom, env.site, bytesOf('B9', word(env.frame), '38'), 0, letThroughCode(env, chance, had?.mode ?? 0))
+  return places && places.map((place) => (place.at === env.site ? place : { ...place, amount: chance }))
+}
+// The ratings switch: the mode word in the code, where it is in; nothing where it is not.
+function letThroughModePlaces(rom: Uint8Array): Placed[] {
+  const env = letThroughEnv(rom)
+  const code = env ? farTarget(rom, env.site) : -1
+  if (!env || code < 0 || !same(rom, code, letThroughCode(env, readU16(rom, code + LT_CHANCE_AT), readU16(rom, code + LT_MODE_AT)))) return []
+  return [{ at: code + LT_MODE_AT, original: bytesOf('00 00'), hacked: bytesOf('01 00') }]
 }
 
 // ------------------------------------------------------------------ time on ice
@@ -7042,6 +7206,10 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   shootoutSc1: (rom) => shootoutSc1Places(rom),
   playoffsRound2: (rom) => playoffsRound2Places(rom),
   timeoutBothTeams: (rom) => timeoutPlaces(rom),
+  shotsOnAim: (rom) => shotsOnAimPlaces(rom),
+  noBobbles: (rom) => noBobblesPlaces(rom),
+  goalieLetThrough: (rom, _source, amount) => letThroughPlaces(rom, amount),
+  goalieLetThroughRatings: (rom) => letThroughModePlaces(rom),
   clutchTime: (rom) => clutchTimePlaces(rom),
   fightTime: (rom, _source, amount) => fightTimePlaces(rom, amount),
   fightsFour: (rom) => fightsFourPlaces(rom),
@@ -8318,7 +8486,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   // until a goal share theirs); otherwise in the usual order.
   const order = [...SNES_HACKS.filter((hack) => wanted[hack] === false), ...SNES_HACKS.filter((hack) => wanted[hack] !== false)]
   for (const hack of order) {
-    if (hack === 'fighting' || hack === 'boxScoreQr' || hack === 'boxScoreQrAfter' || hack === 'shotMap') continue
+    if (hack === 'fighting' || hack === 'boxScoreQr' || hack === 'boxScoreQrAfter' || hack === 'shotMap' || hack === 'goalieLetThroughRatings') continue
     const want = wanted[hack]
     const update = updateVault && want === true && vaultVersions.includes(hack)
     const amount = isAmount(hack) ? amounts[hack] : undefined
@@ -8340,6 +8508,12 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
       if (!bytes) throw new SnesHackError(`${SNES_HACK_TITLES[hack]} cannot be taken out: this ROM had it when it was opened, so the code it replaced is not known.`)
       rom.set(bytes, place.at)
     }
+  }
+  // The let-through's ratings switch is a word in its code, which goes in afresh with its mode 0 whenever its chance
+  // changes: set after it, as wanted or as the ROM had it. Without the let-through there is nothing to set.
+  if (!unknown.includes('goalieLetThroughRatings')) {
+    const ratings = wanted.goalieLetThroughRatings ?? choices.goalieLetThroughRatings
+    for (const place of letThroughModePlaces(rom)) rom.set(ratings ? place.hacked : place.original!, place.at)
   }
   // The fights in last, as they grow the ROM, or their bonus changed.
   let out = rom

@@ -85,14 +85,17 @@ const RECOMMENDED_AMOUNTS: Record<SnesAmount, number> = {
   // Not recommendations: the fights as McMarkis made them.
   instigator: 0,
   fightInjuries: 0,
+  // Not a recommendation: the original game, every shot at the body stopped.
+  goalieLetThrough: 0,
 }
 // The amounts whose button puts back the original game's.
-const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}`, lineBoxSeconds: "Use the original game's" }
+const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}`, lineBoxSeconds: "Use the original game's", goalieLetThrough: 'Off, as the original game' }
 const SKATING_TEXT: Partial<Record<SnesAmount, (value: number) => string>> = {
   speedBurst: (value) => (value === 0 ? "0: the original game's push, from the player's energy." : `the push for every player, tired or not (the original gives a fresh player 35).`),
   turnRate: (value) => (value === SNES_AMOUNT_OFF.turnRate ? 'the original game.' : value > SNES_AMOUNT_OFF.turnRate ? 'stops sooner than the original game.' : 'a longer, sliding stop than the original game.'),
   puckFriction: (value) => (value === SNES_AMOUNT_OFF.puckFriction ? 'the original game.' : value < SNES_AMOUNT_OFF.puckFriction ? 'the puck slows faster than in the original game.' : 'the puck slides further than in the original game.'),
   lineBoxSeconds: (value) => (value === 0 ? 'seconds: off, 5 for the home team and 6 for the visitors.' : 'seconds for both teams.'),
+  goalieLetThrough: (value) => (value === 0 ? '%: off, every shot at the body stopped.' : "% of shots that reach a goalie's body go through them."),
 }
 // The goalie settings, a number each as on the Genesis's page: the hold time in seconds, the rest in the game's units.
 const GOALIE_AMOUNTS: SnesHack[] = ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine']
@@ -279,6 +282,14 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "With line changes on, in the original game nobody gets the line change box at the faceoff after a penalty shot, scored or missed, and the computer keeps its line too: both teams play on with the lines they had before the shot until the next whistle. With this on, the box comes up at that faceoff as at any other. The faceoff before the shot is as before. Works in every build. Found and tested in the game by the NHL94 Match Viewer project.",
   timeoutBothTeams:
     "Among the recommended fixes. In the original SNES game, a timeout gives full energy only to the team that calls it. On the Genesis it rests both teams. With this on, it rests both teams on the SNES too. Each team still has one timeout a game. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
+  shotsOnAim:
+    "Every shot goes exactly where it is aimed, from any distance. In the original game a shot is exact only now and then, more often for a shooter with high Shot Accuracy, and never from far out; otherwise it strays, farther for a long shot. With this on, Shot Accuracy no longer matters. Works in every build. Not yet tested in the game.",
+  noBobbles:
+    "Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in the original game. Works in every build. Not yet tested in the game.",
+  goalieLetThrough:
+    "In the original game a goalie stops every shot that reaches their body, unless they are diving and the puck is high, which stays as it is. This lets the set share of those shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Works in every build. Not yet tested in the game.",
+  goalieLetThroughRatings:
+    "Makes the share above an average: a goalie with high glove and stick ratings lets fewer through, one with low ratings more. A goalie rated 9 where the puck reaches them lets in the share set above; one rated 15 about three-fifths of it, one rated 0 about one and a half times as many. The SNES has no table of save odds for each goalie stance as the Genesis has, so only the ratings count. Does nothing while the setting above is 0. Works in every build. Not yet tested in the game.",
   starsFullTeamFix:
     "Among the recommended fixes. When the home team has 26 players, the original game never looks at the visitors when it picks the Stars of the Game, so all three stars go to the home team, even when they lose. No team in the original game has more than 25, but a league's can. With this on, both teams' players are always considered. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   sixtyFpsFixes:
@@ -651,7 +662,11 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                   {tag(hack)}{' '}
                   <select
                     aria-label={SNES_HACK_TITLES[hack]}
-                    disabled={unknown || ((hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && snesCodeInPlace(project.bytes) && !wanted.fighting && !wanted[hack])}
+                    disabled={
+                      unknown ||
+                      ((hack === 'fightsFour' || hack === 'fightMomentum' || hack === 'fightOnce' || hack === 'lateCheckFights') && snesCodeInPlace(project.bytes) && !wanted.fighting && !wanted[hack]) ||
+                      (hack === 'goalieLetThroughRatings' && !wanted.goalieLetThrough && !wanted[hack])
+                    }
                     value={wanted[hack] ? 'on' : 'off'}
                     onChange={(e) => {
                       const choices = withSnesHackChoice(wanted, hack, e.target.value === 'on')
