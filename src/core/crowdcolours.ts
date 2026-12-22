@@ -55,26 +55,46 @@ function only(rom: Uint8Array, pattern: string): number {
   return found
 }
 
-function genesisCode(rink: number, palfade: number, table: number[]): Uint8Array {
-  const out = new Uint8Array(G_CODE + table.length * 2)
+// The code, then (`counted`, since the review of 2026-12-22) a word with the table's team count, then the table, a
+// team for every team the ROM has and at least 32. The first version's table followed the code with no count and held
+// 32 teams, so W18's teams 32 and 33 read the bytes after it (Match Viewer, 2026-12-22).
+function genesisCode(rink: number, palfade: number, table: number[], counted = true): Uint8Array {
+  const count = counted ? 2 : 0
+  const out = new Uint8Array(G_CODE + count + table.length * 2)
   out.set(hex('207c'))
   writeU32(out, 2, rink)
-  out.set(hex('d1d0700f327c' + word(palfade) + '22d851c8fffc' + '3038' + word(G_HOME_TEAM) + 'e748' + '41fa' + word(G_CODE - 28)), 6)
+  out.set(hex('d1d0700f327c' + word(palfade) + '22d851c8fffc' + '3038' + word(G_HOME_TEAM) + 'e748' + '41fa' + word(G_CODE + count - 28)), 6)
   G_SLOTS.forEach((slot, k) => out.set(hex('0c70ffff' + word(k * 2) + '6706' + '31f0' + word(k * 2) + word(palfade + (16 + slot) * 2)), 30 + k * G_SLOT))
   out.set(hex('4e75'), 30 + 4 * G_SLOT)
-  table.forEach((value, i) => writeU16(out, G_CODE + i * 2, value))
+  if (counted) writeU16(out, G_CODE, table.length / 4)
+  table.forEach((value, i) => writeU16(out, G_CODE + count + i * 2, value))
   return out
 }
 
-function genesisPlace(rom: Uint8Array): { at: number; rink: number; palfade: number; code: number | null } | null {
+interface GenesisPlace {
+  at: number
+  rink: number
+  palfade: number
+  code: number | null
+  // The table and its teams, where the ROM has one.
+  table: number
+  teams: number
+}
+
+function genesisPlace(rom: Uint8Array): GenesisPlace | null {
   const plain = only(rom, G_ROUTINE)
   const hooked = only(rom, '4ef9........' + G_ROUTINE.slice(12))
   if ((plain >= 0) === (hooked >= 0)) return null
-  if (plain >= 0) return { at: plain, rink: readU32(rom, plain + 2), palfade: readU16(rom, plain + 12), code: null }
+  if (plain >= 0) return { at: plain, rink: readU32(rom, plain + 2), palfade: readU16(rom, plain + 12), code: null, table: 0, teams: 0 }
   const target = readU32(rom, hooked + 2)
-  if (target + G_CODE > rom.length) return null
+  if (target + G_CODE + 2 > rom.length) return null
   const [rink, palfade] = [readU32(rom, target + 2), readU16(rom, hooked + 12)]
-  return genesisCode(rink, palfade, []).every((byte, i) => rom[target + i] === byte) ? { at: hooked, rink, palfade, code: target } : null
+  const is = (counted: boolean) => genesisCode(rink, palfade, [], counted).subarray(0, G_CODE).every((byte, i) => rom[target + i] === byte)
+  if (is(true)) {
+    const teams = readU16(rom, target + G_CODE)
+    return teams >= TABLE_TEAMS && teams <= 255 ? { at: hooked, rink, palfade, code: target, table: target + G_CODE + 2, teams } : null
+  }
+  return is(false) ? { at: hooked, rink, palfade, code: target, table: target + G_CODE, teams: TABLE_TEAMS } : null
 }
 
 // ------------------------------------------------------------------ SNES
@@ -128,25 +148,27 @@ export function crowdColoursSupported(project: Pick<RomProject, 'game' | 'bytes'
 }
 
 // Where the table is, if the ROM has one.
-function tableAt(project: Pick<RomProject, 'game' | 'bytes'>): { at: number; read: (rom: Uint8Array, at: number) => number } | null {
+function tableAt(project: Pick<RomProject, 'game' | 'bytes'>): { at: number; teams: number; read: (rom: Uint8Array, at: number) => number } | null {
   const edition = editionOf(project)
   if (edition === 'nhl95') {
     const found = genesisPlace(project.bytes)
-    return found?.code != null ? { at: found.code + G_CODE, read: readU16 } : null
+    return found?.code != null ? { at: found.table, teams: found.teams, read: readU16 } : null
   }
   if (edition === 'snes') {
     const found = snesPlace(project.bytes)
-    return found?.code != null ? { at: found.code + S_CODE, read: readU16LE } : null
+    return found?.code != null ? { at: found.code + S_CODE, teams: TABLE_TEAMS, read: readU16LE } : null
   }
   return null
 }
 
-// Each team's two colours (CROWD_OWN: the crowd's own), or null where every team has the crowd's own.
+// Each team's two colours (CROWD_OWN: the crowd's own), or null where every team has the crowd's own. A team past an
+// older table's end reads as the crowd's own (its game reads whatever follows: put the colours in again).
 export function readCrowdColours(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>): [number, number][] | null {
   const table = tableAt(project)
   if (!table) return null
   return project.teams.map((_, team) => {
-    const at = table.at + Math.min(team, TABLE_TEAMS - 1) * ENTRY
+    if (team >= table.teams) return [CROWD_OWN, CROWD_OWN]
+    const at = table.at + team * ENTRY
     return [table.read(project.bytes, at), table.read(project.bytes, at + 4)]
   })
 }
@@ -178,7 +200,9 @@ export function withCrowdColours(project: RomProject, colours: [number, number][
     const [a, b] = [clean(a0), clean(b0)]
     return [a, a === CROWD_OWN ? CROWD_OWN : darker(a, snes), b, b === CROWD_OWN ? CROWD_OWN : darker(b, snes)]
   })
-  const table = Array.from({ length: TABLE_TEAMS }, (_, team) => entries[team] ?? [CROWD_OWN, CROWD_OWN, CROWD_OWN, CROWD_OWN]).flat()
+  // NHL '95: a team for every team the ROM has (W18 has 34); the SNES builds have at most 32.
+  const tableTeams = snes ? TABLE_TEAMS : Math.max(TABLE_TEAMS, project.teams.length)
+  const table = Array.from({ length: tableTeams }, (_, team) => entries[team] ?? [CROWD_OWN, CROWD_OWN, CROWD_OWN, CROWD_OWN]).flat()
   const none = colours === null || colours.every(([a, b]) => a === CROWD_OWN && b === CROWD_OWN)
 
   if (edition === 'nhl95') {
@@ -186,7 +210,7 @@ export function withCrowdColours(project: RomProject, colours: [number, number][
     if (!found) throw new CrowdColoursError("This ROM's rink colours are not loaded as the original game's, so the crowd's cannot be set by team.")
     let rom: Uint8Array = project.bytes.slice()
     if (found.code !== null) {
-      releaseSpace(rom, [{ start: found.code, end: found.code + G_CODE + TABLE_TEAMS * ENTRY }])
+      releaseSpace(rom, [{ start: found.code, end: found.table + found.teams * ENTRY }])
       rom.set(hex('207c'), found.at)
       writeU32(rom, found.at + 2, found.rink)
     }

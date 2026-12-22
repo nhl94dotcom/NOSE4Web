@@ -28,7 +28,16 @@ for (const name of ['NHL95/NHL_95.bin', 'NHL94.smc', 'nhl94_2026.sfc', 'nhl94sne
         // apart, each overwriting the last's destination: Match Viewer found it hung the game), then rts.
         expect(hexOf(on.bytes, 0x7d6f0, 2)).toBe('4ef9')
         const code = readU32(on.bytes, 0x7d6f2)
-        expect(hexOf(on.bytes, code + 20, 10)).toBe('3038bf54e74841fa003c')
+        // lea to the table, after the rts (code + 86) and the table's team count (code + 88; since 2026-12-22).
+        expect(hexOf(on.bytes, code + 20, 10)).toBe('3038bf54e74841fa003e')
+        expect(hexOf(on.bytes, code + 88, 2)).toBe('0020')
+        // The first version's table, with no count (lea $3C): read as 32 teams, and replaced whole.
+        const first = on.bytes.slice()
+        first.set([0x00, 0x3c], code + 28)
+        first.copyWithin(code + 88, code + 90, code + 90 + 32 * 8)
+        const older = { ...on, bytes: first }
+        expect(readCrowdColours(older)).toEqual(colours)
+        expect(Buffer.compare(Buffer.from(withCrowdColours(older, colours).bytes), Buffer.from(withCrowdColours(on, colours).bytes))).toBe(0)
         const slots = [14, 9, 8, 6]
         slots.forEach((slot, k) =>
           expect(hexOf(on.bytes, code + 30 + k * 14, 14)).toBe(`0c70ffff000${k * 2}670631f0000${k * 2}${(0xb942 + (16 + slot) * 2).toString(16)}`),

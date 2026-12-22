@@ -82,10 +82,12 @@ it.skipIf(!existsSync(path('NHL95/W18.bin')))("keeps W18's table ending in No si
   const project = openRom(new Uint8Array(readFileSync(path('NHL95/W18.bin'))))
   const silent = { home: project.teams.map((_, t) => (t === 0 ? 4 : 0xffff)), visitors: 0xffff }
   const on = withGoalSounds(project, silent)
-  const crowd = project.teams.map((_, t): [number, number] => (t === 0 ? [0x00e, 0x0e0] : [CROWD_OWN, CROWD_OWN]))
+  // Team 33 too: the crowd table holds all 34 teams (Match Viewer, 2026-12-22: it held 32, so 32 and 33 read the
+  // end tag and the goal code after it).
+  const crowd = project.teams.map((_, t): [number, number] => (t === 0 ? [0x00e, 0x0e0] : t === 33 ? [0xe00, 0xeee] : [CROWD_OWN, CROWD_OWN]))
   const both = withCrowdColours(on, crowd)
   expect(readGoalSounds(both)).toEqual(silent)
-  expect(readCrowdColours(both)).toEqual(readCrowdColours(withCrowdColours(project, crowd)))
+  expect(readCrowdColours(both)).toEqual(crowd)
   // Changed again, the crowd colours ending in $FFFF too: the goal sounds stay.
   const changed = withGoalSounds(both, { ...silent, home: silent.home.map((s, t) => (t === 1 ? 0xb : s)) })
   expect(readCrowdColours(changed)).toEqual(readCrowdColours(both))
