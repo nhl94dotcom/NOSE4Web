@@ -85,6 +85,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the second splash screen', () =
     const large = withSplashImage(small, splashFromImage(testImage(640, 448), 640, 448))
     const back = withOriginalSplash(large)
     expect(Buffer.compare(back.bytes.subarray(0, project.bytes.length), project.bytes)).toBe(0)
+    // The other way round: the smaller one goes in the larger one's room, and the rest of that room is given back.
+    const shrunk = withSplashImage(large, splashFromImage(plain, 320, 224))
+    expect(Buffer.compare(Buffer.from(shrunk.bytes), Buffer.from(small.bytes))).toBe(0)
   })
 
   it('keeps the picture in a project file', () => {

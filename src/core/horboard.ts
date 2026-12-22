@@ -15,7 +15,7 @@
 import { colorRgb } from './color'
 import type { Picture } from './graphics'
 import type { RomProject } from './rom'
-import { claimSpace, releaseSpace } from './space'
+import { claimSpace, releaseSpace, shrinkSpace } from './space'
 import { readImage } from './splash'
 
 export const HOR_WIDTH = 256
@@ -164,8 +164,13 @@ export function withHorBoardBytes(project: RomProject, bytes: Uint8Array): RomPr
   if (at === null) throw new HorBoardError("This ROM's side-on scoreboard screen is not as the original game has it, so its picture cannot be changed.")
   let next: Uint8Array = project.bytes.slice()
   let to: number
-  if (at !== ORIGINAL && length(next, at) >= bytes.length) to = at
-  else {
+  const old = at !== ORIGINAL ? length(next, at) : 0
+  if (at !== ORIGINAL && old >= bytes.length) {
+    to = at
+    // The rest of its room given back once the picture is in.
+    next.set(bytes, to)
+    shrinkSpace(next, to + bytes.length, to + old)
+  } else {
     if (at !== ORIGINAL) releaseSpace(next, [{ start: at, end: at + length(next, at) }])
     const claimed = claimSpace(next, bytes.length)
     if (!claimed) throw new HorBoardError('There is no room left in this ROM for the picture.')

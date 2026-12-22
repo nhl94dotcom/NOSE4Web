@@ -149,7 +149,13 @@ writes the header ROM-end long at `$1A4` and the header checksum at `$18E`.
   editor's data claims (`ended`, default when `keepMark` is false) are followed by `N4ND` (`4E 34 4E 44`).
   `releaseSpace` takes the tag with the room (`endAfter`, which looks up to 64 unused bytes past the data's end,
   as some claim a little more than they write). Hack code (`keepMark` true) has none: it lies where smozROM puts
-  it and is erased by its own length. Room claimed before 2026-12-22 has no tag and is freed as before.
+  it and is erased by its own length. Room claimed before 2026-12-22 has no tag and is freed as before. NHL '95's
+  data claims (goal sounds, crowd colours, pre-game songs, title picture) use `claimData95`, which tags too (W18 has
+  no end mark; its room is before the league's own data at the end, `claimBeforeTail`).
+- Room freed so that open room follows it takes back room freed just before it (a `NOSEFREE` tag ending at its start,
+  or up to GAP + 1 bytes before): before W18's end data a tag used to stay once the thing after it was freed too.
+- `shrinkSpace(rom, newEnd, oldEnd)`: a smaller picture put in a larger one's room (splash, Game Setup background,
+  side-on scoreboard) gives the rest back, its end tag moved after it.
 
 ### 4.6 Detecting options
 

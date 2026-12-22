@@ -1,6 +1,6 @@
 import { readU16, readU32, writeU16, writeU32 } from './bytes'
 import type { RomProject } from './rom'
-import { claimSpace, claimSpace95, releaseSpace } from './space'
+import { claimData95, claimSpace, releaseSpace } from './space'
 
 // A pre-game song for each home team (Genesis NHL 94 and NHL '95, chosen 2026-11-27): the matchup screen, where Ron
 // Barr talks the game up, plays the home team's song in place of its own music. As Match Viewer read the games:
@@ -34,7 +34,7 @@ const SITES: Record<94 | 95, Site> = {
   // jsr BuildHotColdLists; clr.w (advframe).w; [move.w #$7A,-(sp); jsr (song).l]; move.l #vb2,(VBint).w
   94: { before: '4eb9........4278....', after: '21fc', song: 0x7a, homeTeam: 0xc330, turnoff: '48e7ffe06100....11fc0077....11fc0077', claim: (rom, size) => claimSpace(rom, size) },
   // move.w #7,d0; move.w #0,d1; jsr (SoundCmd).l; [move.w #3,-(sp); jsr (song).l]; move.l #vb2,(VBint).w
-  95: { before: '303c0007323c00004eb9........', after: '21fc', song: 3, homeTeam: 0xbf54, turnoff: null, claim: (rom, size) => claimSpace95(rom, size) },
+  95: { before: '303c0007323c00004eb9........', after: '21fc', song: 3, homeTeam: 0xbf54, turnoff: null, claim: claimData95 },
 }
 
 const hex = (text: string) => Uint8Array.from(text.match(/../g)!, (pair) => parseInt(pair, 16))

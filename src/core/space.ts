@@ -114,6 +114,10 @@ export const NHL95_FIGHT_ROOM = { start: 0x1e0000, end: 0x1e0f4c }
 // end (claimBeforeTail; not with `beforeTail` false), but never over the fighting patch's place while that is
 // unused. Where the room found would reach into it, it is found again as if the place were taken, so after it; where
 // the room ends before it, it is where it would have been.
+// Room for the editor's own NHL '95 data (not a hack's code), followed by END_TAG where no end mark follows it, and
+// given back by releaseSpace (the review of 2026-12-22).
+export const claimData95 = (rom: Uint8Array, size: number) => claimSpace95(rom, size, true, true, false, true)
+
 // `ended`: data of the editor's, followed by END_TAG (as claimSpace).
 export function claimSpace95(rom: Uint8Array, size: number, keepMark = true, beforeTail = true, inPlace = false, ended = false): { rom: Uint8Array; at: number } | null {
   const claim = (bytes: Uint8Array, mine: boolean) =>
@@ -180,6 +184,17 @@ function freedBefore(rom: Uint8Array, end: number): number | null {
 // it follows with nothing after it, moves back to where the room started, as
 // it was before the room was taken; room freed earlier just before that is
 // taken back with it. Room with something after it is left marked as freed.
+// Data that ended at `oldEnd` now ending at `newEnd`, in its own room (a smaller picture over a larger one): what is
+// past it is given back (in place), and its END_TAG, where it had one, follows it again (the review of 2026-12-22:
+// the rest of the room stayed taken).
+export function shrinkSpace(rom: Uint8Array, newEnd: number, oldEnd: number): void {
+  const tagged = endAfter(rom, oldEnd) !== oldEnd
+  const after = tagged ? END_TAG.length : 0
+  if (newEnd + after >= oldEnd) return
+  releaseSpace(rom, [{ start: newEnd + after, end: oldEnd }])
+  if (tagged) rom.set(END_TAG, newEnd)
+}
+
 export function releaseSpace(rom: Uint8Array, given: { start: number; end: number }[]): void {
   // Each with the END_TAG claimSpace put after it.
   const parts = given.map(({ start, end }) => ({ start, end: endAfter(rom, end) }))
@@ -228,6 +243,22 @@ export function releaseSpace(rom: Uint8Array, given: { start: number; end: numbe
   for (const { start, end: stop } of parts) {
     if (start < end && stop - start > TAG && allUnused(rom, start, stop) && stop < rom.length && !openAfter(stop)) {
       rom.set([...FREED, (start >>> 24) & 0xff, (start >>> 16) & 0xff, (start >>> 8) & 0xff, start & 0xff], stop - TAG)
+    } else if (start < end && allUnused(rom, start, stop)) {
+      // Open room now: room freed before it, whose tag ends at its start (or GAP and a byte before it), joins it, and
+      // so on back (the review of 2026-12-22: before W18's data at the end, a tag stayed for good once the thing
+      // after it was freed too).
+      let at = start
+      for (;;) {
+        let freed: number | null = null
+        let tagEnd = at
+        for (let gap = 0; freed === null && gap <= GAP + 1 && at - gap >= 0 && (gap === 0 || rom[at - gap] === UNUSED); gap++) {
+          freed = freedBefore(rom, at - gap)
+          if (freed !== null) tagEnd = at - gap
+        }
+        if (freed === null) break
+        rom.fill(UNUSED, tagEnd - TAG, tagEnd)
+        at = freed
+      }
     }
   }
 }

@@ -26,7 +26,7 @@ import type { RomProject } from './rom'
 import { findCode, loRomAddress, loRomBank, loRomOffset, snesHomeTeamAddress } from './snes'
 import { snesBlockColours } from './snesblockcolours'
 import { freeSpace, keptBanks } from './snespictures'
-import { claimSpace95, releaseSpace } from './space'
+import { claimData95, releaseSpace } from './space'
 
 export const CROWD_OWN = 0xffff
 const TABLE_TEAMS = 32
@@ -192,7 +192,7 @@ export function withCrowdColours(project: RomProject, colours: [number, number][
     }
     if (none) return { ...project, bytes: rom }
     const bytes = genesisCode(found.rink, found.palfade, table)
-    const claimed = claimSpace95(rom, bytes.length)
+    const claimed = claimData95(rom, bytes.length)
     if (!claimed) throw new CrowdColoursError('There is no room left in this ROM for the crowd colours.')
     rom = claimed.rom
     rom.set(bytes, claimed.at)

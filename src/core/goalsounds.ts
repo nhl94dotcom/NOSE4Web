@@ -1,6 +1,6 @@
 import { readU16, readU32, writeU16, writeU32 } from './bytes'
 import type { RomProject } from './rom'
-import { claimSpace, claimSpace95, releaseSpace } from './space'
+import { claimData95, claimSpace, releaseSpace } from './space'
 
 // A goal sound for each home team (Genesis NHL 94 and NHL '95, chosen 2026-11-28): the game plays its goal siren for
 // every goal, in checkgoal (collide94.asm / goal95.asm), before it works out which team scored:
@@ -49,7 +49,7 @@ interface Site {
 }
 const SITES: Record<94 | 95, Site> = {
   94: { homeTeam: 0xc330, call: '6100....', nops: '4e71', claim: (rom, size) => claimSpace(rom, size) },
-  95: { homeTeam: 0xbf54, call: '4eb9........', nops: '4e714e71', claim: (rom, size) => claimSpace95(rom, size) },
+  95: { homeTeam: 0xbf54, call: '4eb9........', nops: '4e714e71', claim: claimData95 },
 }
 // cmp.w (Vcount).w,d0; beq.s .loop; move.w (sp)+,d0 before; jsr (freezewindow).l; addi.w #$1F4,(Crowdlevel).w after.
 const BEFORE = 'b078....67fa301f'

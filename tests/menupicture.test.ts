@@ -119,6 +119,10 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Game Setup background', () 
     expect(pointer(large.bytes)).toBe(pointer(small.bytes))
     const back = withOriginalMenuPicture(large)
     expect(Buffer.compare(back.bytes.subarray(0, project.bytes.length), project.bytes)).toBe(0)
+    // The other way round: the smaller one goes in the larger one's room, and the rest of that room is given back.
+    const shrunk = withMenuPicture(large, menuPictureFromImage(simple(320, 224), 320, 224, palette))
+    expect(pointer(shrunk.bytes)).toBe(pointer(large.bytes))
+    expect(Buffer.compare(Buffer.from(shrunk.bytes), Buffer.from(small.bytes))).toBe(0)
   })
 
   it('keeps the background in a project file, put into a fresh copy of the ROM', () => {

@@ -21,7 +21,7 @@
 import { colorRgb } from './color'
 import type { Picture } from './graphics'
 import type { RomProject } from './rom'
-import { claimSpace, claimSpace95, releaseSpace } from './space'
+import { claimData95, claimSpace, releaseSpace } from './space'
 import { far, fitted, keyLevels, levelKey, medianCut, nearest, readImage, word, type Image } from './splash'
 
 export const TITLE_WIDTH = 256
@@ -43,7 +43,7 @@ interface Edition {
 }
 const EDITIONS: Record<94 | 95, Edition> = {
   94: { pointers: [0xff10c, 0xff13e], lettering: 0xff1d4, original: 0x4e45c, originalTiles: 526, row1Free: [11, 12, 14], claim: (rom, size) => claimSpace(rom, size) },
-  95: { pointers: [0xa1374, 0xa13a6], lettering: 0xa13e4, original: 0x18daa8, originalTiles: 1013, row1Free: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15], claim: (rom, size) => claimSpace95(rom, size) },
+  95: { pointers: [0xa1374, 0xa13a6], lettering: 0xa13e4, original: 0x18daa8, originalTiles: 1013, row1Free: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15], claim: claimData95 },
 }
 const ALL = Array.from({ length: 15 }, (_, i) => i + 1)
 

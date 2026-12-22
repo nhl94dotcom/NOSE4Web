@@ -32,6 +32,12 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the side-on scoreboard picture'
     expect(horBoardBytes(withHorBoardBytes(project, bytes))).toEqual(bytes)
     const back = withOriginalHorBoard(on)
     expect(Buffer.compare(Buffer.from(back.bytes.subarray(0, project.bytes.length)), Buffer.from(project.bytes))).toBe(0)
+    // A plainer picture over it goes in its room, and the rest of that room is given back (the review of 2026-12-22):
+    // the same as the plain one put straight into the original.
+    const plain = new Uint8ClampedArray(256 * 224 * 4).map((_, i) => (i % 4 === 3 ? 255 : 0))
+    const plainOnly = withHorBoardImage(project, plain, 256, 224).project
+    const shrunk = withHorBoardImage(on, plain, 256, 224).project
+    expect(Buffer.compare(Buffer.from(shrunk.bytes), Buffer.from(plainOnly.bytes))).toBe(0)
   })
 
   it('refuses a picture with more squares than the screen has room for', () => {

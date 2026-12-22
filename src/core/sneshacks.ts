@@ -2539,8 +2539,10 @@ function releasePlaces(rom: Uint8Array): Placed[] | null {
 // lockedDefenceFix: doinput tests pfalock before L and R, and a locked skater's
 // branch (.22) takes B, X and A but not L / R, so a press while they are busy,
 // even down on the ice, is lost. .22's lda d1 / bit #$8000 becomes jsl / nop
-// to code that, when L or R (and not B or X, which go first as before) is
-// pressed and the player is not a goalie, calls PadTakeLeftDefense / RightDefense (the
+// to code that, when L or R (and not B or X, which go first as before, nor Y,
+// which the bit #$C040 also takes and which does nothing here: a press of Y
+// and L or R in the same frame is left as the original game has it; checked
+// against the disassembly's doinput 2026-12-22) is pressed and the player is not a goalie, calls PadTakeLeftDefense / RightDefense (the
 // unlocked branch's own) and returns A = 0, so .22 then does nothing more.
 function lockedChangePlaces(rom: Uint8Array): Placed[] | null {
   // .3 / .4: lda pflags,x / and #pf2unav / ora pfalock,x / bne .8 / lda playerpad,x / bmi .5 / cmp d4 / bne .8; or the hack's jsl / nop.

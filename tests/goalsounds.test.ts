@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { GOAL_SIREN, goalSoundsSupported, readGoalSounds, withGoalSounds } from '../src/core/goalsounds'
+import { CROWD_OWN, readCrowdColours, withCrowdColours } from '../src/core/crowdcolours'
 import { buildRom, openRom } from '../src/core/rom'
 
 // A goal sound for each home team (Genesis NHL 94 and NHL '95).
@@ -73,6 +74,23 @@ it.skipIf(!existsSync(path('NHL95/W18.bin')))('keeps a sound for every team of a
   const read = readGoalSounds({ ...old, teams: project.teams })!
   expect(read.home.slice(32)).toEqual([GOAL_SIREN, GOAL_SIREN])
   expect(read.home.slice(0, 32)).toEqual(sounds.home.slice(0, 32))
+})
+
+// W18 has no NOSE end mark: a table ending in No siren ($FFFF) is kept from the next claim by its end tag (the review
+// of 2026-12-22), and each comes out byte for byte.
+it.skipIf(!existsSync(path('NHL95/W18.bin')))("keeps W18's table ending in No siren from being taken as room", () => {
+  const project = openRom(new Uint8Array(readFileSync(path('NHL95/W18.bin'))))
+  const silent = { home: project.teams.map((_, t) => (t === 0 ? 4 : 0xffff)), visitors: 0xffff }
+  const on = withGoalSounds(project, silent)
+  const crowd = project.teams.map((_, t): [number, number] => (t === 0 ? [0x00e, 0x0e0] : [CROWD_OWN, CROWD_OWN]))
+  const both = withCrowdColours(on, crowd)
+  expect(readGoalSounds(both)).toEqual(silent)
+  expect(readCrowdColours(both)).toEqual(readCrowdColours(withCrowdColours(project, crowd)))
+  // Changed again, the crowd colours ending in $FFFF too: the goal sounds stay.
+  const changed = withGoalSounds(both, { ...silent, home: silent.home.map((s, t) => (t === 1 ? 0xb : s)) })
+  expect(readCrowdColours(changed)).toEqual(readCrowdColours(both))
+  const off = withGoalSounds(withCrowdColours(changed, null), null)
+  expect(Buffer.compare(Buffer.from(off.bytes), Buffer.from(project.bytes))).toBe(0)
 })
 
 it.skipIf(!existsSync(path('NHL94.smc')))('is not offered on the SNES', () => {

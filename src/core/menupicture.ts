@@ -22,7 +22,7 @@
 import { colorRgb } from './color'
 import type { Picture } from './graphics'
 import type { RomProject } from './rom'
-import { claimSpace, releaseSpace } from './space'
+import { claimSpace, releaseSpace, shrinkSpace } from './space'
 import { far, fitted, keyLevels, levelKey, medianCut, nearest, readImage, SPLASH_HEIGHT, SPLASH_WIDTH, word, type Image } from './splash'
 
 const POINTER_AT = 0xf823a
@@ -382,8 +382,12 @@ export function withMenuPictureBytes(project: RomProject, bytes: Uint8Array): Ro
   let next: Uint8Array = project.bytes.slice()
   let at: number
   const oldLength = u32(next, old + 4) + 4 + was.width * was.height * 2
-  if (old !== ORIGINAL_HEADER && oldLength >= bytes.length) at = old
-  else {
+  if (old !== ORIGINAL_HEADER && oldLength >= bytes.length) {
+    at = old
+    // The rest of its room given back once the picture is in.
+    next.set(bytes, at)
+    shrinkSpace(next, at + bytes.length, at + oldLength)
+  } else {
     // A league picture too small for this one: its room given back first (the review of 2026-12-22).
     if (old !== ORIGINAL_HEADER) releaseSpace(next, [{ start: old, end: old + oldLength }])
     const claimed = claimSpace(next, bytes.length)

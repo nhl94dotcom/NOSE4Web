@@ -1276,7 +1276,8 @@ function fightMode(rom: Uint8Array): FightStart | null | undefined {
   const code = fightCode(rom)
   const word = FIGHT_START_AT - FIGHT95_AT
   // Fight momentum's jsr in place of the knockout's move.w #$FFFF,$44(a3) is not the patch's own: skipped here.
-  const winner = momentumWinnerHooked(rom) ? FIGHT95_WINNER_AT - FIGHT95_AT : -1
+  // (Without it, a range before the code: -1 left its first bytes unchecked, the review of 2026-12-22.)
+  const winner = momentumWinnerHooked(rom) ? FIGHT95_WINNER_AT - FIGHT95_AT : -MOMENTUM_WINNER95.length
   // And one fight a game's jsrs in place of its two, and the branches or the jsr of instigator penalties.
   const once = onceHookedPlaces95(rom).map((site) => site.at - FIGHT95_AT)
   const branches = INSTIGATOR_SITES95.filter((site) => matches(rom, site.at, site.hacked)).map((site) => site.at - FIGHT95_AT)
