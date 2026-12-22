@@ -49,6 +49,14 @@ describe.skipIf(!hasRom)('the title screen credits', () => {
     expect(checkProject(long).some((finding) => finding.level === 'problem' && finding.where === 'Title screen credits')).toBe(true)
     // Not written, so the ROM keeps the credits it had.
     expect(openRom(buildRom(long)).settings.credits!.pages).toEqual(credits.pages)
+
+    // A line too long to read back (the review of 2026-12-22): refused too, though the room holds it. 64 letters do.
+    const withLine = (line: string) => ({ ...project, settings: { ...project.settings, credits: { ...credits, pages: [credits.pages[0], [line]] } } })
+    const longest = 'A'.repeat(64)
+    expect(openRom(buildRom(withLine(longest))).settings.credits!.pages).toEqual([credits.pages[0], [longest]])
+    const tooLong = withLine('A'.repeat(65))
+    expect(checkProject(tooLong).some((finding) => finding.where === 'Title screen credits' && finding.message.includes('longer than 64'))).toBe(true)
+    expect(openRom(buildRom(tooLong)).settings.credits!.pages).toEqual(credits.pages)
   })
 })
 

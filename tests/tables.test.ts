@@ -271,3 +271,24 @@ describe.skipIf(!hasRom)('CSV tables', () => {
     expect(reopened.settings).toEqual(project.settings)
   })
 })
+
+// The SNES rink's 128 colours, in the SNES colour format (the review of 2026-12-22: they were read as Genesis colours).
+const snesPath = fileURLToPath(new URL('../../NHL94.smc', import.meta.url))
+describe.skipIf(!existsSync(snesPath))('the SNES rink colours sheet', () => {
+  it('gives the colours as the SNES has them, and takes them back unchanged', () => {
+    const project = openRom(new Uint8Array(readFileSync(snesPath)))
+    const sheet = CSV_TABLES.find((t) => t.id === 'rink')!
+    const rows = sheet.rows(project)
+    expect(rows).toHaveLength(129)
+    expect(rows.slice(1).map((row) => row[1])).toContain('Centre ice')
+    // An SNES word is 5 bits each of blue, green, red: red's top bit alone is #840000 or so, never Genesis's reading.
+    const red = project.rinkPalette.findIndex((word) => word === 0x001f)
+    if (red >= 0) expect(rows[red + 1][2]).toMatch(/^#f/i)
+    const back = importCsv(sheet, project, formatCsv(rows))
+    expect(back.project.rinkPalette).toEqual(project.rinkPalette)
+    // A colour changed comes back in the SNES format: pure white.
+    const edited = rows.map((row) => row.slice())
+    edited[1][2] = '#ffffff'
+    expect(importCsv(sheet, project, formatCsv(edited)).project.rinkPalette[0]).toBe(0x7fff)
+  })
+})

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { SNES_COLORS } from '../src/core/color'
 import { pictureToImage } from '../src/core/graphics'
+import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { currentSnesPicture, identifySnesPictureFile, importSnesPictureSet, snesPictureKinds, snesPictureSet } from '../src/core/snespictureset'
 
@@ -67,6 +68,21 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES picture files', () => {
     expect(byName.replaced).toEqual([expect.stringContaining('Team logo')])
     expect(look(byName.project, 1, 'logo')).toEqual(look(result.project, 1, 'logo'))
     expect(look(byName.project, 4, 'logo')).toEqual(look(project, 4, 'logo'))
+    // A project file whose teams are in another order, opened matching by name: the logo goes with its team (the
+    // review of 2026-12-22: it stayed at the file's number).
+    const file = JSON.parse(saveProjectFile(result.project, project, 'test')) as Record<string, unknown> & {
+      teams: unknown[]
+      snesPictures: { logos: Record<string, unknown>; centreIce: Record<string, unknown> }
+      rom?: unknown
+    }
+    expect(Object.keys(file.snesPictures.logos)).toEqual(['1'])
+    ;[file.teams[0], file.teams[1]] = [file.teams[1], file.teams[0]]
+    file.snesPictures.logos = { 0: file.snesPictures.logos['1'] }
+    delete file.rom
+    const opened = openProjectFile(project, JSON.stringify(file), { byName: true }).project
+    expect(look(opened, 1, 'logo')).toEqual(look(result.project, 1, 'logo'))
+    expect(look(opened, 0, 'logo')).toEqual(look(project, 0, 'logo'))
+    expect(look(opened, 11, 'centreIce')).toEqual(look(result.project, 11, 'centreIce'))
   })
 })
 

@@ -109,6 +109,18 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Game Setup background', () 
     expect(free[1]).toBe(free[0])
   })
 
+  // A larger picture over a smaller one gives the smaller one's room back (the review of 2026-12-22: it stayed taken).
+  it('a small picture, then a larger one, then the original: leaves the ROM as it was', () => {
+    const project = open()
+    const palette = menuPicturePalette(project.bytes)!
+    const small = withMenuPicture(project, menuPictureFromImage(simple(320, 224), 320, 224, palette))
+    const large = withMenuPicture(small, menuPictureFromImage(busy(320, 224), 320, 224, palette))
+    // The small one's room, at the end, is given back, and the larger one starts where it did.
+    expect(pointer(large.bytes)).toBe(pointer(small.bytes))
+    const back = withOriginalMenuPicture(large)
+    expect(Buffer.compare(back.bytes.subarray(0, project.bytes.length), project.bytes)).toBe(0)
+  })
+
   it('keeps the background in a project file, put into a fresh copy of the ROM', () => {
     const project = open()
     const edited = withMenuPicture(project, menuPictureFromImage(simple(320, 224), 320, 224, menuPicturePalette(project.bytes)!))

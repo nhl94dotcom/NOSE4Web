@@ -135,11 +135,15 @@ export function repairCreditsPointer(rom: Uint8Array): boolean {
   return true
 }
 
+// The longest line the credits can hold, as they are read back (locateCredits): longer, the credits were written but
+// could not be read again (the review of 2026-12-22).
+export const CREDITS_LONGEST_LINE = 64
+
 export function creditsFit(credits: Credits): boolean {
   if (credits.format === 'snes') return snesCreditsFit(credits)
   return (
     credits.pages.length >= 2 &&
-    credits.pages.every((page) => page.length > 0 && page.every(creditsText)) &&
+    credits.pages.every((page) => page.length > 0 && page.every((line) => creditsText(line) && line.length <= CREDITS_LONGEST_LINE)) &&
     creditsBytes(credits.pages).length <= credits.room
   )
 }

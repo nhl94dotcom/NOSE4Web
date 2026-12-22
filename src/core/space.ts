@@ -11,6 +11,24 @@ const UNUSED = 0xff
 // taken for room by the other.
 const GAP = 4
 
+// Room is found after the last byte that is not $FF, so data whose last bytes were $FF (a table of $FFFF entries,
+// tiles in colour 15) looked like room, and the next thing claimed went over them (the review of 2026-12-22: arena
+// colours, then goal sounds, on CDL Season 12). Room for such data that NOSE's end mark does not follow is followed by
+// END_TAG, which goes with it when it is given back (releaseSpace). Room claimed before had none. Code a hack adds has
+// none: it lies where smozROM puts it, and is taken out by its own length.
+const END_TAG = [0x4e, 0x34, 0x4e, 0x44] // 'N4ND'
+// Where room whose data ends at `end` really ends: past its END_TAG, where it has one. Some claim a little more than
+// their data ends up using (the head bleeding's room is a tile short of its tiles' even start), so the tag is looked
+// for a short way on past unused bytes.
+const TAG_SEARCH = 64
+export function endAfter(rom: Uint8Array, end: number): number {
+  for (let at = end; at <= end + TAG_SEARCH && at + END_TAG.length <= rom.length; at++) {
+    if (END_TAG.every((b, i) => rom[at + i] === b)) return at + END_TAG.length
+    if (rom[at] !== UNUSED) break
+  }
+  return end
+}
+
 // The largest a ROM may grow to. The game keeps its save memory (records,
 // settings) at $200001, just past 2 MB, and reads and writes it there
 // directly; in a larger ROM the console reads the ROM there instead, so saves
@@ -42,8 +60,10 @@ export function fullRomReason(rom: Uint8Array): string {
 // stays where it is, as the hack program smozROM leaves it: `keepMark`.
 // With `inPlace`, a ROM that does not have to grow is changed and given back
 // itself, for a caller working on a copy of its own; otherwise a new copy.
-export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPlace = false): { rom: Uint8Array; at: number } | null {
-  if (rom.length === FIGHT_ROM) return claimBelow(rom, size, SWITCHED_BELOW, inPlace)
+// The editor's data (`ended`, the default but for code a hack adds, `keepMark`, which has to lie where smozROM puts it,
+// one piece after another) is followed by END_TAG where the mark does not follow it.
+export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPlace = false, ended = !keepMark): { rom: Uint8Array; at: number } | null {
+  if (rom.length === FIGHT_ROM) return claimBelow(rom, size, SWITCHED_BELOW, inPlace, ended)
   let last = rom.length - 1
   while (last >= 0 && rom[last] === UNUSED) last--
   // NOSE marks the end of the used part of a ROM it has edited. Where that
@@ -55,29 +75,35 @@ export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPl
   // error). A mark at an odd address leaves its first byte unused and the room starts after it.
   const odd = marked && (last - 1) % 2 === 1
   const at = marked ? last - 1 + (odd ? 1 : 0) : last + 1 + ((last + 1) % 2) + GAP
-  const needed = at + size + (marked ? 2 : 0)
+  // What follows the room: the mark, moved, or END_TAG.
+  const after = marked ? [0x60, 0xfe] : ended ? END_TAG : []
+  const needed = at + size + after.length
   let length = rom.length
   if (needed > length) length = (length === 0x80000 || length === 0x100000) && length * 2 <= LARGEST_ROM ? length * 2 : 0
   if (needed > length) return null
   if (inPlace && length === rom.length) {
     if (odd) rom[at - 1] = UNUSED
-    if (marked) rom.set([0x60, 0xfe], at + size)
+    rom.set(after, at + size)
     return { rom, at }
   }
   const grown = new Uint8Array(length).fill(UNUSED)
   grown.set(rom)
   if (odd) grown[at - 1] = UNUSED
-  if (marked) grown.set([0x60, 0xfe], at + size)
+  grown.set(after, at + size)
   return { rom: grown, at }
 }
 
-// Room for `size` bytes after the last used byte below `limit`, in a ROM that is not to grow.
-function claimBelow(rom: Uint8Array, size: number, limit: number, inPlace = false): { rom: Uint8Array; at: number } | null {
+// Room for `size` bytes after the last used byte below `limit`, in a ROM that is not to grow (followed by END_TAG
+// where `ended`).
+function claimBelow(rom: Uint8Array, size: number, limit: number, inPlace = false, ended = false): { rom: Uint8Array; at: number } | null {
   let last = limit - 1
   while (last >= 0 && rom[last] === UNUSED) last--
   const at = last + 1 + ((last + 1) % 2) + GAP
-  if (at + size > limit) return null
-  return { rom: inPlace ? rom : rom.slice(), at }
+  const after = ended ? END_TAG : []
+  if (at + size + after.length > limit) return null
+  const out = inPlace ? rom : rom.slice()
+  out.set(after, at + size)
+  return { rom: out, at }
 }
 
 // Where the NHL '95 fighting patch's code has to go (nhl95fightdata.ts: its jumps and pointers are to there).
@@ -88,9 +114,10 @@ export const NHL95_FIGHT_ROOM = { start: 0x1e0000, end: 0x1e0f4c }
 // end (claimBeforeTail; not with `beforeTail` false), but never over the fighting patch's place while that is
 // unused. Where the room found would reach into it, it is found again as if the place were taken, so after it; where
 // the room ends before it, it is where it would have been.
-export function claimSpace95(rom: Uint8Array, size: number, keepMark = true, beforeTail = true, inPlace = false): { rom: Uint8Array; at: number } | null {
+// `ended`: data of the editor's, followed by END_TAG (as claimSpace).
+export function claimSpace95(rom: Uint8Array, size: number, keepMark = true, beforeTail = true, inPlace = false, ended = false): { rom: Uint8Array; at: number } | null {
   const claim = (bytes: Uint8Array, mine: boolean) =>
-    claimSpace(bytes, size, keepMark, mine) ?? (beforeTail ? claimBeforeTail(bytes, size, mine) : null)
+    claimSpace(bytes, size, keepMark, mine, ended) ?? (beforeTail ? claimBeforeTail(bytes, size, mine, ended) : null)
   const { start, end } = NHL95_FIGHT_ROOM
   const first = claim(rom, inPlace)
   const clear = rom.length >= end && rom.subarray(start, end).every((byte) => byte === UNUSED)
@@ -108,7 +135,7 @@ export function claimSpace95(rom: Uint8Array, size: number, keepMark = true, bef
 // theirs (tiles and text) at the very end: at the start of the run of unused bytes just before that part, where
 // the run is long enough (BLOCK at least) that it is surely unused and not part of a picture. Null where there
 // is no such run, or it is too short.
-export function claimBeforeTail(rom: Uint8Array, size: number, inPlace = false): { rom: Uint8Array; at: number } | null {
+export function claimBeforeTail(rom: Uint8Array, size: number, inPlace = false, ended = false): { rom: Uint8Array; at: number } | null {
   const BLOCK = 0x4000
   let end = rom.length
   while (end > 0 && rom[end - 1] === UNUSED) end--
@@ -121,7 +148,7 @@ export function claimBeforeTail(rom: Uint8Array, size: number, inPlace = false):
     }
     let start = i
     while (start > 0 && rom[start - 1] === UNUSED) start--
-    if (i - start >= BLOCK) return i - start >= size + 4 * GAP ? claimBelow(rom, size, i - GAP, inPlace) : null
+    if (i - start >= BLOCK) return i - start >= size + 4 * GAP ? claimBelow(rom, size, i - GAP, inPlace, ended) : null
     i = start
   }
   return null
@@ -153,7 +180,9 @@ function freedBefore(rom: Uint8Array, end: number): number | null {
 // it follows with nothing after it, moves back to where the room started, as
 // it was before the room was taken; room freed earlier just before that is
 // taken back with it. Room with something after it is left marked as freed.
-export function releaseSpace(rom: Uint8Array, parts: { start: number; end: number }[]): void {
+export function releaseSpace(rom: Uint8Array, given: { start: number; end: number }[]): void {
+  // Each with the END_TAG claimSpace put after it.
+  const parts = given.map(({ start, end }) => ({ start, end: endAfter(rom, end) }))
   for (const { start, end } of parts) rom.fill(UNUSED, start, end)
   // In a 3 MB ROM, NOSE4Web's room ends below the fighting patch's code.
   let last = (rom.length === FIGHT_ROM ? SWITCHED_BELOW : rom.length) - 1
@@ -164,9 +193,17 @@ export function releaseSpace(rom: Uint8Array, parts: { start: number; end: numbe
   let end = top
   for (;;) {
     const back = parts.filter((p) => p.start < end && allUnused(rom, p.start, end)).reduce((low, p) => Math.min(low, p.start), end)
-    const freed = freedBefore(rom, back)
+    // The freed room's tag ends right before what follows it, or GAP (and a byte to an even address) before it: in a
+    // ROM without NOSE's end mark, room is claimed that far past the last thing in it (the review of 2026-12-22: the
+    // tag stayed for good there, with the room before it).
+    let tagEnd = back
+    let freed = freedBefore(rom, back)
+    for (let gap = 1; freed === null && gap <= GAP + 1 && back - gap >= 0 && rom[back - gap] === UNUSED; gap++) {
+      freed = freedBefore(rom, back - gap)
+      if (freed !== null) tagEnd = back - gap
+    }
     if (freed !== null) {
-      rom.fill(UNUSED, back - TAG, back)
+      rom.fill(UNUSED, tagEnd - TAG, back)
       end = freed
     } else if (back < end) end = back
     else break

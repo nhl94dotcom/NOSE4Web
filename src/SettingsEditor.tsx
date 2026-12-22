@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { readClipboard, writeClipboard } from './clipboard'
 import { copyDraws, pasteDraws } from './core/clipboard'
 import { isGenesis94, type GameConfig } from './core/games'
-import { CREDITS_LINE_LENGTH, CREDITS_PAGE_LINES, creditsFit, creditsText, creditsUsed } from './core/credits'
+import { CREDITS_LINE_LENGTH, CREDITS_LONGEST_LINE, CREDITS_PAGE_LINES, creditsFit, creditsText, creditsUsed } from './core/credits'
 import { SNES_CREDITS_LINE_LENGTH, SNES_CREDITS_PAGE_LINES, snesCreditsText } from './core/snescredits'
 import { isAllStarTeam } from './core/league'
 import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, menuTeamsOf, round2Draws } from './core/menuteams'
@@ -458,7 +458,13 @@ function CreditsSection({ settings, original, onChange }: { settings: Settings; 
         <ResetButton what="credits" changed={settingsPartChanged(settings, original, 'credits')} onReset={() => onChange(resetSettingsPart(settings, original, 'credits'))} />{' '}
         <span className={fits ? 'note' : 'error'}>
           {used} of {credits.room} bytes used.
-          {nameless ? ' Every title needs a name under it: the credits are not written until each has one.' : fits ? '' : ' Too long: the credits are not written until they fit.'}
+          {nameless
+            ? ' Every title needs a name under it: the credits are not written until each has one.'
+            : fits
+              ? ''
+              : !snes && credits.pages.some((page) => page.some((line) => line.length > CREDITS_LONGEST_LINE))
+                ? ` A line is longer than ${CREDITS_LONGEST_LINE} letters: the credits are not written until each line is shorter.`
+                : ' Too long: the credits are not written until they fit.'}
         </span>
       </p>
       {snes ? (

@@ -392,6 +392,8 @@ function moveTeams(file: ProjectFile, places: number[], game: RomProject['game']
     settings: settings(file.settings),
     pictures: Object.fromEntries(SET_NAMES.map((set) => [set, keys(file.pictures?.[set])])) as ProjectFile['pictures'],
     menuPalettes: keys(file.menuPalettes),
+    // The SNES's logos and centre ice pictures by team too (the review of 2026-12-22: they stayed at the old places).
+    snesPictures: file.snesPictures && { logos: keys(file.snesPictures.logos), centreIce: keys(file.snesPictures.centreIce) },
     leagueRules: file.leagueRules && Array.isArray(file.leagueRules.exempt) ? { ...file.leagueRules, exempt: file.leagueRules.exempt.map(number) } : file.leagueRules,
     baseline:
       file.baseline && Array.isArray(file.baseline.teams) && file.baseline.teams.length === places.length

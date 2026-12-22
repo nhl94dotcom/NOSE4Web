@@ -384,6 +384,8 @@ export function withMenuPictureBytes(project: RomProject, bytes: Uint8Array): Ro
   const oldLength = u32(next, old + 4) + 4 + was.width * was.height * 2
   if (old !== ORIGINAL_HEADER && oldLength >= bytes.length) at = old
   else {
+    // A league picture too small for this one: its room given back first (the review of 2026-12-22).
+    if (old !== ORIGINAL_HEADER) releaseSpace(next, [{ start: old, end: old + oldLength }])
     const claimed = claimSpace(next, bytes.length)
     if (!claimed) throw new Error('There is no room left in this ROM for the picture.')
     next = claimed.rom

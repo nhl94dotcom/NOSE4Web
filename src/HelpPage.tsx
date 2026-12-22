@@ -1294,15 +1294,24 @@ export function HelpPage() {
             <li>checking: the weight bug and C-then-B fix (taking out smozoma's legacy fix) and the repeated checks fix;</li>
             <li>
               statistics: the second-assist, one-timer assist and regained-puck assist fixes, counting stick deflections
-              as shots, and the improved three stars;
-            </li>
-            <li>ratings: the Aggression, power play and penalty kill, and comeback bonus fixes;</li>
-            <li>
-              play: the rocket pass, runaway speed, one-timer open net and computer forwards' awareness fixes;
+              as shots, the improved three stars, time on ice, giveaways and takeaways, blocked shots, posts and, with
+              fighting, the Fights page;
             </li>
             <li>
-              penalties: both penalty shot fixes, the short-handed lineup and line change freeze fixes, and B-checks with
-              penalties off tripping as with penalties on.
+              ratings: the Aggression, power play and penalty kill, and comeback bonus fixes, and hot and cold bonuses
+              that the line screens show as they are;
+            </li>
+            <li>
+              play: the rocket pass, runaway speed, one-timer open net and computer forwards' awareness fixes, the
+              computer centres' defence, goalie turning, bottom goalie's stick and bottom net shot aim fixes;
+            </li>
+            <li>
+              penalties: both penalty shot fixes, the short-handed lineup and line change freeze fixes, B-checks with
+              penalties off tripping as with penalties on, and calls during a delayed penalty;
+            </li>
+            <li>
+              crashes and looks: the Stars of the Game crash, face-off freeze, matchup pictures colour and face-off
+              fade-in fixes.
             </li>
           </ul>
           There are two improved three stars, for line changes on and off. You get the one for how the ROM's main menu
@@ -1312,8 +1321,9 @@ export function HelpPage() {
           On the SNES:
           <ul>
             <li>
-              statistics: the second-assist and regained-puck assist fixes, counting stick deflections as shots, and the
-              bodycheck counts with their column in Player Stats, and the stars fix for teams of 26;
+              statistics: the second-assist and regained-puck assist fixes, counting stick deflections as shots, the
+              bodycheck counts with their column in Player Stats, the stars fix for teams of 26, posts counted for the
+              right team, giveaways and takeaways and blocked shots with their pages, and the improved three stars;
             </li>
             <li>ratings: the power play and penalty kill, and comeback bonus fixes;</li>
             <li>
@@ -1322,7 +1332,8 @@ export function HelpPage() {
             </li>
             <li>
               play: the computer forwards' awareness fix, the goalie poke check reaching the ice, no icing within the
-              crease and, on the SA-1 builds, the computer goalie save fix;
+              crease, timeouts resting both teams and, on the SA-1 builds, the computer goalie save fix and the SA-1
+              timing fixes with their puck friction part;
             </li>
             <li>
               penalties: the penalty shot, extra attacker, return from the penalty box and penalty freeze fixes, and
@@ -1336,7 +1347,7 @@ export function HelpPage() {
           not marked Recommended. Among those are three fixes leagues may not want: the Genesis pulled-goalie
           sniping fix (a quirk some leagues like), the SNES hot and cold bug fix (players play lower than people are
           used to) and the SNES Y button fix (a habit people expect). Others include the Genesis computer goalie
-          pull fix, and the SNES open net shot fix, posts counted for the right team and SA-1 timing fixes.
+          pull fix, hybrid icing and the SNES open net shot fix.
         </li>
       </ul>
       <p>

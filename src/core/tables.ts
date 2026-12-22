@@ -634,24 +634,33 @@ const menu: CsvTable = {
   },
 }
 
+// What each row of 16 of the SNES rink's colours is for, as the Rink page groups them. The game puts the teams'
+// uniform colours in rows 2 and 3 each game, for the players on the benches.
+const SNES_RINK_ROWS = ['Rink', 'Rink', 'Uniforms (set by the game)', 'Uniforms (set by the game)', 'Other', 'Centre ice', 'Centre ice', 'Other']
+
 const rink: CsvTable = {
   id: 'rink',
   title: 'Rink colours',
-  description: 'The 16 ice colours and 16 arena colours shared by every rink.',
+  description: 'The colours shared by every rink: on the Genesis 16 ice colours and 16 arena colours, on the SNES 8 rows of 16.',
 
   rows(project) {
+    // The SNES rink's 128 colours are in its own colour format, in rows of 16 (the review of 2026-12-22: the sheet
+    // read and wrote them as Genesis colours).
+    const format = colorFormat(project.game.platform)
+    const snes = project.game.platform === 'snes'
     const rows: Cell[][] = [['Colour', 'Used for', 'Value']]
-    project.rinkPalette.forEach((word, i) => rows.push([i + 1, i < 16 ? 'Ice' : 'Arena', cssHex(word)]))
+    project.rinkPalette.forEach((word, i) => rows.push([i + 1, snes ? SNES_RINK_ROWS[i >> 4] : i < 16 ? 'Ice' : 'Arena', cssHex(word, format)]))
     return rows
   },
 
   apply(project, sheet) {
     sheet.require(['Colour', 'Value'])
+    const format = colorFormat(project.game.platform)
     const rinkPalette = project.rinkPalette.slice()
     for (let row = 0; row < sheet.rowCount; row++) {
       const index = sheet.int(row, 'Colour', 1, rinkPalette.length) - 1
       const color = sheet.text(row, 'Value')
-      if (/^#[0-9a-f]{6}$/i.test(color)) rinkPalette[index] = keepIfSameColor(rinkPalette[index], nearestColorWord(color))
+      if (/^#[0-9a-f]{6}$/i.test(color)) rinkPalette[index] = keepIfSameColor(rinkPalette[index], nearestColorWord(color, format), format)
       else sheet.problem(row, `Value must look like #1a2b3c, not "${color}".`)
     }
     sheet.finish()

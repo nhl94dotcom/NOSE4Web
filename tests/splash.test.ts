@@ -76,6 +76,17 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the second splash screen', () =
     expect(restored.bytes[0xfee19]).toBe(0)
   })
 
+  // A larger picture over a smaller one gives the smaller one's room back, and so does the original put back (the
+  // review of 2026-12-22: both stayed taken).
+  it('a small picture, then a larger one, then the original: leaves the ROM as it was', () => {
+    const project = open()
+    const plain = new Uint8ClampedArray(320 * 224 * 4).map((_, i) => (i % 4 === 3 ? 255 : 0))
+    const small = withSplashImage(project, splashFromImage(plain, 320, 224))
+    const large = withSplashImage(small, splashFromImage(testImage(640, 448), 640, 448))
+    const back = withOriginalSplash(large)
+    expect(Buffer.compare(back.bytes.subarray(0, project.bytes.length), project.bytes)).toBe(0)
+  })
+
   it('keeps the picture in a project file', () => {
     const project = open()
     const edited = withSplashImage(project, splashFromImage(testImage(320, 224), 320, 224))

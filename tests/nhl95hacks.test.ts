@@ -342,6 +342,9 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     const on = applyNhl95Hacks(rom, { fighting: true })
     expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...base, fighting: true })
     expect(detectNhl95Hacks(buildRom(on)).choices.fighting).toBe(true)
+    // The Settings page still reads the menu's choices: the patch's jsr keeps their table in a routine of its own.
+    const choices = (project: typeof rom) => project.settings.menu.map((m) => m.options?.length ?? null)
+    expect(choices(openRom(buildRom(on)))).toEqual(choices(rom))
     const ips = FIGHT_IPS[name]
     if (ips && existsSync(path(ips))) {
       // The patch's bytes, but its header checksum and the original game's own ROM check sum (that check is off),

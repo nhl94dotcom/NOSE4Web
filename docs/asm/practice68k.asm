@@ -9,7 +9,10 @@
 ; > End Practice goes back to Game Setup. One - Home shoots against the computer's goalie, One - Visitor plays goal,
 ; Two - Head to Head has the second pad in goal. Built from Match Viewer's reading of the code (2026-12-21).
 ; Entries (each a bra.w):
-;   +0  SetupStart's move.w #0,(OptPlayMode).w ($F848A), for Shootout and Practice: marks Practice at FLAG.
+;   +0  SetupStart's move.w (OptPlayMode).w,(TempOptPlayMode).w ($F847A), which every game start passes: clears FLAG,
+;       and in Practice sets it (and in One - Visitor makes the goalies Manual). The first two versions hooked the
+;       shootout-only move.w #0,(OptPlayMode).w at $F848A, so a later season shootout in the same session still had
+;       FLAG and ran as a practice (found in the review of 2026-12-22).
 ;   +4  EndPenaltyShotPlay's jsr (CountShootoutGoals).l ($F3DC), after each attempt: in Practice the next shooter of
 ;       the same team; else CountShootoutGoals (whose first test the NHL shootout option hooks).
 ;   +8  Pausemode's movea.l #PauseMenuItems,a0 ($7D2E), the shootout's list: in Practice the list after OrigList,
@@ -24,6 +27,7 @@
 ;       stack and the game's variables).
 
 OPTPLAYMODE	equ	$FFFFD048
+TEMPPLAYMODE	equ	$FFFFD074	; TempOptPlayMode: the mode SetupStart keeps, put back after the game
 OPTNOP		equ	$FFFFD04A	; Players: 2 One - Visitor (with 4-Way Play too)
 GOALIEMODE1	equ	$FFFFD05A	; then goaliemode2: SetupStart copies OptGoalie (0 Manual, 1 Auto) to both
 OPTUSERREC	equ	$FFFFD054
@@ -52,15 +56,15 @@ PrintStr	equ	$11BA4		; the game's print
 		bra.w	End
 
 Start
-		clr.w	(FLAG).w
+		move.w	(OPTPLAYMODE).w,(TEMPPLAYMODE).w	; the instruction the jsr took the place of
+		clr.w	(FLAG).w		; every game starts out of Practice (a season shootout is no practice)
 		cmpi.w	#5,(OPTPLAYMODE).w
 		bne.s	.x
 		move.w	#MAGIC,(FLAG).w
 		cmpi.w	#2,(OPTNOP).w		; One - Visitor: the person plays goal,
 		bne.s	.x
 		clr.l	(GOALIEMODE1).w		; so Manual Control (goaliemode1 and 2: 0), as the menu's Manual
-.x		move.w	#0,(OPTPLAYMODE).w
-		rts
+.x		rts
 
 Count
 		btst	#0,(GMODE2).w
@@ -116,6 +120,7 @@ Mode
 		rts
 
 End
+		clr.w	(FLAG).w		; out of Practice (Opening2 does not clear $FFFD02)
 		move.w	#$9100,(VCTRL).l	; the pause's window off, as Pausemode's ending
 		move.w	#$9200,(VCTRL).l
 		bclr	#0,(SFLAGS).w		; sfpz

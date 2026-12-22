@@ -19,7 +19,7 @@
 import { colorRgb, GENESIS_COLORS } from './color'
 import type { Picture } from './graphics'
 import type { RomProject } from './rom'
-import { claimSpace } from './space'
+import { claimSpace, releaseSpace } from './space'
 
 const FIRST_AT = 0xfedce
 const SECOND_AT = 0xfedfc
@@ -356,6 +356,9 @@ export function withSplashBytes(project: RomProject, bytes: Uint8Array, ownColou
   let at: number
   if (second.header !== ORIGINAL.second.header && imageLength(rom, second.header) >= bytes.length) at = second.header
   else {
+    // A league picture too small for this one: its room given back first (the review of 2026-12-22: each larger
+    // picture took new room and the old stayed taken).
+    if (second.header !== ORIGINAL.second.header) releaseSpace(next, [{ start: second.header, end: second.header + imageLength(rom, second.header) }])
     const claimed = claimSpace(next, bytes.length)
     if (!claimed) throw new Error('There is no room left in this ROM for the picture.')
     next = claimed.rom
@@ -380,6 +383,9 @@ export function withOriginalSplash(project: RomProject): RomProject {
     throw new Error("The original game's splash screen pictures are no longer in this ROM, so they cannot be put back.")
   }
   const next = rom.slice()
+  // The league picture's room given back, so the next picture can go there again.
+  const second = placed(rom, SECOND_AT)
+  if (second && second.header !== ORIGINAL.second.header) releaseSpace(next, [{ start: second.header, end: second.header + imageLength(rom, second.header) }])
   put16(next, ORIGINAL.first.header + 8, ORIGINAL.first.tiles)
   next.set([ORIGINAL.first.x, ORIGINAL.first.y], FIRST_AT + 1)
   next.set([ORIGINAL.second.x, ORIGINAL.second.y], SECOND_AT + 1)

@@ -1029,7 +1029,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'delayedCalls',
           onOff('delayedCalls'),
-          "An option, a matter of taste. In the original game, while one team has a penalty pending (the referee's arm up, play going on until it touches the puck), the other team cannot be called for anything: its checks, holds, hooks and pokes are never penalties until the whistle. With this on they can be. A foul by the team with the puck stops play at once, and both players go to the box, 4 on 4. Goalie interference was already called. The SNES game has no such rule. One of the NHL94 Match Viewer project's known bugs. Tested in the game by the NHL94 Match Viewer project.",
+          "Among the recommended fixes. In the original game, while one team has a penalty pending (the referee's arm up, play going on until it touches the puck), the other team cannot be called for anything: its checks, holds, hooks and pokes are never penalties until the whistle. With this on they can be. A foul by the team with the puck stops play at once, and both players go to the box, 4 on 4. Goalie interference was already called. The SNES game has no such rule. One of the NHL94 Match Viewer project's known bugs. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'bCheckPenaltiesOff',
@@ -1353,7 +1353,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With fighting on: the instigator penalty is called on a teammate of the player who started the fight, who
             serves it, so the teammate gets its penalty minutes. With this on, the minutes, and the penalty summary
-            line, go to the player who started the fight. The teammate still serves it, and his team still plays short.
+            line, go to the player who started the fight. The teammate still serves it, and their team still plays short.
             Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1414,8 +1414,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             Only for ROMs whose fighting was put in with chaos's own fighting tool, set so fights can start after the
-            whistle (as the GLHL's). Such a fight could start with a player lying injured, when another fight held up his
-            replacement. With this on, a fight after the whistle never starts with an injured player, or one skating
+            whistle (as the GLHL's). Such a fight could start with a player lying injured, when another fight held up
+            their replacement. With this on, a fight after the whistle never starts with an injured player, or one skating
             to the bench or the box. Fights during play are as before. Tested in the game by the NHL94 Match Viewer
             project.
           </>,

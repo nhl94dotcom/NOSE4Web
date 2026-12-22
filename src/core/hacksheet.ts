@@ -6,7 +6,6 @@ import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SN
 import type { RomProject } from './rom'
 import { snesScoreLogo, snesScoreLogosSupported } from './snesscorelogos'
 import { genesisScoreLogo, hasGenesisScoreLogos } from './genesisscorelogos'
-import { hasGenesisBlood } from './genesisblood'
 
 // A page for a league's owners: what each hack in the league's ROM means for
 // how the game plays, in plain words. Only what differs from the original
@@ -626,9 +625,7 @@ export function pictureItems(project: RomProject): { title: string; text: string
       })
     }
   }
-  if (hasGenesisBlood(project)) {
-    items.push({ title: 'Head bleeding', text: "A player hurt for the game bleeds from the head while lying on the ice, as in NHLPA '93." })
-  }
+  // Head bleeding is not here: it is a hack choice, listed with the hacks (the review of 2026-12-22: it was in both).
   return items
 }
 

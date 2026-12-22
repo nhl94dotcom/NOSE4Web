@@ -82,7 +82,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('head bleeding', () => {
     expect(differs).toEqual([])
     // Kept through saving.
     expect(hasGenesisBlood(openRom(buildRom(added)))).toBe(true)
-    expect(pictureItems(added).map((item) => item.title)).toContain('Head bleeding')
+    // Listed once, with the hacks (hacksheet's headBleeding), not again under Pictures.
+    expect(pictureItems(added).map((item) => item.title)).not.toContain('Head bleeding')
   })
 
   it('is taken out again leaving the ROM as it was, but for its size', () => {

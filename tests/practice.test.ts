@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS, practiceOutdated } from '../src/core/hacks'
 import { genesisMenuList } from '../src/core/boxqr'
-import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
+import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
 import { buildRom, openRom } from '../src/core/rom'
 import { ALL_HACKS } from './allhacks'
 import { M68k } from './m68k'
@@ -11,7 +11,7 @@ import { M68k } from './m68k'
 // The practice mode (NHL 94 Genesis, docs/asm/practice68k.asm): a sixth Play Mode, an endless shootout.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
-const START_AT = 0xf848a
+const START_AT = 0xf847a
 const PAUSE_AT = 0x7d2e
 const PRINT_AT = 0xf7bf4
 // EndPenaltyShotPlay's jsr (CountShootoutGoals).l, then its rts.
@@ -130,18 +130,27 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
     expect(u32(on.bytes, PRINT_AT + 2)).toBe(base + PRACTICE_PRINT)
   })
 
-  it('starts Practice and Shootout as the shootout, marking Practice', () => {
+  it('marks Practice at every game start, and clears the mark for every other mode', () => {
     const { on } = both()
+    // A mark left from a practice (the review of 2026-12-22: a season shootout after it ran as a practice).
     for (const [mode, flag] of [
       [5, PRACTICE_MAGIC],
       [4, 0],
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [3, 0],
     ]) {
       const run = cpu(on.bytes)
-      run.write(PRACTICE_FLAG, 2, 0x1234)
+      run.write(PRACTICE_FLAG, 2, PRACTICE_MAGIC)
       run.write(OPTPLAYMODE, 2, mode)
+      run.write(0xffd074, 2, 0x1234)
       run.call(u32(on.bytes, START_AT + 2))
-      expect([mode, run.read(PRACTICE_FLAG, 2), run.read(OPTPLAYMODE, 2)]).toEqual([mode, flag, 0])
+      // The instruction the jsr took the place of: TempOptPlayMode keeps the mode (5 stays chosen after the game).
+      expect([mode, run.read(PRACTICE_FLAG, 2), run.read(OPTPLAYMODE, 2), run.read(0xffd074, 2)]).toEqual([mode, flag, mode, mode])
     }
+    // The hook is on SetupStart's path for every mode, before the cmpi.w #4 that starts the shootout.
+    expect(Buffer.from(on.bytes.subarray(0xf8480, 0xf8490)).toString('hex')).toBe('0c780004d0486d00001431fc0000d048')
     // One - Visitor (OptNOP 2) in Practice: both goaliemodes Manual (0), whatever Goalies is; else as SetupStart set them.
     for (const [mode, players, goalies] of [
       [5, 2, 0],
@@ -160,21 +169,25 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
     }
   })
 
-  it('reads the first version as on, and replaces it when the hacks are applied', () => {
+  it('reads the earlier versions as on, and replaces them when the hacks are applied', () => {
     const { rom, on } = both()
     const base = baseOf(on.bytes)
     const list = genesisMenuList(on.bytes, base + PRACTICE_CODE.length, 0x14, 15)!
-    const was = on.bytes.slice()
-    was.fill(0xff, base, base + PRACTICE_CODE.length + list.length + 4)
-    was.set(PRACTICE_CODE_FIRST, base)
-    was.set(on.bytes.subarray(base + PRACTICE_ORIG_LIST, base + PRACTICE_ORIG_LIST + 4), base + PRACTICE_CODE_FIRST.length - 4)
-    was.set(on.bytes.subarray(base + PRACTICE_CODE.length, base + PRACTICE_CODE.length + list.length + 4), base + PRACTICE_CODE_FIRST.length)
-    // The End Practice item's handler: the entries are at the same offsets.
-    expect(detectHacks(was).choices.practiceMode).toBe(true)
-    expect([practiceOutdated(was), practiceOutdated(on.bytes), practiceOutdated(rom.bytes)]).toEqual([true, false, false])
-    const project = openRom(buildRom({ ...on, bytes: was }))
-    expect(Buffer.compare(buildRom(applyHacks(project, { ...NO_HACKS, practiceMode: true })), buildRom(on))).toBe(0)
-    expect(Buffer.compare(buildRom(applyHacks(project, NO_HACKS)), buildRom(rom))).toBe(0)
+    for (const code of [PRACTICE_CODE_SECOND, PRACTICE_CODE_FIRST]) {
+      const was = on.bytes.slice()
+      was.fill(0xff, base, base + PRACTICE_CODE.length + list.length + 4)
+      was.set(code, base)
+      was.set(on.bytes.subarray(base + PRACTICE_ORIG_LIST, base + PRACTICE_ORIG_LIST + 4), base + code.length - 4)
+      was.set(on.bytes.subarray(base + PRACTICE_CODE.length, base + PRACTICE_CODE.length + list.length + 4), base + code.length)
+      // Their start hook: SetupStart's shootout-only move.w #0,(OptPlayMode).w; the entries are at the same offsets.
+      was.set(rom.bytes.subarray(START_AT, START_AT + 6), START_AT)
+      was.set([0x4e, 0xb9, (base >>> 24) & 0xff, (base >>> 16) & 0xff, (base >>> 8) & 0xff, base & 0xff], 0xf848a)
+      expect(detectHacks(was).choices.practiceMode).toBe(true)
+      expect([practiceOutdated(was), practiceOutdated(on.bytes), practiceOutdated(rom.bytes)]).toEqual([true, false, false])
+      const project = openRom(buildRom({ ...on, bytes: was }))
+      expect(Buffer.compare(buildRom(applyHacks(project, { ...NO_HACKS, practiceMode: true })), buildRom(on))).toBe(0)
+      expect(Buffer.compare(buildRom(applyHacks(project, NO_HACKS)), buildRom(rom))).toBe(0)
+    }
   })
 
   it('keeps the home team shooting, the shooters in turn, and never ends', () => {
@@ -270,8 +283,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
     const run = cpu(on.bytes, { [EXIT_TO_OPENING]: () => void (out = true) })
     run.io = (at, size, value) => void (at === 0xc00004 && vdp.push(value))
     run.write(0xffc2ec, 2, 0x0110)
+    run.write(PRACTICE_FLAG, 2, PRACTICE_MAGIC)
     run.call(base + PRACTICE_END)
-    expect([out, vdp, run.read(0xffc2ec, 2)]).toEqual([true, [0x9100, 0x9200], 0x0010])
+    expect([out, vdp, run.read(0xffc2ec, 2), run.read(PRACTICE_FLAG, 2)]).toEqual([true, [0x9100, 0x9200], 0x0010, 0])
     expect(PRACTICE_MODE).toBe(16)
   })
 

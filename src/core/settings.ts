@@ -91,12 +91,22 @@ function parseRules(rom: Uint8Array, game: GameConfig): Rule[] {
 const OP_JSR = 0x4eb9
 const OP_MOVEA_A0 = 0x207c
 const OP_RTS = 0x4e75
+// NHL '95's menu loads the table with movea.l #SubMenuItems,a1 (pointer right after the opcode), which its fighting
+// patch replaces by a jsr to a routine of its own, keeping the movea.l there, followed by other code before its rts
+// (the review of 2026-12-22: with fighting, the Settings page showed no choices for Goalies, Penalties and the rest).
+const OP_MOVEA_A1 = 0x227c
 function optionsTable(rom: Uint8Array, game: GameConfig): number {
   const at = game.menuOptionsPointerOffset
   if (readU16(rom, at - 6) === OP_JSR) {
     const routine = readU32(rom, at - 4)
     for (let o = routine; o < routine + 0x40 && o + 8 <= rom.length; o += 2) {
       if (readU16(rom, o) === OP_MOVEA_A0 && readU16(rom, o + 6) === OP_RTS) return readU32(rom, o + 2)
+    }
+  }
+  if (game.edition === 95 && readU16(rom, at - 2) === OP_JSR) {
+    const routine = readU32(rom, at)
+    for (let o = routine; o < routine + 0x40 && o + 6 <= rom.length; o += 2) {
+      if (readU16(rom, o) === OP_MOVEA_A1) return readU32(rom, o + 2)
     }
   }
   return readU32(rom, at)

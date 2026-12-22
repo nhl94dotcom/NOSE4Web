@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { arenaColoursFromBanners, arenaColoursSupported, readArenaColours, RINK_OWN, withArenaColours } from '../src/core/arenacolours'
 import { bannerColors } from '../src/core/graphics'
+import { readGoalSounds, withGoalSounds } from '../src/core/goalsounds'
 import { colorRgb } from '../src/core/color'
 import { buildRom, openRom } from '../src/core/rom'
 
@@ -58,6 +59,25 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('each home team’s rink colours
     })
     // Put in, and read back the same.
     expect(readArenaColours(withArenaColours(project, colours))).toEqual(colours)
+  })
+
+  // The review of 2026-12-22: in a ROM without NOSE's end mark (CDL Season 12), the table's last entries on the rink's
+  // own ($FFFF) looked like room, and goal sounds claimed after it went into the table; changing the colours then freed
+  // the start of the goal-sound code. Each now ends with a word that is not $FF.
+  it.skipIf(!existsSync(path('CDL_Season_12.bin')))('keeps its table ending in the rink’s own from being taken as room', () => {
+    const project = openRom(new Uint8Array(readFileSync(path('CDL_Season_12.bin'))))
+    const colours = project.teams.map((_, t): [number, number] => (t < project.teams.length - 2 ? [0x00e, 0x0e0] : [RINK_OWN, RINK_OWN]))
+    const on = withArenaColours(project, colours)
+    const silent = { home: project.teams.map(() => 0xffff), visitors: 0xffff }
+    const both = withGoalSounds(on, silent)
+    expect(readArenaColours(both)).toEqual(readArenaColours(on))
+    expect(readGoalSounds(both)).toEqual(silent)
+    // Changed again: the goal sounds stay, and each comes out byte for byte.
+    const changed = withArenaColours(both, colours.map(([a, b], t) => (t === 0 ? [0x0ee, b] : [a, b])))
+    expect(readGoalSounds(changed)).toEqual(silent)
+    expect(readArenaColours(changed)?.[0]).toEqual([0x0ee, 0x0e0])
+    const off = withArenaColours(withGoalSounds(changed, null), null)
+    expect(Buffer.compare(buildRom(off), buildRom(project))).toBe(0)
   })
 
   it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95 (its shared colours not yet known)", () => {

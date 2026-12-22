@@ -84,7 +84,7 @@ import {
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
-import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
+import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
 
@@ -5862,12 +5862,25 @@ const PRACTICE_FLIPS = [
 const PRACTICE_CMPI = bytes('0C78 0004 D048')
 // beq.w -> bge.w, bne.w -> blt.w
 const PRACTICE_FLIP: Record<number, number> = { 0x67: 0x6c, 0x66: 0x6d }
-const PRACTICE_HOOKS: EntryHook[] = [
-  [{ at: 0xf848a, original: bytes('31FC 0000 D048') }, PRACTICE_START],
+// SetupStart's move.w (OptPlayMode).w,(TempOptPlayMode).w, which every game start passes, so each clears Practice's
+// mark; the first two versions hooked its shootout-only move.w #0,(OptPlayMode).w, so a season shootout later in the
+// same session still had the mark and ran as a practice (review of 2026-12-22).
+const PRACTICE_START_HOOK: EntryHook = [{ at: 0xf847a, original: bytes('31F8 D048 D074') }, PRACTICE_START]
+const PRACTICE_START_HOOK_FIRST: EntryHook = [{ at: 0xf848a, original: bytes('31FC 0000 D048') }, PRACTICE_START]
+const PRACTICE_OTHER_HOOKS: EntryHook[] = [
   // EndPenaltyShotPlay's jsr (CountShootoutGoals).l: the NHL shootout hooks CountShootoutGoals' first test.
   [{ at: 0xf3dc, original: bytes('4EB9 000F C516') }, PRACTICE_COUNT],
   [{ at: 0xf7952, original: bytes('3038 D048 D042') }, PRACTICE_MODE],
 ]
+const PRACTICE_HOOKS: EntryHook[] = [PRACTICE_START_HOOK, ...PRACTICE_OTHER_HOOKS]
+// The versions: the code (its entries the same in each) and its hooks.
+const PRACTICE_VERSIONS: { code: Uint8Array; hooks: EntryHook[] }[] = [
+  { code: PRACTICE_CODE, hooks: PRACTICE_HOOKS },
+  { code: PRACTICE_CODE_SECOND, hooks: [PRACTICE_START_HOOK_FIRST, ...PRACTICE_OTHER_HOOKS] },
+  { code: PRACTICE_CODE_FIRST, hooks: [PRACTICE_START_HOOK_FIRST, ...PRACTICE_OTHER_HOOKS] },
+]
+// Both start sites, as the original game has them.
+const practiceStartsOriginal = (rom: Uint8Array) => [PRACTICE_START_HOOK, PRACTICE_START_HOOK_FIRST].every(([h]) => is(rom, h.at, h.original))
 const PRACTICE_PAUSE_AT = 0x7d2e // movea.l #PauseMenuItems,a0
 const PRACTICE_PRINT_AT = 0xf7bf4 // jmp print
 const PRACTICE_PRINT_ORIGINAL = bytes('4EF9 0001 1BA4')
@@ -5889,24 +5902,26 @@ const PRACTICE_AROUND: [number, Uint8Array][] = [
 ]
 const PRACTICE_ITEM_TEXT = '  End Practice    '
 const PRACTICE_LIST_MOST = 15
-// Where the code is, if SetupStart's hook calls it, and its length (the current version's or the first's; the
-// entries are the same in both); its last long is OrigList, and the practice list follows it.
-function practiceFound(rom: Uint8Array): { base: number; length: number } | null {
-  for (const code of [PRACTICE_CODE, PRACTICE_CODE_FIRST]) {
-    const base = entriesBase(rom, PRACTICE_HOOKS.slice(0, 1), code.subarray(0, code.length - 4))
-    if (base !== null && base + code.length <= rom.length) return { base, length: code.length }
+// Where the code is, if SetupStart's hook calls it, its length and its version's hooks; its last long is OrigList,
+// and the practice list follows it.
+function practiceFound(rom: Uint8Array): { base: number; length: number; hooks: EntryHook[] } | null {
+  for (const { code, hooks } of PRACTICE_VERSIONS) {
+    const base = entriesBase(rom, hooks.slice(0, 1), code.subarray(0, code.length - 4))
+    if (base !== null && base + code.length <= rom.length) return { base, length: code.length, hooks }
   }
   return null
 }
-// Whether this ROM has the first version, whose One - Visitor left the goalie on the menu's Goalies setting.
-export const practiceOutdated = (rom: Uint8Array): boolean => practiceMode.detect(rom) === true && practiceFound(rom)?.length !== PRACTICE_CODE.length
+// Whether this ROM has an earlier version: one whose season shootouts after a practice never ended (and in the first,
+// One - Visitor left the goalie on the menu's Goalies setting).
+export const practiceOutdated = (rom: Uint8Array): boolean => practiceMode.detect(rom) === true && practiceFound(rom)?.hooks !== PRACTICE_HOOKS
 const practiceFlipped = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && Object.values(PRACTICE_FLIP).includes(rom[at + 6]) && rom[at + 7] === 0
 const practiceOriginal = (rom: Uint8Array, at: number) => is(rom, at, PRACTICE_CMPI) && rom[at + 6] in PRACTICE_FLIP && rom[at + 7] === 0
 const practiceMode: Part<boolean> = {
   detect(rom) {
     if (!PRACTICE_AROUND.every(([at, code]) => is(rom, at, code)) || PRACTICE_PRINT_AT + 6 > rom.length) return undefined
     if (
-      PRACTICE_HOOKS.every(([h]) => is(rom, h.at, h.original)) &&
+      practiceStartsOriginal(rom) &&
+      PRACTICE_OTHER_HOOKS.every(([h]) => is(rom, h.at, h.original)) &&
       PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.original)) &&
       practiceLimitsAre(rom, 5) &&
       PRACTICE_FLIPS.every((at) => practiceOriginal(rom, at)) &&
@@ -5917,9 +5932,9 @@ const practiceMode: Part<boolean> = {
     }
     const found = practiceFound(rom)
     if (found === null) return undefined
-    const { base, length } = found
+    const { base, length, hooks } = found
     const on =
-      PRACTICE_HOOKS.every((h) => entryHooked(rom, h, base)) &&
+      hooks.every((h) => entryHooked(rom, h, base)) &&
       PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.hacked)) &&
       practiceLimitsAre(rom, 6) &&
       PRACTICE_FLIPS.every((at) => practiceFlipped(rom, at)) &&
@@ -5933,8 +5948,8 @@ const practiceMode: Part<boolean> = {
   remove(rom) {
     const found = practiceFound(rom)
     if (found === null) return
-    const { base, length } = found
-    for (const h of PRACTICE_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+    const { base, length, hooks } = found
+    for (const h of hooks) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
     for (const edit of PRACTICE_EDITS) if (is(rom, edit.at, edit.hacked)) rom.set(edit.original, edit.at)
     for (const at of practiceLimits(rom) ?? []) if (readU16(rom, at) === 6) writeU16(rom, at, 5)
     for (const at of PRACTICE_FLIPS) {
@@ -5958,7 +5973,8 @@ const practiceMode: Part<boolean> = {
     if (
       !list ||
       !PRACTICE_AROUND.every(([at, code]) => is(rom, at, code)) ||
-      !PRACTICE_HOOKS.every(([h]) => is(rom, h.at, h.original)) ||
+      !practiceStartsOriginal(rom) ||
+      !PRACTICE_OTHER_HOOKS.every(([h]) => is(rom, h.at, h.original)) ||
       !PRACTICE_EDITS.every((edit) => is(rom, edit.at, edit.original)) ||
       !practiceLimitsAre(rom, 5) ||
       !PRACTICE_FLIPS.every((at) => practiceOriginal(rom, at)) ||

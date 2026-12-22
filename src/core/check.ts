@@ -1,7 +1,7 @@
 import { isGenesis94 } from './games'
 import { attributeText } from './attributes'
 import { colorRgb } from './color'
-import { creditsFit } from './credits'
+import { CREDITS_LONGEST_LINE, creditsFit } from './credits'
 import { scoutingLineProblem, scoutingUsed } from './scouting'
 import { genesisSongs, teamSongsRoom } from './teamsongs'
 import { checkLeagueRules } from './leaguerules'
@@ -280,7 +280,9 @@ export function checkProject(project: RomProject): Finding[] {
           ? 'A credit title has no name under it, which the game cannot show, so the credits are not written: give each title a name on the Game settings page.'
           : settings.credits.format !== 'snes' && (settings.credits.pages.length < 2 || settings.credits.pages.some((page) => page.length === 0))
             ? 'The game needs a page of credits after the first and a line on every page, or its title screen crashes, so the credits are not written: add a page or a line on the Game settings page.'
-            : `The credits need more room than the ROM has for them (${settings.credits.room} bytes), so they are not written: shorten them on the Game settings page.`,
+            : settings.credits.format !== 'snes' && settings.credits.pages.some((page) => page.some((line) => line.length > CREDITS_LONGEST_LINE))
+              ? `A line of the credits is longer than ${CREDITS_LONGEST_LINE} letters, which the game cannot hold, so the credits are not written: shorten it on the Game settings page.`
+              : `The credits need more room than the ROM has for them (${settings.credits.room} bytes), so they are not written: shorten them on the Game settings page.`,
     })
   }
 
