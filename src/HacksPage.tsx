@@ -1699,8 +1699,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In the original game a goalie stops every shot that reaches their body. This lets the set share of those
             shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off.
-            Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Not
-            yet tested in the game.
+            Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Tested
+            in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1710,7 +1710,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With the setting above, makes its share an average: a goalie with high glove and stick ratings for where
             the puck hits, or in a good stance (a glove save to that side), lets fewer through, and a weak one, or one
             caught stacking the pads, more. These are save odds the original game works out and never uses. Does
-            nothing while the setting above is 0. Not yet tested in the game.
+            nothing while the setting above is 0. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
       </section>
@@ -1720,12 +1720,12 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'shotsOnAim',
           onOff('shotsOnAim'),
-          'Every shot goes exactly where it is aimed, from any distance. In the original game a shot is sometimes exact and otherwise strays, more often and farther for a shooter with low Shot Accuracy, for a hard shot and for a long one; with this on, Shot Accuracy no longer matters. Not yet tested in the game.',
+          'Every shot goes exactly where it is aimed, from any distance. In the original game a shot is sometimes exact and otherwise strays, more often and farther for a shooter with low Shot Accuracy, for a hard shot and for a long one; with this on, Shot Accuracy no longer matters. Slapshots score far more, but wrist shots score less: one sent exactly to its spot often goes where the goalie already is. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'noBobbles',
           onOff('noBobbles'),
-          "Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in the original game. Not yet tested in the game.",
+          "Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in the original game. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'speedBurst',

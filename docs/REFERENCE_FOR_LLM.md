@@ -1736,7 +1736,7 @@ the top (Up) once the home edge is taken out (home skates up in periods 1 and 3)
 
 Tests: `tests/readings.test.ts` (nhl94.bin, the 9 frames against their partners, and the league ROMs, EVO included).
 
-### Shots on aim, no bobbles, goalies let shots through (`shotsOnAim`, `noBobbles`, `goalieLetThrough`, `goalieLetThroughRatings`; added 2026-12-22 at the commissioner's request; not yet tested in the game)
+### Shots on aim, no bobbles, goalies let shots through (`shotsOnAim`, `noBobbles`, `goalieLetThrough`, `goalieLetThroughRatings`; added 2026-12-22 at the commissioner's request; MV-passed on all three games 2026-12-23)
 
 Options, all off by default, Genesis NHL 94 and NHL '95 (and the SNES, `sneshacks.ts`).
 
@@ -1759,7 +1759,18 @@ Options, all off by default, Genesis NHL 94 and NHL '95 (and the SNES, `sneshack
   frame odds: weight 3 x (48 - rating). Through: the goalie's nopuck = 16 frames, and puckgoalie returns (no save, no
   shot counted, no sound). The chance and mode are the code's last two words (offset 84 / 86; '95 82 / 84).
 
-Tests: `tests/hacks.test.ts`, `tests/nhl95settings.test.ts`.
+Match Viewer's results (2026-12-22/23, computer games on the same seeds unless said):
+- `shotsOnAim`: wide shots fall to a fifth or less on every game (Genesis 24 -> 4, World Cup 42 -> 8); NHL '95: all
+  964 shots perfect (retail: 56-66% within 192, 5 of 34 at 192-223, none past). Person-aimed shots from fixed spots
+  against a set computer goalie, Genesis: wrist shots score LESS (far 6 -> 0 of 2,160, slot 24 -> 12: the exact spot
+  is often where the goalie already is), slapshots more (far 12 -> 123, slot 71 -> 94); SNES more everywhere (far
+  slapshots 151 -> 404). SNES one-timers (120 retail moments x 8 seeds): goals 55 -> 91.
+- `noBobbles`: no skater pass bobbles on any game; bobbles left all have a shot in flight.
+- `goalieLetThrough` at 20%: flat 19.4-19.8% through on every game; ratings 15-16%, falling with the goalie's rating.
+  About 6 in 10 let-throughs go in; the rest hit the post, go wide or into the side of the net; nothing sticks in the
+  goalie. Box scores match the game's counts.
+
+Tests: `tests/hacks.test.ts`, `tests/nhl95settings.test.ts`, `tests/snesaimthrough.test.ts`.
 
 ### Organ after a pause (`organResume`)
 
