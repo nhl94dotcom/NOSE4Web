@@ -3367,6 +3367,25 @@ PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction 
 cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), ReturnGoalies (`$F73A`) and UserNameEntry
 (from `$FBBB0`).
 
+Set aside on the SNES SA-1 builds (2026-12-24, proposed to Match Viewer, not yet agreed): BW-RAM `$40:C000`-`$40:C1FF`
+for an SNES ROM Bot. The game runs on the SA-1, which cannot reach `$7E`. MV found `$40:BFFE`-`$40:E67B` never written;
+no option of NOSE4Web's uses it, and no code in banks `$80`, `$81` and `$9B`-`$9F` names it by a long address. Keep new
+options off it, and off the places a bot that presses pad 2's buttons is likely to need (checked with nearly every
+option in, one at a time and together, on `nhl94snes_SA1_2026-12` / `SA1_60fps_league` / World Cup `_20261205`):
+
+| Place | SA1_2026-12 | 60fps league | World Cup |
+|---|---|---|---|
+| GetNewPresses, pad 2's part (PadRaw2 `$6778`) | `$9B:8481` | same | same |
+| updateplayers, the pad to d0-d3 before doinput | `$9F:89C8` | `$9F:89B2` | `$9F:89B2` |
+| periodicevents' first four calls | `$9F:8660` | same | same |
+| StartGame, counting each team's pads (teampads `$79D0`, cont2team `$7C86`) | `$9F:83DB` | same | same |
+| ChkGoalies, `lda teampads,y` | `$9E:D18A` | `$9E:D165` | `$9E:D163` |
+| ReturnGoalies, `lda teampads,y` | `$9E:D1CB` | `$9E:D1A6` | `$9E:D1A4` |
+| puckfaceoff, `cmp cont1team` and on (CompLine only for a team without a pad) | `$9F:B51F` | `$9F:B509` | `$9F:B4F5` |
+
+Only `manualPullGoalie` comes near: 5 bytes of ChkGoalies, ending 28 bytes before its teampads test. With nearly every
+option in, these ROMs and `nhl94_2026` keep at least 436 KB of `$FF` in runs of 4 KB or more.
+
 ### Applying and removing
 
 `place` the block, `writeHook` both `BLK_HOOKS`; after giveaways (steps order) so the Game Stats places go to
