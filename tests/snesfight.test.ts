@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
-import { snesCodeInPlace } from '../src/core/snes'
+import { snesCodeInPlace, snesPreviewSprites } from '../src/core/snes'
+import { SNES_BLOCK_LETTERS, snesBlockPicture } from '../src/core/snesblockpicture'
 import { snesFightState } from '../src/core/snesfight'
 import { applySnesHacks, detectSnesHacks, SNES_HACKS } from '../src/core/sneshacks'
 
@@ -41,6 +42,18 @@ describe.skipIf(!existsSync(path('NHL94.smc')))("McMarkis's SNES fighting", () =
     expect(kept.bytes.length).toBe(0x200000)
     expect(kept.bytes[0x7fd7]).toBe(0x0b)
     expect(snesFightState(kept.bytes)).toEqual({ kind: 'none' })
+  })
+
+  it('leaves the players and the banner letters the editor shows as they were', () => {
+    const project = open('NHL94.smc')
+    const players = snesPreviewSprites(project.bytes)
+    expect(players).toHaveLength(3)
+    const banner = (rom: Uint8Array) => snesBlockPicture(rom, new Array(16).fill(0), 'Boston')!.picture.pixels
+    expect(banner(project.bytes).some((colour) => colour >= SNES_BLOCK_LETTERS)).toBe(true)
+    // Fighting moves the first sprite frame to its own bank.
+    const on = applySnesHacks(project, { fighting: true })
+    expect(snesPreviewSprites(on.bytes)).toEqual(players)
+    expect(same(banner(on.bytes), banner(project.bytes))).toBe(true)
   })
 
   it('goes with every other SNES hack, theirs in bank $9B free space and its in the second megabyte', () => {

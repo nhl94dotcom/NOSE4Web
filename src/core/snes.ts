@@ -268,16 +268,23 @@ export function tilePixel(rom: Uint8Array, tile: number, x: number, y: number): 
   return ((rom[low] >> bit) & 1) | (((rom[low + 1] >> bit) & 1) << 1) | (((rom[high] >> bit) & 1) << 2) | (((rom[high + 1] >> bit) & 1) << 3)
 }
 
+// How many frames there are to draw. The first frame follows the table, so its
+// place says: 976 in the original game. Fighting (snesfight.ts) moves frame 1
+// to another bank and puts its own frames' entries where it was, after the
+// original's, which stay.
+const ORIGINAL_FRAMES = 976
+function snesSpriteFrameCount(rom: Uint8Array): number {
+  return readU16LE(rom, FRAME_TABLE + 2) === 0 ? Math.floor(readU16LE(rom, FRAME_TABLE) / 4) : ORIGINAL_FRAMES
+}
+
 // Frame `id` (counted from 1), or null where it cannot be drawn on its own.
-// The first frame follows the table, so its place says how many there are:
-// 976 in the original game.
 export function snesSpriteFrame(rom: Uint8Array, id: number): SpriteImage | null {
   const at = snesSpriteFrameAt(rom, id)
   return at === null ? null : drawSpriteFrame(rom, at)
 }
 
 function snesSpriteFrameAt(rom: Uint8Array, id: number): number | null {
-  if (id < 1 || id > readU16LE(rom, FRAME_TABLE) / 4) return null
+  if (id < 1 || id > snesSpriteFrameCount(rom)) return null
   const entry = FRAME_TABLE + (id - 1) * 4
   return (readU16LE(rom, entry + 2) + 2) * BANK_SIZE + readU16LE(rom, entry)
 }

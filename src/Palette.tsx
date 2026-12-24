@@ -21,12 +21,17 @@ function loadTemplate(name: string): Promise<Template> {
   let template = templates.get(name)
   if (!template) {
     template = fetch(`${import.meta.env.BASE_URL}templates/${name}.idx`)
-      .then((response) => response.arrayBuffer())
+      .then((response) => {
+        if (!response.ok) throw new Error(`${name}: ${response.status}`)
+        return response.arrayBuffer()
+      })
       .then((buffer) => {
         const data = new Uint8Array(buffer)
         return { width: data[0] | (data[1] << 8), height: data[2] | (data[3] << 8), pixels: data.subarray(4) }
       })
     templates.set(name, template)
+    // One that did not load is asked for again the next time it is shown.
+    template.catch(() => templates.delete(name))
   }
   return template
 }
@@ -53,7 +58,10 @@ export function Preview({ template, palette, scale, format = GENESIS_COLORS, see
   useEffect(() => {
     if (typeof template !== 'string') return
     let current = true
-    loadTemplate(template).then((next) => current && setLoaded(next))
+    loadTemplate(template).then(
+      (next) => current && setLoaded(next),
+      () => {},
+    )
     return () => {
       current = false
     }
