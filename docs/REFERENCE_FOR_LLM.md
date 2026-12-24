@@ -1327,7 +1327,9 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     `fightChargeEarlier`) and are replaced when the hacks are next applied. A C held from before
     the fight does not count: it takes a new press. Fourth version, 2026-12-24 (77): the first three (the third 272 bytes)
     threw a punch held 120 frames; now a person's waits until C is let go. A fight that ends frees it: assfight leaves
-    before its hook once PenCntDwn or the fighter's temp3 is below 0.
+    before its hook once PenCntDwn or the fighter's temp3 is below 0. MV-confirmed in the game 2026-12-24 (holds up to
+    900 frames, 80 of 80 thrown charged; 224 fights timed out and 32 knockouts with C held or let go, no freeze; a fight
+    is no longer for it; 17 whole games, 39 fights).
   - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
     SPA but the high punch clears temp2 but for bit 13 (so a hit taken while winding up cancels it, and a charge never outlives its
     punch); winding up, frames += d7 (up to 255), and while C is held (a person) or under 30 frames (the computer),
