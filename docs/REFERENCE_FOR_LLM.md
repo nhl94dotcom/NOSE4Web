@@ -3367,7 +3367,7 @@ PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction 
 cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), ReturnGoalies (`$F73A`) and UserNameEntry
 (from `$FBBB0`).
 
-Set aside on the SNES SA-1 builds (2026-12-24, proposed to Match Viewer, not yet agreed): BW-RAM `$40:C000`-`$40:C1FF`
+Reserved on the SNES SA-1 builds (agreed with Match Viewer 2026-12-24; SA-1 builds only): BW-RAM `$40:C000`-`$40:C1FF`
 for an SNES ROM Bot. The game runs on the SA-1, which cannot reach `$7E`. MV found `$40:BFFE`-`$40:E67B` never written;
 no option of NOSE4Web's uses it, and no code in banks `$80`, `$81` and `$9B`-`$9F` names it by a long address. Keep new
 options off it, and off the places a bot that presses pad 2's buttons is likely to need (checked with nearly every
@@ -3384,7 +3384,13 @@ option in, one at a time and together, on `nhl94snes_SA1_2026-12` / `SA1_60fps_l
 | puckfaceoff, `cmp cont1team` and on (CompLine only for a team without a pad) | `$9F:B51F` | `$9F:B509` | `$9F:B4F5` |
 
 Only `manualPullGoalie` comes near: 5 bytes of ChkGoalies, ending 28 bytes before its teampads test. With nearly every
-option in, these ROMs and `nhl94_2026` keep at least 436 KB of `$FF` in runs of 4 KB or more.
+option in, these ROMs and `nhl94_2026` keep at least 436 KB of `$FF` in runs of 4 KB or more. The bot is expected to be 10
+to 16 KB; the World Cup ROM has no wholly empty bank (its longest run is then 31,381 bytes, `$AB:8000`), the others do.
+
+DoGameFrame on these builds does not `jsl updateplayers`: at `$9F:8637` (the same in all four) it gives the SA-1 its
+address: `php / rep #$20 / pha / lda #$86A0 / sta $003702 / lda #$9F86 / sta $003703 / pla / jsl` (the routine that starts
+the SA-1, whose place differs by build) `/ plp`. MV may run the bot there, just before updateplayers in the same SA-1 job;
+the address in the two `lda #` could be the bot's, ending with `jml $9F86A0`. No option changes those 24 bytes.
 
 ### Applying and removing
 
