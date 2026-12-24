@@ -3361,7 +3361,7 @@ struct `+$2236` (`$FFE904`, `$FFEC68`). Match Viewer found `$FFE000`-`$FFFEBF` u
 NOSE4Web's own blocks; giveaways ends at `$FFE88F` and its totals at `$FFE903` / `$FFEC67`; the fight momentum hack
 uses `$FFF750`-`$FFF753`.
 
-Reserved on NHL 94 Genesis (agreed 2026-12-24): `$FFEA00`-`$FFEAE5` is for Match Viewer's ROM Bot (a stronger computer
+Reserved on NHL 94 Genesis (agreed 2026-12-24, 15 bytes more for ROM Bot 3): `$FFEA00`-`$FFEAF4` is for Match Viewer's ROM Bot (a stronger computer
 opponent, not in NOSE4Web yet). Keep new options off it, and off its hooks: the end of FigureJoy, periodicevents'
 PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction after it (`$AD32`-`$AD37`), and the
 cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), ReturnGoalies (`$F73A`) and UserNameEntry
