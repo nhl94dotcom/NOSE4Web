@@ -1315,7 +1315,7 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
 - **No knock-back:** `.cwd`'s `add.w d0,Xvel(a3)` (`D16B 0028` at `$2008A6`; d0 = (5 + the puncher's strength) x 500,
   negated for facedir 2) becomes `4E71 4E71`. The crowd is as before; the fighter hit keeps their speed and flinches in
   place (the hit animation). No new code.
-- **Charged punch** (`docs/asm/fightcharge68k.asm`, 272 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
+- **Charged punch** (`docs/asm/fightcharge68k.asm`, 266 bytes, four `bra.w` entries; RAM: the fighter's `temp2`, `$42`,
   which assfight clears as the fight starts and the fight code does not use: bit 15 winding up, bit 14 charged, bit 13
   a person's C pressed in this fight and held since, low byte frames wound up):
   - `$200140` `tst.w temp3(a3) / bmi.w rts` (8 bytes) -> `jsr +0` / nop: the test, then bit 13 is cleared with d3 bit 5
@@ -1324,12 +1324,14 @@ grab (28 + 4); both have pf2aip set, so neither can punch until those end.
     held 34) and still held starts the wind-up when that ends (updateanim clears pf2aip just before, in the same
     update), the frames counted from there. Third version, 2026-12-19 (77: "like you have to double tap"); MV-confirmed in
     the game 2026-12-19 (2,519 of 2,520 early presses; taps as before; 26 fights in whole games, nothing odd). The first two took only a new C with pf2aip clear; both read as on (`fightChargeOutdated`,
-    `fightChargeEarlier`) and are replaced when the hacks are next applied. After a forced throw (120 frames) bit 13 is
-    clear, so the next wind-up takes a new press; so does a C held from before the fight.
+    `fightChargeEarlier`) and are replaced when the hacks are next applied. A C held from before
+    the fight does not count: it takes a new press. Fourth version, 2026-12-24 (77): the first three (the third 272 bytes)
+    threw a punch held 120 frames; now a person's waits until C is let go. A fight that ends frees it: assfight leaves
+    before its hook once PenCntDwn or the fighter's temp3 is below 0.
   - `$2005CC` `btst #pfjoycon,pflags(a3)` -> `jsr +4` (each frame for each fighter, before the computer's punch): any
     SPA but the high punch clears temp2 but for bit 13 (so a hit taken while winding up cancels it, and a charge never outlives its
     punch); winding up, frames += d7 (up to 255), and while C is held (a person) or under 30 frames (the computer),
-    at most 120, SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt = 6 + 2 x d7 - the
+    SPAnum stays 0 and SPAcnt is set to 6, holding the wind-up frame; then SPAcnt = 6 + 2 x d7 - the
     frames wound up, at least 0 (what is left of the wind-up, so a tap lands on the usual punch's frame: updateanim runs
     before both entries, loads SPAcnt at the update after the press and counts from the one after that) and temp2
     `$4000` from 30 frames (the frame C is let go counts), else 0. Ends with the btst. The first version (2026-12-17, 232

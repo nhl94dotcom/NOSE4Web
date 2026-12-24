@@ -254,23 +254,18 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fight moves in play', () => {
     input(0, 0)
     expect(word(cpu, ME + F.temp2)).toBe(0)
 
-    // Held for 2 seconds, it goes by itself, charged.
+    // Held however long, past where the count of frames is full, it waits: only letting go throws it, charged.
     cpu.write(ME + F.spa, 0, 2)
     cpu.write(ME + F.pflags2, 0, 1)
     input(0x20, 0x20)
-    for (let i = 0; i < 119; i++) {
+    for (let i = 0; i < 1000; i++) {
       input(0, 0x20)
       frame()
+      expect([word(cpu, ME + F.temp2) & 0xe000, word(cpu, ME + F.spanum), word(cpu, ME + F.spacnt)], `${i}`).toEqual([0xa000, 0, 6])
     }
-    expect(word(cpu, ME + F.spacnt)).toBe(6)
-    input(0, 0x20)
+    input(0, 0)
     frame()
     expect([word(cpu, ME + F.temp2), word(cpu, ME + F.spacnt)]).toEqual([0x4000, 0])
-    // C still held after that does not start another: it takes a new press.
-    cpu.write(ME + F.spa, 0, 2)
-    cpu.write(ME + F.pflags2, 0, 1)
-    input(0, 0x20)
-    expect([word(cpu, ME + F.spa), word(cpu, ME + F.temp2) & 0xa000]).toEqual([0, 0])
 
     // No new C, or a punch already going: no charge.
     const other = fighters(rom)

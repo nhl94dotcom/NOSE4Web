@@ -26,7 +26,6 @@ SetSPA		equ	$1073A
 randomd0	equ	$11086		; d0 = 0 .. d0 - 1, keeps d1-d2
 FightRts	equ	$20013E		; rts
 CHARGE		equ	30		; frames wound up for a charged punch
-MAXHOLD		equ	120		; a charge held this long is thrown
 WINDUP		equ	6		; the wind-up frame's time
 
 		bra.w	input
@@ -63,7 +62,8 @@ input		tst.w	temp3(a3)
 		rts
 
 ; assfight, every frame for each fighter (a0 the other, kept). Winding up: hold the wind-up frame while C is held
-; (a person) or for CHARGE frames (the computer), at most MAXHOLD; then throw it, charged from CHARGE frames on.
+; (a person, however long) or for CHARGE frames (the computer); then throw it, charged from CHARGE frames on. (The first
+; three versions threw a punch held 120 frames.) A fight that ends lets go of it: assfight leaves before this then.
 frame		cmpi.w	#SPAfhighM,SPA(a3)
 		bne.s	.clear
 		move.w	temp2(a3),d0
@@ -73,9 +73,7 @@ frame		cmpi.w	#SPAfhighM,SPA(a3)
 		add.b	d7,d0
 		bcc.s	.count
 		st	d0
-.count		cmpi.b	#MAXHOLD,d0
-		bcc.s	.throw
-		btst	#3,pflags(a3)
+.count		btst	#3,pflags(a3)
 		beq.s	.cpu
 		btst	#13,d0
 		bne.s	.hold

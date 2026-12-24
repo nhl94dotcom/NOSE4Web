@@ -4171,16 +4171,33 @@ const entriesPart = (hooks: EntryHook[], code: Uint8Array, name: string, earlier
 //   the fight starts, and the fight code does not use it). fightinput's first test (FIGHT_INPUT_AT) notes each frame
 //   whether C is still held (d3, ReadJoy's held buttons, kept through doinput); assfight (FIGHT_CPU_TEST_AT, each
 //   frame for each fighter) holds the high punch's wind-up frame (SPAnum 0, SPAcnt kept at 6) while C is held, or for
-//   30 frames for the computer, at most 120; then the punch goes after what is left of the wind-up frame's 6 frames, so a
-//   tap is the usual punch to the frame, charged where it was wound up 30 frames or more. The first version (2026-12-17)
+//   30 frames for the computer; then the punch goes after what is left of the wind-up frame's 6 frames, so a tap is the usual punch to the frame, charged where it was wound up 30 frames or more. The first version (2026-12-17)
 //   set SPAcnt 0 instead: a tap landed up to 3 frames sooner. Any animation but the high punch clears the charge: a
 //   hit taken while winding up cancels it. The computer's punch (FIGHT_CPU_PUNCH_AT, its jsr SetSPA) winds up 1 high punch
 //   in 4 (randomd0). chkhit's .hithigh and .hitlow (FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT) take 2 from the
 //   strength of the fighter hit for a charged punch, else 1, and end both fighters' charges; below 0 loses, as before.
 //   A C pressed during another animation (a punch, a hit, a grab) and still held when it ends starts the wind-up then:
 //   bit 13 outlives the charge, until C is let go. The first two versions ignored it, so C had to be pressed again (77,
-//   2026-12-18: "like you have to double tap").
+//   2026-12-18: "like you have to double tap"). The first three threw a punch held 120 frames; now it waits until C is let
+//   go or the fight ends (77, 2026-12-24).
 const CHARGE_CODE = bytes(
+  [
+    '6000 000E 6000 004E 6000 00BE 6000 00D8',
+    // +$10 input
+    '4A6B 0044 6B3A 342B 0042 0803 0005 6606 0882 000D 6024 0801 0005 6704 08C2 000D 0802 000D 6714 4A42 6B10 082B 0001 0063',
+    '6608 343C A000 08C1 0005 3742 0042 4E75 588F 4E75',
+    // +$54 frame
+    '0C6B 1C0C 0058 665E 302B 0042 6A5E 4A6B 005A 6652 D007 6402 50C0 082B 0003 0062 6708 0800 000D 6632 6006 0C00 001E 652A',
+    // .throw: SPAcnt = 6 + 2 x d7 - the frames wound up, at least 0
+    '0240 00FF 377C 0006 005C DF6B 005C DF6B 005C 916B 005C 6A04 426B 005C',
+    '0C00 001E 6514 377C 4000 0042 6012 3740 0042 377C 0006 005C 6006 026B 2000 0042 082B 0003 0062 4E75',
+    // +$C8 cpu
+    '0C41 1C0C 6612 7004 4EB9 0001 1086 4A40 6606 377C 8000 0042 4EF9 0001 073A',
+    // +$E6 hit
+    '08EB 0001 0063 7001 0828 0006 0042 6702 7002 0268 2000 0042 026B 2000 0042 916B 0044 4E75',
+  ].join(' '),
+)
+const CHARGE_THIRD = bytes(
   [
     '6000 000E 6000 004E 6000 00C4 6000 00DE',
     // +$10 input
@@ -4237,10 +4254,10 @@ const CHARGE_HOOKS: EntryHook[] = [
 ]
 export const fightChargeCode = CHARGE_CODE
 // The versions before it, oldest first.
-export const fightChargeEarlier = [CHARGE_FIRST, CHARGE_SECOND]
+export const fightChargeEarlier = [CHARGE_FIRST, CHARGE_SECOND, CHARGE_THIRD]
 const fightCharge = entriesPart(CHARGE_HOOKS, CHARGE_CODE, 'Charged punch', fightChargeEarlier)
-// Whether this ROM has an earlier version: a C pressed during another animation did nothing, however long it was held, and
-// in the first a tap of C landed sooner than the usual punch.
+// Whether this ROM has an earlier version: a punch held 2 seconds was thrown; in the first two a C pressed during another
+// animation did nothing, however long it was held, and in the first a tap of C landed sooner than the usual punch.
 export const fightChargeOutdated = (rom: Uint8Array): boolean => fightCharge.detect(rom) === true && entriesBase(rom, CHARGE_HOOKS, CHARGE_CODE) === null
 
 // - Punch out of a grab (docs/asm/fightgrab68k.asm): A's grab leaves the grabber in SPAfgrabM (28 frames, then 4)
