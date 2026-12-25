@@ -3397,6 +3397,20 @@ PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction 
 cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), ReturnGoalies (`$F73A`) and UserNameEntry
 (from `$FBBB0`).
 
+**The SNES ROM bot** (`romBot` on the SNES, an amount: 0 off, 1 Easy, 2 Medium, 3 Hard, 4 Expert; SA-1 builds only;
+`src/core/snesrombot.ts`, data in `snesrombotdata.ts`; added 2026-12-25, awaiting Match Viewer's test of NOSE4Web's builds):
+Match Viewer's package of ROM Bot 3. Four pieces (main 16,640 bytes, goals1 17,877, goals2 17,761, goals3 17,471), each
+inside one bank, at any bank and address; 335 addresses in them change with their places. main: `ROMBOT94` at +0, version +8,
+switch +9 (1 on), level +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard). Memory `$40:C000`-`$40:C1EF`. Eight places call main (its
+offset): StartGame `$9F:83DB` (+12), FigureJoy `$9D:995B` (+164), DoGameFrame `$9F:863B` (+287, the SA-1 job's address in two
+halves), puckfaceoff three times (+189, +194, +221; the third keeps the game's own jump), ChkGoalies (+267), ReturnGoalies
+(+277). With Match Viewer's places for the pieces, NOSE4Web's bytes are the same as their six ROMs'. `applySnesHacks` takes the
+bot out first and puts it in last, and `detectSnesHacks` looks for the others with it out; it goes back where it was if that
+room is still free, else in the smallest free room each piece fits (`smallestRoom`). It goes with every other option the six
+builds take, whichever goes in first. Match Viewer's own ROM Bot ROMs have another version: `unknown`, left as they are. The
+credit (`SNES_ROM_BOT_CREDIT`) is a condition: README, Help, the SNES Hacks page when on, and the hack sheet. Tests:
+`tests/snesrombot.test.ts`.
+
 Reserved on the SNES SA-1 builds (agreed with Match Viewer 2026-12-24; SA-1 builds only): BW-RAM `$40:C000`-`$40:C1FF`
 for an SNES ROM Bot. The game runs on the SA-1, which cannot reach `$7E`. MV found `$40:BFFE`-`$40:E67B` never written;
 no option of NOSE4Web's uses it, and no code in banks `$80`, `$81` and `$9B`-`$9F` names it by a long address. Keep new
@@ -3415,8 +3429,7 @@ option in, one at a time and together, on `nhl94snes_SA1_2026-12` / `SA1_60fps_l
 
 Only `manualPullGoalie` comes near: 5 bytes of ChkGoalies, ending 28 bytes before its teampads test, and the 3 bytes at
 `$9B:84D8` (`sta $6AA2`), just after GetNewPresses' pad 2 part. With nearly every option in, these ROMs and `nhl94_2026`
-keep at least 436 KB of `$FF` in runs of 4 KB or more. The bot (ROM Bot 3) is expected to be 75 to 90 KB in movable pieces
-of up to about 20,000 bytes, each inside one bank. The World Cup ROM has no wholly empty bank (its longest run is then
+keep at least 436 KB of `$FF` in runs of 4 KB or more. The World Cup ROM has no wholly empty bank (its longest run is then
 31,381 bytes, `$AB:8000`), nor has `nhl94_2026_classic` (about 21,500 bytes at most in a bank); the others do.
 
 DoGameFrame on these builds does not `jsl updateplayers`: at `$9F:8637` (the same in all four) it gives the SA-1 its

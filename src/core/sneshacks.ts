@@ -36,6 +36,7 @@ import { freeSpace, keptBanks } from './snespictures'
 import { SNES_SHOTMAP_COUNT, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_PARAMS, SNES_SHOTMAP_SHOT, SNES_SHOTMAP_SHOW, SNES_SHOTMAP_START, SNES_SHOTMAP_TOUCH, snesShotCodeVersion, snesShotMapBlob, snesShotMapMenuAt } from './snesshotmap'
 import { grownSnesRom, SNES_GROWN_SIZE } from './snes'
 import { SNES_HACK_GROUPS } from './hackgroups'
+import { SNES_ROM_BOT_EXPERT, SNES_ROM_BOT_TEXTS, snesRomBotIn, snesRomBotSize,withoutSnesRomBot, withSnesRomBot } from './snesrombot'
 
 // Hacks for NHL '94 on the SNES, from the community's disassembly,
 // NHL94SNESVault (github.com/Mhopkinsinc/NHL94SNESVault), whose patches were
@@ -151,6 +152,7 @@ export type SnesHack =
   | 'noBobbles'
   | 'goalieLetThrough'
   | 'goalieLetThroughRatings'
+  | 'romBot'
 
 interface Site {
   // The game's address.
@@ -480,6 +482,8 @@ export const SNES_HACKS: SnesHack[] = [
   // Its ratings switch after it: a word in its code (letThroughModePlaces).
   'goalieLetThrough',
   'goalieLetThroughRatings',
+  // Match Viewer's computer opponent (snesrombot.ts), out before the others change and back in after them.
+  'romBot',
 ]
 
 export const SNES_HACK_TITLES: Record<SnesHack, string> = {
@@ -587,6 +591,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   noBobbles: 'Skaters never bobble the puck',
   goalieLetThrough: 'Goalies let some shots through',
   goalieLetThroughRatings: "By the goalie's ratings",
+  romBot: 'ROM bot: a stronger computer opponent',
 }
 
 // Hacks that go together, as NHL94SNESVault has them: one that needs another
@@ -736,8 +741,8 @@ const FOURTH_OVERTIME = 99 * 60
 // The hacks whose new code holds an amount: energy (0 to $1000) a skater
 // loses. 0 is off. The recommended amounts are Match Viewer's, from measured
 // shifts: a burst's cost for a knockdown, half that for a hold; up to a quarter of full energy.
-export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds' | 'instigator' | 'fightInjuries' | 'goalieLetThrough'
-export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'instigator', 'fightInjuries', 'goalieLetThrough']
+export type SnesAmount = 'hitEnergy' | 'holdEnergy' | 'injuryBonus' | 'penaltyTime' | 'fighting' | 'injuries' | 'referees' | 'seasonShootout' | 'threeOnThree' | 'fightTime' | 'threeStars' | 'goalieHold' | 'diveHold' | 'goalieWidth' | 'goalieOut' | 'goalieLine' | 'speedBurst' | 'turnRate' | 'puckFriction' | 'lineBoxSeconds' | 'instigator' | 'fightInjuries' | 'goalieLetThrough' | 'romBot'
+export const SNES_AMOUNTS: SnesAmount[] = ['hitEnergy', 'holdEnergy', 'injuryBonus', 'penaltyTime', 'fighting', 'injuries', 'referees', 'seasonShootout', 'threeOnThree', 'fightTime', 'threeStars', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'speedBurst', 'turnRate', 'puckFriction', 'lineBoxSeconds', 'instigator', 'fightInjuries', 'goalieLetThrough', 'romBot']
 // The amount that is the original game, the hack off: none, but 60 seconds for each penalty minute.
 // Fighting's amount is its bonus to the fighting ratings, which can be 0 with the fights in: off is -1.
 // The injuries choice's amount: 0 the original game.
@@ -804,6 +809,8 @@ export function snesAmountText(hack: SnesAmount, value: number): string {
       return value === 0 ? "the original game's (5 seconds home, 6 visitors)" : `${value} seconds`
     case 'goalieLetThrough':
       return value === 0 ? 'off' : `${value}%`
+    case 'romBot':
+      return SNES_ROM_BOT_TEXTS[value]?.toLowerCase() ?? String(value)
     default:
       return value === SNES_AMOUNT_OFF[hack] ? 'off' : String(value)
   }
@@ -820,7 +827,7 @@ export const SNES_GOALIE_WIDTH = 48
 export const SNES_GOALIE_OUT = 228
 export const SNES_GOALIE_LINE = 187
 export const SNES_GOALIE_LINE_MOST = 210
-export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0, instigator: 0, fightInjuries: 0, goalieLetThrough: 0 }
+export const SNES_AMOUNT_OFF: Record<SnesAmount, number> = { hitEnergy: 0, holdEnergy: 0, injuryBonus: 0, penaltyTime: 60, fighting: -1, injuries: 0, referees: 2, seasonShootout: 0, threeOnThree: 0, fightTime: 0, threeStars: 0, goalieHold: SNES_GOALIE_HOLD, diveHold: SNES_DIVE_HOLD, goalieWidth: SNES_GOALIE_WIDTH, goalieOut: SNES_GOALIE_OUT, goalieLine: SNES_GOALIE_LINE, speedBurst: 0, turnRate: 0x70, puckFriction: 9, lineBoxSeconds: 0, instigator: 0, fightInjuries: 0, goalieLetThrough: 0, romBot: 0 }
 export const RECOMMENDED_SNES_HIT_ENERGY = 204
 export const RECOMMENDED_SNES_HOLD_ENERGY = 102
 // Energy lost only to hits, as on the Genesis: skating and bursts cost nothing, a knockdown a third of full energy, a hold half that.
@@ -830,7 +837,7 @@ export const SNES_HITS_ONLY = { hitEnergy: 1365, holdEnergy: 683 } as const
 // and 1.23, +5 at +23% and 1.29, +6 at +27% and 1.35, +7 at +32% and 1.41, +8 at +37% and 1.47, +19 at +87%
 // and 2.11; indicative only, as the recordings had no SNES injuries.
 export const RECOMMENDED_SNES_INJURY_BONUS = 6
-export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 5], fightInjuries: [0, 3], goalieLetThrough: [0, 20] }
+export const SNES_AMOUNT_RANGES: Record<SnesAmount, [number, number]> = { hitEnergy: [0, 4096], holdEnergy: [0, 4096], injuryBonus: [0, 20], penaltyTime: [1, 255], fighting: SNES_FIGHT_BONUS_RANGE, injuries: [0, 5], referees: [0, 4], seasonShootout: [0, 2], threeOnThree: [0, 4], fightTime: [0, 2047], threeStars: [0, 2], goalieHold: [0, 3600], diveHold: [1, 3600], goalieWidth: [0, SNES_GOALIE_WIDTH], goalieOut: [SNES_GOALIE_OUT, 255], goalieLine: [0, SNES_GOALIE_LINE_MOST], speedBurst: [0, 95], turnRate: [1, 225], puckFriction: [1, 12], lineBoxSeconds: [0, 10], instigator: [0, 5], fightInjuries: [0, 3], goalieLetThrough: [0, 20], romBot: [0, SNES_ROM_BOT_EXPERT] }
 const isAmount = (hack: SnesHack): hack is SnesAmount => (SNES_AMOUNTS as SnesHack[]).includes(hack)
 // Where the code keeps its amount, and the position or flail operand it ends with.
 const HIT_AMOUNT_AT = 38
@@ -6101,6 +6108,7 @@ const IR_NT3_BANK = 0x9c
 const IR_TICK_ENTRY = 0x40
 const NOT_IR_BUILD =
   "The intermission report is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
+const NOT_BOT_BUILD = "The ROM bot is made for the SA-1 builds (McMarkis's, and those made from it such as the World Cup ones), so it is not offered for this ROM."
 const NOT_NLC_BUILD =
   "The NLC line when no line is chosen is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
 
@@ -8261,7 +8269,14 @@ const detected = new WeakMap<Uint8Array, SnesHackState>()
 export function detectSnesHacks(rom: Uint8Array): SnesHackState {
   const known = detected.get(rom)
   if (known) return known
-  const state = searchingOften(rom, () => detect(rom))
+  const bot = searchingOften(rom, () => snesRomBotIn(rom))
+  // The other hacks are looked for with the ROM bot out, as some are found by code its calls stand in.
+  const read = typeof bot === 'string' ? rom : withoutSnesRomBot(rom, bot)
+  const state = searchingOften(read, () => detect(read))
+  if (typeof bot !== 'string') {
+    state.choices.romBot = true
+    state.amounts!.romBot = bot.level
+  }
   detected.set(rom, state)
   return state
 }
@@ -8284,7 +8299,12 @@ function detect(rom: Uint8Array): SnesHackState {
         if (fight?.kind === 'in' && fight.earlier) vaultVersions.push(hack)
         return [hack, fight?.kind === 'in']
       }
-      const r = BLK_CHAINED.includes(hack) ? pageRom : rom
+      // The ROM bot is out here (detectSnesHacks): its places the game's own, or something else.
+      if (hack === 'romBot') {
+        if (snesRomBotIn(rom) !== 'off') unknown.push(hack)
+        return [hack, false]
+      }
+      const r =BLK_CHAINED.includes(hack) ? pageRom : rom
       const places = placesOf(r, hack, null, inPlace)
       if (places && places.every((place) => holds(r, place, 'original'))) return [hack, false]
       if (places && places.every((place) => holds(r, place, 'hacked'))) {
@@ -8344,6 +8364,11 @@ function detect(rom: Uint8Array): SnesHackState {
     notOffered.puckFrictionFix = NOT_SA1
     unknown.splice(unknown.indexOf('puckFrictionFix'), 1)
   }
+  // So is the ROM bot.
+  if (unknown.includes('romBot') && shift(rom) !== 0x6000) {
+    notOffered.romBot = NOT_BOT_BUILD
+    unknown.splice(unknown.indexOf('romBot'), 1)
+  }
   // So are the 60 fps timing fixes.
   if (unknown.includes('sixtyFpsFixes') && shift(rom) !== 0x6000) {
     notOffered.sixtyFpsFixes = NOT_SA1_TIMING
@@ -8397,6 +8422,32 @@ export class SnesHackError extends Error {}
 // `updateVault`: hacks the ROM has in NHL94SNESVault's version, where
 // NOSE4Web's differs, are replaced by NOSE4Web's if they are to stay on.
 export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoices>, updateVault = false, amounts: Partial<Record<SnesAmount, number>> = {}): RomProject {
+  const state = detectSnesHacks(project.bytes)
+  const { romBot: botWanted, ...others } = wanted
+  const { romBot: botLevel, ...otherAmounts } = amounts
+  const had = state.choices.romBot ? state.amounts!.romBot : 0
+  const level = botLevel ?? (botWanted === undefined ? had : botWanted ? had || SNES_ROM_BOT_EXPERT : 0)
+  if (level === 0 && had === 0) return applyOtherSnesHacks(project, others, updateVault, otherAmounts)
+  if (state.notOffered?.romBot) throw new SnesHackError(state.notOffered.romBot)
+  const [least, most] = SNES_AMOUNT_RANGES.romBot
+  if (level < least || level > most || !Number.isInteger(level)) throw new SnesHackError(`${SNES_HACK_TITLES.romBot} must be a whole number from ${least} to ${most}.`)
+  if (state.unknown.includes('romBot')) throw new SnesHackError(`${SNES_HACK_TITLES.romBot} cannot be changed: this ROM has other code in its place.`)
+  // The ROM bot out while the others change, as some are found by code its calls stand in, and back in last.
+  const bot = snesRomBotIn(project.bytes)
+  const bare = typeof bot === 'string' ? project : { ...project, bytes: withoutSnesRomBot(project.bytes, bot) as typeof project.bytes }
+  const done = applyOtherSnesHacks(bare, others, updateVault, otherAmounts)
+  if (level === 0) return done
+  // Where it was, if the others have left that room; else in the smallest room each piece fits, so the big ones stay.
+  const before = typeof bot !== 'string' && bot.pieces.every((at, n) => done.bytes.subarray(at, at + snesRomBotSize(n)).every((byte) => byte === 0xff)) ? bot.pieces : undefined
+  const kept = keptBanks(done.bytes)
+  const bytes = withSnesRomBot(done.bytes, level, (rom, size) => smallestRoom(rom.subarray(0, SNES_GROWN_SIZE), size, kept), before)
+  if (bytes === 'places') throw new SnesHackError(`${SNES_HACK_TITLES.romBot} cannot be changed: this ROM has other code in its place.`)
+  if (bytes === 'room') throw new SnesHackError('The ROM bot needs 70 KB: four free pieces of up to 18 KB, each in one bank. This ROM has no room for it.')
+  return { ...done, bytes: bytes as typeof done.bytes }
+}
+
+// All of them but the ROM bot, which is not in `project`'s ROM.
+function applyOtherSnesHacks(project: RomProject, wanted: Partial<SnesHackChoices>, updateVault: boolean, amounts: Partial<Record<SnesAmount, number>>): RomProject {
   const { choices, unknown, vaultVersions = [], amounts: had, notOffered = {} } = detectSnesHacks(project.bytes)
   for (const [hack, why] of Object.entries(notOffered) as [SnesHack, string][]) if (wanted[hack]) throw new SnesHackError(why)
   // An amount is the hack on, or off at SNES_AMOUNT_OFF (0, or 60 for penalty time).
@@ -8629,7 +8680,7 @@ export function snesAnyPosition(project: Pick<RomProject, 'game' | 'bytes'>): bo
 // Hacks found only where the code is as the original game has it, so not
 // missed in a ROM whose code has moved.
 export function snesHackInPlaceOnly(hack: SnesHack): boolean {
-  return hack === 'fighting' || !RELOCATED[hack]
+  return hack !== 'romBot' && (hack === 'fighting' || !RELOCATED[hack])
 }
 
 // What this ROM has, as a Discord post for a league's owners. Hacks found

@@ -2,6 +2,7 @@ import { clockTime, penaltyLengths } from './penaltytime'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './hackgroups'
 import { HACK_PARTS, HACK_TITLES, holdSeconds, NO_HACKS, type HackChoices, type HackState, fewerSkaterLinesText } from './hacks'
 import { ROM_BOT_CREDIT, ROM_BOT_TEXTS } from './rombot'
+import { SNES_ROM_BOT_CREDIT, SNES_ROM_BOT_TEXTS } from './snesrombot'
 import { SPEED_UP_CREDIT } from './speedup'
 import { snesCodeInPlace } from './snes'
 import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesHackShown, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
@@ -433,6 +434,7 @@ const SNES: Record<SnesHack, string> = {
   noBobbles: 'Skaters catch every pass or loose puck that reaches their stick, whatever their Stick Handling. Shots and goalies are not affected.',
   goalieLetThrough: "Some shots that reach a goalie's body go through them. Shots their stick stops are not affected.",
   goalieLetThroughRatings: "The let-through chance depends on the goalie's glove and stick ratings.",
+  romBot: 'In a one-player game, a stronger computer opponent plays the other team, at the level you choose.',
 }
 
 // The goalie settings on the sheet, with their amounts.
@@ -513,6 +515,8 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
         ? `The line change box before a faceoff stays open ${amounts.lineBoxSeconds} second${amounts.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 5 and the visitors 6.`
         : hack === 'penaltyTime' && amounts
         ? `Penalties last ${amounts.penaltyTime < 60 ? 'less' : 'longer'} than they say: each penalty minute is ${amounts.penaltyTime} seconds in the box, so ${penaltyLengths(amounts.penaltyTime)}. The statistics still show the usual penalty minutes.`
+        : hack === 'romBot' && amounts
+        ? `In a one-player game a stronger computer opponent plays the other team, at the ${SNES_ROM_BOT_TEXTS[amounts.romBot]} level. ${SNES_ROM_BOT_CREDIT}`
         : SNES_GOALIE_SHEET[hack] && amounts
         ? SNES_GOALIE_SHEET[hack](amounts)
         : SNES[hack]

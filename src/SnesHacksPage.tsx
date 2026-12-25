@@ -3,6 +3,7 @@ import { HitsTable } from './HitsTable'
 import { snesCodeInPlace } from './core/snes'
 import { clockTime, penaltyLengths } from './core/penaltytime'
 import { SNES_HACK_GROUPS } from './core/hackgroups'
+import { SNES_ROM_BOT_CREDIT, SNES_ROM_BOT_TEXTS, snesRomBotMarker } from './core/snesrombot'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { layOnSnes, snesAmountsFor, type HackDraft } from './hackdraft'
 import { PendingBar } from './PendingChanges'
@@ -87,6 +88,8 @@ const RECOMMENDED_AMOUNTS: Record<SnesAmount, number> = {
   fightInjuries: 0,
   // Not a recommendation: the original game, every shot at the body stopped.
   goalieLetThrough: 0,
+  // Not a recommendation: the game's own computer team.
+  romBot: 0,
 }
 // The amounts whose button puts back the original game's.
 const ORIGINAL_BUTTON: Partial<Record<SnesAmount, string>> = { penaltyTime: 'Use the original 60', speedBurst: "Use the original game's", turnRate: `Use the original ${SNES_AMOUNT_OFF.turnRate}`, puckFriction: `Use the original ${SNES_AMOUNT_OFF.puckFriction}`, lineBoxSeconds: "Use the original game's", goalieLetThrough: 'Off, as the original game' }
@@ -136,6 +139,7 @@ const TESTED_SNES: Partial<Record<SnesHack, boolean>> = {
   noGoalPosts: true,
   skipEaIntro: true,
   skipPucksIntro: true,
+  romBot: false,
 }
 const testedLine = (tested: boolean | undefined) =>
   tested === undefined ? '' : tested ? ' Tested in the game by the NHL94 Match Viewer project.' : ' Not yet tested in the game.'
@@ -288,6 +292,8 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "Skaters catch every pass or loose puck that reaches their stick. In the original game a puck faster than a skater can handle, by their Stick Handling, bounces off their stick. Shots that hit a skater's stick and goalies are as in the original game. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   goalieLetThrough:
     "In the original game a goalie stops every shot that reaches their body, unless they are diving and the puck is high, which stays as it is. This lets the set share of those shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
+  romBot:
+    "In a one-player game, a much better opponent takes the computer's team. It follows goals people scored in recorded games, looks for one-timers, dekes and takes over its own goalie. Every level is the same bot with the same players and ratings; the easier ones react later and take over their goalie less often. It plays in playoff games too. With two people playing, it stays out. Only for the SA-1 builds. It needs 70 KB of room in the ROM.",
   goalieLetThroughRatings:
     "Makes the share above an average: a goalie with high glove and stick ratings lets fewer through, one with low ratings more. A goalie rated 9 where the puck reaches them lets in the share set above; one rated 15 about three-fifths of it, one rated 0 about one and a half times as many. The SNES has no table of save odds for each goalie stance as the Genesis has, so only the ratings count. Does nothing while the setting above is 0. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   starsFullTeamFix:
@@ -546,6 +552,18 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                       ))}
                     </select>
                   </label>
+                ) : hack === 'romBot' ? (
+                  <label>
+                    <b>{SNES_HACK_TITLES[hack]}</b>
+                    {tag(hack)}{' '}
+                    <select aria-label={SNES_HACK_TITLES[hack]} disabled={unknown} value={wantedAmounts.romBot} onChange={(e) => setAmount('romBot', Number(e.target.value))}>
+                      {SNES_ROM_BOT_TEXTS.map((text, choice) => (
+                        <option key={choice} value={choice}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 ) : hack === 'injuries' ? (
                   <label>
                     <b>{SNES_HACK_TITLES[hack]}</b>
@@ -694,6 +712,14 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
                     {testedLine(TESTED_SNES[hack])}
                   </p>
                 </details>
+                {hack === 'romBot' && wantedAmounts.romBot > 0 && (
+                  <p className="note">
+                    {SNES_ROM_BOT_CREDIT} <b>Please include this credit wherever you post the ROM.</b>
+                  </p>
+                )}
+                {hack === 'romBot' && unknown && snesRomBotMarker(project.bytes) && (
+                  <p className="note">This ROM has another version of the NHL94 Match Viewer project's ROM bot, such as one of the project's own ROM Bot ROMs. It is left as it is.</p>
+                )}
                 {state.vaultVersions?.includes(hack) && (
                   <p className="note">
                     <b>This ROM has an earlier version of it.</b> {VAULT_VERSION_NOTE[hack]}{' '}

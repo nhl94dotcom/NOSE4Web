@@ -48,6 +48,13 @@ support: **chaos**, **StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**.
 Special thanks to **smozoma** and **kingraph**. If you post a ROM with the bot
 in it, please include this credit.
 
+The SNES ROM bot is by NHL94 Match Viewer, built on the NHL '94 SNES
+disassembly by **Abdul Ahmad** (https://github.com/abdulahmad/NHL94SNES) and on
+the SA-1 build of the game by **McMarkis** (Mhopkinsinc), with permission.
+Disassembly support: **chaos**, **StaticEck**, **McMarkis** and **Drezz**.
+Special thanks to **smozoma** and **kingraph**. If you post a ROM with the bot
+in it, please include this credit.
+
 The speed-up is by **Abdul Ahmad**, from their NHL '94 disassembly
 (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: **chaos**,
 **StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**. Special thanks to
