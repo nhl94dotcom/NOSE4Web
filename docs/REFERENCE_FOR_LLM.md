@@ -3398,7 +3398,9 @@ cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), Retur
 (from `$FBBB0`).
 
 **The SNES ROM bot** (`romBot` on the SNES, an amount: 0 off, 1 Easy, 2 Medium, 3 Hard, 4 Expert; SA-1 builds only;
-`src/core/snesrombot.ts`, data in `snesrombotdata.ts`; added 2026-12-25, awaiting Match Viewer's test of NOSE4Web's builds):
+`src/core/snesrombot.ts`, data in `snesrombotdata.ts`; added 2026-12-25; Match Viewer played NOSE4Web's World Cup and 2026-12 builds
+that day, all four levels, with and without the season shootout, 3-on-3 overtime and the timing fixes: about 175,000 decisions with
+3.1, none wrong, and with two people playing it stays out):
 Match Viewer's package of ROM Bot 3.1 (3 passed the puck away at the start of its shootout attempts below Expert, and was never
 on the site). Four pieces (main 16,726 bytes, goals1 17,877, goals2 17,761, goals3 17,471), each
 inside one bank, at any bank and address; 336 addresses in them change with their places. main: `ROMBOT94` at +0, version +8,

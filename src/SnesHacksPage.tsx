@@ -139,7 +139,7 @@ const TESTED_SNES: Partial<Record<SnesHack, boolean>> = {
   noGoalPosts: true,
   skipEaIntro: true,
   skipPucksIntro: true,
-  romBot: false,
+  romBot: true,
 }
 const testedLine = (tested: boolean | undefined) =>
   tested === undefined ? '' : tested ? ' Tested in the game by the NHL94 Match Viewer project.' : ' Not yet tested in the game.'
@@ -293,7 +293,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   goalieLetThrough:
     "In the original game a goalie stops every shot that reaches their body, unless they are diving and the puck is high, which stays as it is. This lets the set share of those shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   romBot:
-    "In a one-player game, a much better opponent takes the computer's team. It follows goals people scored in recorded games, looks for one-timers, dekes and takes over its own goalie. Every level is the same bot with the same players and ratings; the easier ones react later and take over their goalie less often. It plays in playoff games too. With two people playing, it stays out. Only for the SA-1 builds. It needs 70 KB of room in the ROM.",
+    "In a one-player game, a much better opponent takes the computer's team. It follows goals people scored in recorded games, looks for one-timers, dekes and takes over its own goalie. Every level is the same bot with the same players and ratings; the easier ones react later and take over their goalie less often. It plays in playoff games, overtime and shootouts too. With two people playing, it stays out. Only for the SA-1 builds. It needs 70 KB of room in the ROM.",
   goalieLetThroughRatings:
     "Makes the share above an average: a goalie with high glove and stick ratings lets fewer through, one with low ratings more. A goalie rated 9 where the puck reaches them lets in the share set above; one rated 15 about three-fifths of it, one rated 0 about one and a half times as many. The SNES has no table of save odds for each goalie stance as the Genesis has, so only the ratings count. Does nothing while the setting above is 0. Works in every build. Tested in the game by the NHL94 Match Viewer project.",
   starsFullTeamFix:

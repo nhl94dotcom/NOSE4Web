@@ -72,6 +72,15 @@ describe.skipIf(BUILDS.length === 0)('the SNES ROM bot in the SA-1 builds', () =
     expect(state).toEqual({ ...plain, choices: { ...plain.choices, romBot: true }, amounts: { ...plain.amounts, romBot: 4 } })
   })
 
+  // The ROMs Match Viewer passed: the bot where this editor puts it, at Expert, alone and with the season shootout,
+  // 3-on-3 overtime and the SA-1 timing fixes (2026-12 has McMarkis's own).
+  it.each(BUILDS.filter(([label]) => label === 'World Cup' || label === '2026-12'))('%s: the ROMs that were tested in the game', (label, name) => {
+    const rom = open(name)
+    const three = applySnesHacks(rom, { seasonShootout: true, threeOnThree: true, seasonOvertime: false }, false, { seasonShootout: 1, threeOnThree: 1 })
+    const made = [rom, three].map((project) => crc(buildRom(applySnesHacks(project, {}, false, { romBot: 4 }))))
+    expect(made).toEqual(label === 'World Cup' ? ['7B8D9EFF', 'A4B64F2F'] : ['4E91D094', '207BA83B'])
+  })
+
   it.each(BUILDS)('%s: every level goes in, comes out and changes, and the rest of the ROM is read the same', (_, name) => {
     const rom = open(name)
     const before = detectSnesHacks(rom.bytes)
