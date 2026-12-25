@@ -3372,8 +3372,10 @@ address. It goes in last, so the others' code lies where it did without it. EVO 
 (`ROM_BOT_CREDIT`) is a condition: README, Help, the Hacks page when on, and the hack sheet. Tests: `tests/rombot.test.ts`
 (the four CRC32s of Match Viewer's recipe).
 
-**The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, awaiting Match Viewer's test of
-NOSE4Web's builds): Abdul Ahmad's faster copies of eight routines, as Match Viewer's patch version 1: 5,240 bytes at any even
+**The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, tested in
+the game by Match Viewer that day on three off/on pairs: the same play in 337 of 349 windows of 200 frames, the other 12
+parting only where a loop ran past a screen refresh; late game loops with the ROM bot 15.9% to 6.8%, 13.4% to 6.6%, and 17.7%
+to 7.6% with six of the eight pieces): Abdul Ahmad's faster copies of eight routines, as Match Viewer's patch version 1: 5,240 bytes at any even
 address, no RAM. `SPEEDH94` at +0, version at +8, a bit for each piece in at +9. Each routine starts with `jmp` (then nops)
 to its copy: updateplayers `$A9D6` (+$4DE), checkcoll `$138AC` (+$314), checkplcoll `$139A6` (+$26A), checkcx `$13A1A`
 (+$202), addframe2 `$167AA` (+$1404), showcrowd `$161D0` (+$AEC), updatereplay `$A8CA` (+$DE), playeracc `$10BC2` (+$1256).

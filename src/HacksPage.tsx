@@ -700,8 +700,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             The game slows down for a moment when it has too much to do in one step, and more often with the ROM bot. With
             this on, its busiest parts are replaced by faster ones that do the same things, so that happens much less often.
             Nothing else about play changes. It has 8 parts, and a part stays out where this ROM&apos;s code is not the
-            original game&apos;s, such as with the crowd turned off. It needs 5 KB of room in the ROM. Not yet tested in the
-            game as NOSE4Web puts it in.
+            original game&apos;s, such as with the crowd turned off. It needs 5 KB of room in the ROM. With the ROM bot
+            playing, it cut the slow moments by about half or more. Tested in the game by the NHL94 Match Viewer project.
           </>,
           <>
             {state.choices.speedUp && (
