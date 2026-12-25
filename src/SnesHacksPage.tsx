@@ -134,7 +134,7 @@ const TESTED_SNES: Partial<Record<SnesHack, boolean>> = {
   thirtySecondPeriods: true,
   noPenaltyShots: true,
   noGoalPosts: true,
-  skipEaIntro: false,
+  skipEaIntro: true,
   skipPucksIntro: true,
 }
 const testedLine = (tested: boolean | undefined) =>
@@ -366,7 +366,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
 
 // What NOSE4Web's version of a hack does better than NHL94SNESVault's.
 const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
-  skipEaIntro: "The version before 25 December 2026 could garble the title screen's text; this one leaves it as it should be. With the flying pucks skipped too there is no title screen, so nothing shows.",
+  skipEaIntro: "The version before 25 December 2026 garbles the title screen's credits and small logos; this one leaves them as they should be. With the flying pucks skipped too there is no title screen, so nothing shows.",
   boxScoreQr: "NOSE4Web's versions before 14 December 2026 had no QR Code item in the end-of-game menu; this one has it.",
   shotMap: "NOSE4Web's first version counted a shot as blocked when any skater of the other team touched it, with the stick too; this one counts only shots that hit their body, as Blocked shots does.",
   fighting: "NOSE4Web's versions before 3 December 2026 could hand a fighter to the first controller on their team when a teammate's controller already had them; with this one they stay with whoever has them.",
