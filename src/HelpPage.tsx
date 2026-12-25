@@ -1313,8 +1313,9 @@ export function HelpPage() {
             </li>
             <li>
               crashes and looks: the Stars of the Game crash, face-off freeze, matchup pictures colour and face-off
-              fade-in fixes.
+              fade-in fixes;
             </li>
+            <li>the speed-up, for fewer slowdowns.</li>
           </ul>
           There are two improved three stars, for line changes on and off. You get the one for how the ROM's main menu
           starts, and a ROM that already has either keeps it.

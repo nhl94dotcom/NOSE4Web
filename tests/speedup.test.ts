@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, HackError, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, HackError, NO_HACKS, withRecommendedFixes } from '../src/core/hacks'
 import { putSpeedUp, SPEED_UP_CREDIT, SPEED_UP_PIECES, SPEED_UP_SIZE, speedUpAt, speedUpCode, speedUpPiecesIn } from '../src/core/speedup'
 import { buildRom, openRom } from '../src/core/rom'
 import { readCrowdFans, withFansHidden } from '../src/core/crowdfans'
@@ -168,5 +168,11 @@ describe.skipIf(LEAGUES.length === 0)('the speed-up in league ROMs', () => {
     expect(speedUpPiecesIn(on.bytes).length).toBeGreaterThanOrEqual(6)
     const out = applyHacks(on, before.choices)
     expectSameBytes(out.bytes.subarray(0x200, same.bytes.length), openRom(buildRom(same)).bytes.subarray(0x200))
+    // With all the recommended fixes, as their button sets them.
+    const wanted = withRecommendedFixes(before.choices, before.unknown)
+    expect(wanted.speedUp).toBe(true)
+    const fixed = openRom(buildRom(applyHacks(rom, wanted)))
+    expect(detectHacks(fixed.bytes)).toEqual({ ...before, choices: wanted })
+    expect(speedUpPiecesIn(fixed.bytes).length).toBeGreaterThanOrEqual(6)
   })
 })

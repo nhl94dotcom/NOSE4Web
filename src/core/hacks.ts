@@ -7538,10 +7538,10 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   if (bloodKnown && wanted.headBleeding && !bloodInNow(work.rom)) work.rom = bloodAdded(work.rom.slice())
   if (wanted.speedUp && !unknown.includes('speedUp')) {
     const claimed = claimSpace(work.rom, SPEED_UP_SIZE, true)
-    if (!claimed) throw new HackError(`The speed-up needs 5 KB of room, and this ROM does not have that much left.${fullRomReason(work.rom)}`)
+    if (!claimed) throw new HackError(`The speed-up needs 5 KB of room, and this ROM does not have that much left. Turn it off to apply the rest.${fullRomReason(work.rom)}`)
     work.rom = claimed.rom
     if (!putSpeedUp(work.rom, claimed.at)) {
-      throw new HackError("None of the speed-up's parts fits this ROM: each needs the original game's code, and this ROM's is changed there.")
+      throw new HackError("None of the speed-up's parts fits this ROM: each needs the original game's code, and this ROM's is changed there. Turn it off to apply the rest.")
     }
   }
   // A fresh array, so nothing remembered about the one changed in place goes with it.
@@ -7603,6 +7603,8 @@ export const RECOMMENDED_FIXES: Partial<HackChoices> = {
   faceoffFreezeFix: true,
   matchupColourFix: true,
   faceoffFadeFix: true,
+  // Added by the commissioner 2026-12-25.
+  speedUp: true,
   timeOnIce: true,
   giveaways: true,
   blockedShots: true,

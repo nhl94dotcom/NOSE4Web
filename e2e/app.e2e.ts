@@ -3104,6 +3104,8 @@ test.describe('with the NHL 94 ROM', () => {
       'Blocked shots: off to on.',
       'Posts: off to on.',
       'Time on ice in Player Stats: off to on.',
+      // And of 2026-12-25.
+      'Speed-up: fewer slowdowns: off to on.',
     ])
     await expect(main.getByRole('button', { name: 'Turn on the recommended fixes' })).toBeDisabled()
     await main.getByLabel('Goalie hold time').fill('5')
@@ -3147,6 +3149,7 @@ test.describe('with the NHL 94 ROM', () => {
         '- **Face-off freeze fix**',
         '- **Matchup pictures colour fix**',
         '- **Face-off fade-in fix**',
+        '- **Speed-up: fewer slowdowns**',
         '- **Count stick deflections as shots**',
         '- **Time on ice in Player Stats**',
         '- **Giveaways and takeaways**',
