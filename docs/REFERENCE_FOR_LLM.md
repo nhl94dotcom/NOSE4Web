@@ -3408,9 +3408,11 @@ option in, one at a time and together, on `nhl94snes_SA1_2026-12` / `SA1_60fps_l
 | ReturnGoalies, `lda teampads,y` | `$9E:D1CB` | `$9E:D1A6` | `$9E:D1A4` |
 | puckfaceoff, `cmp cont1team` and on (CompLine only for a team without a pad) | `$9F:B51F` | `$9F:B509` | `$9F:B4F5` |
 
-Only `manualPullGoalie` comes near: 5 bytes of ChkGoalies, ending 28 bytes before its teampads test. With nearly every
-option in, these ROMs and `nhl94_2026` keep at least 436 KB of `$FF` in runs of 4 KB or more. The bot is expected to be 10
-to 16 KB; the World Cup ROM has no wholly empty bank (its longest run is then 31,381 bytes, `$AB:8000`), the others do.
+Only `manualPullGoalie` comes near: 5 bytes of ChkGoalies, ending 28 bytes before its teampads test, and the 3 bytes at
+`$9B:84D8` (`sta $6AA2`), just after GetNewPresses' pad 2 part. With nearly every option in, these ROMs and `nhl94_2026`
+keep at least 436 KB of `$FF` in runs of 4 KB or more. The bot (ROM Bot 3) is expected to be 75 to 90 KB in movable pieces
+of up to about 20,000 bytes, each inside one bank. The World Cup ROM has no wholly empty bank (its longest run is then
+31,381 bytes, `$AB:8000`), nor has `nhl94_2026_classic` (about 21,500 bytes at most in a bank); the others do.
 
 DoGameFrame on these builds does not `jsl updateplayers`: at `$9F:8637` (the same in all four) it gives the SA-1 its
 address: `php / rep #$20 / pha / lda #$86A0 / sta $003702 / lda #$9F86 / sta $003703 / pla / jsl` (the routine that starts
