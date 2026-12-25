@@ -403,7 +403,7 @@ describe.skipIf(names.length === 0)('SNES hacks', () => {
       if (snesCodeInPlace(project.bytes)) return
       // Where the code has moved, the call an intro skip takes out is found from the ROM as opened; a ROM opened
       // with the skip in cannot have it taken out.
-      expect(() => applySnesHacks(reopened, { skipEaIntro: false })).toThrow(/cannot be taken out/)
+      expect(() => applySnesHacks(reopened, { skipPucksIntro: false })).toThrow(/cannot be taken out/)
       expect(detectSnesHacks(applySnesHacks(reopened, { hotColdFix: false }).bytes).choices.hotColdFix).toBe(false)
     })
   })

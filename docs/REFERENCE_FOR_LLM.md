@@ -4258,6 +4258,7 @@ line; check there.
 
 | Feature | NOSE4Web files | Documented here? |
 |---|---|---|
+| Skip the EA intro (`skipEaIntro`; changed 2026-12-25 after Match Viewer's finding, awaiting its test): the logo's routine (original game `$9F:F436`, called at `$9F:8289`; `$F552` / `$F57C` in the SA-1 builds) sets up the screen and font, which the title needs, then draws the logo from its `jsr` at +$37; that `jsr` ($20) becomes `rtl` ($6B). The earlier version took the call out (`EA EA EA EA`), which garbles the title's text unless the flying pucks are skipped too; still read as on, and replaced when asked | `sneshacks.ts` (`eaIntro`), `tests/snesintro.test.ts` | Yes, this row |
 | Rosters, lines, team names, ratings, colours, settings, menu, rink | `snesteam.ts`, `snessettings.ts`, `snesmenu.ts`, `snesrink.ts`, `snesplacenames.ts` | No |
 | Logos, centre ice logos, name blocks, photos, score logos | `snespictures.ts`, `huffman.ts`, `lz.ts`, `snesblock*.ts`, `snesphotos.ts`, `snesscore*.ts` | No |
 | Songs and team songs | `snesmusic.ts`, `snessongs.ts` | No |

@@ -246,7 +246,6 @@ const SITES: Partial<Record<SnesHack, Site[]>> = {
   noPenaltyShots: [{ at: 0x9ec063, original: 'D003', hacked: 'D008' }],
   // A puck that reaches the net between the posts is always a goal.
   noGoalPosts: [{ at: 0x9e9230, original: 'ADF90D', hacked: '4C0F92' }],
-  skipEaIntro: [{ at: 0x9f8289, original: '2236F49F', hacked: 'EAEAEAEA' }],
   // Ron Barr's pick: ScoutingReport sets hotterteam to the team whose players'
   // hot and cold sum is higher (the home team on a tie), then clears it unless
   // the two differ by 4 or more (cmp #$0004 / bcs), so Barr's "hotter team" line
@@ -7690,7 +7689,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
       },
     ]
   },
-  skipEaIntro: (rom, source) => intro(rom, source, '68858d68858f6b6bc23022......', '22....80a90000aa9f00007fcacad0f8'),
+  skipEaIntro: (rom) => eaIntro(rom),
   skipPucksIntro: (rom, source) => intro(rom, source, '2226859ba900008d....2226859b9c....', '22......ad....d0fbad....d0f6a900008f'),
   penaltyShotFixes: (rom) => penaltyShotFixes(rom),
   // The comeback bonus (bug 25), as on the Genesis: setplayer works out half
@@ -8201,6 +8200,26 @@ function intro(rom: Uint8Array, source: Uint8Array | null, before: string, after
   const call = (from: Uint8Array, at: number) => (from[at] === 0x22 ? from.slice(at, at + 4) : null)
   const fromSource = source && only(source, pattern) >= 0 ? call(source, only(source, pattern) + before.length / 2) : null
   return [{ at: site, original: call(rom, site) ?? fromSource, hacked: hexBytes('EAEAEAEA') }]
+}
+
+// The EA logo's routine (original game $9F:F436): it sets up the screen and the font, which the title screen after it
+// needs too, then draws the logo from its jsr at +$37. That jsr becomes an rtl, so the setup is still done (Match
+// Viewer, 2026-12-25). NOSE4Web's earlier version took the call to the routine out, setup and all: the title's text
+// was garbled where the flying pucks stayed.
+const EA_ROUTINE = '9c....22......22......22......e220a9ff8de2..c230a0a001a90060a2000022......643a643ca9....850ca99f00850e22......'
+const EA_LOGO = 0x37
+const EA_CALL = ['68858d68858f6b6bc23022......', '22....80a90000aa9f00007fcacad0f8']
+function eaIntro(rom: Uint8Array): Placed[] | null {
+  const routine = only(rom, EA_ROUTINE + '......64c3')
+  const before = only(rom, EA_CALL[0] + '........' + EA_CALL[1])
+  if (routine < 0 || before < 0) return null
+  const site = before + EA_CALL[0].length / 2
+  const address = 0x8000 | (routine & 0x7fff)
+  const call = Uint8Array.of(0x22, address & 0xff, address >> 8, 0x80 | (routine >> 15))
+  const logo = { at: routine + EA_LOGO, original: hexBytes('20'), hacked: hexBytes('6B') }
+  if (holds(rom, { at: site, original: call, hacked: call }, 'original')) return [logo]
+  // The earlier version: known by the call that is gone. Out, the call is back.
+  return [{ at: site, original: call, hacked: hexBytes('EAEAEAEA'), earlier: true }]
 }
 
 // The injured out of the shootout without its fightinj step where the ROM now has fightinj (the fights put in after
