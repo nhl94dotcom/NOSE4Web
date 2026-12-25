@@ -3361,8 +3361,9 @@ struct `+$2236` (`$FFE904`, `$FFEC68`). Match Viewer found `$FFE000`-`$FFFEBF` u
 NOSE4Web's own blocks; giveaways ends at `$FFE88F` and its totals at `$FFE903` / `$FFEC67`; the fight momentum hack
 uses `$FFF750`-`$FFF753`.
 
-**The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24, awaiting Match Viewer's test of NOSE4Web's
-builds): Match Viewer's patch, 8,120 bytes at any even address, unchanged but for the level byte. `ROMBOT94` at +0; version
+**The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24; NOSE4Web's builds MV-confirmed in the
+game the same day: 74 whole games, every decision as expected, no freezes, late game loops from about 8% to 14-19%; Easy
+lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12): Match Viewer's patch, 8,120 bytes at any even address, unchanged but for the level byte. `ROMBOT94` at +0; version
 at +8 (`$83`: the patch; the top bit clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
 at +9 (1); level at +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard, else as Expert). `$17FE0` `4CDF 030F 4E75` -> `jmp +$C`;
 `$799E` `jsr $11FF2` -> `jsr +$C0`; `$AD32` `6100 6624 7802` -> `jsr +$A2`; `$F5AA`, `$F702`, `$F73A` `B078 C32A` -> `B078
