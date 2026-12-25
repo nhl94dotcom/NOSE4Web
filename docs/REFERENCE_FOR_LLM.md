@@ -3361,8 +3361,18 @@ struct `+$2236` (`$FFE904`, `$FFEC68`). Match Viewer found `$FFE000`-`$FFFEBF` u
 NOSE4Web's own blocks; giveaways ends at `$FFE88F` and its totals at `$FFE903` / `$FFEC67`; the fight momentum hack
 uses `$FFF750`-`$FFF753`.
 
+**The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24, awaiting Match Viewer's test of NOSE4Web's
+builds): Match Viewer's patch, 8,120 bytes at any even address, unchanged but for the level byte. `ROMBOT94` at +0; version
+at +8 (`$83`: the patch; the top bit clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
+at +9 (1); level at +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard, else as Expert). `$17FE0` `4CDF 030F 4E75` -> `jmp +$C`;
+`$799E` `jsr $11FF2` -> `jsr +$C0`; `$AD32` `6100 6624 7802` -> `jsr +$A2`; `$F5AA`, `$F702`, `$F73A` `B078 C32A` -> `B078
+EA02`; `$FBBB0` `4A78 C32A` -> `4A78 EA02`. The block calls `$11358`, `$1135C` (ReadJoy2) and `$11FF2` (PenaltyManager) by
+address. It goes in last, so the others' code lies where it did without it. EVO is refused (no Hacks page). The credit
+(`ROM_BOT_CREDIT`) is a condition: README, Help, the Hacks page when on, and the hack sheet. Tests: `tests/rombot.test.ts`
+(the four CRC32s of Match Viewer's recipe).
+
 Reserved on NHL 94 Genesis (agreed 2026-12-24, 15 bytes more for ROM Bot 3): `$FFEA00`-`$FFEAF4` is for Match Viewer's ROM Bot (a stronger computer
-opponent, not in NOSE4Web yet). Keep new options off it, and off its hooks: the end of FigureJoy, periodicevents'
+opponent). Keep new options off it, and off its hooks: the end of FigureJoy, periodicevents'
 PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction after it (`$AD32`-`$AD37`), and the
 cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), ReturnGoalies (`$F73A`) and UserNameEntry
 (from `$FBBB0`).

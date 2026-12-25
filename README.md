@@ -42,6 +42,12 @@ Most of the fixes, and the tests in the game of every hack, come from the
 which reads the game's code in the community's disassemblies, by
 **abdulahmad** for the Genesis and the SNES.
 
+The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by
+**Abdul Ahmad** (https://github.com/abdulahmad/NHL94Genesis). Disassembly
+support: **chaos**, **StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**.
+Special thanks to **smozoma** and **kingraph**. If you post a ROM with the bot
+in it, please include this credit.
+
 ## Licence
 
 Copyright (C) 2026 Tickenest

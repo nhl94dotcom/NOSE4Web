@@ -85,6 +85,7 @@ import {
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
+import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, type RomBot } from './rombot'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -382,6 +383,8 @@ export interface HackChoices {
   goalReplay: boolean
   // Practice, a Play Mode on the Game Setup screen: an endless shootout (practice68k.ts).
   practiceMode: boolean
+  // Match Viewer's stronger computer opponent, and its level (rombot.ts).
+  romBot: RomBot
 }
 
 export type PuckColours = 'rink' | 'crowd' | 'home' | 'away'
@@ -530,6 +533,7 @@ export type HackPart =
   | 'organResume'
   | 'goalReplay'
   | 'practiceMode'
+  | 'romBot'
 
 export interface HackState {
   choices: HackChoices
@@ -674,6 +678,7 @@ export const NO_HACKS: HackChoices = {
   organResume: false,
   goalReplay: false,
   practiceMode: false,
+  romBot: 'off',
 }
 
 // The least and most each number can be.
@@ -6106,6 +6111,75 @@ const practiceMode: Part<boolean> = {
   },
 }
 
+// ------------------------------------------------------ the ROM bot
+// Match Viewer's computer opponent (rombot.ts): one block at any even address and seven places in the game. Three jump
+// into it: FigureJoy's end (pad 2 given the computer's team), periodicevents' PenaltyManager call (its turn, each game
+// loop) and updateplayers' ReadJoy2 call (its buttons). Four tests of cont2team read its copy at $FFEA02 instead: the
+// computer's faceoff line, its goalie pull and his return, and the name entry. Match Viewer's own ROMs have the marker
+// with the version's top bit clear: their places are not the original's nor these, so they read as not known.
+const ROM_BOT_JUMPS: { at: number; original: Uint8Array; op: number; entry: number }[] = [
+  { at: 0x17fe0, original: bytes('4CDF 030F 4E75'), op: 0x4ef9, entry: 0xc },
+  { at: 0x799e, original: bytes('4EB9 0001 1FF2'), op: OP_JSR, entry: 0xc0 },
+  { at: 0xad32, original: bytes('6100 6624 7802'), op: OP_JSR, entry: 0xa2 },
+]
+const ROM_BOT_TESTS: { at: number; original: Uint8Array; hacked: Uint8Array }[] = [
+  ...[0xf5aa, 0xf702, 0xf73a].map((at) => ({ at, original: bytes('B078 C32A'), hacked: bytes('B078 EA02') })),
+  { at: 0xfbbb0, original: bytes('4A78 C32A'), hacked: bytes('4A78 EA02') },
+]
+const ROM_BOT_MARKER = ascii('ROMBOT94')
+const romBotOriginal = (rom: Uint8Array) => [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS].every((place) => is(rom, place.at, place.original))
+// Where the bot's block is, if its turn's jsr goes to it: the same but for the level byte.
+function romBotBase(rom: Uint8Array): number | null {
+  const [, turn] = ROM_BOT_JUMPS
+  if (turn.at + 6 > rom.length || readU16(rom, turn.at) !== turn.op) return null
+  const base = readU32(rom, turn.at + 2) - turn.entry
+  const code = romBotCode()
+  return base >= 0 && base + code.length <= rom.length && code.every((byte, i) => i === ROM_BOT_LEVEL_AT || rom[base + i] === byte) ? base : null
+}
+// Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone.
+export function romBotOwnRom(rom: Uint8Array): boolean {
+  for (let at = rom.indexOf(ROM_BOT_MARKER[0]); at >= 0; at = rom.indexOf(ROM_BOT_MARKER[0], at + 1)) {
+    if (is(rom, at, ROM_BOT_MARKER)) return rom[at + ROM_BOT_MARKER.length] < 0x80
+  }
+  return false
+}
+// Puts the bot at `base`, whose room is unused.
+export function putRomBot(rom: Uint8Array, base: number, level: Exclude<RomBot, 'off'>): void {
+  rom.set(romBotCode(), base)
+  rom[base + ROM_BOT_LEVEL_AT] = ROM_BOT_LEVELS[level]
+  for (const jump of ROM_BOT_JUMPS) {
+    writeU16(rom, jump.at, jump.op)
+    writeU32(rom, jump.at + 2, base + jump.entry)
+  }
+  for (const test of ROM_BOT_TESTS) rom.set(test.hacked, test.at)
+}
+const romBot: Part<RomBot> = {
+  detect(rom) {
+    if (romBotOriginal(rom)) return 'off'
+    const base = romBotBase(rom)
+    if (base === null) return undefined
+    if (!ROM_BOT_JUMPS.every((jump) => readU16(rom, jump.at) === jump.op && readU32(rom, jump.at + 2) === base + jump.entry)) return undefined
+    if (!ROM_BOT_TESTS.every((test) => is(rom, test.at, test.hacked))) return undefined
+    const level = (Object.keys(ROM_BOT_LEVELS) as Exclude<RomBot, 'off'>[]).find((key) => ROM_BOT_LEVELS[key] === rom[base + ROM_BOT_LEVEL_AT])
+    // Any other level plays as Expert.
+    return level ?? 'expert'
+  },
+  remove(rom) {
+    const base = romBotBase(rom)
+    if (base === null) return
+    for (const place of [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS]) rom.set(place.original, place.at)
+    erase(rom, base, romBotCode().length)
+  },
+  apply(work, value) {
+    if (value === 'off') return
+    if (!romBotOriginal(work.rom)) throw new HackError("This ROM's code is not the original game's where the ROM bot goes in, so the bot cannot be added.")
+    const claimed = claimSpace(work.rom, romBotCode().length, true)
+    if (!claimed) throw new HackError(`The ROM bot needs 8 KB of room, and this ROM does not have that much left.${fullRomReason(work.rom)}`)
+    work.rom = claimed.rom
+    putRomBot(work.rom, claimed.at, value)
+  },
+}
+
 // ------------------------------------------------------ giveaways and takeaways
 // Each player's giveaways and takeaways, counted as the NHL94 Match Viewer
 // project counts them: the puck carrier changing from one team to the other
@@ -7171,6 +7245,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     organResume: found('organResume', organResume.detect(rom), NO_HACKS.organResume),
     goalReplay: found('goalReplay', goalReplay.detect(rom), NO_HACKS.goalReplay),
     practiceMode: found('practiceMode', practiceMode.detect(rom), NO_HACKS.practiceMode),
+    romBot: found('romBot', romBot.detect(rom), NO_HACKS.romBot),
   }
   const [width, out] = [goalieWidth.detect(rom), goalieOut.detect(rom)]
   if (width === undefined || out === undefined) unknown.push('goalieBox')
@@ -7424,6 +7499,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     // After fighting, whose menu's limits it changes and whose changes take in one of its branches (the room it
     // claims in a 3 MB ROM is below 2 MB).
     ['practiceMode', () => practiceMode.remove(work.rom), () => practiceMode.apply(work, wanted.practiceMode)],
+    // Last: 8 KB, so that the others' room comes first, and lies where it did without it.
+    ['romBot', () => romBot.remove(work.rom), () => romBot.apply(work, wanted.romBot)],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -7767,6 +7844,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   organResume: 'Organ music after a pause',
   goalReplay: 'Replay after a goal',
   practiceMode: 'Practice mode',
+  romBot: 'ROM bot: a stronger computer opponent',
 }
 
 // Which part's code each choice is kept in.
@@ -7906,6 +7984,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   organResume: 'organResume',
   goalReplay: 'goalReplay',
   practiceMode: 'practiceMode',
+  romBot: 'romBot',
 }
 
 export const BONUS_TEXTS: Record<Bonuses, string> = {
@@ -7984,6 +8063,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'fightInjuries') return lower(FIGHT_INJURY_TEXTS[choices.fightInjuries])
   if (key === 'threeOnThree') return lower(THREE_ON_THREE_TEXTS[choices.threeOnThree])
   if (key === 'fighting') return lower(FIGHT_TEXTS[choices.fighting])
+  if (key === 'romBot') return lower(ROM_BOT_TEXTS[choices.romBot])
   if (key === 'seasonTies') return lower(SEASON_TIES_TEXTS[choices.seasonTies])
   if (key === 'puckColours' || key === 'netColours') return lower(PUCK_TEXTS[choices[key as 'puckColours' | 'netColours']])
   if (key === 'lineNames') return choices.lineNames.split('|').join(', ')

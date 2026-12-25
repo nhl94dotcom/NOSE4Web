@@ -5,8 +5,10 @@ import { clockTime, penaltyLengths } from './core/penaltytime'
 import { clockwiseOutdated } from './core/clockwise'
 import { FIGHT_TEXTS, fightToolBuild, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
+import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, type RomBot } from './core/rombot'
 import {
   applyHacks,
+  romBotOwnRom,
   lineNamesOf,
   blockedShotsOutdated,
   boxScoreQrOutdated,
@@ -1137,6 +1139,34 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             pause and choose End Practice. Nothing is saved to the records. Tested in the game by the NHL94 Match Viewer
             project.
           </>,
+        )}
+        {hack(
+          'romBot',
+          <select aria-label={HACK_TITLES.romBot} disabled={unknown('romBot')} value={wanted.romBot} onChange={(e) => set({ romBot: e.target.value as RomBot })}>
+            {(Object.keys(ROM_BOT_TEXTS) as RomBot[]).map((choice) => (
+              <option key={choice} value={choice}>
+                {ROM_BOT_TEXTS[choice]}
+              </option>
+            ))}
+          </select>,
+          <>
+            In a one-player game, a much better opponent takes the computer's team. Every level is the same bot with the
+            same players and ratings; the easier ones react later and take control of their goalie less often. Against
+            the game's own computer, with manual goalies: <b>Easy</b> is about even, <b>Medium</b> wins by about 1 goal a
+            game, <b>Hard</b> by about 2 and <b>Expert</b> by about 3 and a half. Set Goalies to Manual Control: the bot can
+            only play its own goalie that way, and it is much weaker without. The Game settings page can make Game Setup
+            start on Manual Control. The bot also plays in the shootout and in Practice, and with fighting on it fights
+            back. It needs 8 KB of room in the ROM, which a ROM with nearly every option on may not have. Not yet tested
+            in the game as NOSE4Web puts it in.
+          </>,
+          wanted.romBot !== 'off' && (
+            <p className="note">
+              {ROM_BOT_CREDIT} <b>Please include this credit wherever you post the ROM.</b>
+            </p>
+          ),
+        )}
+        {unknown('romBot') && romBotOwnRom(project.bytes) && (
+          <p className="note">This is one of the NHL94 Match Viewer project's own ROM Bot ROMs. Its bot is left as it is.</p>
         )}
       </section>
 

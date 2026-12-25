@@ -1,6 +1,7 @@
 import { clockTime, penaltyLengths } from './penaltytime'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './hackgroups'
 import { HACK_PARTS, HACK_TITLES, holdSeconds, NO_HACKS, type HackChoices, type HackState, fewerSkaterLinesText } from './hacks'
+import { ROM_BOT_CREDIT, ROM_BOT_TEXTS } from './rombot'
 import { snesCodeInPlace } from './snes'
 import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesHackShown, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
 import type { RomProject } from './rom'
@@ -231,6 +232,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   goalReplay: () => 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
   practiceMode: () => 'Game Setup has a Practice play mode: a shootout that never ends, with the home team shooting every time.',
+  romBot: (c) =>
+    `In a one-player game a stronger computer opponent plays the other team${c.romBot === 'off' ? '' : `, at the ${ROM_BOT_TEXTS[c.romBot]} level`}. Play it with Goalies on Manual Control. ${ROM_BOT_CREDIT}`,
   barrPick: () => "Ron Barr names the team that came out hotter before every game, not only when one is much hotter.",
   barrCoin: () => 'Ron Barr names a team before every game by a coin flip, whatever their form.',
   fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, a player back from the penalty box is no extra skater, and the shootout's shooters are the skaters the ROM plays.`,
@@ -271,6 +274,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   fightMisconduct: 'From which fight of a game a player also gets a 10-minute misconduct.',
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
+  romBot: 'In a one-player game, a stronger computer opponent plays the other team, at the level you choose.',
   threeStars: 'How the three stars of the game are picked.',
   bonuses: 'Whether players are hot or cold each game, and whether Edit Lines shows it truthfully.',
   baseWeight: 'The weight in pounds a weight rating of 0 stands for (only what the screens show).',

@@ -2,6 +2,7 @@ import { SUPPORTED_GAMES } from './core/games'
 import { LOGO_COLORS } from './core/graphics'
 import { MAX_ROSTER, MIN_ROSTER } from './core/roster'
 import { GOALIE_RATING_USES, SKATER_RATING_USES, SNES_GOALIE_RATING_USES, SNES_SKATER_RATING_USES } from './core/ratinguse'
+import { ROM_BOT_CREDIT } from './core/rombot'
 import { MAX_SECONDS } from './core/settings'
 import { CSV_TABLES } from './core/tables'
 
@@ -3264,6 +3265,7 @@ export function HelpPage() {
         </a>{' '}
         project, which found them in abdulahmad's disassembly of the game.
       </p>
+      <p>{ROM_BOT_CREDIT} If you post a ROM with the bot in it, please include this credit.</p>
       <p>
         What the editor knows of the SNES game comes from the community's disassemblies of NHL '94 for the SNES:{' '}
         <a href="https://github.com/abdulahmad/NHL94SNES" target="_blank" rel="noreferrer">

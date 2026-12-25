@@ -138,6 +138,7 @@ export const ALL_HACKS: HackChoices = {
   organResume: true,
   goalReplay: true,
   practiceMode: true,
+  romBot: 'medium',
 }
 
 // The keys ALL_HACKS leaves at the original game's value, on purpose (injuredFightFix: only for fighting tool builds;
