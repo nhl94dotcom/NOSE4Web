@@ -86,6 +86,7 @@ import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REP
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
 import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, type RomBot } from './rombot'
+import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -385,6 +386,8 @@ export interface HackChoices {
   practiceMode: boolean
   // Match Viewer's stronger computer opponent, and its level (rombot.ts).
   romBot: RomBot
+  // Abdul Ahmad's faster copies of the game's busiest routines (speedup.ts).
+  speedUp: boolean
 }
 
 export type PuckColours = 'rink' | 'crowd' | 'home' | 'away'
@@ -534,6 +537,7 @@ export type HackPart =
   | 'goalReplay'
   | 'practiceMode'
   | 'romBot'
+  | 'speedUp'
 
 export interface HackState {
   choices: HackChoices
@@ -679,6 +683,7 @@ export const NO_HACKS: HackChoices = {
   goalReplay: false,
   practiceMode: false,
   romBot: 'off',
+  speedUp: false,
 }
 
 // The least and most each number can be.
@@ -7096,6 +7101,19 @@ const blockedShots: Part<boolean> = {
 
 // What is in a ROM now.
 export function detectHacks(rom: Uint8Array): HackState {
+  // The speed-up's jmps are over the starts of routines other hacks change, so those are looked for with it out.
+  const speedUp = speedUpAt(rom)
+  if (typeof speedUp === 'number') {
+    const without = rom.slice()
+    takeOutSpeedUp(without, speedUp)
+    const state = detectWithoutSpeedUp(without)
+    return { ...state, choices: { ...state.choices, speedUp: true } }
+  }
+  const state = detectWithoutSpeedUp(rom)
+  return speedUp === undefined ? { ...state, unknown: [...state.unknown, 'speedUp'] } : state
+}
+
+function detectWithoutSpeedUp(rom: Uint8Array): HackState {
   const unknown: HackPart[] = []
   const found = <T>(part: HackPart, value: T | undefined, otherwise: T): T => {
     if (value === undefined) unknown.push(part)
@@ -7246,6 +7264,7 @@ export function detectHacks(rom: Uint8Array): HackState {
     goalReplay: found('goalReplay', goalReplay.detect(rom), NO_HACKS.goalReplay),
     practiceMode: found('practiceMode', practiceMode.detect(rom), NO_HACKS.practiceMode),
     romBot: found('romBot', romBot.detect(rom), NO_HACKS.romBot),
+    speedUp: false,
   }
   const [width, out] = [goalieWidth.detect(rom), goalieOut.detect(rom)]
   if (width === undefined || out === undefined) unknown.push('goalieBox')
@@ -7281,6 +7300,9 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     throw new HackError('The line title on the player cards is 1 to 13 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
   }
   const work: Work = { rom: rom.slice(), smozRom }
+  // The speed-up copies routines as the other hacks leave them: it comes out before them all and goes in after them.
+  const speedUp = speedUpAt(work.rom)
+  if (typeof speedUp === 'number') takeOutSpeedUp(work.rom, speedUp)
   // Fighting that stays in is left as it is, but for its menu's starting
   // choice. Head bleeding goes on top of everything: it comes out first, and
   // goes in last. Taken out even where it stays, so that the code the other
@@ -7294,7 +7316,8 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   const spritesKept = choices.clockwiseSprites && wanted.clockwiseSprites && !hasNoseTape(rom)
   const bloodKnown = !unknown.includes('headBleeding')
   // Read afresh: work.rom changes in place below, and a state remembered for it would go stale.
-  if (bloodKnown && bloodInNow(rom)) work.rom = bloodTakenOut(work.rom)
+  // From work.rom, not rom: the speed-up's jmp hides the code it is known by.
+  if (bloodKnown && bloodInNow(work.rom)) work.rom = bloodTakenOut(work.rom)
   const removeFight = () => {
     if (fightKept) return
     // Instigator penalties', fight injuries' and the banner fix's code is found from its jsr in the fight code, which
@@ -7509,6 +7532,14 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
   for (const [, remove] of known) remove()
   for (const [, , apply] of known) apply()
   if (bloodKnown && wanted.headBleeding && !bloodInNow(work.rom)) work.rom = bloodAdded(work.rom.slice())
+  if (wanted.speedUp && !unknown.includes('speedUp')) {
+    const claimed = claimSpace(work.rom, SPEED_UP_SIZE, true)
+    if (!claimed) throw new HackError(`The speed-up needs 5 KB of room, and this ROM does not have that much left.${fullRomReason(work.rom)}`)
+    work.rom = claimed.rom
+    if (!putSpeedUp(work.rom, claimed.at)) {
+      throw new HackError("None of the speed-up's parts fits this ROM: each needs the original game's code, and this ROM's is changed there.")
+    }
+  }
   // A fresh array, so nothing remembered about the one changed in place goes with it.
   return work.rom.slice()
 }
@@ -7845,6 +7876,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   goalReplay: 'Replay after a goal',
   practiceMode: 'Practice mode',
   romBot: 'ROM bot: a stronger computer opponent',
+  speedUp: 'Speed-up: fewer slowdowns',
 }
 
 // Which part's code each choice is kept in.
@@ -7985,6 +8017,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   goalReplay: 'goalReplay',
   practiceMode: 'practiceMode',
   romBot: 'romBot',
+  speedUp: 'speedUp',
 }
 
 export const BONUS_TEXTS: Record<Bonuses, string> = {

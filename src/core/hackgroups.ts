@@ -22,6 +22,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
       'checkFix', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'ppPkFix', 'comebackFix', 'openNetFix', 'repeatCheckFix', 'passFix',
       'faceoffFix', 'paintedDots', 'longNames', 'runawayFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'snipingFix', 'goaliePullFix', 'blindRingFix', 'awarenessFix',
       'centreDefenceFix', 'goalieTurnFix', 'goalieBladeFix', 'shotScatterFix', 'crowdFix', 'skatersFix', 'benchHopFix', 'starsCrashFix', 'faceoffFreezeFix', 'matchupColourFix', 'faceoffFadeFix',
+      'speedUp',
     ],
   },
   { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'posts', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'fightsPage', 'threeStars', 'intermissionReport', 'cardStats'] },

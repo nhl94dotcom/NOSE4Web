@@ -48,6 +48,12 @@ support: **chaos**, **StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**.
 Special thanks to **smozoma** and **kingraph**. If you post a ROM with the bot
 in it, please include this credit.
 
+The speed-up is by **Abdul Ahmad**, from their NHL '94 disassembly
+(https://github.com/abdulahmad/NHL94Genesis). Disassembly support: **chaos**,
+**StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**. Special thanks to
+**smozoma** and **kingraph**. If you post a ROM with the speed-up in it, please
+include this credit.
+
 ## Licence
 
 Copyright (C) 2026 Tickenest

@@ -15,6 +15,7 @@ import { readSnesPlaceNames } from './snesplacenames'
 import { parseSnesSettings, writeSnesSettings } from './snessettings'
 import { readSnesRinkPalette, writeSnesRinkPalette } from './snesrink'
 import { NO_SNES_PICTURE_EDITS, writeSnesPictures, type SnesPictureEdits } from './snespictures'
+import { refreshSpeedUp } from './speedup'
 import { parseTeams, writeTeams, type Team, type TeamLayout } from './team'
 import type { FreeAgent } from './trade'
 
@@ -274,6 +275,8 @@ export function buildRom(project: RomProject): Uint8Array {
   if (project.game.settingsSupported) writeSettings(rom, project.game, project.settings)
   // NHL 94's pictures, and NHL '95's menu logos; nothing where none were edited.
   writeGraphics(rom, project.game, project.graphics)
+  // Last: the speed-up's copies of the game's routines, made again from the ROM as it is now (speedup.ts).
+  if (isGenesis94(project.game)) refreshSpeedUp(rom)
   writeU32(rom, HEADER_ROM_END, rom.length - 1)
   writeU16(rom, HEADER_CHECKSUM, headerChecksum(rom))
   return rom

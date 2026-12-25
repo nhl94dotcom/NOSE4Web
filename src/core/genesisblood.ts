@@ -1,5 +1,6 @@
 import { readU16, readU32, writeU16, writeU32 } from './bytes'
 import { find, one } from './genesisscorelogos'
+import { withoutSpeedUp } from './speedup'
 import type { RomProject } from './rom'
 import { claimSpace, fullRomReason, releaseSpace } from './space'
 
@@ -136,7 +137,8 @@ function fallLists(rom: Uint8Array): { at: number } | null {
   return used.length === 1 ? used[0] : null
 }
 
-function readSites(rom: Uint8Array): Sites | null {
+function readSites(rom0: Uint8Array): Sites | null {
+  const rom = withoutSpeedUp(rom0)
   const add = one(rom, ADDFRAME)
   const hot = one(rom, GET_HOT)
   const fall = fallLists(rom)

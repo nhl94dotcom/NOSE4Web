@@ -3372,6 +3372,20 @@ address. It goes in last, so the others' code lies where it did without it. EVO 
 (`ROM_BOT_CREDIT`) is a condition: README, Help, the Hacks page when on, and the hack sheet. Tests: `tests/rombot.test.ts`
 (the four CRC32s of Match Viewer's recipe).
 
+**The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, awaiting Match Viewer's test of
+NOSE4Web's builds): Abdul Ahmad's faster copies of eight routines, as Match Viewer's patch version 1: 5,240 bytes at any even
+address, no RAM. `SPEEDH94` at +0, version at +8, a bit for each piece in at +9. Each routine starts with `jmp` (then nops)
+to its copy: updateplayers `$A9D6` (+$4DE), checkcoll `$138AC` (+$314), checkplcoll `$139A6` (+$26A), checkcx `$13A1A`
+(+$202), addframe2 `$167AA` (+$1404), showcrowd `$161D0` (+$AEC), updatereplay `$A8CA` (+$DE), playeracc `$10BC2` (+$1256).
+A piece goes in only where the ROM's routine is the original (by CRC32) but for values and calls carried into the copy: the
+puck's friction `$AC1D`, the hold timers `$AD04` / `$AD0A`, the tables' addresses at `$AEFC`, `$106F6` and `$167D0`, the energy a
+shift takes `$10D42`, and a `jsr` at `$AC1E`, `$AF76`, `$AD32` (the ROM bot's), `$AA3A` or `$AAA0`. So any new option that changes
+one of these routines some other way keeps that piece out. The order matters: `hackRom` takes it out first and puts it in last,
+`detectHacks` looks for the other hacks with it out, and `buildRom` puts it in afresh (`refreshSpeedUp`), as an edit made since
+(a hidden fan, say) may have changed what it copied. Code that finds something by the start of one of these routines must look in
+`withoutSpeedUp(rom)`, as the crowd fans (showcrowd) and head bleeding (addframe2) do.
+The credit (`SPEED_UP_CREDIT`) is a condition, as the bot's. Tests: `tests/speedup.test.ts`.
+
 Reserved on NHL 94 Genesis (agreed 2026-12-24, 15 bytes more for ROM Bot 3): `$FFEA00`-`$FFEAF4` is for Match Viewer's ROM Bot (a stronger computer
 opponent). Keep new options off it, and off its hooks: the end of FigureJoy, periodicevents'
 PenaltyManager call (`$799E`), updateplayers' ReadJoy2 call and the instruction after it (`$AD32`-`$AD37`), and the

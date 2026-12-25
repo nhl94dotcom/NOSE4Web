@@ -2,6 +2,7 @@ import { clockTime, penaltyLengths } from './penaltytime'
 import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from './hackgroups'
 import { HACK_PARTS, HACK_TITLES, holdSeconds, NO_HACKS, type HackChoices, type HackState, fewerSkaterLinesText } from './hacks'
 import { ROM_BOT_CREDIT, ROM_BOT_TEXTS } from './rombot'
+import { SPEED_UP_CREDIT } from './speedup'
 import { snesCodeInPlace } from './snes'
 import { detectSnesHacks, SNES_DIVE_HOLD, SNES_GOALIE_HOLD, SNES_GOALIE_LINE, SNES_GOALIE_OUT, SNES_GOALIE_WIDTH, SNES_AMOUNT_OFF, SNES_HACK_TITLES, SNES_LINE_NAMES, snesHackInPlaceOnly, snesHackShown, snesLineNamesOf, readSnesLineNames, type SnesAmount, type SnesHack } from './sneshacks'
 import type { RomProject } from './rom'
@@ -231,6 +232,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   clockwiseSprites: () => "The players are drawn with Clockwise's touch-ups: stick tape, eye colour and other small details. NOSE4Web's own, in Clockwise's style, tape the sticks in frames Clockwise left untaped, in the faceoff close-up and in the fight frames, and colour three more eyes.",
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   goalReplay: () => 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
+  speedUp: () => `The game slows down much less often, and plays the same otherwise. ${SPEED_UP_CREDIT}`,
   practiceMode: () => 'Game Setup has a Practice play mode: a shootout that never ends, with the home team shooting every time.',
   romBot: (c) =>
     `In a one-player game a stronger computer opponent plays the other team${c.romBot === 'off' ? '' : `, at the ${ROM_BOT_TEXTS[c.romBot]} level`}. Play it with Goalies on Manual Control. ${ROM_BOT_CREDIT}`,

@@ -18,7 +18,7 @@ const DEFLATED = 8
 const UTF8_NAMES = 0x0800
 
 let crcTable: Uint32Array | null = null
-function crc32(data: Uint8Array): number {
+export function crc32(data: Uint8Array): number {
   if (!crcTable) {
     crcTable = new Uint32Array(256)
     for (let n = 0; n < 256; n++) {

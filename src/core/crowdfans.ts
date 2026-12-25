@@ -20,6 +20,7 @@ import { readU16, readU32, writeU16 } from './bytes'
 import { drawGenesisRink } from './genesisrink'
 import { readHorBoard } from './horboard'
 import type { RomProject } from './rom'
+import { withoutSpeedUp } from './speedup'
 
 const SHOWCROWD = [0x22, 0x7c, -1, -1, -1, -1, 0xd3, 0xe9, 0x00, 0x04, 0x38, 0x38]
 const HIDDEN = 0x4000
@@ -76,8 +77,8 @@ interface Layout {
 }
 
 function findLayout(project: Pick<RomProject, 'game' | 'bytes'>): Layout | null {
-  const rom = project.bytes
   if (project.game.platform !== 'genesis') return null
+  const rom = withoutSpeedUp(project.bytes)
   const edition = project.game.edition === 95 ? '95' : '94'
   let found: number | null = null
   for (let at = rom.indexOf(0x22); at >= 0 && at + SHOWCROWD.length <= rom.length; at = rom.indexOf(0x22, at + 1)) {

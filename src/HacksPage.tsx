@@ -6,6 +6,7 @@ import { clockwiseOutdated } from './core/clockwise'
 import { FIGHT_TEXTS, fightToolBuild, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
 import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, type RomBot } from './core/rombot'
+import { SPEED_UP_CREDIT, SPEED_UP_PIECES, speedUpPiecesIn } from './core/speedup'
 import {
   applyHacks,
   romBotOwnRom,
@@ -182,6 +183,7 @@ type NumberKey = keyof typeof HACK_RANGES
 
 export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   const state = useMemo(() => detectHacks(project.bytes), [project.bytes])
+  const speedParts = useMemo(() => speedUpPiecesIn(project.bytes), [project.bytes])
   // Worked out once a ROM: it reads Clockwise's records, the fight frames and the faceoff close-up.
   const clockwiseIsOutdated = useMemo(() => clockwiseOutdated(project.bytes), [project.bytes])
   // Fighting from chaos's own fight tool: left as it is, the fight options offered with it.
@@ -272,7 +274,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'shotsOnAim' | 'noBobbles' | 'goalieLetThroughRatings' | 'noFlips' |'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode') => (
+  const onOff = (key: 'shotsOnAim' | 'noBobbles' | 'goalieLetThroughRatings' | 'noFlips' |'evenUpCalls' | 'cardStats' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'offPlaysSc1' | 'restedLines' | 'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode' | 'speedUp') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -689,6 +691,31 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             or a rink with no players, and the camera slides while it fades in. With this on, the screen stays black a
             moment longer and fades in on the finished face-off. Found by Abdul Ahmad&apos;s NHL94Genesis project. Tested
             in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'speedUp',
+          onOff('speedUp'),
+          <>
+            The game slows down for a moment when it has too much to do in one step, and more often with the ROM bot. With
+            this on, its busiest parts are replaced by faster ones that do the same things, so that happens much less often.
+            Nothing else about play changes. It has 8 parts, and a part stays out where this ROM&apos;s code is not the
+            original game&apos;s, such as with the crowd turned off. It needs 5 KB of room in the ROM. Not yet tested in the
+            game as NOSE4Web puts it in.
+          </>,
+          <>
+            {state.choices.speedUp && (
+              <p className="note">
+                {speedParts.length === SPEED_UP_PIECES.length
+                  ? 'All 8 parts are in this ROM.'
+                  : `${speedParts.length} of 8 parts are in this ROM. Left out: ${SPEED_UP_PIECES.filter((_, i) => !speedParts.includes(i)).map((piece) => piece.title).join(', ')}.`}
+              </p>
+            )}
+            {wanted.speedUp && (
+              <p className="note">
+                {SPEED_UP_CREDIT} <b>Please include this credit wherever you post the ROM.</b>
+              </p>
+            )}
           </>,
         )}
       </section>
@@ -1156,7 +1183,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             game, <b>Hard</b> by about 2 and <b>Expert</b> by about 3 and a half. Set Goalies to Manual Control: the bot can
             only play its own goalie that way, and it is much weaker without. The Game settings page can make Game Setup
             start on Manual Control. The bot also plays in the shootout and in Practice, and with fighting on it fights
-            back. The game slows down for a moment somewhat more often with it. It needs 8 KB of room in the ROM, which a
+            back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
+            rarer. It needs 8 KB of room in the ROM, which a
             ROM with nearly every option on may not have. Tested in the game by the NHL94 Match Viewer project.
           </>,
           wanted.romBot !== 'off' && (
