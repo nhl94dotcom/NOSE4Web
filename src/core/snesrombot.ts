@@ -5,7 +5,7 @@
 // Special thanks to smozoma and kingraph. The credit is a condition of using it: README.md, the SNES Hacks page, the hack
 // sheet and the Help page give it (SNES_ROM_BOT_CREDIT).
 //
-// This is their package of 2026-12-25 (ROM Bot 3): four pieces (snesrombotdata.ts), each inside one bank, at any bank
+// This is their package of 2026-12-25 (ROM Bot 3.1): four pieces (snesrombotdata.ts), each inside one bank, at any bank
 // and address, and eight places in the game that call the first piece. In a one-player game it takes the computer's
 // team by pressing pad 2's buttons. Memory: $40:C000-$C1EF. The first piece:
 //   +0 the marker ROMBOT94; +8 the version; +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard.

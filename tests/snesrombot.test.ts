@@ -19,12 +19,12 @@ const offset = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + (address
 
 // Match Viewer's own ROMs with it on: the ROM before, theirs, and where they put the pieces.
 const THEIRS: [string, string, string, string, number[]][] = [
-  ['World Cup', '1996 World Cup of Hockey_20261205.smc', 'A5A4B030', '7C1048DD', [0xbe8010, 0xa0a666, 0xb28010, 0xb98010]],
-  ['2026-12', 'nhl94snes_SA1_2026-12.sfc', 'EC8ABAAB', '8F87673D', [0xb58010, 0xa0ad99, 0xb49bd5, 0xa390c7]],
-  ['60 fps league', 'SA1_60fps_league.smc', '5BCDB354', '2E8CAF41', [0xa58010, 0xa0a68a, 0xa390c7, 0xa48010]],
-  ['nhl94_2026', 'nhl94_2026.sfc', '0CC763EA', 'F456B53C', [0xb58010, 0xa0ad73, 0xb49bd5, 0xa390c7]],
-  ['original SA-1', 'nhl94_SA1_Original.sfc', 'D0012A3D', 'BF12CAE5', [0xa58010, 0xa0a666, 0xa390c7, 0xa48010]],
-  ['classic', 'nhl94_2026_classic.sfc', 'EDAA3613', '5238D837', [0xbd8010, 0xb98010, 0xa0ad73, 0xb78010]],
+  ['World Cup', '1996 World Cup of Hockey_20261205.smc', 'A5A4B030', '148533B9', [0xa58010, 0x81ba2b, 0xa0ba9f, 0xb2a864]],
+  ['2026-12', 'nhl94snes_SA1_2026-12.sfc', 'EC8ABAAB', '4E91D094', [0xa3beaa, 0x81ba2b, 0xa0ba9f, 0xb4bbc1]],
+  ['60 fps league', 'SA1_60fps_league.smc', '5BCDB354', 'D834012A', [0xa58010, 0xa0a68a, 0xa390c7, 0xa48010]],
+  ['nhl94_2026', 'nhl94_2026.sfc', '0CC763EA', '9450D6CC', [0xb58010, 0xa0ad73, 0xb49bd5, 0xa390c7]],
+  ['original SA-1', 'nhl94_SA1_Original.sfc', 'D0012A3D', '0E3C5145', [0xa58010, 0xa0a666, 0xa390c7, 0xa48010]],
+  ['classic', 'nhl94_2026_classic.sfc', 'EDAA3613', 'D8E57189', [0xbd8010, 0xb98010, 0xa0ad73, 0xb78010]],
 ]
 const BUILDS = THEIRS.filter(([, name]) => existsSync(folder + name))
 const AMOUNTS: Partial<Record<SnesAmount, number>> = {
@@ -34,9 +34,9 @@ const AMOUNTS: Partial<Record<SnesAmount, number>> = {
 
 describe('the SNES ROM bot', () => {
   it("has Match Viewer's pieces, and their credit wherever it is shown", () => {
-    expect(snesRomBotPieces().map(crc)).toEqual(['3D3DA11B', 'A7D0660C', '4AE0419A', '964B990F'])
+    expect(snesRomBotPieces().map(crc)).toEqual(['4A9BCE45','A7D0660C', '4AE0419A', '964B990F'])
     expect(snesRomBotPieces().map((piece) => piece.length)).toEqual(SNES_ROM_BOT_PIECES.map((_, n) => snesRomBotSize(n)))
-    expect(SNES_ROM_BOT_PIECES.map((piece) => piece.addresses.length)).toEqual([276, 0, 0, 59])
+    expect(SNES_ROM_BOT_PIECES.map((piece) => piece.addresses.length)).toEqual([277, 0, 0, 59])
     const main = snesRomBotPieces()[0]
     expect(Buffer.from(main.subarray(0, 8)).toString('latin1')).toBe('ROMBOT94')
     expect([main[SNES_ROM_BOT_SWITCH_AT], main[SNES_ROM_BOT_LEVEL_AT]]).toEqual([1, 0])
