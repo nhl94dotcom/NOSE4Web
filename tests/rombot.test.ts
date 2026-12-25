@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOwnRom } from '../src/core/hacks'
-import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, romBotCode, type RomBot } from '../src/core/rombot'
+import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOutdated, romBotOwnRom } from '../src/core/hacks'
+import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, romBotCode, romBotEarlierCode, type RomBot } from '../src/core/rombot'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 import { ALL_HACKS } from './allhacks'
@@ -20,9 +20,13 @@ const baseOf = (rom: Uint8Array) => u32(rom, TURN + 2) - 0xc0
 describe('the ROM bot patch', () => {
   it("is Match Viewer's block, byte for byte", () => {
     const code = romBotCode()
-    expect(code.length).toBe(8120)
-    expect(createHash('sha1').update(code).digest('hex')).toBe('d5e76fe64d2dbfa48f725d86ff6bebc0dd3920df')
+    expect(code.length).toBe(8126)
+    expect(crc32(code)).toBe(0x5571afd8)
+    expect(createHash('sha1').update(code).digest('hex')).toBe('4913fe46d2d51c44742db76aaad19e24395901a0')
     expect(Buffer.from(code.subarray(0, 11)).toString('latin1')).toBe('ROMBOT94\x83\x01\x00')
+    // The one before its shootout fix.
+    expect(romBotEarlierCode().length).toBe(8120)
+    expect(createHash('sha1').update(romBotEarlierCode()).digest('hex')).toBe('d5e76fe64d2dbfa48f725d86ff6bebc0dd3920df')
   })
 
   it('names everyone the credit has to name', () => {
@@ -40,7 +44,7 @@ describe('the ROM bot patch', () => {
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original game', () => {
   it("gives the ROMs Match Viewer's patch makes, by their CRC32s", () => {
-    const expected = { expert: 0x00877ea4, easy: 0xad4534b0, medium: 0xe709702b, hard: 0xdcabe8b5 }
+    const expected = { expert: 0x7111d257, easy: 0xe5895b61, medium: 0xafc51ffa, hard: 0xf1e4403e }
     for (const level of LEVELS) {
       const rom = new Uint8Array(0x200000).fill(0xff)
       rom.set(read('nhl94.bin'))
@@ -71,6 +75,29 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     const out = applyHacks(last, NO_HACKS)
     expectSameBytes(out.bytes.subarray(0x200, rom.bytes.length), openRom(buildRom(rom)).bytes.subarray(0x200))
     expect(out.bytes.subarray(rom.bytes.length).every((byte) => byte === 0xff)).toBe(true)
+  })
+
+  it('knows the bot from before its shootout fix, and replaces it, with the speed-up in too', () => {
+    const rom = openRom(read('nhl94.bin'))
+    for (const choices of [{ ...NO_HACKS, romBot: 'medium' as const }, { ...NO_HACKS, romBot: 'hard' as const, speedUp: true }]) {
+      const current = applyHacks(rom, choices)
+      expect(romBotOutdated(current.bytes)).toBe(false)
+      // As this editor made it: the earlier block where the current one is, 6 bytes shorter.
+      const base = baseOf(current.bytes)
+      const earlier = current.bytes.slice()
+      earlier.fill(0xff, base, base + romBotCode().length)
+      earlier.set(romBotEarlierCode(), base)
+      earlier[base + ROM_BOT_LEVEL_AT] = ROM_BOT_LEVELS[choices.romBot]
+      const opened = openRom(buildRom({ ...current, bytes: earlier }))
+      expect(detectHacks(opened.bytes)).toEqual({ choices, unknown: [] })
+      expect(romBotOutdated(opened.bytes)).toBe(true)
+      // The page's button applies the same choices again.
+      const fixed = applyHacks(opened, choices)
+      expect(romBotOutdated(fixed.bytes)).toBe(false)
+      expect(detectHacks(fixed.bytes)).toEqual({ choices, unknown: [] })
+      expectSameBytes(buildRom(fixed), buildRom(current))
+      expectSameBytes(buildRom(applyHacks(opened, NO_HACKS)), buildRom(applyHacks(current, NO_HACKS)))
+    }
   })
 
   it('reads any other level as Expert, and leaves alone what is not its own', () => {

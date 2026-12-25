@@ -9,6 +9,7 @@ import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, type RomBot } from './core/rombot'
 import { SPEED_UP_CREDIT, SPEED_UP_PIECES, speedUpPiecesIn } from './core/speedup'
 import {
   applyHacks,
+  romBotOutdated,
   romBotOwnRom,
   lineNamesOf,
   blockedShotsOutdated,
@@ -1186,6 +1187,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
             rarer. It needs 8 KB of room in the ROM, which a
             ROM with nearly every option on may not have. Tested in the game by the NHL94 Match Viewer project.
+            {romBotOutdated(project.bytes) && ' The bot in this ROM almost never scores in shootouts; the current one does.'}
+            {romBotOutdated(project.bytes) && putInCurrent}
           </>,
           wanted.romBot !== 'off' && (
             <p className="note">

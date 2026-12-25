@@ -4,8 +4,9 @@
 // chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. The credit is a condition
 // of using it: README.md, the Hacks page, the hack sheet and the Help page give it (ROM_BOT_CREDIT).
 //
-// This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip"), 8,120 bytes that run at any even address. In a
-// one-player game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
+// This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip") with their shootout fix of 2026-12-25 (ROM Bot
+// 3.1): 8,126 bytes that run at any even address. The version byte is the same in both. In a one-player
+// game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
 //   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert.
 
@@ -111,6 +112,38 @@ PDwD50osAAhnEDAUkEQyLAACkkVhAOOSPAA+PAPnJG7//HYFtcxnIhAqAAhSAAwAAAFjAAAWMBKQRDIq
 agJEQzAEMgWSQ2EA40IMQAAgbC40AGYCdAEwFZB46twyLQACknjq3mEA4yQMQAAWbBDrREjEicKaQ+tFSMWLwtpDmFSabAACBkcAMr5GbBZyFGEA+ohmDjAE
 MgVhAOOGAAAAEE51MAQyBWAA43g=`
 
+let earlierBlock: Uint8Array | null = null
+// The bot's code as it was on 24 and 25 December 2026: in a shootout it took a parked record for the goalie, shot from far
+// out and almost never scored. Known, so that ROMs with it can have the current one put in.
+export const romBotEarlierCode = (): Uint8Array => (earlierBlock ??= Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
+
+// What Match Viewer's fix of 2026-12-25 ("ROM Bot 3 patch, shootout fix.zip") changes in it: where, how many bytes come
+// out (2, or after the dash) and what goes in, all in hex. One test added (6 bytes), and the distances across it.
+const SHOOTOUT_FIX = `
+514:02ba 51a:02b4 51e:0172 524:00e0 530:66060c55ff386e08 538:ffee 566:fdfe 578:fdec 594:fdaa 5e6:fd7e 638:fcf0
+64e:fc44 67c:fce8 688:fcb6 71e:fb74 78a:fbc4 7d8:faba 834:fa5e 842:fae6 86c:fa54 8ec:f9a6 914:f99c 926:f99a
+92e:fa8a 99a:f98e 9b2:f9b2 a3c:f856 a48:f956 a50:f914 a82:f8e2 ac2:f8a2 ae6:f7da b3e:f782 b6e:f7f6 b9c:f7c8
+bc0:f56e bd2:f792 bd8:f766 c16:f728 c28:f704 c6a:f6c2 c98:f6a6 ca2:f69c d1e:f5a2 d96:f5b8 dc2:f58c df2:f54c
+e20:f54e e4a:f4e2 e8c:f406 ec2:f47c ec8:f476 f92:f3a8 fc8:f3d6 fce:f380 fea:f37a 1046:f31e 107a:f2c0 10de:f1b4
+10fa:f26a 1180:f112 1192:f13e 11ce:f102 1224:f12a 122c:f046 1270:f0de 1304:f04a 1370:f02e 1390:efbe 139e:efc6
+13c6:ef88 13d2:ef92 13f8:ef56 1452:eefc 1468:eee6 14ce:ee6c 152e:ed64 1540:edfa 155a:ee44 1562:ee02 1584:ede0
+158e:ed9e 15ce:ed02 164e:ed00 16a0:ecfe 16c6:ebcc 16e4:ecd4 170e:ec2c 1730:ebfc 1740:ec24 1788:ebb2 179c:eaf6
+1816:ebfe 181e:ebd4 187a:eb9a 18e6:eb2e 18ee:eb04 1932:e960 1a42:e8fc 1a54:e83e 1ad2:e86c 1b02:e790 1b3e:e754
+1b7a:e736 1be8:e766 1c14:e67e 1c52:e6d6 1caa:e6a4 1d06:e622 1d3a:e558 1d7a:e518 1d9e:e4f4 1dc0:e4d2 1df2:e536
+1e34:e48c 1e7c:e4ac 1eba:e46e 1ebe:e46a 1f06:e38c 1f32:e360 1f56:e33c 1f74:e31e 1fa8:e380 1fb6:e372`
+
 let block: Uint8Array | null = null
-// The bot's code, as Match Viewer's patch has it: on, at Expert.
-export const romBotCode = (): Uint8Array => (block ??= Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
+// The bot's code, as Match Viewer's patch has it now: on, at Expert.
+export function romBotCode(): Uint8Array {
+  if (block) return block
+  const earlier = romBotEarlierCode()
+  const parts: number[] = []
+  let from = 0
+  for (const [, at, out, text] of SHOOTOUT_FIX.matchAll(/([0-9a-f]+)(?:-([0-9a-f]+))?:([0-9a-f]+)/g)) {
+    const place = parseInt(at, 16)
+    parts.push(...earlier.subarray(from, place), ...text.match(/../g)!.map((pair) => parseInt(pair, 16)))
+    from = place + (out ? parseInt(out, 16) : 2)
+  }
+  parts.push(...earlier.subarray(from))
+  return (block = Uint8Array.from(parts))
+}

@@ -85,7 +85,7 @@ import {
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
-import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, type RomBot } from './rombot'
+import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, romBotEarlierCode, type RomBot } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
@@ -6133,14 +6133,18 @@ const ROM_BOT_TESTS: { at: number; original: Uint8Array; hacked: Uint8Array }[] 
 ]
 const ROM_BOT_MARKER = ascii('ROMBOT94')
 const romBotOriginal = (rom: Uint8Array) => [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS].every((place) => is(rom, place.at, place.original))
-// Where the bot's block is, if its turn's jsr goes to it: the same but for the level byte.
-function romBotBase(rom: Uint8Array): number | null {
+// Where the bot's block is, if its turn's jsr goes to it, and which version: the same but for the level byte.
+function romBotBlock(rom: Uint8Array): { base: number; size: number; earlier: boolean } | null {
   const [, turn] = ROM_BOT_JUMPS
   if (turn.at + 6 > rom.length || readU16(rom, turn.at) !== turn.op) return null
   const base = readU32(rom, turn.at + 2) - turn.entry
-  const code = romBotCode()
-  return base >= 0 && base + code.length <= rom.length && code.every((byte, i) => i === ROM_BOT_LEVEL_AT || rom[base + i] === byte) ? base : null
+  const code = [romBotCode(), romBotEarlierCode()].find(
+    (version) => base >= 0 && base + version.length <= rom.length && version.every((byte, i) => i === ROM_BOT_LEVEL_AT || rom[base + i] === byte),
+  )
+  return code ? { base, size: code.length, earlier: code !== romBotCode() } : null
 }
+// Whether the ROM has the bot from before its shootout fix. Any Apply puts the current one in.
+export const romBotOutdated = (rom: Uint8Array): boolean => romBotBlock(rom)?.earlier === true
 // Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone.
 export function romBotOwnRom(rom: Uint8Array): boolean {
   for (let at = rom.indexOf(ROM_BOT_MARKER[0]); at >= 0; at = rom.indexOf(ROM_BOT_MARKER[0], at + 1)) {
@@ -6161,8 +6165,8 @@ export function putRomBot(rom: Uint8Array, base: number, level: Exclude<RomBot, 
 const romBot: Part<RomBot> = {
   detect(rom) {
     if (romBotOriginal(rom)) return 'off'
-    const base = romBotBase(rom)
-    if (base === null) return undefined
+    const base = romBotBlock(rom)?.base
+    if (base === undefined) return undefined
     if (!ROM_BOT_JUMPS.every((jump) => readU16(rom, jump.at) === jump.op && readU32(rom, jump.at + 2) === base + jump.entry)) return undefined
     if (!ROM_BOT_TESTS.every((test) => is(rom, test.at, test.hacked))) return undefined
     const level = (Object.keys(ROM_BOT_LEVELS) as Exclude<RomBot, 'off'>[]).find((key) => ROM_BOT_LEVELS[key] === rom[base + ROM_BOT_LEVEL_AT])
@@ -6170,10 +6174,10 @@ const romBot: Part<RomBot> = {
     return level ?? 'expert'
   },
   remove(rom) {
-    const base = romBotBase(rom)
-    if (base === null) return
+    const bot = romBotBlock(rom)
+    if (!bot) return
     for (const place of [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS]) rom.set(place.original, place.at)
-    erase(rom, base, romBotCode().length)
+    erase(rom, bot.base, bot.size)
   },
   apply(work, value) {
     if (value === 'off') return
