@@ -85,7 +85,7 @@ import {
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
-import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, romBotEarlierCode, type RomBot } from './rombot'
+import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, romBotVersions, type RomBot } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
@@ -6138,12 +6138,12 @@ function romBotBlock(rom: Uint8Array): { base: number; size: number; earlier: bo
   const [, turn] = ROM_BOT_JUMPS
   if (turn.at + 6 > rom.length || readU16(rom, turn.at) !== turn.op) return null
   const base = readU32(rom, turn.at + 2) - turn.entry
-  const code = [romBotCode(), romBotEarlierCode()].find(
+  const code = romBotVersions().find(
     (version) => base >= 0 && base + version.length <= rom.length && version.every((byte, i) => i === ROM_BOT_LEVEL_AT || rom[base + i] === byte),
   )
   return code ? { base, size: code.length, earlier: code !== romBotCode() } : null
 }
-// Whether the ROM has the bot from before its shootout fix. Any Apply puts the current one in.
+// Whether the ROM has the bot from before either of its shootout fixes. Any Apply puts the current one in.
 export const romBotOutdated = (rom: Uint8Array): boolean => romBotBlock(rom)?.earlier === true
 // Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone.
 export function romBotOwnRom(rom: Uint8Array): boolean {

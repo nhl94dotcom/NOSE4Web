@@ -1187,7 +1187,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
             rarer. It needs 8 KB of room in the ROM, which a
             ROM with nearly every option on may not have. Tested in the game by the NHL94 Match Viewer project.
-            {romBotOutdated(project.bytes) && ' The bot in this ROM almost never scores in shootouts; the current one does.'}
+            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot, which scores less often in shootouts.'}
             {romBotOutdated(project.bytes) && putInCurrent}
           </>,
           wanted.romBot !== 'off' && (

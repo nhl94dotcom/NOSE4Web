@@ -4,8 +4,8 @@
 // chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. The credit is a condition
 // of using it: README.md, the Hacks page, the hack sheet and the Help page give it (ROM_BOT_CREDIT).
 //
-// This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip") with their shootout fix of 2026-12-25 (ROM Bot
-// 3.1): 8,126 bytes that run at any even address. The version byte is the same in both. In a one-player
+// This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip") with their two shootout fixes of 2026-12-25 (ROM
+// Bot 3.1 and 3.2): 8,200 bytes that run at any even address. The version byte is the same in all three. In a one-player
 // game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
 //   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert.
@@ -112,11 +112,7 @@ PDwD50osAAhnEDAUkEQyLAACkkVhAOOSPAA+PAPnJG7//HYFtcxnIhAqAAhSAAwAAAFjAAAWMBKQRDIq
 agJEQzAEMgWSQ2EA40IMQAAgbC40AGYCdAEwFZB46twyLQACknjq3mEA4yQMQAAWbBDrREjEicKaQ+tFSMWLwtpDmFSabAACBkcAMr5GbBZyFGEA+ohmDjAE
 MgVhAOOGAAAAEE51MAQyBWAA43g=`
 
-let earlierBlock: Uint8Array | null = null
-// The bot's code as it was on 24 and 25 December 2026: in a shootout it took a parked record for the goalie, shot from far
-// out and almost never scored. Known, so that ROMs with it can have the current one put in.
-export const romBotEarlierCode = (): Uint8Array => (earlierBlock ??= Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
-
+// BLOCK is ROM Bot 3: in a shootout it took a parked record for the goalie, shot from far out and almost never scored.
 // What Match Viewer's fix of 2026-12-25 ("ROM Bot 3 patch, shootout fix.zip") changes in it: where, how many bytes come
 // out (2, or after the dash) and what goes in, all in hex. One test added (6 bytes), and the distances across it.
 const SHOOTOUT_FIX = `
@@ -132,18 +128,32 @@ e20:f54e e4a:f4e2 e8c:f406 ec2:f47c ec8:f476 f92:f3a8 fc8:f3d6 fce:f380 fea:f37a
 1b7a:e736 1be8:e766 1c14:e67e 1c52:e6d6 1caa:e6a4 1d06:e622 1d3a:e558 1d7a:e518 1d9e:e4f4 1dc0:e4d2 1df2:e536
 1e34:e48c 1e7c:e4ac 1eba:e46e 1ebe:e46a 1f06:e38c 1f32:e360 1f56:e33c 1f74:e31e 1fa8:e380 1fb6:e372`
 
-let block: Uint8Array | null = null
-// The bot's code, as Match Viewer's patch has it now: on, at Expert.
-export function romBotCode(): Uint8Array {
-  if (block) return block
-  const earlier = romBotEarlierCode()
+// And what their second one ("ROM Bot 3 patch, penalty shot fix.zip") changes in that: on a penalty shot or a shootout
+// attempt, the easier levels allow for their slower reactions (they aim where the goalie will be). 74 bytes more.
+const PENALTY_SHOT_FIX = `
+ea:03a6 258:c2f2 25e:67046118
+276-0:4e7541fafeb83238eae674001430100067363038b7aa0c40000c642cb078c32266263202e449d441c0fc000c41f8ea4cd0c030280004c1c2e080d15030280006c1c2e080d1680002
+bc6:f524`
+
+function fixed(earlier: Uint8Array, fix: string): Uint8Array {
   const parts: number[] = []
   let from = 0
-  for (const [, at, out, text] of SHOOTOUT_FIX.matchAll(/([0-9a-f]+)(?:-([0-9a-f]+))?:([0-9a-f]+)/g)) {
+  for (const [, at, out, text] of fix.matchAll(/([0-9a-f]+)(?:-([0-9a-f]+))?:([0-9a-f]+)/g)) {
     const place = parseInt(at, 16)
     parts.push(...earlier.subarray(from, place), ...text.match(/../g)!.map((pair) => parseInt(pair, 16)))
     from = place + (out ? parseInt(out, 16) : 2)
   }
   parts.push(...earlier.subarray(from))
-  return (block = Uint8Array.from(parts))
+  return Uint8Array.from(parts)
 }
+
+let versions: Uint8Array[] | null = null
+// The bot's code in each version the site has put in, the current one first: on, at Expert. The earlier ones are known so
+// that ROMs with them can have the current one put in.
+export function romBotVersions(): Uint8Array[] {
+  if (versions) return versions
+  const first = Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0))
+  const second = fixed(first, SHOOTOUT_FIX)
+  return (versions = [fixed(second, PENALTY_SHOT_FIX), second, first])
+}
+export const romBotCode = (): Uint8Array => romBotVersions()[0]
