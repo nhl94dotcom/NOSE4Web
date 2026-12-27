@@ -3368,7 +3368,9 @@ current one is ROM Bot 4 (2026-12-27, version byte `$85`), in two pieces, each a
 the code, 9,144 bytes (CRC32 `5B1B1A11`), unchanged but for the level byte and the long at +`$D08`, the goals' address less
 the long's own; and 60 goals by people that it follows with the puck, frame by frame, 28,230 bytes (`752B0652`), which may
 not lie where the save memory is switched in over the ROM (`$200000` on). In 99 matched games it scored 5.90 a game against
-the game's computer, and 3.3 scored 4.32. Never pair the pieces with those of `$84` (never on the site), which kept its goals another way.
+the game's computer, and 3.3 scored 4.32. Its average margins there (Match Viewer, full games with the fixes and the speed-up in;
+± standard error): Expert +4.92 ± 0.27 (99 games), Hard +3.45 ± 0.35, Medium +2.24 ± 0.40, Easy +0.73 ± 0.35 (33 each); not
+measured this way for 3.3 or the SNES bot. Never pair the pieces with those of `$84` (never on the site), which kept its goals another way.
 NOSE4Web puts the goals right behind the code, and finds them anywhere. Four versions were on the site before it, one block
 each, version byte `$83`: 8,120 bytes (`4435E83A`), which in a shootout took a
 parked record for the goalie and almost never scored; 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did; 8,200

@@ -1186,8 +1186,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In a one-player game, a much better opponent takes the computer's team. With the puck, it follows goals scored
             by people in recorded games. Every level is the same bot with the same players and ratings; the easier ones
-            react later and take control of their goalie less often. <b>Expert</b> scored about 6 goals a game against the
-            game's own computer in tests. Set Goalies to Manual Control: the bot can
+            react later and take control of their goalie less often. Against the game's own computer, the bot wins by about
+            5 goals a game on <b>Expert</b>, 3.5 on <b>Hard</b>, 2 on <b>Medium</b> and just under 1 on <b>Easy</b>. Set Goalies to Manual Control: the bot can
             only play its own goalie that way, and it is much weaker without. The Game settings page can make Game Setup
             start on Manual Control. The bot also plays in the shootout and in Practice, and with fighting on it fights
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
