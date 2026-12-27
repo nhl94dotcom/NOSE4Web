@@ -232,8 +232,14 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         title={changes.length > 0 ? 'Apply or set back your other changes first.' : undefined}
         onClick={() => {
           try {
-            onChange(applyHacks(project, state.choices))
-            setNotice("Done: every hack this ROM had an earlier version of is now NOSE4Web's current version. Undo puts it back.")
+            const done = applyHacks(project, state.choices)
+            onChange(done)
+            // The ROM bot's earlier version stays where the current one has no room (hackRom).
+            setNotice(
+              romBotOutdated(done.bytes)
+                ? 'This ROM does not have the 37 KB of room the current ROM bot needs, so it keeps the bot it has. Anything else it had an earlier version of is now current. Turning off a large option, such as the box-score QR code, can make room.'
+                : "Done: every hack this ROM had an earlier version of is now NOSE4Web's current version. Undo puts it back.",
+            )
             setError('')
           } catch (e) {
             setError(e instanceof Error ? e.message : String(e))
@@ -1178,16 +1184,16 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             ))}
           </select>,
           <>
-            In a one-player game, a much better opponent takes the computer's team. Every level is the same bot with the
-            same players and ratings; the easier ones react later and take control of their goalie less often. Against
-            the game's own computer, with manual goalies: <b>Easy</b> is about even or a little weaker, <b>Medium</b> wins by about 1 goal a
-            game, <b>Hard</b> by about 2 and <b>Expert</b> by about 3 and a half. Set Goalies to Manual Control: the bot can
+            In a one-player game, a much better opponent takes the computer's team. With the puck, it follows goals scored
+            by people in recorded games. Every level is the same bot with the same players and ratings; the easier ones
+            react later and take control of their goalie less often. <b>Expert</b> scored about 6 goals a game against the
+            game's own computer in tests. Set Goalies to Manual Control: the bot can
             only play its own goalie that way, and it is much weaker without. The Game settings page can make Game Setup
             start on Manual Control. The bot also plays in the shootout and in Practice, and with fighting on it fights
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
-            rarer. It needs 8 KB of room in the ROM, which a
-            ROM with nearly every option on may not have. Tested in the game by the NHL94 Match Viewer project.
-            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot, which scores less often in shootouts.'}
+            rarer. It needs 37 KB of room in the ROM. A 2 MB league ROM may not have that much with fighting, the box-score
+            QR code or many other options on. Tested in the game by the NHL94 Match Viewer project.
+            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot, which scores less and does not follow recorded goals. It stays if the current one has no room.'}
             {romBotOutdated(project.bytes) && putInCurrent}
           </>,
           wanted.romBot !== 'off' && (

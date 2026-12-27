@@ -4,12 +4,19 @@
 // chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. The credit is a condition
 // of using it: README.md, the Hacks page, the hack sheet and the Help page give it (ROM_BOT_CREDIT).
 //
-// This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip") with their two shootout fixes of 2026-12-25 (ROM
-// Bot 3.1 and 3.2) and their dekes of 2026-12-26 (3.3): 8,260 bytes that run at any even address. The version byte is
-// the same in all four. In a one-player
-// game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
+// In a one-player game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
+//
+// The current one is ROM Bot 4 (2026-12-27, version byte $85; rombot4data.ts): its code, 9,144 bytes, and 60 goals by
+// people that it follows with the puck, 28,230 bytes, each at any even address, and the goals never where the save
+// memory is switched in over the ROM ($200000 on). The two go together: $84, which was never on the site, kept its goals
+// another way.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
-//   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert.
+//   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert;
+//   +$D08 in ROM Bot 4, a long: the goals' address less the long's own.
+//
+// The site had four before it, one block each and version byte $83: their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3
+// patch.zip"), with their two shootout fixes of 2026-12-25 (3.1 and 3.2) and their dekes of 2026-12-26 (3.3).
+import { ROM_BOT_4_CODE, ROM_BOT_4_GOALS } from './rombot4data'
 
 export type RomBot = 'off' | 'easy' | 'medium' | 'hard' | 'expert'
 export const ROM_BOT_TEXTS: Record<RomBot, string> = { off: 'Off', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' }
@@ -18,6 +25,7 @@ export const ROM_BOT_CREDIT =
   "The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph."
 
 export const ROM_BOT_LEVEL_AT = 10
+export const ROM_BOT_GOALS_AT = 0xd08
 export const ROM_BOT_LEVELS: Record<Exclude<RomBot, 'off'>, number> = { expert: 0, easy: 2, medium: 3, hard: 4 }
 
 const BLOCK = `
@@ -166,14 +174,19 @@ function fixed(earlier: Uint8Array, fix: string): Uint8Array {
   return Uint8Array.from(parts)
 }
 
+const decoded = (text: string) => Uint8Array.from(atob(text.replace(/\s/g, '')), (char) => char.charCodeAt(0))
+
 let versions: Uint8Array[] | null = null
 // The bot's code in each version the site has put in, the current one first: on, at Expert. The earlier ones are known so
-// that ROMs with them can have the current one put in.
+// that ROMs with them can have the current one put in, or keep theirs where it has no room.
 export function romBotVersions(): Uint8Array[] {
   if (versions) return versions
-  const first = Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0))
+  const first = decoded(BLOCK)
   const second = fixed(first, SHOOTOUT_FIX)
   const third = fixed(second, PENALTY_SHOT_FIX)
-  return (versions = [fixed(third, DEKE_CHANGE), third, second, first])
+  return (versions = [decoded(ROM_BOT_4_CODE), fixed(third, DEKE_CHANGE), third, second, first])
 }
+let goals: Uint8Array | null = null
+// The goals the current one follows (the earlier ones have none).
+export const romBotGoals = (): Uint8Array => (goals ??= decoded(ROM_BOT_4_GOALS))
 export const romBotCode = (): Uint8Array => romBotVersions()[0]

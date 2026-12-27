@@ -5,7 +5,8 @@ import { checkProject } from '../src/core/check'
 import { colorRgb, nearestColorWord } from '../src/core/color'
 import { menuLogo, menuLogoPalette, rinkLogo } from '../src/core/graphics'
 import { buildRom, openRom as readRom } from '../src/core/rom'
-import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, NO_HACKS, putRomBot } from '../src/core/hacks'
+import { romBotVersions } from '../src/core/rombot'
 import { detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { snesBlockColours } from '../src/core/snesblockcolours'
@@ -1019,6 +1020,38 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(looks.getByLabel('Head bleeding')).toHaveValue('off')
     await expect(main.getByText('Nothing is set to change.')).toBeVisible()
+  })
+
+  test('puts the current ROM bot in over an earlier one, or keeps that one where there is no room', async ({ page }) => {
+    await openRom(page)
+    // Opening the second ROM asks about the first one's changes.
+    page.on('dialog', (dialog) => void dialog.accept())
+    const main = page.locator('main')
+    const button = main.locator('#hack-romBot').getByRole('button', { name: 'Put in the current version' })
+    // A 2 MB ROM with ROM Bot 3.3 and `room` bytes left for a bot.
+    const withEarlier = (room: number) => {
+      const bytes = new Uint8Array(0x200000).fill(0xff)
+      bytes.set(readFileSync(romPath))
+      bytes.fill(0, 0x100000, 0x200000 - room)
+      const rom = applyHacks(readRom(bytes), NO_HACKS)
+      putRomBot(rom.bytes, 0x200000 - room + 4, 'hard', romBotVersions()[1])
+      return Buffer.from(buildRom(rom))
+    }
+    for (const [name, room, says] of [
+      ['full.bin', 20000, 'so it keeps the bot it has'],
+      ['roomy.bin', 60000, "is now NOSE4Web's current version"],
+    ] as const) {
+      await romPicker(page).setInputFiles({ name, mimeType: 'application/octet-stream', buffer: withEarlier(room) })
+      await expect(page.locator('input.rom-name')).toHaveValue(name.replace('.bin', ''))
+      await entry(page, 'Hacks').click()
+      await expect(main.getByLabel('ROM bot: a stronger computer opponent')).toHaveValue('hard')
+      const more = main.locator('#hack-romBot details.more')
+      if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click()
+      await button.click()
+      await expect(main.getByText(says)).toBeVisible()
+      await expect(button).toHaveCount(room === 20000 ? 1 : 0)
+      await expect(main.getByLabel('ROM bot: a stronger computer opponent')).toHaveValue('hard')
+    }
   })
 
   test('keeps hack choices not applied while other pages show, says so, and asks before a download', async ({ page }) => {

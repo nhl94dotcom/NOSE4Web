@@ -3363,20 +3363,31 @@ uses `$FFF750`-`$FFF753`.
 
 **The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24; NOSE4Web's builds MV-confirmed in the
 game the same day: 74 whole games, every decision as expected, no freezes, late game loops from about 8% to 14-19%; Easy
-lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12): Match Viewer's patch, 8,260 bytes (CRC32 `630A1059`, ROM Bot 3.3 of 2026-12-26) at any even address, unchanged but for the level byte. Three
-earlier ones were on the site, the version byte the same: 8,120 bytes (`4435E83A`), which in a shootout took a
-parked record for the goalie and almost never scored; 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did; and 8,200
+lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12, ROM Bot 3): Match Viewer's patch. The
+current one is ROM Bot 4 (2026-12-27, version byte `$85`), in two pieces, each at any even address (`src/core/rombot4data.ts`):
+the code, 9,144 bytes (CRC32 `5B1B1A11`), unchanged but for the level byte and the long at +`$D08`, the goals' address less
+the long's own; and 60 goals by people that it follows with the puck, frame by frame, 28,230 bytes (`752B0652`), which may
+not lie where the save memory is switched in over the ROM (`$200000` on). In 99 matched games it scored 5.90 a game against
+the game's computer, and 3.3 scored 4.32. Never pair the pieces with those of `$84` (never on the site), which kept its goals another way.
+NOSE4Web puts the goals right behind the code, and finds them anywhere. Four versions were on the site before it, one block
+each, version byte `$83`: 8,120 bytes (`4435E83A`), which in a shootout took a
+parked record for the goalie and almost never scored; 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did; 8,200
 bytes (`49E27652`), which made up for those levels' slower reactions on penalty shots and shootout attempts (goals on CDL 12
-against a goalie nobody controlled: Hard 21 of 31, Medium 15 of 37, Easy 13 of 41). The current one always dekes there, with a
-second deke, and mixes two timings against a person in goal. ROMs with an earlier one read as having the bot (`romBotOutdated`,
-`romBotVersions`), and any Apply puts the current one in. `ROMBOT94` at +0; version
-at +8 (`$83`: the patch; the top bit clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
+against a goalie nobody controlled: Hard 21 of 31, Medium 15 of 37, Easy 13 of 41); and 8,260 bytes (`630A1059`, 3.3), which
+always dekes there, with a second deke, and mixes two timings against a person in goal. ROMs with an earlier one read as
+having the bot (`romBotOutdated`, `romBotVersions`), and any Apply puts the current one in, or keeps the earlier one where the
+current one or what goes in after it has no room (`hackRom`). Room: with the speed-up it needs about 42.6 KB. The
+recommended fixes and fighting leave that much in all 15 league and original ROMs checked; with nearly every option on, no 2 MB
+ROM has it (the box-score QR code alone takes 26.6 KB). Late in a 2 MB ROM the bot can lie over `$1F9A00`, where the fighting patch's save
+memory code goes, so `detectHacks` looks for the rest with the bot out. `ROMBOT94` at +0; version
+at +8 (the top bit set: the patch; clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
 at +9 (1); level at +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard, else as Expert). `$17FE0` `4CDF 030F 4E75` -> `jmp +$C`;
 `$799E` `jsr $11FF2` -> `jsr +$C0`; `$AD32` `6100 6624 7802` -> `jsr +$A2`; `$F5AA`, `$F702`, `$F73A` `B078 C32A` -> `B078
 EA02`; `$FBBB0` `4A78 C32A` -> `4A78 EA02`. The block calls `$11358`, `$1135C` (ReadJoy2) and `$11FF2` (PenaltyManager) by
 address. It goes in last, so the others' code lies where it did without it. EVO is refused (no Hacks page). The credit
 (`ROM_BOT_CREDIT`) is a condition: README, Help, the Hacks page when on, and the hack sheet. Tests: `tests/rombot.test.ts`
-(the four CRC32s of Match Viewer's recipe).
+(the five CRC32s of Match Viewer's recipe). Taking the bot out by hand with the speed-up in: the speed-up's copy of
+updateplayers (+`$924`) calls the bot too, so take the speed-up out first and put it back last.
 
 **The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, among the recommended fixes (the user's
 choice, the same day), tested in
