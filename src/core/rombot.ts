@@ -5,7 +5,8 @@
 // of using it: README.md, the Hacks page, the hack sheet and the Help page give it (ROM_BOT_CREDIT).
 //
 // This is their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3 patch.zip") with their two shootout fixes of 2026-12-25 (ROM
-// Bot 3.1 and 3.2): 8,200 bytes that run at any even address. The version byte is the same in all three. In a one-player
+// Bot 3.1 and 3.2) and their dekes of 2026-12-26 (3.3): 8,260 bytes that run at any even address. The version byte is
+// the same in all four. In a one-player
 // game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
 //   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert.
@@ -135,6 +136,24 @@ ea:03a6 258:c2f2 25e:67046118
 276-0:4e7541fafeb83238eae674001430100067363038b7aa0c40000c642cb078c32266263202e449d441c0fc000c41f8ea4cd0c030280004c1c2e080d15030280006c1c2e080d1680002
 bc6:f524`
 
+// And what their patch of 2026-12-26 ("Genesis ROM Bot 3.3 patch.zip") changes in that: there the bot always dekes, with a
+// second deke, and mixes two timings against a person in goal. 60 bytes more, and the distances across them.
+const DEKE_CHANGE = `
+64c:1474 b74:01e4 b78:037e b7e:0164 b88:663c b90-4:610001521211b041 b98:018c bb2:0158 bb8:0152 bbe:f7f2 bc6:6638
+bcc-0:6100011212290001 bce-4:b441 bd4-6:01305841b441 be0:0124 bec:f7be bf8:010c c10:f51a c22:f788 c28:f75c c30:fda2
+c48:0234 c62:0210 c66:f71e c78:f6fa c92:0072 cba:f6b8
+cda-0:43fa002208380000ea4a67145489082d00030009670a08380000ea106702548972004e753e0e30043e0a ce8:f672 cf2:f668 d38:0108
+d40:0100 d44:052c d4c:00f4 d56:00ea d6e:f56e d86:00ba d9a:00a6 dae:0090 de6:f584 e0a:672e e0e:602a e12:f558
+e24-0:08380000ea4a6604 e42:f510 e70:f512 e9a:f4a6 edc:f3ca f12:f440 f18:f43a f46:fda6 fa8:fa0e fe2:f36c 1018:f39a
+101e:f344 103a:f33e 1096:f2e2 10ca:f284 10e0:fc0c 112e:f178 114a:f22e 11d0:f0d6 11e2:f102 11f8:fada 11fe:fad4
+1206:fae6 121e:f0c6 1222:fab0 1256:fa7c 1260:fa72 1266:fa6c 1274:f0ee 127c:f00a 12c0:f0a2 12d2:f6e4 132e:f688
+1354:f00e 135e:f658 13c0:eff2 13e0:ef82 13ee:ef8a 1416:ef4c 1422:ef56 1448:ef1a 14a2:eec0 14b8:eeaa 151e:ee30
+157e:ed28 1590:edbe 15aa:ee08 15b2:edc6 15d4:eda4 15de:ed62 161e:ecc6 169e:ecc4 16cc:f2ea 16f0:ecc2 1716:eb90
+1734:ec98 175e:ebf0 176a:f24c 1780:ebc0 1790:ebe8 17d8:eb76 17ec:eaba 1866:ebc2 186e:eb98 18ca:eb5e 1936:eaf2
+193e:eac8 1982:e924 1a92:e8c0 1aa4:e802 1ae0:f228 1b22:e830 1b52:e754 1b8e:e718 1bca:e6fa 1c38:e72a 1c64:e642
+1ca2:e69a 1cfa:e668 1d56:e5e6 1d8a:e51c 1dca:e4dc 1dee:e4b8 1e10:e496 1e42:e4fa 1e84:e450 1ecc:e470 1f0a:e432
+1f0e:e42e 1f56:e350 1f82:e324 1fa6:e300 1fc4:e2e2 1ff8:e344 2006:e336`
+
 function fixed(earlier: Uint8Array, fix: string): Uint8Array {
   const parts: number[] = []
   let from = 0
@@ -154,6 +173,7 @@ export function romBotVersions(): Uint8Array[] {
   if (versions) return versions
   const first = Uint8Array.from(atob(BLOCK.replace(/\s/g, '')), (char) => char.charCodeAt(0))
   const second = fixed(first, SHOOTOUT_FIX)
-  return (versions = [fixed(second, PENALTY_SHOT_FIX), second, first])
+  const third = fixed(second, PENALTY_SHOT_FIX)
+  return (versions = [fixed(third, DEKE_CHANGE), third, second, first])
 }
 export const romBotCode = (): Uint8Array => romBotVersions()[0]

@@ -372,6 +372,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
 
 // What NOSE4Web's version of a hack does better than NHL94SNESVault's.
 const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
+  romBot: 'The current bot is harder to read for a person playing goalie: it changes up its dekes and follows more recorded goals. The level stays the same.',
   skipEaIntro: "The version before 25 December 2026 garbles the title screen's credits and small logos; this one leaves them as they should be. With the flying pucks skipped too there is no title screen, so nothing shows.",
   boxScoreQr: "NOSE4Web's versions before 14 December 2026 had no QR Code item in the end-of-game menu; this one has it.",
   shotMap: "NOSE4Web's first version counted a shot as blocked when any skater of the other team touched it, with the stick too; this one counts only shots that hit their body, as Blocked shots does.",

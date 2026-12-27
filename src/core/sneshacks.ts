@@ -8276,6 +8276,8 @@ export function detectSnesHacks(rom: Uint8Array): SnesHackState {
   if (typeof bot !== 'string') {
     state.choices.romBot = true
     state.amounts!.romBot = bot.level
+    // An earlier version of the bot: any Apply puts the current one in.
+    if (bot.version > 0) state.vaultVersions!.push('romBot')
   }
   detected.set(rom, state)
   return state
@@ -8438,7 +8440,8 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   const done = applyOtherSnesHacks(bare, others, updateVault, otherAmounts)
   if (level === 0) return done
   // Where it was, if the others have left that room; else in the smallest room each piece fits, so the big ones stay.
-  const before = typeof bot !== 'string' && bot.pieces.every((at, n) => done.bytes.subarray(at, at + snesRomBotSize(n)).every((byte) => byte === 0xff)) ? bot.pieces : undefined
+  // An earlier version always moves: its pieces' sizes were others.
+  const before = typeof bot !== 'string' && bot.version === 0 && bot.pieces.every((at, n) => done.bytes.subarray(at, at + snesRomBotSize(n)).every((byte) => byte === 0xff)) ? bot.pieces : undefined
   const kept = keptBanks(done.bytes)
   const bytes = withSnesRomBot(done.bytes, level, (rom, size) => smallestRoom(rom.subarray(0, SNES_GROWN_SIZE), size, kept), before)
   if (bytes === 'places') throw new SnesHackError(`${SNES_HACK_TITLES.romBot} cannot be changed: this ROM has other code in its place.`)

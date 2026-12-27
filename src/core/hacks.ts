@@ -6143,7 +6143,7 @@ function romBotBlock(rom: Uint8Array): { base: number; size: number; earlier: bo
   )
   return code ? { base, size: code.length, earlier: code !== romBotCode() } : null
 }
-// Whether the ROM has the bot from before either of its shootout fixes. Any Apply puts the current one in.
+// Whether the ROM has one of the bot's earlier versions. Any Apply puts the current one in.
 export const romBotOutdated = (rom: Uint8Array): boolean => romBotBlock(rom)?.earlier === true
 // Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone.
 export function romBotOwnRom(rom: Uint8Array): boolean {

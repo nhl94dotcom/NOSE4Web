@@ -3363,11 +3363,12 @@ uses `$FFF750`-`$FFF753`.
 
 **The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24; NOSE4Web's builds MV-confirmed in the
 game the same day: 74 whole games, every decision as expected, no freezes, late game loops from about 8% to 14-19%; Easy
-lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12): Match Viewer's patch, 8,200 bytes (CRC32 `49E27652`, ROM Bot 3.2) at any even address, unchanged but for the level byte. Two
-earlier ones were on the site until 2026-12-25, the version byte the same: 8,120 bytes (`4435E83A`), which in a shootout took a
-parked record for the goalie and almost never scored; and 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did.
-On penalty shots and shootout attempts the current one makes up for those levels' slower reactions (goals on CDL 12 against a goalie nobody
-controlled: Hard 21 of 31, Medium 15 of 37, Easy 13 of 41). ROMs with an earlier one read as having the bot (`romBotOutdated`,
+lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12): Match Viewer's patch, 8,260 bytes (CRC32 `630A1059`, ROM Bot 3.3 of 2026-12-26) at any even address, unchanged but for the level byte. Three
+earlier ones were on the site, the version byte the same: 8,120 bytes (`4435E83A`), which in a shootout took a
+parked record for the goalie and almost never scored; 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did; and 8,200
+bytes (`49E27652`), which made up for those levels' slower reactions on penalty shots and shootout attempts (goals on CDL 12
+against a goalie nobody controlled: Hard 21 of 31, Medium 15 of 37, Easy 13 of 41). The current one always dekes there, with a
+second deke, and mixes two timings against a person in goal. ROMs with an earlier one read as having the bot (`romBotOutdated`,
 `romBotVersions`), and any Apply puts the current one in. `ROMBOT94` at +0; version
 at +8 (`$83`: the patch; the top bit clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
 at +9 (1); level at +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard, else as Expert). `$17FE0` `4CDF 030F 4E75` -> `jmp +$C`;
@@ -3401,12 +3402,14 @@ cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), Retur
 (from `$FBBB0`).
 
 **The SNES ROM bot** (`romBot` on the SNES, an amount: 0 off, 1 Easy, 2 Medium, 3 Hard, 4 Expert; SA-1 builds only;
-`src/core/snesrombot.ts`, data in `snesrombotdata.ts`; added 2026-12-25; Match Viewer played NOSE4Web's World Cup and 2026-12 builds
+`src/core/snesrombot.ts`, data in `snesrombotdata32.ts`, and 3.1's in `snesrombotdata.ts`; added 2026-12-25; Match Viewer played NOSE4Web's World Cup and 2026-12 builds
 that day, all four levels, with and without the season shootout, 3-on-3 overtime and the timing fixes: about 175,000 decisions with
 3.1, none wrong, and with two people playing it stays out):
-Match Viewer's package of ROM Bot 3.1 (3 passed the puck away at the start of its shootout attempts below Expert, and was never
-on the site). Four pieces (main 16,726 bytes, goals1 17,877, goals2 17,761, goals3 17,471), each
-inside one bank, at any bank and address; 336 addresses in them change with their places. main: `ROMBOT94` at +0, version +8,
+Match Viewer's package of ROM Bot 3.2 (2026-12-26: against a goalie a person has played, it skips its usual deke on about half its
+free runs and follows a recorded goal where one fits). Four pieces (main 16,783 bytes, goals1 17,877, goals2 17,761, goals3 17,471), each
+inside one bank, at any bank and address; 337 addresses in them change with their places. A ROM with 3.1 (main 16,726 bytes, version
+byte 1; the site's first) reads as having the bot, with `romBot` among `vaultVersions`, and any Apply puts the current one in at
+the same level (3 passed the puck away at the start of its shootout attempts below Expert, and was never on the site). main: `ROMBOT94` at +0, version +8,
 switch +9 (1 on), level +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard). Memory `$40:C000`-`$40:C1EF`. Eight places call main (its
 offset): StartGame `$9F:83DB` (+12), FigureJoy `$9D:995B` (+164), DoGameFrame `$9F:863B` (+287, the SA-1 job's address in two
 halves), puckfaceoff three times (+189, +194, +221; the third keeps the game's own jump), ChkGoalies (+267), ReturnGoalies
