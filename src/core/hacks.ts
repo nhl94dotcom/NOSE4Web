@@ -200,6 +200,10 @@ export interface HackChoices {
   matchupColourFix: boolean
   // After a whistle the face-off fades in once it is drawn and the camera has stopped.
   faceoffFadeFix: boolean
+  // The Record Holders screen opens only with working save memory, as Player Cards does (without it it could crash).
+  recordHoldersFix: boolean
+  // The top team's open line change box closes as the injury box comes up, so that it does not cut into it.
+  injuryBoxFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -445,6 +449,8 @@ export type HackPart =
   | 'faceoffFreezeFix'
   | 'matchupColourFix'
   | 'faceoffFadeFix'
+  | 'recordHoldersFix'
+  | 'injuryBoxFix'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -590,6 +596,8 @@ export const NO_HACKS: HackChoices = {
   faceoffFreezeFix: false,
   matchupColourFix: false,
   faceoffFadeFix: false,
+  recordHoldersFix: false,
+  injuryBoxFix: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -4621,6 +4629,24 @@ const starsCrashFix = switchPart(
 export const FACEOFF_FREEZE_CODE = bytes('302B 005A E448 0C40 0002 6302 7000 4E75')
 const faceoffFreezeFix = hookedFix({ at: 0xcb84, original: bytes('302B 005A E448') }, FACEOFF_FREEZE_CODE, [])
 
+// The Record Holders crash fix (recordHoldersFix), from a league player's flash cart without save memory (2026-12-28).
+// PlayerCards ($FA07E) returns at once when the check of the save memory at power-on failed (ValidSRAM $D458 negative);
+// RecordHoldersScreen ($FBC14) does not look, and prints whatever is read there: a team number out of range is an
+// address error, in the original game too. Its move.w #0,d0 / move.w #$1A,d1 becomes jsr to code that goes back to the
+// menu when ValidSRAM is negative, and else does the two (docs/asm/recordholders68k.asm).
+export const RECORD_HOLDERS_CODE = bytes('4A78 D458 6A04 588F 4E75 303C 0000 323C 001A 4E75')
+const recordHoldersFix = hookedFix({ at: 0xfbc14, original: bytes('303C 0000 323C 001A') }, RECORD_HOLDERS_CODE, [])
+
+// The injury box fix (injuryBoxFix), a league player's report (2026-12-28). The injury box (ShowInjuryBox, 4 seconds
+// after the injury) is drawn over an open line change box of the team at the top of the screen; closing that box then
+// erases the injury box's right end. CheckInjury's jmp ShowInjuryBox ($79F2) becomes jsr to code that first ends the
+// top team's line change (the box erased, no line chosen; the face-off opens it again), drops its return and goes on to
+// ShowInjuryBox (docs/asm/injurybox68k.asm). The fighting patch's injuries come this way too.
+export const INJURY_BOX_CODE = bytes(
+  '48E7 E0F8 347C C6CE 0838 0001 C2EA 6604 45EA 0364 08AA 0001 0030 6722 306A 0022 7005 08A8 0003 0063 6706 08E8 0003 0062 41E8 0080 51C8 FFEC 4EB9 0000 BB36 4CDF 1F07 588F 4EF9 0001 871C',
+)
+const injuryBoxFix = hookedFix({ at: 0x79f2, original: bytes('4EF9 0001 871C') }, INJURY_BOX_CODE, [])
+
 // The matchup pictures fix (matchupColourFix); the flaw was found by Abdul Ahmad's NHL94Genesis project (mods/
 // matchupsync), this is NOSE4Web's own code (docs/asm/matchupsync68k.asm). On the scouting report's matchups screen
 // DrawMatchupBitmap draws each side's 6 x 6 picture with dobitmap ($1169A): the map at once, the tiles over more than a
@@ -7208,6 +7234,8 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     faceoffFreezeFix: found('faceoffFreezeFix', faceoffFreezeFix.detect(rom), NO_HACKS.faceoffFreezeFix),
     matchupColourFix: found('matchupColourFix', matchupColourFix.detect(rom), NO_HACKS.matchupColourFix),
     faceoffFadeFix: found('faceoffFadeFix', faceoffFadeFix.detect(rom), NO_HACKS.faceoffFadeFix),
+    recordHoldersFix: found('recordHoldersFix', recordHoldersFix.detect(rom), NO_HACKS.recordHoldersFix),
+    injuryBoxFix: found('injuryBoxFix', injuryBoxFix.detect(rom), NO_HACKS.injuryBoxFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -7456,6 +7484,8 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['faceoffFreezeFix', () => faceoffFreezeFix.remove(work.rom), () => faceoffFreezeFix.apply(work, wanted.faceoffFreezeFix)],
     ['matchupColourFix', () => matchupColourFix.remove(work.rom), () => matchupColourFix.apply(work, wanted.matchupColourFix)],
     ['faceoffFadeFix', () => faceoffFadeFix.remove(work.rom), () => faceoffFadeFix.apply(work, wanted.faceoffFadeFix)],
+    ['recordHoldersFix', () => recordHoldersFix.remove(work.rom), () => recordHoldersFix.apply(work, wanted.recordHoldersFix)],
+    ['injuryBoxFix', () => injuryBoxFix.remove(work.rom), () => injuryBoxFix.apply(work, wanted.injuryBoxFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -7835,6 +7865,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   faceoffFreezeFix: 'Face-off freeze fix',
   matchupColourFix: 'Matchup pictures colour fix',
   faceoffFadeFix: 'Face-off fade-in fix',
+  recordHoldersFix: 'Record Holders crash fix',
+  injuryBoxFix: 'Injury box fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -7976,6 +8008,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   faceoffFreezeFix: 'faceoffFreezeFix',
   matchupColourFix: 'matchupColourFix',
   faceoffFadeFix: 'faceoffFadeFix',
+  recordHoldersFix: 'recordHoldersFix',
+  injuryBoxFix: 'injuryBoxFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',

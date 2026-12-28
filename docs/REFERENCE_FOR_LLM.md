@@ -1475,6 +1475,24 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
 - Tests: `tests/faceofffreeze.test.ts` (runs `$CB84` to the store on the test CPU: frames for SPAnum 0-8 as the
   original, 12-44 and negative as 1 or 4).
 
+### Record Holders crash fix (`recordHoldersFix`) and injury box fix (`injuryBoxFix`) (NHL 94 Genesis; added 2026-12-28 from a league player's reports; not yet tested in the game; off by default)
+
+- **Record Holders.** At power-on InitSaveRAM (`$1A050`; the fighting patch's copy at `$1F9A00`) checks the save memory
+  and sets ValidSRAM (`$FFD458`) negative when it does not work. PlayerCards (`$FA07E`) then returns at once;
+  RecordHoldersScreen (`$FBC14`) does not look, reads whatever is at `$200001` on, and AppendTeamName takes a team
+  number out of range: an address error, on retail and the 3 MB fighting ROM alike. Its `move.w #0,d0 / move.w #$1A,d1`
+  becomes `jsr` to `RECORD_HOLDERS_CODE` (`docs/asm/recordholders68k.asm`, 20 bytes), which goes back to the menu when
+  ValidSRAM is negative. Nothing can be saved on such a cartridge with or without it. A ROM over 2 MB needs a cartridge
+  that switches the save memory with `$A130F1` as well.
+- **Injury box.** ShowInjuryBox (`$1871C`) runs when InjCntDown (`$FFC3EC`), 4 (a fight's 3), has counted down once a
+  second. It is 18 x 5 tiles at column 11, row 3; the top team's line change box is 9 wide at column 22, row 0 or 1. An
+  open one is drawn over, and lcfound_close (`$BB36`) then erases the injury box's right end. Opened after the injury
+  box, it erases all of it (`$18A56`), as in the original. CheckInjury's `jmp` (`$79F2`) becomes `jsr` to
+  `INJURY_BOX_CODE` (`docs/asm/injurybox68k.asm`, 74 bytes): where the top team (home with gmdir, `$C2EA` bit 1, set)
+  is in line change mode (tmflags `$30` bit 1), that and its skaters' flags (`$63` bit 3) are cleared, pfjoycon (`$62`
+  bit 3) set as lcfound does, the box erased, and then the injury box drawn. The bottom team's box stays open.
+- Tests: `tests/savemenuinjury.test.ts` (both run on the test CPU, the screen as a tile map).
+
 ### Matchup pictures colour fix (`matchupColourFix`) and face-off fade-in fix (`faceoffFadeFix`) (NHL 94 Genesis; added 2026-12-15; MV-confirmed in the game 2026-12-15 after three trials (EEE989A6, 931ADFEE, 94586842): the matchup screen fades in over 19 frames as retail, no wrong-colour pictures; the face-off fade as below; off by default)
 
 Both flaws were found by Abdul Ahmad's NHL94Genesis project (its mods `matchupsync` and `fadehold`, measured frame by
