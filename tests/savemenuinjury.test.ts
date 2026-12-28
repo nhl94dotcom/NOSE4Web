@@ -5,7 +5,7 @@ import { applyHacks, detectHacks, NO_HACKS, RECOMMENDED_FIXES, type HackChoices 
 import { buildRom, openRom } from '../src/core/rom'
 import { M68k, type Size } from './m68k'
 
-// The Record Holders crash fix and the injury box fix (a league player's reports, 2026-12-28).
+// Carts without save memory (noSaveMemory) and the injury box fix (a league player's reports, 2026-12-28).
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const STACK = 0xffeff0
@@ -71,6 +71,47 @@ function recordHolders(rom: Uint8Array, works: boolean): string {
   return 'back at the menu'
 }
 
+// A playoff over the ROM's own routines: power on, then for each game EncodePW's saving of these six (postarts, bosgames,
+// gamelevel, potreeteam, pojoy, WinBits), Opening2's clearing of the variables, and GameSetUp's first three calls (the
+// save memory read, ReadPassBits). The states the menu then has, and the rest of the block as it was packed.
+const PLAYOFF = [0xffcee8, 0xffceea, 0xffceec, 0xffceee, 0xffcef0, 0xffcef2]
+const BLOCK = 0xffd076
+const PASSBITS = 0xffd088
+const GAMES = [
+  [11, 7, 1, 5, 6, 0x35],
+  [11, 7, 2, 5, 6, 0x835],
+  [31, 3, 0, 15, 5, 0x3fff],
+]
+function playoff(rom: Uint8Array, works: boolean) {
+  const cpu = new Cart(rom, works, { 0x11340: (c) => (c.d[3] = 0), 0x80ba: none })
+  const run = (at: number, a3 = 0) => {
+    cpu.a[7] = STACK
+    cpu.a[3] = a3
+    cpu.d.fill(0x12345678)
+    cpu.call(at, 3e6)
+    expect(cpu.a[7]).toBe(STACK)
+  }
+  // The jsr at a place in the ROM, on its own.
+  const step = (at: number) => run(((rom[at + 2] << 24) | (rom[at + 3] << 16) | (rom[at + 4] << 8) | rom[at + 5]) >>> 0)
+  run(0x1a050)
+  step(0x7718)
+  const start = Array.from({ length: 0x80 }, (_, i) => cpu.read(BLOCK + 2 * i, 2))
+  const menus = GAMES.map((game) => {
+    game.forEach((value, i) => cpu.write(PLAYOFF[i], 2, value))
+    cpu.write(BLOCK + 0x80, 2, game[5])
+    run(0x18192, PASSBITS)
+    run(0xfe696)
+    for (let at = 0xffb000; at < 0xffd03e; at += 2) cpu.write(at, 2, 0)
+    step(0xf739e)
+    // What ReadLineData leaves for the sound and the replay.
+    expect([cpu.read(0xffc016, 2), cpu.read(0xffb036, 4), cpu.read(0xffc2ec, 1) & 0x10]).toEqual([0xffff, 0xffff0000, 0])
+    run(0x1803e, PASSBITS)
+    return [...PLAYOFF.map((at) => cpu.read(at, 2)), cpu.read(BLOCK + 0x80, 2)]
+  })
+  return { start, menus }
+}
+const KEPT = GAMES.map((game) => [...game, game[5]])
+
 const HOME = 0xffc6ce
 const VISITORS = HOME + 0x364
 const PLAYERS = 0xffb04a
@@ -122,7 +163,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
   const roms = () => {
     if (!made) {
       const rom = open('nhl94.bin')
-      const both = { recordHoldersFix: true, injuryBoxFix: true }
+      const both = { noSaveMemory: true, injuryBoxFix: true }
       const fight: HackChoices = { ...NO_HACKS, fighting: 'on' }
       made = { rom, on: applyHacks(rom, { ...NO_HACKS, ...both }), fightOff: applyHacks(rom, fight), fightOn: applyHacks(rom, { ...fight, ...both }) }
     }
@@ -131,13 +172,13 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
 
   it('switch on and off byte for byte, each on its own, and are not among the recommended fixes', () => {
     const { rom, on } = roms()
-    for (const wanted of [{ recordHoldersFix: true }, { injuryBoxFix: true }, { recordHoldersFix: true, injuryBoxFix: true }]) {
+    for (const wanted of [{ noSaveMemory: true }, { injuryBoxFix: true }, { noSaveMemory: true, injuryBoxFix: true }]) {
       const fixed = applyHacks(rom, { ...NO_HACKS, ...wanted })
       expect(detectHacks(fixed.bytes)).toEqual({ choices: { ...NO_HACKS, ...wanted }, unknown: [] })
       expect(Buffer.compare(buildRom(applyHacks(fixed, NO_HACKS)), buildRom(rom))).toBe(0)
     }
     expect(detectHacks(on.bytes).choices.injuryBoxFix).toBe(true)
-    expect([RECOMMENDED_FIXES.recordHoldersFix ?? false, RECOMMENDED_FIXES.injuryBoxFix ?? false]).toEqual([false, false])
+    expect([RECOMMENDED_FIXES.noSaveMemory ?? false, RECOMMENDED_FIXES.injuryBoxFix ?? false]).toEqual([false, false])
   })
 
   it('Record Holders goes back to the menu without save memory, where the original crashes, and works as before with it', () => {
@@ -147,6 +188,19 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
       expect(recordHolders(fixed.bytes, false)).toBe('back at the menu')
       expect(recordHolders(original.bytes, true)).toBe('left after 3')
       expect(recordHolders(fixed.bytes, true)).toBe('left after 3')
+    }
+  })
+
+  it('a playoff goes on from game to game without save memory, where the original loses it, and as before with it', () => {
+    const { rom, on, fightOff, fightOn } = roms()
+    for (const [original, fixed] of [[rom, on], [fightOff, fightOn]]) {
+      const lost = playoff(original.bytes, false)
+      lost.menus.forEach((menu, i) => expect(menu).not.toEqual(KEPT[i]))
+      const kept = playoff(fixed.bytes, false)
+      expect(kept.start.every((word) => word === 0)).toBe(true)
+      expect(kept.menus).toEqual(KEPT)
+      expect(playoff(original.bytes, true).menus).toEqual(KEPT)
+      expect(playoff(fixed.bytes, true)).toEqual(playoff(original.bytes, true))
     }
   })
 
@@ -192,8 +246,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
       if (!existsSync(path(name))) continue
       const league = open(name)
       const before = detectHacks(league.bytes)
-      expect([name, before.choices.recordHoldersFix, before.choices.injuryBoxFix]).toEqual([name, false, false])
-      const wanted = { ...before.choices, recordHoldersFix: true, injuryBoxFix: true }
+      expect([name, before.choices.noSaveMemory, before.choices.injuryBoxFix]).toEqual([name, false, false])
+      const wanted = { ...before.choices, noSaveMemory: true, injuryBoxFix: true }
       const fixed = applyHacks(league, wanted)
       expect(detectHacks(fixed.bytes)).toEqual({ ...before, choices: wanted })
       expect(recordHolders(fixed.bytes, false)).toBe('back at the menu')

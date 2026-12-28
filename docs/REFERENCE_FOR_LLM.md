@@ -1475,15 +1475,22 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
 - Tests: `tests/faceofffreeze.test.ts` (runs `$CB84` to the store on the test CPU: frames for SPAnum 0-8 as the
   original, 12-44 and negative as 1 or 4).
 
-### Record Holders crash fix (`recordHoldersFix`) and injury box fix (`injuryBoxFix`) (NHL 94 Genesis; added 2026-12-28 from a league player's reports; not yet tested in the game; off by default)
+### Carts without save memory (`noSaveMemory`) and injury box fix (`injuryBoxFix`) (NHL 94 Genesis; added 2026-12-28 from a league player's reports; not yet tested in the game; off by default)
 
 - **Record Holders.** At power-on InitSaveRAM (`$1A050`; the fighting patch's copy at `$1F9A00`) checks the save memory
   and sets ValidSRAM (`$FFD458`) negative when it does not work. PlayerCards (`$FA07E`) then returns at once;
   RecordHoldersScreen (`$FBC14`) does not look, reads whatever is at `$200001` on, and AppendTeamName takes a team
   number out of range: an address error, on retail and the 3 MB fighting ROM alike. Its `move.w #0,d0 / move.w #$1A,d1`
-  becomes `jsr` to `RECORD_HOLDERS_CODE` (`docs/asm/recordholders68k.asm`, 20 bytes), which goes back to the menu when
-  ValidSRAM is negative. Nothing can be saved on such a cartridge with or without it. A ROM over 2 MB needs a cartridge
-  that switches the save memory with `$A130F1` as well.
+  becomes `jsr` to `NO_SAVE_CODE` (`docs/asm/nosave68k.asm`, 80 bytes for all three places), which goes back to the menu
+  when ValidSRAM is negative.
+- **Playoffs without save memory.** After each playoff game EncodePW (`$180FC`) packs the playoff into passbits
+  (`$FFD088`, in databuffer `$FFD076`, `$100` bytes with the saved lines and the packed playoff totals) and saves the
+  block (WriteLineData `$FE696`). GameSetUp starts with `jsr ReadLineData` (`$F739E`), which without save memory reads
+  junk over it, and Continue Playoffs has lost the playoff. Opening2 clears RAM only up to `$FFD03E`, so the block is
+  still good: the `jsr` goes to `+$14`, which with ValidSRAM negative keeps the block and enters ReadLineData after its
+  read (`$FE67C`). Begin's `jsr` at power-on (`$7718`) goes to `+$2A`, which then clears the block. Lines saved in Edit
+  Lines last until power-off too. Records and Player Cards still need save memory; a ROM over 2 MB needs a cartridge
+  that switches it with `$A130F1` as well.
 - **Injury box.** ShowInjuryBox (`$1871C`) runs when InjCntDown (`$FFC3EC`), 4 (a fight's 3), has counted down once a
   second. It is 18 x 5 tiles at column 11, row 3; the top team's line change box is 9 wide at column 22, row 0 or 1. An
   open one is drawn over, and lcfound_close (`$BB36`) then erases the injury box's right end. Opened after the injury

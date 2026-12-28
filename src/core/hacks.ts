@@ -200,8 +200,8 @@ export interface HackChoices {
   matchupColourFix: boolean
   // After a whistle the face-off fades in once it is drawn and the camera has stopped.
   faceoffFadeFix: boolean
-  // The Record Holders screen opens only with working save memory, as Player Cards does (without it it could crash).
-  recordHoldersFix: boolean
+  // On a cartridge without save memory a playoff goes on until the power goes off, and Record Holders does not crash.
+  noSaveMemory: boolean
   // The top team's open line change box closes as the injury box comes up, so that it does not cut into it.
   injuryBoxFix: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
@@ -449,7 +449,7 @@ export type HackPart =
   | 'faceoffFreezeFix'
   | 'matchupColourFix'
   | 'faceoffFadeFix'
-  | 'recordHoldersFix'
+  | 'noSaveMemory'
   | 'injuryBoxFix'
   | 'stickShots'
   | 'goalieHold'
@@ -596,7 +596,7 @@ export const NO_HACKS: HackChoices = {
   faceoffFreezeFix: false,
   matchupColourFix: false,
   faceoffFadeFix: false,
-  recordHoldersFix: false,
+  noSaveMemory: false,
   injuryBoxFix: false,
   stickShots: false,
   goalieHold: 140,
@@ -4629,13 +4629,44 @@ const starsCrashFix = switchPart(
 export const FACEOFF_FREEZE_CODE = bytes('302B 005A E448 0C40 0002 6302 7000 4E75')
 const faceoffFreezeFix = hookedFix({ at: 0xcb84, original: bytes('302B 005A E448') }, FACEOFF_FREEZE_CODE, [])
 
-// The Record Holders crash fix (recordHoldersFix), from a league player's flash cart without save memory (2026-12-28).
-// PlayerCards ($FA07E) returns at once when the check of the save memory at power-on failed (ValidSRAM $D458 negative);
-// RecordHoldersScreen ($FBC14) does not look, and prints whatever is read there: a team number out of range is an
-// address error, in the original game too. Its move.w #0,d0 / move.w #$1A,d1 becomes jsr to code that goes back to the
-// menu when ValidSRAM is negative, and else does the two (docs/asm/recordholders68k.asm).
-export const RECORD_HOLDERS_CODE = bytes('4A78 D458 6A04 588F 4E75 303C 0000 323C 001A 4E75')
-const recordHoldersFix = hookedFix({ at: 0xfbc14, original: bytes('303C 0000 323C 001A') }, RECORD_HOLDERS_CODE, [])
+// Cartridges without save memory (noSaveMemory), from a league player's cheap flash cart (2026-12-28). The check of
+// the save memory at power-on leaves ValidSRAM ($D458) negative there. Three places, one block (docs/asm/nosave68k.asm):
+// - RecordHoldersScreen ($FBC14) does not look, as PlayerCards ($FA07E) does, and prints whatever is read: a team number
+//   out of range is an address error. Its move.w #0,d0 / move.w #$1A,d1 becomes a jsr: back to the menu, or the two.
+// - GameSetUp's jsr ReadLineData ($F739E), before every game, reads the playoff EncodePW has just saved back over the
+//   good copy in RAM (databuffer $D076, $100 bytes; Opening2 does not clear it): the copy is kept instead.
+// - Begin's jsr ReadLineData ($7718), at power-on: the copy starts empty.
+export const NO_SAVE_CODE = bytes(
+  '4A78 D458 6A04 588F 4E75 303C 0000 323C 001A 4E75' +
+    '4A78 D458 6B06 4EF9 000F E660 48E7 C080 4EF9 000F E67C' +
+    '4EB9 000F E660 4A78 D458 6A14 48E7 8080 307C D076 703F 4298 51C8 FFFC 4CDF 0101 4E75',
+)
+const NO_SAVE_HOOKS: (Hook & { entry: number })[] = [
+  { at: 0xfbc14, original: bytes('303C 0000 323C 001A'), entry: 0 },
+  { at: 0xf739e, original: bytes('4EB9 000F E660'), entry: 0x14 },
+  { at: 0x7718, original: bytes('4EB9 000F E660'), entry: 0x2a },
+]
+function noSaveTarget(rom: Uint8Array): number | null {
+  const target = hooked(rom, NO_SAVE_HOOKS[0], NO_SAVE_CODE)
+  return target !== null && NO_SAVE_HOOKS.every((h) => hooked(rom, h, NO_SAVE_CODE.subarray(h.entry)) === target + h.entry) ? target : null
+}
+const noSaveMemory: Part<boolean> = {
+  detect(rom) {
+    if (NO_SAVE_HOOKS.every((h) => is(rom, h.at, h.original))) return false
+    return noSaveTarget(rom) === null ? undefined : true
+  },
+  remove(rom) {
+    const target = noSaveTarget(rom)
+    if (target === null) return
+    erase(rom, target, NO_SAVE_CODE.length)
+    for (const h of NO_SAVE_HOOKS) rom.set(h.original, h.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const target = place(work, NO_SAVE_CODE)
+    for (const h of NO_SAVE_HOOKS) writeHook(work.rom, h, target + h.entry)
+  },
+}
 
 // The injury box fix (injuryBoxFix), a league player's report (2026-12-28). The injury box (ShowInjuryBox, 4 seconds
 // after the injury) is drawn over an open line change box of the team at the top of the screen; closing that box then
@@ -7234,7 +7265,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     faceoffFreezeFix: found('faceoffFreezeFix', faceoffFreezeFix.detect(rom), NO_HACKS.faceoffFreezeFix),
     matchupColourFix: found('matchupColourFix', matchupColourFix.detect(rom), NO_HACKS.matchupColourFix),
     faceoffFadeFix: found('faceoffFadeFix', faceoffFadeFix.detect(rom), NO_HACKS.faceoffFadeFix),
-    recordHoldersFix: found('recordHoldersFix', recordHoldersFix.detect(rom), NO_HACKS.recordHoldersFix),
+    noSaveMemory: found('noSaveMemory', noSaveMemory.detect(rom), NO_HACKS.noSaveMemory),
     injuryBoxFix: found('injuryBoxFix', injuryBoxFix.detect(rom), NO_HACKS.injuryBoxFix),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
@@ -7484,7 +7515,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['faceoffFreezeFix', () => faceoffFreezeFix.remove(work.rom), () => faceoffFreezeFix.apply(work, wanted.faceoffFreezeFix)],
     ['matchupColourFix', () => matchupColourFix.remove(work.rom), () => matchupColourFix.apply(work, wanted.matchupColourFix)],
     ['faceoffFadeFix', () => faceoffFadeFix.remove(work.rom), () => faceoffFadeFix.apply(work, wanted.faceoffFadeFix)],
-    ['recordHoldersFix', () => recordHoldersFix.remove(work.rom), () => recordHoldersFix.apply(work, wanted.recordHoldersFix)],
+    ['noSaveMemory', () => noSaveMemory.remove(work.rom), () => noSaveMemory.apply(work, wanted.noSaveMemory)],
     ['injuryBoxFix', () => injuryBoxFix.remove(work.rom), () => injuryBoxFix.apply(work, wanted.injuryBoxFix)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
@@ -7865,7 +7896,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   faceoffFreezeFix: 'Face-off freeze fix',
   matchupColourFix: 'Matchup pictures colour fix',
   faceoffFadeFix: 'Face-off fade-in fix',
-  recordHoldersFix: 'Record Holders crash fix',
+  noSaveMemory: 'Carts without save memory',
   injuryBoxFix: 'Injury box fix',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
@@ -8008,7 +8039,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   faceoffFreezeFix: 'faceoffFreezeFix',
   matchupColourFix: 'matchupColourFix',
   faceoffFadeFix: 'faceoffFadeFix',
-  recordHoldersFix: 'recordHoldersFix',
+  noSaveMemory: 'noSaveMemory',
   injuryBoxFix: 'injuryBoxFix',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',

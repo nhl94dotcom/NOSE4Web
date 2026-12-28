@@ -48,7 +48,7 @@ export const ALL_HACKS: HackChoices = {
   faceoffFreezeFix: true,
   matchupColourFix: true,
   faceoffFadeFix: true,
-  recordHoldersFix: true,
+  noSaveMemory: true,
   injuryBoxFix: true,
   stickShots: true,
   goalieHold: 0,
