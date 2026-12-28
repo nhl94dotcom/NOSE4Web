@@ -7,10 +7,9 @@ import { buildRom, openRom } from '../src/core/rom'
 import { fixSnesChecksum } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks, SNES_AMOUNTS, SNES_HACKS, SnesHackError, snesAmountText, withSnesHackChoice, type SnesAmount, type SnesHack } from '../src/core/sneshacks'
 import { SNES_ROM_BOT_CREDIT, SNES_ROM_BOT_LEVEL_AT, SNES_ROM_BOT_SWITCH_AT, SNES_ROM_BOT_TEXTS, snesRomBotIn, snesRomBotMarker, snesRomBotPieces, snesRomBotSize, withoutSnesRomBot, withSnesRomBot } from '../src/core/snesrombot'
-import { SNES_ROM_BOT_PIECES } from '../src/core/snesrombotdata32'
 import { expectSameBytes } from './samebytes'
 
-// The SNES ROM bot (src/core/snesrombot.ts): Match Viewer's package of 2026-12-27, 3.3.
+// The SNES ROM bot (src/core/snesrombot.ts): Match Viewer's package of 2026-12-27, ROM Bot 4.
 const folder = fileURLToPath(new URL('../../', import.meta.url))
 const read = (name: string) => new Uint8Array(readFileSync(folder + name))
 const open = (name: string) => openRom(read(name))
@@ -19,12 +18,12 @@ const offset = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + (address
 
 // Match Viewer's own ROMs with it on: the ROM before, theirs, and where they put the pieces.
 const THEIRS: [string, string, string, string, number[]][] = [
-  ['World Cup', '1996 World Cup of Hockey_20261205.smc', 'A5A4B030', 'F2E7BDE8', [0xa58010, 0x81ba2b, 0xa0ba9f, 0xb2a864]],
-  ['2026-12', 'nhl94snes_SA1_2026-12.sfc', 'EC8ABAAB', '0231AD93', [0xb58010, 0x81ba2b, 0xa0ba9f, 0xb4bbc1]],
-  ['60 fps league', 'SA1_60fps_league.smc', '5BCDB354', '25F14DDE', [0xa58010, 0xa0a68a, 0xa390c7, 0xa48010]],
-  ['nhl94_2026', 'nhl94_2026.sfc', '0CC763EA', '2C76C88D', [0xb58010, 0xa0ad73, 0xb49bd5, 0xa390c7]],
-  ['original SA-1', 'nhl94_SA1_Original.sfc', 'D0012A3D', '5183CBC0', [0xa58010, 0xa0a666, 0xa390c7, 0xa48010]],
-  ['classic', 'nhl94_2026_classic.sfc', 'EDAA3613', '2A1D8660', [0xbd8010, 0xb98010, 0xa0ad73, 0xb78010]],
+  ['World Cup', '1996 World Cup of Hockey_20261205.smc', 'A5A4B030', '107D6525', [0xa58010, 0x81ba2b, 0xa0ba9f, 0xb2a864]],
+  ['2026-12', 'nhl94snes_SA1_2026-12.sfc', 'EC8ABAAB', 'B47D0851', [0xb58010, 0x81ba2b, 0xa0ba9f, 0xb4bbc1]],
+  ['60 fps league', 'SA1_60fps_league.smc', '5BCDB354', '4F8308E8', [0xa58010, 0xa0a68a, 0xa390c7, 0xa48010]],
+  ['nhl94_2026', 'nhl94_2026.sfc', '0CC763EA', 'B7AC8B36', [0xb58010, 0xa0ad73, 0xb49bd5, 0xa390c7]],
+  ['original SA-1', 'nhl94_SA1_Original.sfc', 'D0012A3D', 'E9A70CA0', [0xa58010, 0xa0a666, 0xa390c7, 0xa48010]],
+  ['classic', 'nhl94_2026_classic.sfc', 'EDAA3613', '7CA4F13D', [0xbd8010, 0xb98010, 0xa0ad73, 0xb78010]],
 ]
 const BUILDS = THEIRS.filter(([, name]) => existsSync(folder + name))
 const AMOUNTS: Partial<Record<SnesAmount, number>> = {
@@ -34,12 +33,12 @@ const AMOUNTS: Partial<Record<SnesAmount, number>> = {
 
 describe('the SNES ROM bot', () => {
   it("has Match Viewer's pieces, and their credit wherever it is shown", () => {
-    expect(snesRomBotPieces().map(crc)).toEqual(['D3277817', 'A7D0660C', '4AE0419A', 'C71DDDD7'])
-    // The versions before, 3.2 and 3.1.
-    expect(snesRomBotPieces(1).map(crc)).toEqual(['9F4AC7B9', 'A7D0660C', '4AE0419A', 'C71DDDD7'])
-    expect(snesRomBotPieces(2).map(crc)).toEqual(['4A9BCE45', 'A7D0660C', '4AE0419A', '964B990F'])
-    expect(snesRomBotPieces().map((piece) => piece.length)).toEqual(SNES_ROM_BOT_PIECES.map((_, n) => snesRomBotSize(n)))
-    expect(SNES_ROM_BOT_PIECES.map((piece) => piece.addresses.length)).toEqual([278, 0, 0, 59])
+    expect(snesRomBotPieces().map(crc)).toEqual(['C9D12D9B', 'A7D0660C', '4AE0419A', 'C71DDDD7'])
+    // The versions before: 3.3, 3.2 and 3.1.
+    expect(snesRomBotPieces(1).map(crc)).toEqual(['D3277817', 'A7D0660C', '4AE0419A', 'C71DDDD7'])
+    expect(snesRomBotPieces(2).map(crc)).toEqual(['9F4AC7B9', 'A7D0660C', '4AE0419A', 'C71DDDD7'])
+    expect(snesRomBotPieces(3).map(crc)).toEqual(['4A9BCE45', 'A7D0660C', '4AE0419A', '964B990F'])
+    expect([0, 1, 2, 3].map((n) => snesRomBotSize(n))).toEqual([17527, 17877, 17761, 17471])
     const main = snesRomBotPieces()[0]
     expect(Buffer.from(main.subarray(0, 8)).toString('latin1')).toBe('ROMBOT94')
     expect([main[SNES_ROM_BOT_SWITCH_AT], main[SNES_ROM_BOT_LEVEL_AT]]).toEqual([1, 0])
@@ -75,21 +74,29 @@ describe.skipIf(BUILDS.length === 0)('the SNES ROM bot in the SA-1 builds', () =
     expect(state).toEqual({ ...plain, choices: { ...plain.choices, romBot: true }, amounts: { ...plain.amounts, romBot: 4 } })
   })
 
-  // Where this editor puts it: the places of the ROMs it made with 3.2, by their CRC32s. Those ROMs get 3.3 there.
-  it.each(BUILDS)('%s: goes where 3.2 went, and replaces it', (label, name) => {
-    const made: Record<string, string> = { 'World Cup': 'D303182C', '2026-12': 'FF5AB360', '60 fps league': 'A01B64F8', nhl94_2026: '26546142', 'original SA-1': '5A61C85B', classic: '9BA149E6' }
-    const rom = open(name)
-    const now = applySnesHacks(rom, {}, false, { romBot: 4 })
-    const bot = snesRomBotIn(now.bytes)
-    if (typeof bot === 'string') throw new Error(bot)
-    const bytes = withSnesRomBot(rom.bytes, 4, () => -1, bot.pieces, 1)
-    if (typeof bytes === 'string') throw new Error(bytes)
-    const built = buildRom({ ...rom, bytes: bytes as typeof rom.bytes })
-    expect(crc(built)).toBe(made[label])
-    const earlier = openRom(built)
-    expect(snesRomBotIn(earlier.bytes)).toMatchObject({ version: 1, level: 4 })
-    expect(detectSnesHacks(earlier.bytes).vaultVersions).toContain('romBot')
-    expectSameBytes(buildRom(applySnesHacks(earlier, { romBot: true }, true)), buildRom(now))
+  // Where this editor puts it, by the ROM made; and Match Viewer's own ROMs with 3.3 and 3.2 (at the places in THEIRS) are
+  // known, and become that ROM.
+  it.each(BUILDS)('%s: replaces 3.3 and 3.2', (label, name, _, __, places) => {
+    const made: Record<string, [string, string, string]> = {
+      'World Cup': ['A4E06613', 'F2E7BDE8', 'CC898AF3'],
+      '2026-12': ['419EBA16', '0231AD93', 'A3CC6E6B'],
+      '60 fps league': ['FD759D88', '25F14DDE', '2E15AA98'],
+      nhl94_2026: ['D8A781FD', '2C76C88D', 'DF8C7944'],
+      'original SA-1': ['E1EA104F', '5183CBC0', '95E10F2C'],
+      classic: ['A8BD4E16', '2A1D8660', '9FFC5203'],
+    }
+    const now = buildRom(applySnesHacks(open(name), {}, false, { romBot: 4 }))
+    expect(crc(now)).toBe(made[label][0])
+    for (const version of [1, 2]) {
+      const bytes = withSnesRomBot(read(name), 4, () => -1, places.map(offset), version)
+      if (typeof bytes === 'string') throw new Error(bytes)
+      fixSnesChecksum(bytes)
+      expect(crc(bytes)).toBe(made[label][version])
+      const earlier = openRom(bytes)
+      expect(snesRomBotIn(earlier.bytes)).toMatchObject({ version, level: 4 })
+      expect(detectSnesHacks(earlier.bytes).vaultVersions).toContain('romBot')
+      expectSameBytes(buildRom(applySnesHacks(earlier, { romBot: true }, true)), now)
+    }
   })
 
   // The ROMs this site made with 3.1, which Match Viewer had passed: known by their CRC32s.
@@ -101,12 +108,12 @@ describe.skipIf(BUILDS.length === 0)('the SNES ROM bot in the SA-1 builds', () =
     const [was, places] = EARLIER[label]
     const rom = open(name)
     for (const level of [4, 2]) {
-      const bytes = withSnesRomBot(rom.bytes, level, () => -1, places.map(offset), 2)
+      const bytes = withSnesRomBot(rom.bytes, level, () => -1, places.map(offset), 3)
       if (typeof bytes === 'string') throw new Error(bytes)
       const built = buildRom({ ...rom, bytes: bytes as typeof rom.bytes })
       if (level === 4) expect(crc(built)).toBe(was)
       const earlier = openRom(built)
-      expect(snesRomBotIn(earlier.bytes)).toMatchObject({ version: 2, level, pieces: places.map(offset) })
+      expect(snesRomBotIn(earlier.bytes)).toMatchObject({ version: 3, level, pieces: places.map(offset) })
       const plain = detectSnesHacks(rom.bytes)
       expect(detectSnesHacks(earlier.bytes)).toEqual({ ...plain, vaultVersions: [...plain.vaultVersions!, 'romBot'], choices: { ...plain.choices, romBot: true }, amounts: { ...plain.amounts, romBot: level } })
       // The page's button, and any other Apply; and off.

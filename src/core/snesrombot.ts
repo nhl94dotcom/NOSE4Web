@@ -5,15 +5,17 @@
 // Special thanks to smozoma and kingraph. The credit is a condition of using it: README.md, the SNES Hacks page, the hack
 // sheet and the Help page give it (SNES_ROM_BOT_CREDIT).
 //
-// This is their ROM Bot 3.3 (package of 2026-12-27): four pieces, each inside one bank, at any bank and address, and eight
-// places in the game that call the first piece. It is 3.2 (snesrombotdata32.ts) but for three bytes (MAIN_33). The site
-// had 3.1 (snesrombotdata.ts) and 3.2 before it; both are kept, to know the ROMs with them. In a one-player game it takes
-// the computer's team by pressing pad 2's buttons. Memory: $40:C000-$C1EF. The first piece:
+// This is their ROM Bot 4 (package of 2026-12-27): four pieces, each inside one bank, at any bank and address, and eight
+// places in the game that call the first piece. Only the first piece differs from 3.2's (snesrombotdata32.ts), and is made
+// from it (snesrombot4data.ts). The site had 3.1 (snesrombotdata.ts), 3.2 and 3.3 before it; all are kept, to know the
+// ROMs with them. In a one-player game it takes the computer's team by pressing pad 2's buttons. Memory: $40:C000-$C1EF.
+// The first piece:
 //   +0 the marker ROMBOT94; +8 the version; +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard.
 import { ROM_BOT_TEXTS } from './rombot'
 import { findCodeAll } from './snes'
+import { MAIN_4_ADDRESSES, MAIN_4_EDITS } from './snesrombot4data'
 import { SNES_ROM_BOT_PIECES as PIECES_31 } from './snesrombotdata'
-import { SNES_ROM_BOT_PIECES } from './snesrombotdata32'
+import { SNES_ROM_BOT_PIECES as PIECES_32, type SnesRomBotPiece } from './snesrombotdata32'
 
 export const SNES_ROM_BOT_CREDIT =
   "The SNES ROM bot is by NHL94 Match Viewer, built on the NHL '94 SNES disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94SNES) and on the SA-1 build of the game by McMarkis (Mhopkinsinc), with permission. Disassembly support: chaos, StaticEck, McMarkis and Drezz. Special thanks to smozoma and kingraph."
@@ -63,34 +65,74 @@ function onlyPlace(rom: Uint8Array, before: string, code: string, after: string)
 }
 const withJump = (code: string, jump: number | undefined) => fromHex(code.replace(/\(\.{4}\)/g, () => hex(jump ?? 0, 2)))
 
-// Each version the site has put in, the current one first (3.3, 3.2, 3.1). The hooks and their offsets in main are the
-// same in all.
-const VERSIONS = [SNES_ROM_BOT_PIECES, SNES_ROM_BOT_PIECES, PIECES_31]
-// What 3.3 changes in 3.2's main (offset, byte): the version, and in two places how clear the way to a teammate has to be
-// for the bot's goalie to pass (22 before).
-const MAIN_33 = [[8, 3], [0x1812, 34], [0x184a, 34]]
-const pieces: Uint8Array[][] = []
-// A version's pieces as its package has them: on, at Expert, and as if at their home addresses.
-export function snesRomBotPieces(version = 0): Uint8Array[] {
-  if (pieces[version]) return pieces[version]
-  const made = VERSIONS[version].map((piece) => Uint8Array.from(atob(piece.data.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
-  if (version === 0) for (const [at, byte] of MAIN_33) made[0][at] = byte
-  return (pieces[version] = made)
+// A piece: its bytes as its package has them (on, at Expert, and as if at its home address), and the addresses in them, as
+// in snesrombotdata32.ts.
+interface Piece {
+  bytes: Uint8Array
+  addresses: SnesRomBotPiece['addresses']
+}
+const HOMES = [0xb98000, 0xba8000, 0xbb8000, 0xbc8000].map((address) => ((address >> 16) & 0x7f) * BANK)
+
+const decoded = (piece: SnesRomBotPiece): Piece => ({ bytes: Uint8Array.from(atob(piece.data.replace(/\s/g, '')), (char) => char.charCodeAt(0)), addresses: piece.addresses })
+
+// A piece's bytes with the addresses in them those of the places (offsets in the ROM) the pieces go to.
+function pieceAt({ bytes, addresses }: Piece, places: number[]): Uint8Array {
+  const piece = bytes.slice()
+  for (const [at, count, target, offset] of addresses) {
+    const address = long(places[target] + offset)
+    for (let i = 0; i < count; i++) piece[at + i] = (address >> (8 * i)) & 0xff
+  }
+  return piece
 }
 
-export const snesRomBotSize = (n: number, version = 0): number => VERSIONS[version][n].size
+// 3.3's main from 3.2's: the version, and in two places how clear the way to a teammate has to be for the bot's goalie to
+// pass (22 before).
+function main33(main: Piece): Piece {
+  const bytes = main.bytes.slice()
+  for (const [at, byte] of [[8, 3], [0x1812, 34], [0x184a, 34]]) bytes[at] = byte
+  return { ...main, bytes }
+}
 
-// A version's pieces made for the places (offsets in the ROM) they go to.
-function piecesAt(places: number[], version = 0): Uint8Array[] {
-  return snesRomBotPieces(version).map((home, n) => {
-    const piece = home.slice()
-    for (const [at, bytes, target, offset] of VERSIONS[version][n].addresses) {
-      const address = long(places[target] + offset)
-      for (let i = 0; i < bytes; i++) piece[at + i] = (address >> (8 * i)) & 0xff
+// 4's main from 3.2's: the edits, and the addresses that 3.2's holds moved along with what they are in and point at.
+function main4(main: Piece): Piece {
+  const bytes: number[] = []
+  const moved = new Map<number, number>()
+  let from = 0
+  const keep = (to: number) => {
+    for (; from < to; from++) {
+      moved.set(from, bytes.length)
+      bytes.push(main.bytes[from])
     }
-    return piece
-  })
+  }
+  for (const [, kept, dropped, put] of MAIN_4_EDITS.matchAll(/(\d+)-(\d+):([0-9a-f\s]*?)(?=\s+\d+-\d+:|\s*$)/g)) {
+    keep(from + Number(kept))
+    from += Number(dropped)
+    for (const pair of put.replace(/\s/g, '').match(/../g) ?? []) bytes.push(parseInt(pair, 16))
+  }
+  keep(main.bytes.length)
+  const own = new Set(MAIN_4_ADDRESSES.map(([at]) => at))
+  const carried = main.addresses.map(([at, count, target, offset]): Piece['addresses'][number] => [moved.get(at)!, count, target, target === 0 ? moved.get(offset)! : offset])
+  const made = { bytes: Uint8Array.from(bytes), addresses: [...carried.filter(([at]) => !own.has(at)), ...MAIN_4_ADDRESSES] }
+  return { ...made, bytes: pieceAt(made, HOMES) }
 }
+
+// Each version the site has put in, the current one first: 4, 3.3, 3.2 and 3.1. The hooks and their offsets in main are the
+// same in all.
+const VERSIONS: (() => Piece[])[] = [
+  () => versionPieces(2).map((piece, n) => (n === 0 ? main4(piece) : piece)),
+  () => versionPieces(2).map((piece, n) => (n === 0 ? main33(piece) : piece)),
+  () => PIECES_32.map(decoded),
+  () => PIECES_31.map(decoded),
+]
+const versions: Piece[][] = []
+const versionPieces = (version: number): Piece[] => (versions[version] ??= VERSIONS[version]())
+
+export const snesRomBotPieces = (version = 0): Uint8Array[] => versionPieces(version).map((piece) => piece.bytes)
+
+export const snesRomBotSize = (n: number, version = 0): number => versionPieces(version)[n].bytes.length
+
+// A version's pieces made for the places they go to.
+const piecesAt = (places: number[], version = 0): Uint8Array[] => versionPieces(version).map((piece) => pieceAt(piece, places))
 
 const isAt = (rom: Uint8Array, at: number, bytes: Uint8Array, except = -1) => at >= 0 && at + bytes.length <= rom.length && bytes.every((byte, i) => i === except || rom[at + i] === byte)
 
@@ -123,10 +165,11 @@ export function snesRomBotIn(rom: Uint8Array): SnesRomBotIn | 'off' | 'other' {
 function placesOf(rom: Uint8Array, callAt: number, version: number): number[] | null {
   const offsetOf = (address: number) => ((address >> 16) & 0x7f) * BANK + ((address & 0xffff) - 0x8000)
   const readLong = (at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
-  const places: number[] = VERSIONS[version].map(() => -1)
+  const pieces = versionPieces(version)
+  const places: number[] = pieces.map(() => -1)
   places[0] = offsetOf(readLong(callAt)) - 12
   for (let round = 1; round < places.length; round++) {
-    VERSIONS[version].forEach((piece, n) => {
+    pieces.forEach((piece, n) => {
       if (places[n] < 0) return
       for (const [at, bytes, target, offset] of piece.addresses) if (bytes === 3 && places[target] < 0) places[target] = offsetOf(readLong(places[n] + at)) - offset
     })
@@ -172,15 +215,16 @@ export function withSnesRomBot(rom: Uint8Array, level: number, roomFor: (rom: Ui
   const sites = HOOKS.map((hook) => originalAt(rom, hook))
   if (sites.some((site) => !site)) return 'places'
   const out = rom.slice()
-  const at: number[] = places ? places.slice() : SNES_ROM_BOT_PIECES.map(() => -1)
+  const at: number[] = places ? places.slice() : HOMES.map(() => -1)
   if (!places) {
     version = 0
+    const pieces = snesRomBotPieces()
     // The largest piece first, and each one's room taken before the next one looks for its own.
-    const order = SNES_ROM_BOT_PIECES.map((_, n) => n).sort((a, b) => SNES_ROM_BOT_PIECES[b].size - SNES_ROM_BOT_PIECES[a].size)
+    const order = pieces.map((_, n) => n).sort((a, b) => pieces[b].length - pieces[a].length)
     for (const n of order) {
-      at[n] = roomFor(out, SNES_ROM_BOT_PIECES[n].size)
+      at[n] = roomFor(out, pieces[n].length)
       if (at[n] < 0) return 'room'
-      out.set(snesRomBotPieces()[n], at[n])
+      out.set(pieces[n], at[n])
     }
   }
   piecesAt(at, version).forEach((piece, n) => out.set(piece, at[n]))
