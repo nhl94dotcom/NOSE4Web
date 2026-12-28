@@ -3418,9 +3418,11 @@ cont2team tests in ChkGoalies (`$F702`), SetFaceoffComputerLine (`$F5AA`), Retur
 `src/core/snesrombot.ts`, data in `snesrombotdata32.ts`, and 3.1's in `snesrombotdata.ts`; added 2026-12-25; Match Viewer played NOSE4Web's World Cup and 2026-12 builds
 that day, all four levels, with and without the season shootout, 3-on-3 overtime and the timing fixes: about 175,000 decisions with
 3.1, none wrong, and with two people playing it stays out):
-Match Viewer's package of ROM Bot 3.2 (2026-12-26: against a goalie a person has played, it skips its usual deke on about half its
-free runs and follows a recorded goal where one fits). Four pieces (main 16,783 bytes, goals1 17,877, goals2 17,761, goals3 17,471), each
-inside one bank, at any bank and address; 337 addresses in them change with their places. A ROM with 3.1 (main 16,726 bytes, version
+Match Viewer's ROM Bot 3.3 (2026-12-27): 3.2 (2026-12-26: against a goalie a person has played, it skips its usual deke on about half its
+free runs and follows a recorded goal where one fits) but for three bytes of main, its version (+8, 2 to 3) and, at +`$1812` and +`$184A`
+(22 to 34), how clear the way to a teammate has to be for its goalie to pass: in Match Viewer's trial the other team got the puck next 16
+times in 100, not 22, with no measurable change in goals. Four pieces (main 16,783 bytes, CRC32 `D3277817`, goals1 17,877, goals2 17,761, goals3 17,471), each
+inside one bank, at any bank and address; 337 addresses in them change with their places. A ROM with 3.2 or 3.1 (main 16,726 bytes, version
 byte 1; the site's first) reads as having the bot, with `romBot` among `vaultVersions`, and any Apply puts the current one in at
 the same level (3 passed the puck away at the start of its shootout attempts below Expert, and was never on the site). main: `ROMBOT94` at +0, version +8,
 switch +9 (1 on), level +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard). Memory `$40:C000`-`$40:C1EF`. Eight places call main (its

@@ -5,9 +5,10 @@
 // Special thanks to smozoma and kingraph. The credit is a condition of using it: README.md, the SNES Hacks page, the hack
 // sheet and the Help page give it (SNES_ROM_BOT_CREDIT).
 //
-// This is their package of 2026-12-26 (ROM Bot 3.2): four pieces (snesrombotdata32.ts), each inside one bank, at any bank
-// and address (3.1's, which the site had before, are in snesrombotdata.ts, to know the ROMs with them), and eight places in the game that call the first piece. In a one-player game it takes the computer's
-// team by pressing pad 2's buttons. Memory: $40:C000-$C1EF. The first piece:
+// This is their ROM Bot 3.3 (package of 2026-12-27): four pieces, each inside one bank, at any bank and address, and eight
+// places in the game that call the first piece. It is 3.2 (snesrombotdata32.ts) but for three bytes (MAIN_33). The site
+// had 3.1 (snesrombotdata.ts) and 3.2 before it; both are kept, to know the ROMs with them. In a one-player game it takes
+// the computer's team by pressing pad 2's buttons. Memory: $40:C000-$C1EF. The first piece:
 //   +0 the marker ROMBOT94; +8 the version; +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard.
 import { ROM_BOT_TEXTS } from './rombot'
 import { findCodeAll } from './snes'
@@ -62,12 +63,20 @@ function onlyPlace(rom: Uint8Array, before: string, code: string, after: string)
 }
 const withJump = (code: string, jump: number | undefined) => fromHex(code.replace(/\(\.{4}\)/g, () => hex(jump ?? 0, 2)))
 
-// Each version the site has put in, the current one first. The hooks and their offsets in main are the same in all.
-const VERSIONS = [SNES_ROM_BOT_PIECES, PIECES_31]
+// Each version the site has put in, the current one first (3.3, 3.2, 3.1). The hooks and their offsets in main are the
+// same in all.
+const VERSIONS = [SNES_ROM_BOT_PIECES, SNES_ROM_BOT_PIECES, PIECES_31]
+// What 3.3 changes in 3.2's main (offset, byte): the version, and in two places how clear the way to a teammate has to be
+// for the bot's goalie to pass (22 before).
+const MAIN_33 = [[8, 3], [0x1812, 34], [0x184a, 34]]
 const pieces: Uint8Array[][] = []
 // A version's pieces as its package has them: on, at Expert, and as if at their home addresses.
-export const snesRomBotPieces = (version = 0): Uint8Array[] =>
-  (pieces[version] ??= VERSIONS[version].map((piece) => Uint8Array.from(atob(piece.data.replace(/\s/g, '')), (char) => char.charCodeAt(0))))
+export function snesRomBotPieces(version = 0): Uint8Array[] {
+  if (pieces[version]) return pieces[version]
+  const made = VERSIONS[version].map((piece) => Uint8Array.from(atob(piece.data.replace(/\s/g, '')), (char) => char.charCodeAt(0)))
+  if (version === 0) for (const [at, byte] of MAIN_33) made[0][at] = byte
+  return (pieces[version] = made)
+}
 
 export const snesRomBotSize = (n: number, version = 0): number => VERSIONS[version][n].size
 
