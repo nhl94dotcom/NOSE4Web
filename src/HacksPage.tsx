@@ -104,12 +104,8 @@ interface Props {
 const energyShare = (units: number) =>
   units === 0 ? 'none taken' : `${units} units is ${Math.round((units / FULL_ENERGY) * 1000) / 10}% of full energy`
 
-// The options "Turn on the recommended fixes" sets (not those it sets back to the original, such as the legacy weight
-// fix); the three stars follow the ROM's line changes.
-const RECOMMENDED_KEYS = new Set<keyof HackChoices>([
-  ...(Object.keys(RECOMMENDED_FIXES) as (keyof HackChoices)[]).filter((key) => RECOMMENDED_FIXES[key] !== NO_HACKS[key]),
-  'threeStars',
-])
+// The options "Turn on the recommended fixes" sets; the three stars follow the ROM's line changes.
+const RECOMMENDED_KEYS = new Set<keyof HackChoices>([...(Object.keys(RECOMMENDED_FIXES) as (keyof HackChoices)[]), 'threeStars'])
 
 // Whether the hacks whose texts were written before every text said so are tested in the game, by Match
 // Viewer's notes of 21 November 2026 and later (true: tested; false: not yet). The text gets the line to match.
@@ -385,8 +381,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             charge and then B to switch away just before the hit hands the check to the computer: the C-then-B check.
             This fix, found by the NHL94 Match Viewer project, judges every check the computer's way: the heavier
             checker does better, as they should, and switching away gains nothing. Your checks against players your own
-            weight or lighter get easier than they were. Leave smozoma's legacy weight bug fix, under Legacy hacks
-            below, off with it.
+            weight or lighter get easier than they were. An option, not a recommended fix. Leave smozoma's legacy
+            weight bug fix, under Legacy hacks below, off with it.
             {state.choices.checkFix === 'all240' &&
               " This ROM has the editor's earlier C-then-B fix, which judges every check the person's way, so the computer's checkers get the weight bug too."}
           </>,

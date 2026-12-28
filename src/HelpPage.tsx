@@ -1294,7 +1294,7 @@ export function HelpPage() {
         <li>
           On the Genesis:
           <ul>
-            <li>checking: the weight bug and C-then-B fix (taking out smozoma's legacy fix) and the repeated checks fix;</li>
+            <li>checking: the repeated checks fix (the weight bug fixes are left as they are set);</li>
             <li>
               statistics: the second-assist, one-timer assist and regained-puck assist fixes, counting stick deflections
               as shots, the improved three stars, time on ice, giveaways and takeaways, blocked shots, posts and, with

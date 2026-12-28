@@ -41,9 +41,9 @@ describe('the Hacks pages and sheets group the hacks one way', () => {
       expect(at.every((i) => i >= 0), `${group.id}: ${shown.filter((_, i) => at[i] < 0).join(', ')}`).toBe(true)
       expect([...at].sort((a, b) => a - b)).toEqual(at)
     }
-    // The options the recommended fixes set are marked (the legacy weight fix, which they turn off, is not).
+    // The options the recommended fixes set are marked (the weight bug fixes are not among them).
     const tagged = (key: keyof typeof NO_HACKS) => html.split(`<b>${HACK_TITLES[key].replace(/'/g, '&#x27;')}</b>`)[1].split('</label>')[0].includes('Recommended')
-    expect(tagged('checkFix')).toBe(true)
+    expect(tagged('checkFix')).toBe(false)
     expect(tagged('bCheckPenaltiesOff')).toBe(true)
     expect(tagged('weightFix')).toBe(false)
     expect(tagged('snipingFix')).toBe(false)

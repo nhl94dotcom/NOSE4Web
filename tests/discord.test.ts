@@ -16,13 +16,15 @@ import {
 } from '../src/core/sneshacks'
 
 describe('the recommended fixes', () => {
-  it('turns on the tested fixes, takes out the legacy one and leaves the rest', () => {
+  it('turns on the tested fixes and leaves the rest', () => {
     const before = { ...NO_HACKS, weightFix: 'on' as const, faceoffFix: true, goalieHold: 300 }
     const after = withRecommendedFixes(before, ['aggressionFix'])
     // The Fights page goes in only with fighting in the ROM.
     expect(after).toEqual({ ...before, ...RECOMMENDED_FIXES, aggressionFix: false, fightsPage: false })
     expect(withRecommendedFixes({ ...before, fighting: 'off' }, []).fightsPage).toBe(true)
-    expect(after.weightFix).toBe('off')
+    // Both weight bug fixes stay as they were set (the commissioner, 2026-12-28).
+    expect([after.checkFix, after.weightFix]).toEqual(['off', 'on'])
+    expect(withRecommendedFixes({ ...before, checkFix: 'all120' }, []).checkFix).toBe('all120')
     expect(after.faceoffFix).toBe(true)
     expect(after.goaliePullFix).toBe(false)
     expect(after.snipingFix).toBe(false)

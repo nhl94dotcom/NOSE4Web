@@ -7617,12 +7617,10 @@ export function sameHacks(a: HackChoices, b: HackChoices): boolean {
 
 // The fixes a league can take without choosing anything (the commissioner's
 // choice). The faceoff spot fix (a choice between eras), the sniping fix and
-// the other options are left as they are, and smozoma's legacy weight bug fix
-// is taken out, since it does not go with the weight bug and C-then-B fix.
+// the other options are left as they are, and so are both weight bug fixes
+// (checkFix was on this list until the commissioner took it off, 2026-12-28).
 // The three stars follow the ROM's line changes (withRecommendedFixes).
 export const RECOMMENDED_FIXES: Partial<HackChoices> = {
-  checkFix: 'all120',
-  weightFix: 'off',
   secondAssist: true,
   oneTimerAssist: true,
   regainAssist: true,

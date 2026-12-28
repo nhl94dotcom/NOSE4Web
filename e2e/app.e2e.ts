@@ -3106,7 +3106,7 @@ test.describe('with the NHL 94 ROM', () => {
       'Hot and cold bonuses: as the original game has them to Edit Lines matches players.',
       // The ROM's main menu starts with line changes off.
       "Three stars: the original game's to improved, for line changes off.",
-      'Weight bug and C-then-B fix: off to everyone checks as the computer.',
+      // Not the weight bug and C-then-B fix (the commissioner's choice).
       'Aggression bug fix: off to on.',
       'Power play and penalty kill fix: off to on.',
       'Comeback bonus fix: off to on.',
@@ -3157,7 +3157,6 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByLabel("This ROM's hacks for Discord")).toHaveValue(
       [
         '**Hacks in nhl94**',
-        '- **Weight bug and C-then-B fix**',
         '- **Second-assist bug fix**',
         '- **One-timer assist fix**',
         '- **Regained-puck assist fix**',
