@@ -86,7 +86,7 @@ import { CopyHacksButton } from './CopyHacksButton'
 import { NumberBox } from './NumberBox'
 import { HackShortcuts } from './HackShortcuts'
 import { HacksIntro, OvertimeLengthLink, RECOMMENDED_TITLE } from './HacksIntro'
-import { layOnNhl94, nhl94Rules, type HackDraft } from './hackdraft'
+import { layOnNhl94, nhl94Rules, playoffTotalsFit, type HackDraft } from './hackdraft'
 import { PendingBar } from './PendingChanges'
 import { genesisHackSheet, genesisHackSummary, hackSheetDiscord, hackSheetHtml, pictureItems, withPictures } from './core/hacksheet'
 
@@ -848,6 +848,19 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="on">On</option>
           </select>,
           'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). Game stats only. If the Penalty Summary fills up (59 penalties), later fights are not counted. Tested in the game by the NHL94 Match Viewer project.',
+        )}
+        {hack(
+          'playoffTotals',
+          <select
+            aria-label={HACK_TITLES.playoffTotals}
+            disabled={unknown('playoffTotals') || (!playoffTotalsFit(wanted) && !wanted.playoffTotals)}
+            value={wanted.playoffTotals ? 'on' : 'off'}
+            onChange={(e) => set({ playoffTotals: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          'With giveaways, blocked shots, fights or time on ice on: Playoff Stats gets the same extra pages as Player Stats, added up over the whole playoff for your team. The totals are saved with the playoff, so Continue Playoffs carries on with them, and a new playoff starts at zero. If you play part of a playoff on a ROM without this option, the totals start again from the next game. Not yet tested in the game.',
         )}
         {hack(
           'threeStars',

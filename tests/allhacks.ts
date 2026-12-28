@@ -125,6 +125,7 @@ export const ALL_HACKS: HackChoices = {
   nhlShootout: true,
   timeOnIce: true,
   fightsPage: true,
+  playoffTotals: true,
   puckColours: 'home',
   netColours: 'rink',
   greenFan: true,

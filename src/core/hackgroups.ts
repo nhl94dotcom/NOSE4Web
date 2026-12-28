@@ -25,7 +25,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
       'noSaveMemory', 'injuryBoxFix', 'speedUp',
     ],
   },
-  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'posts', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'fightsPage', 'threeStars', 'intermissionReport', 'cardStats'] },
+  { id: 'statistics', title: 'Statistics', hacks: ['stickShots', 'bodychecks', 'plusMinus', 'timeOnIce', 'giveaways', 'blockedShots', 'posts', 'shotMap', 'boxScoreQr', 'boxScoreQrAfter', 'fightsPage', 'playoffTotals','threeStars', 'intermissionReport', 'cardStats'] },
   { id: 'ratings', title: 'Ratings', hacks: ['wideRatings', 'baseWeight', 'bonuses', 'hotColdRange', 'clutchTime'] },
   // Ties and overtime first, then the clock and penalties, then icing.
   { id: 'rules', title: 'Rules', hacks: ['seasonTies', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime', 'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'evenUpCalls', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2', 'practiceMode', 'romBot'] },

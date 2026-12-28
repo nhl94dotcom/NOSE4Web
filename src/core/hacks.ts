@@ -87,6 +87,7 @@ import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalrepl
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
 import { ROM_BOT_GOALS_AT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, romBotGoals, romBotVersions, type RomBot } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
+import { PLAYOFF_PAGE_CODES, playoffTotalsCode, PO_OVER, PO_SCREEN } from './playofftotals'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
 import { goalieCount, type Player, type Team } from './team'
 import type { FreeAgent } from './trade'
@@ -360,6 +361,8 @@ export interface HackChoices {
   timeOnIce: boolean
   // A Fights page in Player Stats, from the fights in the Penalty Summary.
   fightsPage: boolean
+  // Those pages (Giveaways to Time On Ice) in Playoff Stats too, with totals over the playoff in the save memory.
+  playoffTotals: boolean
   // Which of the game's colour sets the puck is drawn in.
   puckColours: PuckColours
   // The colours both nets are drawn in, from the same choices.
@@ -531,6 +534,7 @@ export type HackPart =
   | 'nhlShootout'
   | 'timeOnIce'
   | 'fightsPage'
+  | 'playoffTotals'
   | 'puckColours'
   | 'netColours'
   | 'greenFan'
@@ -681,6 +685,7 @@ export const NO_HACKS: HackChoices = {
   nhlShootout: false,
   timeOnIce: false,
   fightsPage: false,
+  playoffTotals: false,
   puckColours: 'rink',
   netColours: 'rink',
   greenFan: false,
@@ -6695,11 +6700,19 @@ export function playerStatsPageCodes(): readonly (GpPageMix & { code: Uint8Array
   return GP_CODES
 }
 const GP_ENTRIES: Record<keyof typeof TOI_HOOKS, number> = { col: 0, title: 4, head: 8, get: 0xc, row: 0x10 }
-// Where the pages' code is, and which pages it has.
-function gpPages(rom: Uint8Array): (GpPageMix & { base: number; length: number }) | null {
+// Where the pages' code is, and which pages it has; `po`: the playoff totals' code (playofftotals.ts), which has the
+// pages too, at the same entries, and two places of its own.
+function gpPages(rom: Uint8Array): (GpPageMix & { base: number; length: number; po?: true }) | null {
   const first = TOI_HOOKS.col.at
   if (readU16(rom, first) !== OP_JSR) return null
   const base = readU32(rom, first + 2)
+  for (const { code, ...mix } of PLAYOFF_PAGE_CODES) {
+    if (!is(rom, base, code)) continue
+    const all =
+      TOI_KEYS.every((key) => hooked(rom, TOI_HOOKS[key], code.subarray(GP_ENTRIES[key])) === base + GP_ENTRIES[key]) &&
+      [PO_OVER, PO_SCREEN].every((place) => hooked(rom, place, code.subarray(place.entry)) === base + place.entry)
+    return all ? { base, ...mix, length: code.length, po: true } : null
+  }
   for (const { gv, blk, fgt, toi, code } of GP_CODES) {
     if (base + code.length > rom.length || !is(rom, base, code)) continue
     const all = TOI_KEYS.every((key) => {
@@ -6717,12 +6730,13 @@ function removePages(rom: Uint8Array): void {
   if (!found) return
   erase(rom, found.base, found.length)
   for (const key of TOI_KEYS) rom.set(TOI_HOOKS[key].original, TOI_HOOKS[key].at)
+  if (found.po) for (const place of [PO_OVER, PO_SCREEN]) rom.set(place.original, place.at)
 }
 // Whether this ROM has the first version of the blocked shots page (its heading left the next column's): blocked
 // shots read as on, and the current version goes in whenever the hacks are applied.
 export function blockedShotsOutdated(rom: Uint8Array): boolean {
   const found = gpPages(rom)
-  if (!found?.blk) return false
+  if (!found?.blk || found.po) return false
   const now = GP_CODES.find((c) => c.gv === found.gv && c.blk && c.fgt === found.fgt && c.toi === found.toi)!
   return !is(rom, found.base, now.code)
 }
@@ -6732,6 +6746,24 @@ function applyPages(work: Work, pages: GpPageMix): void {
   const { code } = GP_CODES.find((c) => c.gv === pages.gv && c.blk === pages.blk && c.fgt === pages.fgt && c.toi === pages.toi)!
   const base = place(work, code)
   for (const key of TOI_KEYS) writeHook(work.rom, TOI_HOOKS[key], base + GP_ENTRIES[key])
+}
+// With playoff totals on, the pages' code that keeps them, if its places are as the original game has them.
+function applyPlayoffPages(work: Work, pages: GpPageMix): void {
+  const places = [PO_OVER, PO_SCREEN]
+  if (![...TOI_KEYS.map((key) => TOI_HOOKS[key]), ...places].every((place) => is(work.rom, place.at, place.original))) return
+  const base = place(work, playoffTotalsCode(pages))
+  for (const key of TOI_KEYS) writeHook(work.rom, TOI_HOOKS[key], base + GP_ENTRIES[key])
+  for (const p of places) writeHook(work.rom, p, base + p.entry)
+}
+// Playoff totals: the time on ice step puts the code in (applyPlayoffPages), with whichever pages are on.
+const playoffTotals: Part<boolean> = {
+  detect(rom) {
+    if (timeOnIce.detect(rom) === undefined) return undefined
+    if (gpPages(rom)?.po) return true
+    return [PO_OVER, PO_SCREEN].every((place) => is(rom, place.at, place.original)) ? false : undefined
+  },
+  remove: (rom) => removePages(rom),
+  apply() {},
 }
 // The Fights page: only the pages' code, which the time on ice step puts in (applyPages).
 const fightsPage: Part<boolean> = {
@@ -7538,6 +7570,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     nhlShootout: found('nhlShootout', nhlShootout.detect(rom), NO_HACKS.nhlShootout),
     timeOnIce: found('timeOnIce', timeOnIce.detect(rom), NO_HACKS.timeOnIce),
     fightsPage: found('fightsPage', fightsPage.detect(rom), NO_HACKS.fightsPage),
+    playoffTotals: found('playoffTotals', playoffTotals.detect(rom), NO_HACKS.playoffTotals),
     puckColours: found('puckColours', puckColours.detect(rom), NO_HACKS.puckColours),
     netColours: found('netColours', netColours.detect(rom), NO_HACKS.netColours),
     greenFan: found('greenFan', greenFan.detect(rom), NO_HACKS.greenFan),
@@ -7645,8 +7678,12 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     }
     applyFight(work, wanted.fighting)
   }
-  const putPages = (gv: boolean, blk: boolean, fgt: boolean) =>
-    gv || blk || fgt ? applyPages(work, { gv, blk, fgt, toi: wanted.timeOnIce }) : timeOnIce.apply(work, wanted.timeOnIce)
+  const putPages = (gv: boolean, blk: boolean, fgt: boolean) => {
+    const pages = { gv, blk, fgt, toi: wanted.timeOnIce }
+    if (wanted.playoffTotals && !unknown.includes('playoffTotals') && (gv || blk || fgt || pages.toi)) applyPlayoffPages(work, pages)
+    else if (gv || blk || fgt) applyPages(work, pages)
+    else timeOnIce.apply(work, wanted.timeOnIce)
+  }
   const steps: [HackPart, () => void, () => void][] = [
     ['weightFix', () => weightFix.remove(work.rom), () => weightFix.apply(work, wanted.weightFix)],
     ['bodychecks', () => bodychecks.remove(work.rom), () => bodychecks.apply(work, wanted.bodychecks)],
@@ -7756,6 +7793,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['boxScoreQr', () => boxScoreQr.remove(work.rom), () => boxScoreQr.apply(work, wanted.boxScoreQr)],
     ['boxScoreQrAfter', () => boxScoreQrAfter.remove(work.rom), () => boxScoreQrAfter.apply(work, wanted.boxScoreQr && wanted.boxScoreQrAfter)],
     ['fightsPage', () => fightsPage.remove(work.rom), () => fightsPage.apply(work, wanted.fightsPage)],
+    ['playoffTotals', () => playoffTotals.remove(work.rom), () => playoffTotals.apply(work, wanted.playoffTotals)],
     // With giveaways, blocked shots or fights on, their Player Stats pages take the time on ice page in too.
     [
       'timeOnIce',
@@ -8174,6 +8212,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   nhlShootout: 'Three-round shootout',
   timeOnIce: 'Time on ice in Player Stats',
   fightsPage: 'Fights in Player Stats',
+  playoffTotals: 'Extra stats in Playoff Stats',
   puckColours: 'Puck colours',
   netColours: 'Net colours',
   greenFan: 'The fan in green',
@@ -8319,6 +8358,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   nhlShootout: 'nhlShootout',
   timeOnIce: 'timeOnIce',
   fightsPage: 'fightsPage',
+  playoffTotals: 'playoffTotals',
   puckColours: 'puckColours',
   netColours: 'netColours',
   greenFan: 'greenFan',

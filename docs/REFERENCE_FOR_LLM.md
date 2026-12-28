@@ -3839,6 +3839,34 @@ the tiles (4 bits a pixel, mirror flips), the colours (BGR555 of the Genesis's) 
 - For Match Viewer to check in the game: as the Genesis's list, plus the pause menu item in play (with and without a
   time-out left), the rink and scoreboard after leaving, the RAM above on each build.
 
+### Playoff totals of the extra stats (NHL 94 Genesis, `playoffTotals`; added 2026-12-28; not yet tested in the game)
+
+Playoff Stats gets Player Stats' extra pages that are on (Giveaways, Takeaways, Blocked Shots, Fights, Time On Ice),
+added up over the playoff for the user's team and kept in the save memory. `src/core/playofftotals.ts`, assembled from
+`docs/asm/playoffstats68k.asm`; tests `tests/playofftotals.test.ts`.
+- **The game's own save memory**: 8 KB at the odd bytes from `$200001`. `ReadSRAM` `$1A244` / `WriteSRAM` `$1A1E4` (a0
+  RAM, d0 save byte, d1 bytes), `MakeSRAMChecksum` `$1A206` (uses `$FF0000-$FF1FFF`, the replay buffer). Byte `$1FFF` is
+  the sum of bytes 0-`$1FFD`, `$1FFE` its complement; if they are wrong the game clears it all at power-on
+  (`InitSaveRAM` `$1A050`). The original's blocks end at `$E20`, then its line data and playoff at `$1EF6-$1FF5` (a copy of
+  RAM `$FFD076`: passbits `$FFD088`, the packed playoff totals `$FFD0DC-$FFD173`). NOSE4Web's fewer-skater lines are at
+  `$1EC0-$1EE1`, these totals at `$1C00-$1E7F`.
+- **The game's own playoff totals**: `AddPlayoffTeamStats` (`$182A2`) adds goals, assists, shots and penalty minutes at
+  the end of a playoff game, in RAM; `EncodePW` (`$180FC`, from GameOver, after the end-of-game menu) saves them with the
+  playoff. So a reset in that menu undoes the game.
+- **Two slots** of `$140` bytes (`$1C00`, `$1D40`): a tag, 4 bytes of 0, then 26 roster places of 12 bytes (words:
+  giveaways, takeaways, blocked shots, fights; long: seconds on the ice). The tag is a hash of the packed totals as they
+  are with those games in. At the end of a playoff game the new totals go to the slot that does not go with the saved
+  playoff, so either outcome (saved, or reset first) finds its own. A new playoff (`OptPlayMode` 2 or 3) starts from
+  nothing. No slot with the right tag (a game played on a ROM without the option): zeros, and the next game starts again.
+- Every 12-byte write is followed at once by the checksum, worked out from the bytes that change, not by
+  `MakeSRAMChecksum`: the time a power-off could leave it wrong is short, and the replay buffer is not touched. A slot
+  has no tag while it is written.
+- Places: the time on ice hack's five (`TOI_HOOKS`, the pages' code for game stats too), the end of a period's
+  `$172A8` (14 bytes), and Playoff Stats' `moveq #1,d7` / `bsr.w PlayerStatsList` at `$944E`. d7's high word carries the
+  slot to the pages (the game tests its low word only). No RAM of its own (`statsbuffer` `$FFCD96` for a moment).
+- After the code: the pages' kinds, the last page's number, the titles (`playoffTotalsCode`), so one code does every mix.
+- Playoff times go past 99:59 (`1680:00` at the most); the sort gets them as longs, past its `ext.l`.
+
 ### The Fights page (NHL 94 Genesis, `fightsPage`; added 2026-12-10; MV-confirmed in the game 2026-12-10: counts for both teams incl. draws and goalies, other penalties not counted, page order and arrows, Playoff Stats unchanged, 12-13 frames with a full 59-entry Penalty Summary)
 
 A Player Stats page (G, A, Pts, FGT; game stats only) after Blocked Shots and before Time On Ice: each player's

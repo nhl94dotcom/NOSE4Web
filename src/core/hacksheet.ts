@@ -114,6 +114,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
     "After the game, QR Code in the menu, or C on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   boxScoreQrAfter: () => 'The box-score QR code also comes up by itself after the three stars, before the end-of-game menu.',
   fightsPage: () => "Player Stats has a Fights page, sorted by each player's fights in the Penalty Summary.",
+  playoffTotals: () =>
+    'Playoff Stats has the extra Player Stats pages that are on (giveaways, takeaways, blocked shots, fights, time on ice), added up over the playoff and kept with the saved playoff.',
   plusMinus: () => 'Plus-minus is kept for every player (the game does not show it).',
   threeStars: (c) => `The three stars are chosen by a fuller formula, made for line changes ${c.threeStars === 'linesOn' ? 'on' : 'off'}.`,
   wideRatings: () => 'Ratings run from 0 to 15 instead of 0 to 6, so players can differ more finely.',

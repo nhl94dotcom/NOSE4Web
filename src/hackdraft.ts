@@ -36,6 +36,9 @@ function carried(base: object | undefined, wanted: object | undefined): Record<s
   return out
 }
 
+// The playoff totals are of Player Stats' extra pages: with none of them on there is nothing to keep.
+export const playoffTotalsFit = (c: HackChoices): boolean => c.giveaways || c.blockedShots || c.fightsPage || c.timeOnIce
+
 // The rules each page's own choosing keeps, for choices laid on a ROM that has changed underneath them.
 // NHL 94: Ron Barr picks one way or the other; smozROM's "Edit Lines matches players" with 0 to 15 ratings is not
 // made; no fight momentum, one fight a game, fight limit, late check fights, instigator, instigator minutes to the fighter,
@@ -51,6 +54,7 @@ export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<
   // minutes to the fighter (it names the fighter): applying them together is refused, so the choice goes off.
   if (out.fightsFour) Object.assign(out, { fightMisconduct: 0, instigatorMisconduct: false })
   if (!out.instigatorPims) out.instigatorMisconduct = false
+  if (!playoffTotalsFit(out)) out.playoffTotals = false
   // Without the injury risk from knockdowns its most is not written, so it stays as the ROM has it.
   if (out.injuryBonus === 0) out.injuryCap = now.injuryCap
   const suspect = out.wideRatings && out.bonuses === 'linesMatchPlayers' && !(now.wideRatings && now.bonuses === 'linesMatchPlayers')
