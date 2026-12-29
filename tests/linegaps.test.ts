@@ -134,6 +134,7 @@ describe('a hack choice in words', () => {
       netColours: ['rink', 'crowd', 'home', 'away'],
       lineNames: [NO_HACKS.lineNames, 'A|B|C|D|E|F|G|H'],
       cardLineTitle: [NO_HACKS.cardLineTitle, 'Top Line'],
+      nlcRosterTitle: [NO_HACKS.nlcRosterTitle, 'NLC'],
     }
     for (const [key, values] of Object.entries(menus) as [keyof HackChoices, string[]][]) {
       const texts = values.map((value) => hackValueText(key, { ...NO_HACKS, [key]: value } as HackChoices))

@@ -100,6 +100,7 @@ export const ALL_HACKS: HackChoices = {
   nlcDefault: true,
   nlcEdit: true,
   nlcRoster: true,
+  nlcRosterTitle: 'Even Strength',
   offPlaysSc1: true,
   holdALines: true,
   shootoutSc1: true,

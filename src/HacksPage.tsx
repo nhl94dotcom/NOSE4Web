@@ -1994,9 +1994,25 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'nlcRoster',
           onOff('nlcRoster'),
           <>
-            In the game, Team Roster shows the goalies and then each line, up to Penalty Kill 2. This adds a last page,
-            No Line Changes, with the NLC line. From a league player's request. Tested in the game by the NHL94 Match
-            Viewer project.
+            In the game, Team Roster shows the goalies and then each line, up to Penalty Kill 2. This adds a page for the
+            NLC line before Power Play 1, as in <b>NLC in Edit Lines</b>. A ROM made on 29 December 2026 may have it last:
+            it moves the next time you change something here and choose Apply. From a league player's request. Not yet
+            tested in the game.
+          </>,
+        )}
+        {hack(
+          'nlcRosterTitle',
+          <input
+            aria-label={HACK_TITLES.nlcRosterTitle}
+            size={14}
+            maxLength={14}
+            disabled={unknown('nlcRosterTitle') || !wanted.nlcRoster}
+            value={wanted.nlcRosterTitle}
+            onChange={(e) => set({ nlcRosterTitle: e.target.value })}
+          />,
+          <>
+            Needs <b>NLC in Team Roster</b>. The title at the top of that page. Up to 14 letters, digits, spaces or
+            ! " ' ( ) , - . / : ? _; a shorter title is centred. From a league player's request. Not yet tested in the game.
           </>,
         )}
         {hack(
@@ -2055,8 +2071,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             The names the game prints for the lines, in the line change box, the faceoff window and its own Edit Lines: Sc1,
             Sc2, Chk, PP1, PP2, PK1, PK2, and NLC with <b>The NLC line when no line is chosen</b>. Up to 3 letters, digits,
-            spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces. The Team Roster's page titles keep
-            theirs. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
+            spaces or ! " ' ( ) , - . / : ? _ each; shorter names are padded with spaces. The Team Roster's own page titles
+            stay as they are. Worked out with the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { applyHacks, detectHacks, NLC_ROSTER_LAST_CODE, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { openRom } from '../src/core/rom'
 import { M68k } from './m68k'
 
@@ -201,7 +201,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
       const edited = was.map((n, i) => (i === 3 ? spare : n))
       expect(plays(team)).toEqual(edited)
       expect(plays(other)).toEqual(teamLine(cpu, other, 0))
-      expect(rosterPage(cpu, team, 8).rows).toEqual(edited.slice(1))
+      expect(rosterPage(cpu, team, 4).rows).toEqual(edited.slice(1))
       // Someone already on the line changes places.
       put(edited[5], 4)
       expect(plays(team)).toEqual([edited[0], edited[1], edited[2], edited[3], edited[5], edited[4]])
@@ -242,16 +242,29 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
     }
   })
 
-  it('Team Roster has the NLC page last, and the others as before', () => {
+  it('Team Roster has the NLC page before Power Play 1, and the others as before', () => {
     const plain = open('nhl94.bin').bytes
     const rom = on({ nlcRoster: true })
     for (const team of [HOME, AWAY]) {
       const [a, b] = [game(plain, 0), game(rom, 0)]
-      for (let page = 0; page < 7; page++) expect(rosterPage(b, team, page)).toEqual(rosterPage(a, team, page))
-      expect(rosterPage(b, team, 7)).toEqual({ title: '{Penalty Kill 2}', rows: rosterPage(a, team, 7).rows })
-      expect(rosterPage(b, team, 8)).toEqual({ title: '{No Line Changes', rows: teamLine(b, team, 0).slice(1) })
+      for (let page = 0; page < 8; page++) expect(rosterPage(b, team, page < 4 ? page : page + 1)).toEqual(rosterPage(a, team, page))
+      expect(rosterPage(b, team, 4)).toEqual({ title: '{No Line Change}', rows: teamLine(b, team, 0).slice(1) })
     }
-    // The scroll goes on past PK2's page, and stops at NLC's.
+    // It opens on the line the team is on, NLC too (flag 5, on line 0 only).
+    const opens = (bytes: Uint8Array, tmline: number, flags: number) => {
+      const cpu = game(bytes, 0)
+      cpu.write(HOME + 0x16, 2, tmline)
+      cpu.write(HOME + 0x30, 1, flags)
+      cpu.a[2] = HOME
+      cpu.a[7] = STACK
+      cpu.call(u32(bytes, 0x89b6), 100)
+      expect(cpu.a[7]).toBe(STACK)
+      return cpu.d[0]
+    }
+    expect(u16(rom, 0x89b4)).toBe(0x4eb9)
+    expect([0, 1, 2, 3, 4, 5, 6].map((n) => opens(rom, n, 0))).toEqual([1, 2, 3, 5, 6, 7, 8])
+    expect([0, 1, 3].map((n) => opens(rom, n, 0x20))).toEqual([4, 2, 5])
+    // The scroll goes on past the original's last page, and stops at the new one's.
     const cpu = game(rom, 0)
     const scroll = (from: number, by: number) => {
       cpu.write(0xffd5ae, 2, from)
@@ -266,6 +279,45 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
     expect(scroll(0x400, 2).slice(0, 2)).toEqual([0x400, 0])
   })
 
+  it("the NLC page's title is the league's, centred", () => {
+    const before = open('nhl94.bin')
+    for (const [title, shown] of [
+      ['NLC', '{     NLC      }'],
+      ['Even Strength', '{Even Strength }'],
+      ['A', '{      A       }'],
+      ['Our 5-on-5 men', '{Our 5-on-5 men}'],
+    ]) {
+      const rom = on({ nlcDefault: true, nlcEdit: true, nlcRoster: true, nlcRosterTitle: title })
+      expect(rosterPage(game(rom, 0), HOME, 4).title).toBe(shown)
+      expect(detectHacks(rom)).toMatchObject({ unknown: [], choices: { nlcEdit: true, nlcRoster: true, nlcRosterTitle: title } })
+      expect(Buffer.compare(applyHacks({ ...before, bytes: rom }, NO_HACKS).bytes, before.bytes)).toBe(0)
+    }
+    for (const title of ['', '   ', 'No Line Changes', 'Line #4']) expect(() => on({ nlcRoster: true, nlcRosterTitle: title })).toThrow('1 to 14 letters')
+  })
+
+  it('a ROM with the first version, NLC last, is recognised, brought up to date, and can have it taken out', () => {
+    const before = open('nhl94.bin')
+    for (const others of [{}, { nlcDefault: true, nlcEdit: true }]) {
+      // As it went in: its code in the room the current one has, its three hooks, the limit and PK2's arrow.
+      const now = on({ nlcRoster: true, ...others })
+      const old = now.slice()
+      const base = u32(now, 0x8bbc)
+      const jmp = now.slice(base + 0x5a, base + 0x64)
+      old.fill(0xff, base, base + 118)
+      old.set(NLC_ROSTER_LAST_CODE, base)
+      old.set(before.bytes.subarray(0x89b4, 0x89ba), 0x89b4)
+      for (const [at, entry] of [[0x8c66, 0x18], [0x8c78, 0x32]]) old.set([0x4e, 0xb9, 0, (base + entry) >> 16, ((base + entry) >> 8) & 255, (base + entry) & 255], at)
+      old[0x8d4d] = 0x7d
+      const get = NLC_ROSTER_LAST_CODE.findIndex((_, i) => u32(NLC_ROSTER_LAST_CODE, i) === 0x226a001e)
+      old.set(jmp, base + get)
+      expect(rosterPage(game(old, 0), HOME, 8).title).toBe('{No Line Changes')
+      expect(detectHacks(old)).toEqual(detectHacks(now))
+      const wanted = { ...NO_HACKS, nlcRoster: true, ...others }
+      expect(Buffer.compare(applyHacks({ ...before, bytes: old }, wanted).bytes, now)).toBe(0)
+      expect(Buffer.compare(applyHacks({ ...before, bytes: old }, NO_HACKS).bytes, before.bytes)).toBe(0)
+    }
+  })
+
   it('works from the first game with line changes On, Off or Auto', () => {
     const rom = on({ nlcDefault: true, nlcEdit: true, nlcRoster: true, offPlaysSc1: true })
     for (const setting of [0, 1, 2]) {
@@ -274,7 +326,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
         expect(line(cpu, at)).toEqual(teamLine(cpu, team, 0))
         expect(line(cpu, team + 0x16a)).toEqual(teamLine(cpu, team, 1))
         expect(line(cpu, team + 0x172)).toEqual(teamLine(cpu, team, 2))
-        expect(rosterPage(cpu, team, 8).rows).toEqual(teamLine(cpu, team, 0).slice(1))
+        expect(rosterPage(cpu, team, 4).rows).toEqual(teamLine(cpu, team, 0).slice(1))
       }
     }
     // With Off, Edit Lines keeps to its one line.
@@ -307,6 +359,6 @@ describe.skipIf(!existsSync(path('2on2_update.bin')))('NLC screens with fewer sk
       expect(cursor & 7).toBeLessThan(first + count)
     }
     expect(seen[3].cursor).toBe(56 + first)
-    expect(rosterPage(cpu, HOME, 8).rows).toEqual(teamLine(cpu, HOME, 0).slice(first, first + count))
+    expect(rosterPage(cpu, HOME, 4).rows).toEqual(teamLine(cpu, HOME, 0).slice(first, first + count))
   })
 })

@@ -37,7 +37,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
   },
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'goalieLetThrough', 'goalieLetThroughRatings'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['shotsOnAim', 'noBobbles', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips'] },
-  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'holdALines', 'nlcDefault', 'nlcEdit', 'nlcRoster', 'offPlaysSc1', 'restedLines', 'lineBoxSeconds', 'lineNames', 'cardLineTitle'] },
+  { id: 'lines', title: 'Edit Lines and controls', hacks: ['fewerSkaterLines', 'anyPosition', 'holdALines', 'nlcDefault', 'nlcEdit', 'nlcRoster', 'nlcRosterTitle', 'offPlaysSc1', 'restedLines', 'lineBoxSeconds', 'lineNames', 'cardLineTitle'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['puckColours', 'netColours', 'greenFan', 'noFans', 'noTitleLettering', 'noTitleShield', 'noTitleNhlpa', 'creditColour', 'creditEdge', 'clockwiseSprites', 'barrPick', 'barrCoin', 'introWait', 'headBleeding', 'organResume', 'goalReplay'] },
   { id: 'legacy', title: 'Legacy hacks', hacks: ['weightFix'] },
 ]

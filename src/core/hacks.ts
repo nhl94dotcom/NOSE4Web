@@ -305,8 +305,10 @@ export interface HackChoices {
   nlcDefault: boolean
   // With it, line changes On: the game's Edit Lines shows and edits NLC, for that game.
   nlcEdit: boolean
-  // Team Roster has a page for the NLC line, after Penalty Kill 2.
+  // Team Roster has a page for the NLC line, before Power Play 1.
   nlcRoster: boolean
+  // With it: that page's title, up to 14 letters.
+  nlcRosterTitle: string
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
   // With line changes on, the computer sends out its most rested even-strength line, whatever the other team's.
@@ -508,6 +510,7 @@ export type HackPart =
   | 'nlcDefault'
   | 'nlcEdit'
   | 'nlcRoster'
+  | 'nlcRosterTitle'
   | 'offPlaysSc1'
   | 'restedLines'
   | 'holdALines'
@@ -660,6 +663,7 @@ export const NO_HACKS: HackChoices = {
   nlcDefault: false,
   nlcEdit: false,
   nlcRoster: false,
+  nlcRosterTitle: 'No Line Change',
   offPlaysSc1: false,
   restedLines: false,
   holdALines: false,
@@ -5744,39 +5748,83 @@ function nlcHooked(rom: Uint8Array, from: Hook, code: Uint8Array): number | null
 }
 
 // ------------------------------------------------------ NLC in Team Roster
-// Team Roster's pages are the goalies and the seven lines of tmlines; this adds an eighth line's, NLC (77's request,
-// 2026-12-29). docs/asm/nlcroster68k.asm. In place: the scroll limit, $380 to $400, and PK2's title's right arrow.
-export const NLC_ROSTER_CODE = bytes(
+// Team Roster's pages are the goalies and the seven lines of tmlines; this adds NLC's (77's request, 2026-12-29), as page
+// 4, before PP1, where NLC in Edit Lines has it, with a title the league can change. docs/asm/nlcroster68k.asm. In place:
+// the scroll limit, $380 to $400, and the last page with five rows, 5 to 6. The version that was live on 2026-12-29 had
+// NLC last, titled No Line Changes: it reads as on, and the current version goes in whenever the hacks are applied.
+const NLC_ROSTER_CODE = bytes(
+  '0C40 0004 6710 6D02 5340 43F9 0000 8CBE 4EF9 0001 3510 43FA 004C 4E75 0C40 0003 670C 6D02 5340 E740 47EA 016A 4E75' +
+    '2F09 6128 2649 225F 7000 4E75 302A 0016 670C 0C40 0003 6D02 5240 5240 4E75 7001 082A 0005 0030 6702 7004 4E75' +
+    '226A 001E D2E9 0006 4E75 0012 7B4E 6F20 4C69 6E65 2043 6861 6E67 657D',
+)
+// The title in it, between the arrows; the game's own titles are as long. The small font draws it, as the line names.
+const NLC_ROSTER_TITLE_AT = 0x67
+export const NLC_ROSTER_TITLE_LENGTH = 14
+const NLC_ROSTER_TITLE_CHARACTERS = /^[A-Za-z0-9 !"'(),\-./:?_]{1,14}$/
+export const nlcRosterTitleError = (title: string): string | null =>
+  NLC_ROSTER_TITLE_CHARACTERS.test(title) && title.trim() ? null : 'The NLC title in Team Roster is 1 to 14 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).'
+const nlcRosterCode = (title: string): Uint8Array => {
+  const code = NLC_ROSTER_CODE.slice()
+  const text = title.trim()
+  code.set(ascii(text.padStart(Math.floor((NLC_ROSTER_TITLE_LENGTH + text.length) / 2), ' ').padEnd(NLC_ROSTER_TITLE_LENGTH, ' ')), NLC_ROSTER_TITLE_AT)
+  return code
+}
+export const NLC_ROSTER_LAST_CODE = bytes(
   '0C40 0008 670C 43F9 0000 8CBE 4EF9 0001 3510 43FA 0038 4E75 0C40 0007 6708 E740 47EA 016A 4E75 2F09 6118 2649 225F 7000 4E75' +
     '0C78 0008 D5B2 6706 0C78 0005 D5B2 4E75 226A 001E D2E9 0006 4E75 0012 7B4E 6F20 4C69 6E65 2043 6861 6E67 6573',
 )
-const NLC_ROSTER_HOOKS: [Hook, number][] = [
-  [{ at: 0x8bba, original: bytes('43FA 0102 4EB9 0001 3510') }, 0],
-  [{ at: 0x8c66, original: bytes('E740 47EA 016A') }, 0x18],
-  [{ at: 0x8c78, original: bytes('0C78 0005 D5B2') }, 0x32],
-]
-const NLC_ROSTER_LIMIT = { at: 0x8b14, original: bytes('B07C 0380'), hacked: bytes('B07C 0400') }
+const NLC_ROSTER_TITLE_HOOK: Hook = { at: 0x8bba, original: bytes('43FA 0102 4EB9 0001 3510') }
+const NLC_ROSTER_LINE_HOOK: Hook = { at: 0x8c66, original: bytes('E740 47EA 016A') }
+const NLC_ROSTER_ROWS_HOOK: Hook = { at: 0x8c78, original: bytes('0C78 0005 D5B2') }
+const NLC_ROSTER_OPEN_HOOK: Hook = { at: 0x89b4, original: bytes('7001 D06A 0016') }
+type RosterEdit = { at: number; original: Uint8Array; hacked: Uint8Array }
+const NLC_ROSTER_LIMIT: RosterEdit = { at: 0x8b14, original: bytes('B07C 0380'), hacked: bytes('B07C 0400') }
+const NLC_ROSTER_NOW: { hooks: [Hook, number][]; edits: RosterEdit[] } = {
+  hooks: [[NLC_ROSTER_TITLE_HOOK, 0], [NLC_ROSTER_LINE_HOOK, 0x1c], [NLC_ROSTER_OPEN_HOOK, 0x3a]],
+  edits: [NLC_ROSTER_LIMIT, { ...NLC_ROSTER_ROWS_HOOK, hacked: bytes('0C78 0006 D5B2') }],
+}
+const NLC_ROSTER_LAST: typeof NLC_ROSTER_NOW = {
+  hooks: [[NLC_ROSTER_TITLE_HOOK, 0], [NLC_ROSTER_LINE_HOOK, 0x18], [NLC_ROSTER_ROWS_HOOK, 0x32]],
+  edits: [NLC_ROSTER_LIMIT],
+}
+// It gave PK2's title a right arrow too.
 const PK2_ARROW_AT = 0x8d4d
-const nlcRoster: Part<boolean> = {
+// The code the title's hook calls, of either version, with the title in the ROM.
+function nlcRosterIn(rom: Uint8Array): { base: number; code: Uint8Array; title: string; version: typeof NLC_ROSTER_NOW } | null {
+  const last = nlcHooked(rom, NLC_ROSTER_TITLE_HOOK, NLC_ROSTER_LAST_CODE)
+  if (last !== null) return { base: last, code: NLC_ROSTER_LAST_CODE, title: NO_HACKS.nlcRosterTitle, version: NLC_ROSTER_LAST }
+  const at = readU32(rom, NLC_ROSTER_TITLE_HOOK.at + 2) + NLC_ROSTER_TITLE_AT
+  if (at + NLC_ROSTER_TITLE_LENGTH > rom.length) return null
+  const title = String.fromCharCode(...rom.subarray(at, at + NLC_ROSTER_TITLE_LENGTH)).trim()
+  if (nlcRosterTitleError(title)) return null
+  const code = nlcRosterCode(title)
+  const base = nlcHooked(rom, NLC_ROSTER_TITLE_HOOK, code)
+  return base === null ? null : { base, code, title, version: NLC_ROSTER_NOW }
+}
+const nlcRoster: Part<{ on: boolean; title: string }> = {
   detect(rom) {
-    if (NLC_ROSTER_HOOKS.every(([from]) => is(rom, from.at, from.original)) && is(rom, NLC_ROSTER_LIMIT.at, NLC_ROSTER_LIMIT.original)) return false
-    const base = nlcHooked(rom, NLC_ROSTER_HOOKS[0][0], NLC_ROSTER_CODE)
-    if (base === null || !is(rom, NLC_ROSTER_LIMIT.at, NLC_ROSTER_LIMIT.hacked)) return undefined
-    return NLC_ROSTER_HOOKS.every(([from, entry]) => readU16(rom, from.at) === OP_JSR && readU32(rom, from.at + 2) === base + entry) ? true : undefined
+    const places = [...NLC_ROSTER_NOW.hooks.map(([from]) => from), ...NLC_ROSTER_NOW.edits]
+    if (places.every((p) => is(rom, p.at, p.original))) return { on: false, title: NO_HACKS.nlcRosterTitle }
+    const found = nlcRosterIn(rom)
+    if (found === null) return undefined
+    const { hooks, edits } = found.version
+    const whole =
+      hooks.every(([from, entry]) => readU16(rom, from.at) === OP_JSR && readU32(rom, from.at + 2) === found.base + entry) && edits.every((p) => is(rom, p.at, p.hacked))
+    return whole ? { on: true, title: found.title } : undefined
   },
   remove(rom) {
-    if (nlcRoster.detect(rom) !== true) return
-    erase(rom, readU32(rom, NLC_ROSTER_HOOKS[0][0].at + 2), NLC_ROSTER_CODE.length)
-    for (const [from] of NLC_ROSTER_HOOKS) rom.set(from.original, from.at)
-    rom.set(NLC_ROSTER_LIMIT.original, NLC_ROSTER_LIMIT.at)
-    if (rom[PK2_ARROW_AT] === 0x7d) rom[PK2_ARROW_AT] = 0x20
+    const found = nlcRoster.detect(rom)?.on ? nlcRosterIn(rom) : null
+    if (!found) return
+    erase(rom, found.base, found.code.length)
+    for (const [from] of found.version.hooks) rom.set(from.original, from.at)
+    for (const p of found.version.edits) rom.set(p.original, p.at)
+    if (found.version === NLC_ROSTER_LAST && rom[PK2_ARROW_AT] === 0x7d) rom[PK2_ARROW_AT] = 0x20
   },
   apply(work, value) {
-    if (!value) return
-    const base = place(work, NLC_ROSTER_CODE)
-    for (const [from, entry] of NLC_ROSTER_HOOKS) writeHook(work.rom, from, base + entry)
-    work.rom.set(NLC_ROSTER_LIMIT.hacked, NLC_ROSTER_LIMIT.at)
-    if (work.rom[PK2_ARROW_AT] === 0x20) work.rom[PK2_ARROW_AT] = 0x7d
+    if (!value.on) return
+    const base = place(work, nlcRosterCode(value.title))
+    for (const [from, entry] of NLC_ROSTER_NOW.hooks) writeHook(work.rom, from, base + entry)
+    for (const p of NLC_ROSTER_NOW.edits) work.rom.set(p.hacked, p.at)
   },
 }
 
@@ -5829,7 +5877,9 @@ const NLC_EDIT_PLACES = [
 const NLC_EDIT_LIST_USE = 0x8610
 // Where the code that reads NLC ends in a ROM: nlcDefault's two and nlcRoster's.
 function nlcTails(rom: Uint8Array): number[] {
-  const readers: [Hook, Uint8Array][] = [...NLC_HOOKS.map(({ hook, code }): [Hook, Uint8Array] => [hook, code]), [NLC_ROSTER_HOOKS[0][0], NLC_ROSTER_CODE]]
+  const readers = NLC_HOOKS.map(({ hook, code }): [Hook, Uint8Array] => [hook, code])
+  const roster = nlcRosterIn(rom)
+  if (roster) readers.push([NLC_ROSTER_TITLE_HOOK, roster.code])
   return readers.flatMap(([from, code]) => {
     const [tail, target] = [nlcTailAt(code), nlcHooked(rom, from, code)]
     return tail < 0 || target === null ? [] : [target + tail]
@@ -7523,6 +7573,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
   // The knockdown hook counts exactly when the injury risk is in.
   const hit = hitHook.detect(rom)
   const through = letThrough.detect(rom)
+  const roster = nlcRoster.detect(rom)
   const risk = injuryRisk.detect(rom)
   const injury = risk && hit && hit.counting === risk.bonus > 0 ? risk : undefined
   const choices: HackChoices = {
@@ -7620,7 +7671,8 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
     nlcEdit: found('nlcEdit', nlcEdit.detect(rom), NO_HACKS.nlcEdit),
-    nlcRoster: found('nlcRoster', nlcRoster.detect(rom), NO_HACKS.nlcRoster),
+    nlcRoster: found('nlcRoster', roster?.on, NO_HACKS.nlcRoster),
+    nlcRosterTitle: found('nlcRosterTitle', roster?.title, NO_HACKS.nlcRosterTitle),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
     restedLines: found('restedLines', restedLines.detect(rom), NO_HACKS.restedLines),
     holdALines: found('holdALines', holdALines.detect(rom), NO_HACKS.holdALines),
@@ -7718,6 +7770,8 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
   if (wanted.cardLineTitle !== choices.cardLineTitle && (!CARD_LINE_TITLE_CHARACTERS.test(wanted.cardLineTitle) || !wanted.cardLineTitle.trim())) {
     throw new HackError('The line title on the player cards is 1 to 13 letters, digits, spaces or ! " \' ( ) , - . / : ? _ (not only spaces).')
   }
+  const badRosterTitle = wanted.nlcRosterTitle === choices.nlcRosterTitle ? null : nlcRosterTitleError(wanted.nlcRosterTitle)
+  if (badRosterTitle) throw new HackError(badRosterTitle)
   const work: Work = { rom: rom.slice(), smozRom, earlierRomBot }
   // The speed-up copies routines as the other hacks leave them: it comes out before them all and goes in after them.
   const speedUp = speedUpAt(work.rom)
@@ -7840,7 +7894,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     // NLC in Edit Lines changes the other two's code: it comes out before them and goes in after them.
     ['nlcEdit', () => nlcEdit.remove(work.rom), () => {}],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
-    ['nlcRoster', () => nlcRoster.remove(work.rom), () => nlcRoster.apply(work, wanted.nlcRoster)],
+    ['nlcRoster', () => nlcRoster.remove(work.rom), () => nlcRoster.apply(work, { on: wanted.nlcRoster, title: wanted.nlcRosterTitle })],
     ['nlcEdit', () => {}, () => nlcEdit.apply(work, wanted.nlcDefault && wanted.nlcEdit)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
     ['restedLines', () => restedLines.remove(work.rom), () => restedLines.apply(work, wanted.restedLines)],
@@ -8264,6 +8318,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   nlcDefault: 'The NLC line when no line is chosen',
   nlcEdit: 'NLC in Edit Lines',
   nlcRoster: 'NLC in Team Roster',
+  nlcRosterTitle: "NLC's title in Team Roster",
   offPlaysSc1: 'Line changes Off plays Sc1',
   restedLines: "Computer's most rested line",
   holdALines: 'Hold A to change lines and keep the puck',
@@ -8411,6 +8466,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   nlcDefault: 'nlcDefault',
   nlcEdit: 'nlcEdit',
   nlcRoster: 'nlcRoster',
+  nlcRosterTitle: 'nlcRosterTitle',
   offPlaysSc1: 'offPlaysSc1',
   restedLines: 'restedLines',
   holdALines: 'holdALines',
@@ -8542,7 +8598,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'seasonTies') return lower(SEASON_TIES_TEXTS[choices.seasonTies])
   if (key === 'puckColours' || key === 'netColours') return lower(PUCK_TEXTS[choices[key as 'puckColours' | 'netColours']])
   if (key === 'lineNames') return choices.lineNames.split('|').join(', ')
-  if (key === 'cardLineTitle') return `"${choices.cardLineTitle}"`
+  if (key === 'cardLineTitle' || key === 'nlcRosterTitle') return `"${choices[key as 'cardLineTitle' | 'nlcRosterTitle']}"`
   if (key === 'baseWeight') return `${choices.baseWeight} pounds`
   if (key === 'goalieHold') return choices.goalieHold === 0 ? 'no whistle' : `${holdSeconds(choices.goalieHold)} seconds`
   if (key === 'diveHold') return `${holdSeconds(choices.diveHold)} seconds`
