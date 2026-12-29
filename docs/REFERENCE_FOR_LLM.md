@@ -3429,7 +3429,10 @@ goals of ROM Bot 4. ROM Bot 4 (2026-12-27, `$85`; `src/core/rombot4data.ts`, 4.2
 not lie where the save memory is switched in over the ROM (`$200000` on). In 99 matched games ROM Bot 4 scored 5.90 a game against
 the game's computer, and 3.3 scored 4.32. Its average margins there (Match Viewer, full games with the fixes and the speed-up in;
 ± standard error): Expert +4.92 ± 0.27 (99 games), Hard +3.45 ± 0.35, Medium +2.24 ± 0.40, Easy +0.73 ± 0.35 (33 each); not
-measured this way for 3.3 or the SNES bot. Never pair the pieces with those of `$84` (never on the site), which kept its goals another way.
+measured this way for 3.3 or the SNES bot. ROM Bot 4.2's, 16 games a level: Expert +5.2 ± 0.7, Hard +3.3 ± 0.6, Medium +3.2 ± 0.5,
+Easy +0.8 ± 0.6. NOSE4Web's 4.2 builds are MV-confirmed in the game 2026-12-29 (8D58B755, CDL 12 5359B9C5, with fighting, late
+checks and the one-skate penalties 0CE615BB): 260,141 decisions as expected, no freezes, late game loops 6.5% to 8.6% with the
+speed-up in. Never pair the pieces with those of `$84` (never on the site), which kept its goals another way.
 NOSE4Web puts the goals right behind the code, and finds them anywhere. Four versions were on the site before those, one block
 each, version byte `$83`: 8,120 bytes (`4435E83A`), which in a shootout took a
 parked record for the goalie and almost never scored; 8,126 bytes (`5571AFD8`), whose levels below Expert still seldom did; 8,200
