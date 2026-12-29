@@ -1481,7 +1481,7 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
   and sets ValidSRAM (`$FFD458`) negative when it does not work. PlayerCards (`$FA07E`) then returns at once;
   RecordHoldersScreen (`$FBC14`) does not look, reads whatever is at `$200001` on, and AppendTeamName takes a team
   number out of range: an address error, on retail and the 3 MB fighting ROM alike. Its `move.w #0,d0 / move.w #$1A,d1`
-  becomes `jsr` to `NO_SAVE_CODE` (`docs/asm/nosave68k.asm`, 80 bytes for all three places), which goes back to the menu
+  becomes `jsr` to `NO_SAVE_CODE` (`docs/asm/nosave68k.asm`, 92 bytes for all four places), which goes back to the menu
   when ValidSRAM is negative.
 - **Playoffs without save memory.** After each playoff game EncodePW (`$180FC`) packs the playoff into passbits
   (`$FFD088`, in databuffer `$FFD076`, `$100` bytes with the saved lines and the packed playoff totals) and saves the
@@ -1498,6 +1498,16 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
   bytes at `$1A34C` become `moveq #0,d0 / move.b 4(a2),d0 / movea.w d0,a1 / move.b #$7F,$D187(a1)`. The driver's other
   table writes clear the high byte first. A stopped song's channels are now always silenced; the original sometimes let
   the last note fade out (MV measured up to about 8% in loudness for a moment).
+- **User Records without save memory** (added 2026-12-29 from the same player's real cart; not yet tested in the game).
+  With User Records on, NameEntryScreen (`$FB018`) prints the name log ReadNameLog (`$F9C68`) read at every GameSetUp,
+  without a look at ValidSRAM. In a String, bytes from `$80` are print's (`$11BA4`) place codes (map, x, y), and each
+  takes 2 off the count: one near a name's end runs the count below 0 and print goes on for 65,536 bytes, all over the
+  video memory (102,000 characters with the 3 MB ROM's own bytes read there; 84 as it should be). It does not hang. The
+  menu passes over the line without save memory (`$F7514` down, `$F7596` up), but the fighting patch, whose menu has
+  one more line, makes the Up tests (`$F753C`, `$F7562`, `$F7572`, `$F7584`) never true, so Up from Penalties lands on
+  it. Fix: FixModeOptions (`$F78A2`, after every change of the menu) sets User Records Off for a demo by `tst.w (OptNOP).w /
+  bne.w` at `$F78B6`; that becomes `jsr` to `NO_SAVE_CODE` `+$4C` / `bne.s`, which also answers "off" with ValidSRAM
+  negative. The version live on 2026-12-28 had no such part (76 bytes of code): it reads as on, `noSaveOutdated`.
 - **Injury box.** ShowInjuryBox (`$1871C`) runs when InjCntDown (`$FFC3EC`), 4 (a fight's 3), has counted down once a
   second. It is 18 x 5 tiles at column 11, row 3; the top team's line change box is 9 wide at column 22, row 0 or 1. An
   open one is drawn over, and lcfound_close (`$BB36`) then erases the injury box's right end. Opened after the injury

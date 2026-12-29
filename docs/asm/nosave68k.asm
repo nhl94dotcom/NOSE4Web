@@ -3,10 +3,11 @@
 ; Assembled with SNASM68k (assembler/Assembler.exe in the abdulahmad NHL94Genesis repository):
 ;   Assembler.exe /p /o l. /o op- /o os- /o ow- nosave68k.asm,nosave68k.bin
 ; InitSaveRAM checks the save memory at power-on and leaves ValidSRAM negative where it does not work. With working save
-; memory all three pieces do what the original does.
+; memory all the pieces do what the original does.
 
 ValidSRAM	equ	$FFFFD458
 databuffer	equ	$D076			;the $100 bytes kept in the save memory: lines, playoff, its team totals
+OptNOP		equ	$FFFFD04A		;players; 0 = demo
 ReadLineData	equ	$FE660
 ReadLineDataEnd	equ	$FE67C			;after its jsr ReadSRAM: what it sets, movem.l (sp)+,d0-d1/a0, rts
 
@@ -47,4 +48,15 @@ start
 		dbf	d0,.clear
 		movem.l	(sp)+,d0/a0
 .done
+		rts
+
+; +$4C: jsr from FixModeOptions' tst.w (OptNOP).w / bne.w ($F78B6), a bne.s after it: equal sets User Records Off.
+; Without save memory it always does: the name entry screen would print whatever was read as names, all over the screen.
+options
+		tst.w	(ValidSRAM).w
+		bmi.s	.off
+		tst.w	(OptNOP).w
+		rts
+.off
+		cmp.w	d0,d0
 		rts

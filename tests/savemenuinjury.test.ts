@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, NO_HACKS, RECOMMENDED_FIXES, type HackChoices } from '../src/core/hacks'
+import { applyHacks, detectHacks, NO_HACKS, NO_SAVE_CODE, noSaveOutdated, RECOMMENDED_FIXES, type HackChoices } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { M68k, type Size } from './m68k'
 
@@ -233,6 +233,51 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
       expect(result.kept).toBe(kept)
       expect(result.volume).toBe(0x3f)
       if (kept) expect(result.silent).toEqual(Array(6).fill(0x7f))
+    }
+  })
+
+  it('User Records stays off without save memory, and with it is as the original has it', () => {
+    const { rom, on, fightOff, fightOn } = roms()
+    // The menu's options after a change ($F78A2, the printing left out), User Records just switched on.
+    const after = (bytes: Uint8Array, works: boolean, mode: number, players: number) => {
+      const cpu = new Cart(bytes, works, { 0x11340: (c) => (c.d[3] = 0), 0x80ba: none, 0xf7b20: none })
+      cpu.a[7] = STACK
+      cpu.call(0x1a050, 3e6)
+      cpu.write(0xffd048, 2, mode)
+      cpu.write(0xffd04a, 2, players)
+      cpu.d.fill(0x12345678)
+      cpu.a[7] = STACK
+      cpu.call(0xf78a2, 1e4)
+      expect([cpu.a[7], cpu.d[0]]).toEqual([STACK, 0x12345678])
+      // Play Mode to Line Changes, then both goalie modes.
+      return Array.from({ length: 11 }, (_, i) => cpu.read(0xffd048 + 2 * i, 2))
+    }
+    const USER_RECORDS = 6
+    for (const [original, fixed] of [[rom, on], [fightOff, fightOn]]) {
+      for (const mode of [0, 1, 2, 3, 4]) {
+        for (const players of [0, 1, 2]) {
+          const was = after(original.bytes, false, mode, players)
+          expect(was[USER_RECORDS]).toBe(mode === 4 || players === 0 ? 1 : 0)
+          expect(after(fixed.bytes, false, mode, players)).toEqual(was.with(USER_RECORDS, 1))
+          expect(after(fixed.bytes, true, mode, players)).toEqual(after(original.bytes, true, mode, players))
+        }
+      }
+    }
+  })
+
+  it('the first version, without the User Records part, reads as on, and any Apply puts the current one in', () => {
+    const { rom, on, fightOff, fightOn } = roms()
+    for (const [original, fixed] of [[rom, on], [fightOff, fightOn]]) {
+      const was = fixed.bytes.slice()
+      const target = ((was[0xfbc16] << 24) | (was[0xfbc17] << 16) | (was[0xfbc18] << 8) | was[0xfbc19]) >>> 0
+      was.set(rom.bytes.subarray(0xf78b6, 0xf78be), 0xf78b6)
+      was.fill(0xff, target + 0x4c, target + NO_SAVE_CODE.length)
+      expect([noSaveOutdated(was), noSaveOutdated(fixed.bytes), noSaveOutdated(original.bytes)]).toEqual([true, false, false])
+      const { choices, unknown } = detectHacks(was)
+      expect([choices.noSaveMemory, unknown]).toEqual([true, []])
+      const now = applyHacks(openRom(was), choices)
+      expect([noSaveOutdated(now.bytes), detectHacks(now.bytes).choices]).toEqual([false, choices])
+      expect(Buffer.compare(buildRom(applyHacks(openRom(was), { ...choices, noSaveMemory: false, injuryBoxFix: false })), buildRom(original))).toBe(0)
     }
   })
 

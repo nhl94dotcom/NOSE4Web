@@ -4643,39 +4643,61 @@ const faceoffFreezeFix = hookedFix({ at: 0xcb84, original: bytes('302B 005A E448
 export const NO_SAVE_CODE = bytes(
   '4A78 D458 6A04 588F 4E75 303C 0000 323C 001A 4E75' +
     '4A78 D458 6B06 4EF9 000F E660 48E7 C080 4EF9 000F E67C' +
-    '4EB9 000F E660 4A78 D458 6A14 48E7 8080 307C D076 703F 4298 51C8 FFFC 4CDF 0101 4E75',
+    '4EB9 000F E660 4A78 D458 6A14 48E7 8080 307C D076 703F 4298 51C8 FFFC 4CDF 0101 4E75' +
+    '4A78 D458 6B06 4A78 D04A 4E75 B040 4E75',
 )
+// User Records (2026-12-29, the same player): without save memory the name entry screen prints whatever was read as
+// names. Bytes from $80 are print's place codes, and one at a name's end runs its count below 0: 100,000 characters all
+// over the video memory. The menu passes over that line without save memory, but the fighting patch's menu lets Up reach
+// it. FixModeOptions ($F78A2), run at every change of the menu, sets User Records Off for a demo with tst.w (OptNOP).w /
+// bne.w at $F78B6: now a jsr that also answers "off" without save memory, and a bne.s in the room left ($F78BC).
 const NO_SAVE_HOOKS: (Hook & { entry: number })[] = [
   { at: 0xfbc14, original: bytes('303C 0000 323C 001A'), entry: 0 },
   { at: 0xf739e, original: bytes('4EB9 000F E660'), entry: 0x14 },
   { at: 0x7718, original: bytes('4EB9 000F E660'), entry: 0x2a },
+  { at: 0xf78b6, original: bytes('4A78 D04A 6600'), entry: 0x4c },
 ]
-const NO_SAVE_SOUND = {
-  at: 0x1a34c,
-  original: bytes('102A 0004 43F8 D187 13BC 007F 0000'),
-  fixed: bytes('7000 102A 0004 3240 137C 007F D187'),
+const NO_SAVE_EDITS = [
+  { at: 0x1a34c, original: bytes('102A 0004 43F8 D187 13BC 007F 0000'), hacked: bytes('7000 102A 0004 3240 137C 007F D187') },
+  { at: 0xf78bc, original: bytes('0008'), hacked: bytes('6606') },
+]
+// The current one, then the first (live 2026-12-28 and 29), without the User Records part; it reads as on, and any Apply
+// puts the current one in.
+const NO_SAVE_VERSIONS = [
+  { code: NO_SAVE_CODE, hooks: NO_SAVE_HOOKS, edits: NO_SAVE_EDITS },
+  { code: NO_SAVE_CODE.slice(0, 0x4c), hooks: NO_SAVE_HOOKS.slice(0, 3), edits: NO_SAVE_EDITS.slice(0, 1) },
+]
+function noSaveFound(rom: Uint8Array) {
+  for (const version of NO_SAVE_VERSIONS) {
+    const { code, hooks, edits } = version
+    const target = hooked(rom, hooks[0], code)
+    if (target === null) continue
+    const all =
+      hooks.every((h) => hooked(rom, h, code.subarray(h.entry)) === target + h.entry) &&
+      edits.every((edit) => is(rom, edit.at, edit.hacked)) &&
+      [...NO_SAVE_HOOKS.slice(hooks.length), ...NO_SAVE_EDITS.slice(edits.length)].every((h) => is(rom, h.at, h.original))
+    if (all) return { target, version }
+  }
+  return null
 }
-function noSaveTarget(rom: Uint8Array): number | null {
-  if (!is(rom, NO_SAVE_SOUND.at, NO_SAVE_SOUND.fixed)) return null
-  const target = hooked(rom, NO_SAVE_HOOKS[0], NO_SAVE_CODE)
-  return target !== null && NO_SAVE_HOOKS.every((h) => hooked(rom, h, NO_SAVE_CODE.subarray(h.entry)) === target + h.entry) ? target : null
-}
+// Whether this ROM has the first version, which can still show the name entry screen without save memory.
+export const noSaveOutdated = (rom: Uint8Array): boolean => noSaveFound(rom)?.version === NO_SAVE_VERSIONS[1]
 const noSaveMemory: Part<boolean> = {
   detect(rom) {
-    if ([...NO_SAVE_HOOKS, NO_SAVE_SOUND].every((h) => is(rom, h.at, h.original))) return false
-    return noSaveTarget(rom) === null ? undefined : true
+    if ([...NO_SAVE_HOOKS, ...NO_SAVE_EDITS].every((h) => is(rom, h.at, h.original))) return false
+    return noSaveFound(rom) === null ? undefined : true
   },
   remove(rom) {
-    const target = noSaveTarget(rom)
-    if (target === null) return
-    erase(rom, target, NO_SAVE_CODE.length)
-    for (const h of [...NO_SAVE_HOOKS, NO_SAVE_SOUND]) rom.set(h.original, h.at)
+    const found = noSaveFound(rom)
+    if (found === null) return
+    erase(rom, found.target, found.version.code.length)
+    for (const h of [...found.version.hooks, ...found.version.edits]) rom.set(h.original, h.at)
   },
   apply(work, value) {
     if (!value) return
     const target = place(work, NO_SAVE_CODE)
     for (const h of NO_SAVE_HOOKS) writeHook(work.rom, h, target + h.entry)
-    work.rom.set(NO_SAVE_SOUND.fixed, NO_SAVE_SOUND.at)
+    for (const edit of NO_SAVE_EDITS) work.rom.set(edit.hacked, edit.at)
   },
 }
 

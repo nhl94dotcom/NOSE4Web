@@ -25,6 +25,7 @@ import {
   titleLetteringOutdated,
   noFansOutdated,
   noFlipsOutdated,
+  noSaveOutdated,
   plusMinusOutdated,
   shotMapOutdated,
   shootoutOutdated,
@@ -698,13 +699,17 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'noSaveMemory',
-          onOff('noSaveMemory'),
+          <>
+            {onOff('noSaveMemory')}
+            {noSaveOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             For cartridges without working save memory, as some cheap flash carts are. There the original game forgets a
-            playoff after every game, and Record Holders can crash. With this on, a playoff goes on from game to game
-            until the console is turned off or reset, and Record Holders does nothing, as Player Cards already does.
-            Records are still not kept. With working save memory, playoffs and records work as before. Tested in the game
-            by the NHL94 Match Viewer project.
+            playoff after every game, Record Holders can crash, and User Records can fill the screen with garbage. With
+            this on, a playoff goes on from game to game until the console is turned off or reset, Record Holders does
+            nothing, as Player Cards already does, and User Records stays Off. Records are still not kept. With working
+            save memory, playoffs and records work as before. Tested in the game by the NHL94 Match Viewer project, but
+            for the User Records part.
           </>,
         )}
         {hack(
