@@ -50,6 +50,8 @@ export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<
   if (out.fighting === 'none') {
     Object.assign(out, { fightsFour: false, fightMomentum: false, fightOnce: false, lateCheckFights: false, instigator: 'every', fightInjuries: 'patch', fightBannerFix: false, fightLimit: 0, fightMisconduct: 0, instigatorPims: false, instigatorMisconduct: false, injuredFightFix: false, fightNoKnockback: false, fightCharge: false, fightGrabPunch: false, fightsPage: false })
   }
+  // Fights after a penalty are a part of the late checks' fights.
+  if (!out.lateCheckFights) out.latePenalty = false
   // The misconducts do not go with fights 4 on 4 (no offsetting majors), nor instigator misconducts without instigator
   // minutes to the fighter (it names the fighter): applying them together is refused, so the choice goes off.
   if (out.fightsFour) Object.assign(out, { fightMisconduct: 0, instigatorMisconduct: false })

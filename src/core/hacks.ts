@@ -243,6 +243,8 @@ export interface HackChoices {
   fightOnce: boolean
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
   lateCheckFights: boolean
+  // With late checks starting fights, also with a player whose penalty is waiting: a teammate serves that penalty.
+  latePenalty: boolean
   // With fighting, which fights may give an instigator minor: any fight, by the patch's roll; only those after the
   // whistle, by the same roll or every time; every one after the whistle and, by the roll, those in play; or none.
   instigator: Instigator
@@ -478,6 +480,7 @@ export type HackPart =
   | 'fightsFour'
   | 'fightOnce'
   | 'lateCheckFights'
+  | 'latePenalty'
   | 'instigator'
   | 'fightInjuries'
   | 'fightBannerFix'
@@ -629,6 +632,7 @@ export const NO_HACKS: HackChoices = {
   fightsFour: false,
   fightOnce: false,
   lateCheckFights: false,
+  latePenalty: false,
   instigator: 'every',
   fightInjuries: 'patch',
   fightBannerFix: false,
@@ -3446,7 +3450,8 @@ const LATE_RAM_AT = 0x12
 // out bit 2, so a player lying injured after the whistle could be checked into a fight (a league, 2026-12-07).
 const LATE_MASK = 0x15
 const LATE_MASK_FIRST = 0x11
-const lateCode = (fightRamAt: number, mask = LATE_MASK) =>
+// With latePenalty, penaltyAt is LATE_PENALTY_CODE's place and the one hit may have a penalty waiting (no bit 4).
+const lateCode = (fightRamAt: number, mask = LATE_MASK, penaltyAt: number | null = null) =>
   bytes(
     [
       // +0 the two stores, then d0-d2/a0 kept
@@ -3455,7 +3460,7 @@ const lateCode = (fightRamAt: number, mask = LATE_MASK) =>
       `4A78 ${hex4(fightRamAt)} 676C`,
       '0838 0006 C2EA 6664 0838 0004 C2EA 665C 0C78 0002 C466 6E54',
       '0838 0000 C2FA 664C 0838 0002 C2F2 6644 0838 0007 C2EC 663C 0838 0000 B7AD 6634',
-      `4A6B 0034 6F2E 4A6A 0034 6F28 70${hex2(mask)} C02B 0063 6620 70${hex2(mask)} C02A 0063 6618`,
+      `4A6B 0034 6F2E 4A6A 0034 6F28 70${hex2(mask)} C02B 0063 6620 70${hex2(penaltyAt === null ? mask : mask & ~0x10)} C02A 0063 6618`,
       // +$6A the puck's assignment: pucknorm or punflip on to .count (+$88)
       '41F8 B74A 3028 0036 1030 0038 0C00 0018 670C 0C00 001A 6706',
       // +$82 .out
@@ -3474,7 +3479,7 @@ const lateCode = (fightRamAt: number, mask = LATE_MASK) =>
       // +$10C .start: checkfight's push, one fight a game's test if it is in, both fight bits and the instigator
       // roll, then checkfight's own start of the fight
       `48E7 F8F0 0C79 4EB9 ${hex8(FIGHT_ONCE_TEST_AT)} 6608 2079 ${hex8(FIGHT_ONCE_TEST_AT + 2)} 4E90`,
-      `4EB9 ${hex8(FIGHT_BITS_AT)} 4EF9 ${hex8(FIGHT_START_AT)}`,
+      `4EB9 ${hex8(penaltyAt ?? FIGHT_BITS_AT)} 4EF9 ${hex8(FIGHT_START_AT)}`,
       // +$12E .clear: $FFF064-$FFF07F
       '42B8 F064 42B8 F068 42B8 F06C 42B8 F070 42B8 F074 42B8 F078 42B8 F07C 4E75',
       // +$14C at the drop: cleared, then the bclr
@@ -3486,14 +3491,54 @@ const lateCode = (fightRamAt: number, mask = LATE_MASK) =>
 // For the tests, which run it.
 export const lateCheckCode = lateCode
 const LATE_LENGTH = 0x160
-// Where the late check code is, from the check's hook, if it is there, and its mask (either version).
-const lateFound = (rom: Uint8Array): { base: number; mask: number } | null => {
+// A fight with a player whose penalty is waiting (latePenalty, 77's request, 2026-12-29: to fight a player who has just
+// injured someone). The game keeps one penalty a player (AddPenalty2 drops a second for one with pf2pen set) and one
+// box time, and he skates to the box once, so the late checks leave out a player with a penalty. With this choice the
+// one hit may have one: as the fight starts, a teammate on the ice (not the goalie, not fighting, unavailable or
+// penalized) takes over the waiting penalty, as the instigator penalty goes to a teammate: the PenBuf entry's SCnum
+// and pf2pen become the teammate's, so the fighter gets his major. No fight if there is no such teammate, if his
+// penalty is logged already (bit 7 of the entry's SCnum clear), or if it is one he serves for a fighter ($2A). One a
+// stoppage. The source: docs/asm/latepenalty68k.asm. Its RAM, $FFF07D-$FFF07F, is the late checks' own, cleared with
+// their counts at each drop and period start: the teammate's SCnum + 1, the fighter's roster place + 1, the penalty.
+// - +0, called by the late checks' .start in place of ChkFightValue's bits, which it goes on to.
+// - +$C4, for .Sa's move.w #asspenalty,d0 / bsr.w assreplace ($12376): for that penalty, the summary's player byte, the
+//   referee's call (TempPlOffset) and the player's minutes (where they count minutes: $12302's add.b in place) go
+//   back to the fighter. The team's totals, the box time and the trip to the box stay as logged, the teammate's. Not
+//   at $122F2 or $12306, which instigatorPims has.
+const LATE_PENALTY_CODE = bytes(
+  [
+    '082A 0004 0063 6700 00B6 4A38 F07D 6676 41F8 C3A4 761F 4A50 676C 1028 0001 0880 0007 675C B02A 0053',
+    '6656 7000 1010 43F9 0001 8E0C D2F1 0000 4A29 0001 6F42 0C00 0026 6742 0C00 0028 673C 0C00 002A 6736',
+    '43F8 B04A 082A 0006 0062 6704 43E9 0300 7605 B5C9 6710 4A69 0034 6F0A 1029 0063 0200 0015 6718 43E9',
+    '0080 51CB FFE6 6006 5448 51CB FF92 588F 4CDF 0F1F 4E75 1029 0053 0000 0080 1140 0001 08AA 0004 0063',
+    '08E9 0004 0063 1029 0053 5200 11C0 F07D 102A 0066 5200 11C0 F07E 11D0 F07F 4EF9 0020 04CA',
+    // +$C4
+    '1038 F07D 674E 5300 B02B 0053 6646 1038 F07F B010 663E 4238 F07D 7200 1200 43F9 0001 8E0C D2F1 1000',
+    '1229 0001 7000 1038 F07E 5300 1880 11C0 C471 0C79 D532 0001 2302 6610 43EA 0102 D331 0000 102B 0066',
+    '9331 0000 700C 4EF9 0001 0662',
+  ].join(' '),
+)
+const LATE_PENALTY_SA = 0xc4
+const LATE_PENALTY_HOOK: Hook = { at: 0x12376, original: bytes('303C 000C 6100 E2E6') }
+const latePenaltyHooked = (at: number) => bytes(`4EB9 ${hex8(at + LATE_PENALTY_SA)} 4E71`)
+// For the tests, which run it.
+export const LATE_PENALTY = { code: LATE_PENALTY_CODE, sa: LATE_PENALTY_SA, hook: LATE_PENALTY_HOOK }
+// Where LATE_PENALTY_CODE's address is in the late check code (.start's jsr).
+const LATE_BITS_AT = 0x124
+// Where the late check code is, from the check's hook, if it is there, its mask (either version) and, with
+// latePenalty, where that code is.
+const lateFound = (rom: Uint8Array): { base: number; mask: number; penaltyAt: number | null } | null => {
   if (readU16(rom, LATE_HOOK.at) !== OP_JSR) return null
   const base = readU32(rom, LATE_HOOK.at + 2) - LATE_ENTRIES.check
   if (base < 0 || base + LATE_LENGTH > rom.length) return null
   const ram = readU16(rom, base + LATE_RAM_AT)
+  const penaltyAt = readU32(rom, base + LATE_BITS_AT)
+  if (penaltyAt !== FIGHT_BITS_AT) {
+    const there = penaltyAt + LATE_PENALTY_CODE.length <= rom.length && is(rom, penaltyAt, LATE_PENALTY_CODE)
+    return there && is(rom, base, lateCode(ram, LATE_MASK, penaltyAt)) ? { base, mask: LATE_MASK, penaltyAt } : null
+  }
   const mask = [LATE_MASK, LATE_MASK_FIRST].find((m) => hooked(rom, LATE_HOOK, lateCode(ram, m)) === base)
-  return mask === undefined ? null : { base, mask }
+  return mask === undefined ? null : { base, mask, penaltyAt: null }
 }
 const lateBase = (rom: Uint8Array): number | null => lateFound(rom)?.base ?? null
 // Whether this ROM has the first version (injured players could be checked into a fight): late checks read as on,
@@ -3507,24 +3552,43 @@ const lateCheckFights: Part<boolean> = {
     return lateHooked(rom, LATE_DROP, base + LATE_ENTRIES.drop) && lateHooked(rom, LATE_PERIOD, base + LATE_ENTRIES.period) ? true : undefined
   },
   remove(rom) {
-    const base = lateBase(rom)
-    if (base === null) return
+    const found = lateFound(rom)
+    if (found === null) return
+    const { base, penaltyAt } = found
     rom.set(LATE_HOOK.original, LATE_HOOK.at)
     if (lateHooked(rom, LATE_DROP, base + LATE_ENTRIES.drop)) rom.set(LATE_DROP.original, LATE_DROP.at)
     if (lateHooked(rom, LATE_PERIOD, base + LATE_ENTRIES.period)) rom.set(LATE_PERIOD.original, LATE_PERIOD.at)
+    if (penaltyAt !== null) {
+      if (is(rom, LATE_PENALTY_HOOK.at, latePenaltyHooked(penaltyAt))) rom.set(LATE_PENALTY_HOOK.original, LATE_PENALTY_HOOK.at)
+      erase(rom, penaltyAt, LATE_PENALTY_CODE.length)
+    }
     erase(rom, base, LATE_LENGTH)
   },
-  // After fighting, whose code it calls. Without fighting there are no fights: nothing to do.
-  apply(work, value) {
-    if (!value || !fightCodeIn(work.rom)) return
-    if (![LATE_HOOK, LATE_DROP, LATE_PERIOD].every((h) => is(work.rom, h.at, h.original))) {
-      throw new HackError("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them, and this ROM has them changed.")
-    }
-    const base = place(work, lateCode(fightRam(work.rom)))
-    writeHook(work.rom, LATE_HOOK, base + LATE_ENTRIES.check)
-    writeHook(work.rom, LATE_DROP, base + LATE_ENTRIES.drop)
-    writeHook(work.rom, LATE_PERIOD, base + LATE_ENTRIES.period)
-  },
+  // Late checks alone; with fights after a penalty too, applyLate.
+  apply: (work, value) => applyLate(work, { lateCheckFights: value, latePenalty: false }),
+}
+// Whether the one hit may have a penalty waiting; undefined for code not known.
+const latePenaltyState = (rom: Uint8Array): boolean | undefined => {
+  const penaltyAt = lateFound(rom)?.penaltyAt ?? null
+  if (penaltyAt === null) return is(rom, LATE_PENALTY_HOOK.at, LATE_PENALTY_HOOK.original) ? false : undefined
+  return is(rom, LATE_PENALTY_HOOK.at, latePenaltyHooked(penaltyAt)) ? true : undefined
+}
+// After fighting, whose code it calls. Without fighting there are no fights: nothing to do. Fights after a penalty
+// are a part of the late checks: nothing without them.
+function applyLate(work: Work, { lateCheckFights: late, latePenalty }: Pick<HackChoices, 'lateCheckFights' | 'latePenalty'>): void {
+  if (!late || !fightCodeIn(work.rom)) return
+  if (![LATE_HOOK, LATE_DROP, LATE_PERIOD].every((h) => is(work.rom, h.at, h.original))) {
+    throw new HackError("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them, and this ROM has them changed.")
+  }
+  if (latePenalty && !is(work.rom, LATE_PENALTY_HOOK.at, LATE_PENALTY_HOOK.original)) {
+    throw new HackError("Late checks can fight a penalized player needs the game's penalty code as the original game has it, and this ROM has it changed.")
+  }
+  const penaltyAt = latePenalty ? place(work, LATE_PENALTY_CODE) : null
+  if (penaltyAt !== null) work.rom.set(latePenaltyHooked(penaltyAt), LATE_PENALTY_HOOK.at)
+  const base = place(work, lateCode(fightRam(work.rom), LATE_MASK, penaltyAt))
+  writeHook(work.rom, LATE_HOOK, base + LATE_ENTRIES.check)
+  writeHook(work.rom, LATE_DROP, base + LATE_ENTRIES.drop)
+  writeHook(work.rom, LATE_PERIOD, base + LATE_ENTRIES.period)
 }
 
 // ------------------------------------------------------ instigator penalties
@@ -7514,6 +7578,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     fightsFour: found('fightsFour', fightsFour.detect(rom), NO_HACKS.fightsFour),
     fightOnce: found('fightOnce', fightOnce.detect(rom), NO_HACKS.fightOnce),
     lateCheckFights: found('lateCheckFights', lateCheckFights.detect(rom), NO_HACKS.lateCheckFights),
+    latePenalty: found('latePenalty', latePenaltyState(rom), NO_HACKS.latePenalty),
     instigator: found('instigator', instigator.detect(rom), NO_HACKS.instigator),
     fightInjuries: found('fightInjuries', fightInjuries.detect(rom), NO_HACKS.fightInjuries),
     fightBannerFix: found('fightBannerFix', fightBannerFix.detect(rom), NO_HACKS.fightBannerFix),
@@ -7855,8 +7920,8 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['fightsFour', () => fightsFour.remove(work.rom), () => fightsFour.apply(work, wanted.fightsFour)],
     // After fighting, whose code its two hooks go into.
     ['fightOnce', () => fightOnce.remove(work.rom), () => fightOnce.apply(work, wanted.fightOnce)],
-    // After fighting, whose code it calls.
-    ['lateCheckFights', () => lateCheckFights.remove(work.rom), () => lateCheckFights.apply(work, wanted.lateCheckFights)],
+    // After fighting, whose code it calls. With fights after a penalty, a part of its code.
+    ['lateCheckFights', () => lateCheckFights.remove(work.rom), () => applyLate(work, wanted)],
     // After fighting, whose code it changes.
     ['instigator', () => instigator.remove(work.rom), () => instigator.apply(work, wanted.instigator)],
     ['fightInjuries', () => fightInjuries.remove(work.rom), () => fightInjuries.apply(work, wanted.fightInjuries)],
@@ -8157,6 +8222,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fightsFour: 'Fights 4 on 4',
   fightOnce: 'One fight a game',
   lateCheckFights: 'Late checks start fights',
+  latePenalty: 'Late checks can fight a penalized player',
   instigator: 'Instigator penalties',
   fightInjuries: 'Fight injuries',
   fightBannerFix: 'Fight banner fix',
@@ -8303,6 +8369,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fightsFour: 'fightsFour',
   fightOnce: 'fightOnce',
   lateCheckFights: 'lateCheckFights',
+  latePenalty: 'latePenalty',
   instigator: 'instigator',
   fightInjuries: 'fightInjuries',
   fightBannerFix: 'fightBannerFix',

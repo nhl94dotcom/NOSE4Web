@@ -154,6 +154,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightsFour: () => 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: () => 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   lateCheckFights: () => 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',
+  latePenalty: () => 'Those late checks also start a fight with a player who has a penalty coming. A teammate serves that penalty; the player gets its minutes and the fighting major.',
   instigator: (c) =>
     c.instigator === 'late'
       ? 'Some fights after the whistle give an instigator minor; fights in play never do.'

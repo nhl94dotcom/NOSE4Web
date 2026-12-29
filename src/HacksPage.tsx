@@ -1418,6 +1418,24 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
         )}
         {hack(
+          'latePenalty',
+          <select
+            aria-label={HACK_TITLES.latePenalty}
+            disabled={unknown('latePenalty') || (!wanted.lateCheckFights && !wanted.latePenalty)}
+            value={wanted.latePenalty ? 'on' : 'off'}
+            onChange={(e) => set({ latePenalty: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            Needs Late checks start fights. The two late checks can also start a fight with a player who has a penalty
+            coming, for injuring someone for example. A teammate on the ice serves that penalty, because the game sends a
+            player to the box for only one penalty at a time. The player gets its minutes and the fighting major. No fight
+            if no teammate can serve it. Not yet tested in the game.
+          </>,
+        )}
+        {hack(
           'instigator',
           <select
             aria-label={HACK_TITLES.instigator}

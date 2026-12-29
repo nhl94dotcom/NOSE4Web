@@ -29,7 +29,7 @@ export const GENESIS_HACK_GROUPS: HackGroup<keyof HackChoices>[] = [
   { id: 'ratings', title: 'Ratings', hacks: ['wideRatings', 'baseWeight', 'bonuses', 'hotColdRange', 'clutchTime'] },
   // Ties and overtime first, then the clock and penalties, then icing.
   { id: 'rules', title: 'Rules', hacks: ['seasonTies', 'nhlShootout', 'shootoutInjuries', 'threeOnThree', 'fourthPeriodOvertime', 'penaltySeconds', 'realTime', 'delayedCalls', 'bCheckPenaltiesOff', 'referees', 'evenUpCalls', 'noIcing', 'hybridIcing', 'shootoutSc1', 'playoffsRound2', 'practiceMode', 'romBot'] },
-  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightBannerFix', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'fightLimit', 'fightMisconduct', 'lateCheckFights', 'instigator', 'instigatorPims', 'instigatorMisconduct', 'fightInjuries', 'injuredFightFix', 'fightNoKnockback', 'fightCharge', 'fightGrabPunch'] },
+  { id: 'fighting', title: 'Fighting', hacks: ['fighting', 'fightBannerFix', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'fightLimit', 'fightMisconduct', 'lateCheckFights', 'latePenalty', 'instigator', 'instigatorPims', 'instigatorMisconduct', 'fightInjuries', 'injuredFightFix', 'fightNoKnockback', 'fightCharge', 'fightGrabPunch'] },
   {
     id: 'energy',
     title: 'Energy and injury risk',
