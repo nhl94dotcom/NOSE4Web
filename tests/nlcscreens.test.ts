@@ -212,6 +212,37 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
     }
   })
 
+  // Match Viewer, 2026-12-29: from the second period on NLC had the last highlight's teams' places.
+  it("keeps both teams' NLC through another game's highlight, as the game keeps their other lines", () => {
+    const rom = on({ nlcDefault: true, nlcEdit: true, nlcRoster: true })
+    for (const setting of [0, 1, 2]) {
+      const cpu = game(rom, setting)
+      const run = (at: number) => {
+        cpu.a[7] = STACK
+        cpu.call(at, 1e6)
+        expect(cpu.a[7]).toBe(STACK)
+      }
+      cpu.write(0xffc330, 2, 3)
+      cpu.write(0xffc332, 2, 17)
+      // An edit in each team's NLC line.
+      cpu.write(0xfff843, 1, 21)
+      cpu.write(0xfff84c, 1, 22)
+      const lines = () => [HOME, AWAY].flatMap((team, i) => [line(cpu, 0xfff840 + 8 * i), ...Array.from({ length: 7 }, (_, n) => line(cpu, team + 0x16a + 8 * n))])
+      const before = lines()
+      // StartHL2: the state kept (.sv), the highlight's teams, their setup, and the state put back (.lo).
+      run(0x13848)
+      cpu.write(0xffc330, 2, 8)
+      cpu.write(0xffc332, 2, 11)
+      expect(u16(rom, 0x135d2)).toBe(0x4eb9)
+      run(u32(rom, 0x135d4))
+      expect(line(cpu, HOME + 0x172)).toEqual(teamLine(cpu, HOME, 2))
+      expect(line(cpu, HOME + 0x172)).not.toEqual(before[2])
+      expect([line(cpu, 0xfff840), line(cpu, 0xfff848)]).toEqual([before[0], before[8]])
+      run(0x13862)
+      expect(lines()).toEqual(before)
+    }
+  })
+
   it('Team Roster has the NLC page last, and the others as before', () => {
     const plain = open('nhl94.bin').bytes
     const rom = on({ nlcRoster: true })

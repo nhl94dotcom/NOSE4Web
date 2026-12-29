@@ -5724,7 +5724,9 @@ export const NLC_EDIT_CODE = bytes(
     '3628 0004 47EA 016A 0C45 0007 660C 47F8 F808 B4FC C6CE 6702 504B 4E75' +
     '41EA 016A 3202 0C42 0038 6D0C 41F8 F808 B4FC C6CE 6702 5048 4E75' +
     // copyoff, +$150: Auto is Off while the lines are copied and On in the game
-    '6100 FECC D0E8 0006 4E75',
+    '6100 FECC D0E8 0006 4E75' +
+    // highlight, +$15A: another game's highlight sets up its own teams, whose lines the copy would take
+    '2F38 F840 2F38 F844 2F38 F848 2F38 F84C 4EB9 0001 7102 21DF F84C 21DF F848 21DF F844 21DF F840 4E75',
 )
 const NLC_EDIT_HOOKS: [Hook, number][] = [
   [{ at: 0x171f4, original: bytes('700D 206A 001E') }, 0x1e],
@@ -5734,6 +5736,7 @@ const NLC_EDIT_HOOKS: [Hook, number][] = [
   [{ at: 0x863e, original: bytes('3628 0004 47EA 016A') }, 0x11a],
   [{ at: 0x889c, original: bytes('41EA 016A 3202') }, 0x136],
   [{ at: 0x171d6, original: bytes('206A 001E D0E8 0006') }, 0x150],
+  [{ at: 0x135d2, original: bytes('4EB9 0001 7102') }, 0x15a],
 ]
 const NLC_EDIT_PLACES = [
   { at: 0x8566, original: bytes('7A06'), hacked: bytes('7A07') },

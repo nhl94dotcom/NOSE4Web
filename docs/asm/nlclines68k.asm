@@ -16,6 +16,7 @@ tmlines		equ	$16A
 lipslots	equ	4			;LineIconPosTable: x, y, places - 1
 FirstPlace	equ	$82F2			;the cursor's first place, LineEditor's move.w #1 (a ROM for fewer skaters has another)
 LineIconPosTable equ	$879E
+clearTeamStats	equ	$17102
 nlclines	equ	$FFFFF840		;our RAM: 8 bytes a team, home first
 NLC		equ	7*8			;NLC's places are after the seven lines'
 
@@ -184,4 +185,18 @@ slot
 copyoff
 		bsr.w	copy
 		adda.w	LineSets(a0),a0
+		rts
+
+; Highlight: jsr from StartHL2's jsr clearTeamStats ($135D2), which sets up the teams of another game's highlight, lines
+; and all. The game keeps its own teams' lines and puts them back after it, so NLC stays as it is.
+highlight
+		move.l	(nlclines).w,-(sp)
+		move.l	(nlclines+4).w,-(sp)
+		move.l	(nlclines+8).w,-(sp)
+		move.l	(nlclines+12).w,-(sp)
+		jsr	(clearTeamStats).l
+		move.l	(sp)+,(nlclines+12).w
+		move.l	(sp)+,(nlclines+8).w
+		move.l	(sp)+,(nlclines+4).w
+		move.l	(sp)+,(nlclines).w
 		rts
