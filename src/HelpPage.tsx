@@ -1622,8 +1622,8 @@ export function HelpPage() {
         <li>
           <b>Late checks can fight a penalized player</b> (NHL 94 Genesis, needs Late checks start fights): the late
           checks can also start a fight with a player who has a penalty coming, for injuring someone for example. The
-          player skates to the box once and both penalties are called. Someone from the bench serves the extra one. Not
-          yet tested in the game.
+          player skates to the box once and both penalties are called. Someone from the bench serves the extra one.
+          Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>
           <b>Instigator penalties</b> (all three games, needs fighting on): which fights may give an extra minor to the

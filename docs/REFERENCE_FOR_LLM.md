@@ -955,7 +955,8 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
   rts` leaves CCStart (no check animation, lock or FallDown over SPAfight).
 - **Clear:** Endfaceoff's `bclr #gmclock,(gmode).w` `$FE40` and StartPer's `cmpi.w #3,(gsp).w` `$7866` (its `bne.w`
   reads the flags the code leaves) become `jsr`s to code that clears `$FFF064`-`$FFF07F`, then does the instruction.
-- **Fights after a penalty** (`latePenalty`, NHL 94 Genesis, added 2026-12-29, not yet tested in the game;
+- **Fights after a penalty** (`latePenalty`, NHL 94 Genesis, added 2026-12-29, MV-confirmed in the game 2026-12-29: 98 fights, 17 with a waiting
+  penalty, B569208C, A3957894, E9E2FE9A, EDC393A2; not met: a waiting penalty that had itself injured someone;
   `docs/asm/latepenalty68k.asm`, 330 bytes, `tests/latepenalty.test.ts`): the one hit may have pf2pen (the mask at
   `+$62` is `#$05`), and `.start`'s `jsr $2004CA` (`+$122`) goes to the new code, which ends there. The game drops a
   second penalty with pf2pen set (AddPenalty2), so the code clears it as the fight starts, and both entries stay the
