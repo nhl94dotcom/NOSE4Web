@@ -1475,7 +1475,7 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
 - Tests: `tests/faceofffreeze.test.ts` (runs `$CB84` to the store on the test CPU: frames for SPAnum 0-8 as the
   original, 12-44 and negative as 1 or 4).
 
-### Carts without save memory (`noSaveMemory`) and injury box fix (`injuryBoxFix`) (NHL 94 Genesis; added 2026-12-28 from a league player's reports; not yet tested in the game; off by default)
+### Carts without save memory (`noSaveMemory`) and injury box fix (`injuryBoxFix`) (NHL 94 Genesis; added 2026-12-28 from a league player's reports; MV-confirmed in the game 2026-12-28, trials 2A83F8C0 and E750B7D2 (3 MB with fighting); a fight's injury with a line change box open was not reached; off by default)
 
 - **Record Holders.** At power-on InitSaveRAM (`$1A050`; the fighting patch's copy at `$1F9A00`) checks the save memory
   and sets ValidSRAM (`$FFD458`) negative when it does not work. PlayerCards (`$FA07E`) then returns at once;
@@ -1496,7 +1496,8 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
   with only d0's low byte loaded. With `$FF` in the high byte the write is `$100` too low, in databuffer: a regular
   season game after a playoff game spoiled the kept playoff (`$FFD089`, `$FFD08B`, `$FFD08C` became `$7F`). The 14
   bytes at `$1A34C` become `moveq #0,d0 / move.b 4(a2),d0 / movea.w d0,a1 / move.b #$7F,$D187(a1)`. The driver's other
-  table writes clear the high byte first.
+  table writes clear the high byte first. A stopped song's channels are now always silenced; the original sometimes let
+  the last note fade out (MV measured up to about 8% in loudness for a moment).
 - **Injury box.** ShowInjuryBox (`$1871C`) runs when InjCntDown (`$FFC3EC`), 4 (a fight's 3), has counted down once a
   second. It is 18 x 5 tiles at column 11, row 3; the top team's line change box is 9 wide at column 22, row 0 or 1. An
   open one is drawn over, and lcfound_close (`$BB36`) then erases the injury box's right end. Opened after the injury

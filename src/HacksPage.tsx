@@ -703,7 +703,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             For cartridges without working save memory, as some cheap flash carts are. There the original game forgets a
             playoff after every game, and Record Holders can crash. With this on, a playoff goes on from game to game
             until the console is turned off or reset, and Record Holders does nothing, as Player Cards already does.
-            Records are still not kept. With working save memory nothing changes. Not yet tested in the game.
+            Records are still not kept. With working save memory, playoffs and records work as before. Tested in the game
+            by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -712,7 +713,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In the original game, if the team at the top of the screen has its line change box open when the injury box
             comes up, closing it cuts off the end of the injury box. With this on, the line change box closes first, and
-            that team picks its line at the face-off. Not yet tested in the game.
+            that team picks its line at the face-off. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
