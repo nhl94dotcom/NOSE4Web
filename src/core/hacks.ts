@@ -300,6 +300,10 @@ export interface HackChoices {
   anyPosition: boolean
   // With line changes On, the NLC line comes on when a user lets the faceoff line change box run out (even strength).
   nlcDefault: boolean
+  // With it, line changes On: the game's Edit Lines shows and edits NLC, for that game.
+  nlcEdit: boolean
+  // Team Roster has a page for the NLC line, after Penalty Kill 2.
+  nlcRoster: boolean
   // With line changes Off, the teams play Sc1 instead of NLC.
   offPlaysSc1: boolean
   // With line changes on, the computer sends out its most rested even-strength line, whatever the other team's.
@@ -496,6 +500,8 @@ export type HackPart =
   | 'seasonTies'
   | 'anyPosition'
   | 'nlcDefault'
+  | 'nlcEdit'
+  | 'nlcRoster'
   | 'offPlaysSc1'
   | 'restedLines'
   | 'holdALines'
@@ -644,6 +650,8 @@ export const NO_HACKS: HackChoices = {
   seasonTies: 'tie',
   anyPosition: false,
   nlcDefault: false,
+  nlcEdit: false,
+  nlcRoster: false,
   offPlaysSc1: false,
   restedLines: false,
   holdALines: false,
@@ -5636,6 +5644,156 @@ function nlcListIn(rom: Uint8Array): number | null {
   if (!LINELIST_USES.every((use) => readU32(rom, use) === at) || at === LINELIST || at + LINELIST_SIZE + NLC_NAME.length > rom.length) return null
   return isLineEntry(rom, at + LINELIST_SIZE) && is(rom, at, rom.subarray(LINELIST, LINELIST + LINELIST_SIZE)) ? at : null
 }
+// The end of each piece of code that reads the NLC line from the ROM: movea.l tmdata(a2),a1 / adda.w LineSets(a1),a1 /
+// rts. NLC in Edit Lines makes it jmp to its own / nop / nop, so the code reads the line as edited.
+const NLC_TAIL = bytes('226A 001E D2E9 0006 4E75')
+const nlcTailAt = (code: Uint8Array): number => {
+  for (let i = 0; i + NLC_TAIL.length <= code.length; i += 2) if (is(code, i, NLC_TAIL)) return i
+  return -1
+}
+// Where a hook calls the code, with its end either way.
+function nlcHooked(rom: Uint8Array, from: Hook, code: Uint8Array): number | null {
+  const tail = nlcTailAt(code)
+  const at = readU32(rom, from.at + 2) + tail
+  if (tail < 0 || at + NLC_TAIL.length > rom.length || readU16(rom, at) !== 0x4ef9 || readU32(rom, at + 6) !== 0x4e714e71) return hooked(rom, from, code)
+  const edited = code.slice()
+  edited.set(rom.subarray(at, at + NLC_TAIL.length), tail)
+  return hooked(rom, from, edited)
+}
+
+// ------------------------------------------------------ NLC in Team Roster
+// Team Roster's pages are the goalies and the seven lines of tmlines; this adds an eighth line's, NLC (77's request,
+// 2026-12-29). docs/asm/nlcroster68k.asm. In place: the scroll limit, $380 to $400, and PK2's title's right arrow.
+export const NLC_ROSTER_CODE = bytes(
+  '0C40 0008 670C 43F9 0000 8CBE 4EF9 0001 3510 43FA 0038 4E75 0C40 0007 6708 E740 47EA 016A 4E75 2F09 6118 2649 225F 7000 4E75' +
+    '0C78 0008 D5B2 6706 0C78 0005 D5B2 4E75 226A 001E D2E9 0006 4E75 0012 7B4E 6F20 4C69 6E65 2043 6861 6E67 6573',
+)
+const NLC_ROSTER_HOOKS: [Hook, number][] = [
+  [{ at: 0x8bba, original: bytes('43FA 0102 4EB9 0001 3510') }, 0],
+  [{ at: 0x8c66, original: bytes('E740 47EA 016A') }, 0x18],
+  [{ at: 0x8c78, original: bytes('0C78 0005 D5B2') }, 0x32],
+]
+const NLC_ROSTER_LIMIT = { at: 0x8b14, original: bytes('B07C 0380'), hacked: bytes('B07C 0400') }
+const PK2_ARROW_AT = 0x8d4d
+const nlcRoster: Part<boolean> = {
+  detect(rom) {
+    if (NLC_ROSTER_HOOKS.every(([from]) => is(rom, from.at, from.original)) && is(rom, NLC_ROSTER_LIMIT.at, NLC_ROSTER_LIMIT.original)) return false
+    const base = nlcHooked(rom, NLC_ROSTER_HOOKS[0][0], NLC_ROSTER_CODE)
+    if (base === null || !is(rom, NLC_ROSTER_LIMIT.at, NLC_ROSTER_LIMIT.hacked)) return undefined
+    return NLC_ROSTER_HOOKS.every(([from, entry]) => readU16(rom, from.at) === OP_JSR && readU32(rom, from.at + 2) === base + entry) ? true : undefined
+  },
+  remove(rom) {
+    if (nlcRoster.detect(rom) !== true) return
+    erase(rom, readU32(rom, NLC_ROSTER_HOOKS[0][0].at + 2), NLC_ROSTER_CODE.length)
+    for (const [from] of NLC_ROSTER_HOOKS) rom.set(from.original, from.at)
+    rom.set(NLC_ROSTER_LIMIT.original, NLC_ROSTER_LIMIT.at)
+    if (rom[PK2_ARROW_AT] === 0x7d) rom[PK2_ARROW_AT] = 0x20
+  },
+  apply(work, value) {
+    if (!value) return
+    const base = place(work, NLC_ROSTER_CODE)
+    for (const [from, entry] of NLC_ROSTER_HOOKS) writeHook(work.rom, from, base + entry)
+    work.rom.set(NLC_ROSTER_LIMIT.hacked, NLC_ROSTER_LIMIT.at)
+    if (work.rom[PK2_ARROW_AT] === 0x20) work.rom[PK2_ARROW_AT] = 0x7d
+  },
+}
+
+// ------------------------------------------------------ NLC in Edit Lines
+// With line changes On the game copies lines 2-8 to tmlines and its Edit Lines shows those seven. This keeps each team's
+// NLC line at $FFF840 (8 bytes a team, home first), shows it there to the left of PP1 and PP2 (77's request and idea,
+// 2026-12-29), and makes the NLC line when no line is chosen, which it needs, play it as edited. The copy is made at the
+// game's start and by Set Original lines, so an edit lasts one game: the save memory's lines have no room for it.
+// docs/asm/nlclines68k.asm has the hooks. In place: DrawLineIcons draws eight lines (moveq #6,d5), PP1's and PP2's
+// LineIconGroups take NLC in, PP1 and PP2 move a column to the right (LineIconPosTable's x), and the line names it prints
+// are nlcDefault's list, which has NLC's.
+export const NLC_EDIT_CODE = bytes(
+  // get, +0
+  '4A78 D058 660E 43F8 F840 B4FC C6CE 6702 5049 4E75 226A 001E D2E9 0006 4E75' +
+    // copy, +$1E
+    '206A 001E D0E8 0006 43F8 F840 B4FC C6CE 6702 5049 22D8 22D8 700D 206A 001E 4E75' +
+    // cursor, +$3E
+    '48E7 78C0 3838 D5B8 9044 3204 0241 FFF8 3604 0243 0007 3401 E24A 41FA 007E D0C2 0C40 0001 6720 0C40 FFFF 670A 5448 4A40 6B28 5248 6024' +
+    'B679 0000 82F2 6F04 5344 602C 7607 6014 3001 612E B642 6C04 5244 601C 5248 3639 0000 82F2 7000 1010 B041 6710 6114 B642 6F02 3602 3800' +
+    'D843 31C4 D5B8 4CDF 031E 4E75' +
+    // last, and where the directions go from each line
+    '3400 E64A 0C42 0007 6602 7400 C4FC 0006 43F9 0000 87A2 3431 2000 D479 0000 82F2 4E75' +
+    '0038 0008 0818 0010 1020 0838 0828 3820 1030 1828 1828 2030 2030 2830 0028 1018' +
+    // drawn, +$F8; place, +$10A; players, +$11A; slot, +$136
+    '1010 0C78 0038 D5B8 6D02 7098 B038 C012 4E75' +
+    '41F9 0000 879E 0C45 0007 6702 D0C0 4E75' +
+    '3628 0004 47EA 016A 0C45 0007 660C 47F8 F808 B4FC C6CE 6702 504B 4E75' +
+    '41EA 016A 3202 0C42 0038 6D0C 41F8 F808 B4FC C6CE 6702 5048 4E75' +
+    // copyoff, +$150: Auto is Off while the lines are copied and On in the game
+    '6100 FECC D0E8 0006 4E75',
+)
+const NLC_EDIT_HOOKS: [Hook, number][] = [
+  [{ at: 0x171f4, original: bytes('700D 206A 001E') }, 0x1e],
+  [{ at: 0x837e, original: bytes('41FA 044A 11F0 0008 D5B9') }, 0x3e],
+  [{ at: 0x857e, original: bytes('1010 B038 C012') }, 0xf8],
+  [{ at: 0x85f2, original: bytes('41FA 01AA D0C0') }, 0x10a],
+  [{ at: 0x863e, original: bytes('3628 0004 47EA 016A') }, 0x11a],
+  [{ at: 0x889c, original: bytes('41EA 016A 3202') }, 0x136],
+  [{ at: 0x171d6, original: bytes('206A 001E D0E8 0006') }, 0x150],
+]
+const NLC_EDIT_PLACES = [
+  { at: 0x8566, original: bytes('7A06'), hacked: bytes('7A07') },
+  { at: 0x85ea, original: bytes('1818'), hacked: bytes('9898') },
+  { at: 0x87b0, original: bytes('0004'), hacked: bytes('0010') },
+  { at: 0x87b6, original: bytes('0010'), hacked: bytes('001C') },
+]
+const NLC_EDIT_LIST_USE = 0x8610
+// Where the code that reads NLC ends in a ROM: nlcDefault's two and nlcRoster's.
+function nlcTails(rom: Uint8Array): number[] {
+  const readers: [Hook, Uint8Array][] = [...NLC_HOOKS.map(({ hook, code }): [Hook, Uint8Array] => [hook, code]), [NLC_ROSTER_HOOKS[0][0], NLC_ROSTER_CODE]]
+  return readers.flatMap(([from, code]) => {
+    const [tail, target] = [nlcTailAt(code), nlcHooked(rom, from, code)]
+    return tail < 0 || target === null ? [] : [target + tail]
+  })
+}
+const nlcEdit: Part<boolean> = {
+  detect(rom) {
+    const tails = nlcTails(rom)
+    if (
+      NLC_EDIT_HOOKS.every(([from]) => is(rom, from.at, from.original)) &&
+      NLC_EDIT_PLACES.every((p) => is(rom, p.at, p.original)) &&
+      readU32(rom, NLC_EDIT_LIST_USE) === LINELIST &&
+      tails.every((at) => is(rom, at, NLC_TAIL))
+    )
+      return false
+    const base = readU32(rom, NLC_EDIT_HOOKS[0][0].at + 2) - NLC_EDIT_HOOKS[0][1]
+    if (base < 0 || !is(rom, base, NLC_EDIT_CODE)) return undefined
+    const hacked =
+      NLC_EDIT_HOOKS.every(([from, entry]) => readU16(rom, from.at) === OP_JSR && readU32(rom, from.at + 2) === base + entry) &&
+      NLC_EDIT_PLACES.every((p) => is(rom, p.at, p.hacked)) &&
+      readU32(rom, NLC_EDIT_LIST_USE) === nlcListIn(rom) &&
+      tails.length >= 2 &&
+      tails.every((at) => readU32(rom, at + 2) === base)
+    return hacked ? true : undefined
+  },
+  // Before nlcDefault and nlcRoster come out: their code is put back as they know it.
+  remove(rom) {
+    if (nlcEdit.detect(rom) !== true) return
+    erase(rom, readU32(rom, NLC_EDIT_HOOKS[0][0].at + 2) - NLC_EDIT_HOOKS[0][1], NLC_EDIT_CODE.length)
+    for (const at of nlcTails(rom)) rom.set(NLC_TAIL, at)
+    for (const [from] of NLC_EDIT_HOOKS) rom.set(from.original, from.at)
+    for (const p of NLC_EDIT_PLACES) rom.set(p.original, p.at)
+    writeU32(rom, NLC_EDIT_LIST_USE, LINELIST)
+  },
+  // After nlcDefault and nlcRoster.
+  apply(work, value) {
+    const list = nlcListIn(work.rom)
+    if (!value || list === null || nlcDefault.detect(work.rom) !== true) return
+    const base = place(work, NLC_EDIT_CODE)
+    for (const [from, entry] of NLC_EDIT_HOOKS) writeHook(work.rom, from, base + entry)
+    for (const p of NLC_EDIT_PLACES) work.rom.set(p.hacked, p.at)
+    writeU32(work.rom, NLC_EDIT_LIST_USE, list)
+    for (const at of nlcTails(work.rom)) {
+      writeU16(work.rom, at, 0x4ef9)
+      writeU32(work.rom, at + 2, base)
+      writeU32(work.rom, at + 6, 0x4e714e71)
+    }
+  },
+}
 
 // ------------------------------------------------------ line names
 // The line names the line change box, the faceoff window and the game's Edit Lines print (Sc1 to PK2, and NLC with the
@@ -5741,7 +5899,7 @@ const nlcDefault: Part<boolean> = {
   detect(rom) {
     const original = NLC_HOOKS.every(({ hook }) => is(rom, hook.at, hook.original)) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.original) && LINELIST_USES.every((use) => readU32(rom, use) === LINELIST)
     if (original) return false
-    const hacked = NLC_HOOKS.every(({ hook, code }) => hooked(rom, hook, code) !== null) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.hacked) && nlcListIn(rom) !== null
+    const hacked = NLC_HOOKS.every(({ hook, code }) => nlcHooked(rom, hook, code) !== null) && is(rom, NLC_ROW_EDIT.at, NLC_ROW_EDIT.hacked) && nlcListIn(rom) !== null
     return hacked ? true : undefined
   },
   remove(rom) {
@@ -5750,7 +5908,7 @@ const nlcDefault: Part<boolean> = {
     erase(rom, list, LINELIST_SIZE + NLC_NAME.length)
     for (const use of LINELIST_USES) writeU32(rom, use, LINELIST)
     for (const { hook, code } of NLC_HOOKS) {
-      erase(rom, hooked(rom, hook, code)!, code.length)
+      erase(rom, nlcHooked(rom, hook, code)!, code.length)
       rom.set(hook.original, hook.at)
     }
     rom.set(NLC_ROW_EDIT.original, NLC_ROW_EDIT.at)
@@ -7346,6 +7504,8 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     seasonTies: found('seasonTies', seasonTies.detect(rom), NO_HACKS.seasonTies),
     anyPosition: found('anyPosition', anyPosition.detect(rom), NO_HACKS.anyPosition),
     nlcDefault: found('nlcDefault', nlcDefault.detect(rom), NO_HACKS.nlcDefault),
+    nlcEdit: found('nlcEdit', nlcEdit.detect(rom), NO_HACKS.nlcEdit),
+    nlcRoster: found('nlcRoster', nlcRoster.detect(rom), NO_HACKS.nlcRoster),
     offPlaysSc1: found('offPlaysSc1', offPlaysSc1.detect(rom), NO_HACKS.offPlaysSc1),
     restedLines: found('restedLines', restedLines.detect(rom), NO_HACKS.restedLines),
     holdALines: found('holdALines', holdALines.detect(rom), NO_HACKS.holdALines),
@@ -7557,7 +7717,11 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['fourthPeriodOvertime', () => fourthPeriodOvertime.remove(work.rom), () => fourthPeriodOvertime.apply(work, wanted.fourthPeriodOvertime)],
     ['seasonTies', () => seasonTies.remove(work.rom), () => seasonTies.apply(work, wanted.seasonTies)],
     ['anyPosition', () => anyPosition.remove(work.rom), () => anyPosition.apply(work, wanted.anyPosition)],
+    // NLC in Edit Lines changes the other two's code: it comes out before them and goes in after them.
+    ['nlcEdit', () => nlcEdit.remove(work.rom), () => {}],
     ['nlcDefault', () => nlcDefault.remove(work.rom), () => nlcDefault.apply(work, wanted.nlcDefault)],
+    ['nlcRoster', () => nlcRoster.remove(work.rom), () => nlcRoster.apply(work, wanted.nlcRoster)],
+    ['nlcEdit', () => {}, () => nlcEdit.apply(work, wanted.nlcDefault && wanted.nlcEdit)],
     ['offPlaysSc1', () => offPlaysSc1.remove(work.rom), () => offPlaysSc1.apply(work, wanted.offPlaysSc1)],
     ['restedLines', () => restedLines.remove(work.rom), () => restedLines.apply(work, wanted.restedLines)],
     ['holdALines', () => holdALines.remove(work.rom), () => holdALines.apply(work, wanted.holdALines)],
@@ -7976,6 +8140,8 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   fourthPeriodOvertime: 'Extra period length with its own overtime',
   anyPosition: 'Any skater at any position in Edit Lines',
   nlcDefault: 'The NLC line when no line is chosen',
+  nlcEdit: 'NLC in Edit Lines',
+  nlcRoster: 'NLC in Team Roster',
   offPlaysSc1: 'Line changes Off plays Sc1',
   restedLines: "Computer's most rested line",
   holdALines: 'Hold A to change lines and keep the puck',
@@ -8119,6 +8285,8 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   fourthPeriodOvertime: 'fourthPeriodOvertime',
   anyPosition: 'anyPosition',
   nlcDefault: 'nlcDefault',
+  nlcEdit: 'nlcEdit',
+  nlcRoster: 'nlcRoster',
   offPlaysSc1: 'offPlaysSc1',
   restedLines: 'restedLines',
   holdALines: 'holdALines',

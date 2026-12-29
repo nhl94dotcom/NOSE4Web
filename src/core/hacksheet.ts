@@ -216,6 +216,8 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   lineBoxSeconds: (c) =>
     `The line change box before a faceoff stays open ${c.lineBoxSeconds} second${c.lineBoxSeconds === 1 ? '' : 's'} for both teams, where the original game gives the home team 10 and the visitors 6.`,
   nlcDefault: () =>'With line changes On, a team whose user lets the faceoff line change box run out at even strength gets its NLC line, shown as “NLC”.',
+  nlcEdit: () => "With line changes On, the game's Edit Lines shows the NLC line too, to the left of PP1 and PP2. Changes to it last for that game.",
+  nlcRoster: () => 'Team Roster has a page for the NLC line, after Penalty Kill 2.',
   fourthPeriodOvertime: (c) =>
     `The main menu offers an extra period length, and a regular-season game played at it has ${clockText(c.fourthPeriodOvertime)} of overtime; the other lengths keep theirs, and playoff overtime is as long as a period.`,
   introWait: (c) => `The two intro screens are ${c.introWait < NO_HACKS.introWait ? 'shorter' : 'longer'} than in the original game, where each lasts about 5 seconds (a button skips them).`,

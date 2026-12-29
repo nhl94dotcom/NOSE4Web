@@ -97,6 +97,8 @@ export const ALL_HACKS: HackChoices = {
   seasonTies: 'overtime',
   anyPosition: true,
   nlcDefault: true,
+  nlcEdit: true,
+  nlcRoster: true,
   offPlaysSc1: true,
   holdALines: true,
   shootoutSc1: true,

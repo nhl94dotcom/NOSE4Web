@@ -286,9 +286,19 @@ export class M68k {
     const toMemory = (op & 0x100) !== 0
     if (sizeBits === 3) {
       if (group === 8 || group === 12) {
-        if (toMemory) throw unknown()
+        if (toMemory && group === 12) throw unknown()
         const by = this.operand(mode, reg, 2).get()
-        if (group === 12) d[high] = this.logic((d[high] & 0xffff) * by, 4)
+        if (toMemory) {
+          // divs.w: the remainder has the dividend's sign.
+          const [value, divisor] = [d[high] | 0, extend(by, 2)]
+          if (divisor === 0) throw new Error(`division by zero at ${from.toString(16)}`)
+          const quotient = Math.trunc(value / divisor)
+          if (quotient > 0x7fff || quotient < -0x8000) this.v = true
+          else {
+            this.logic(quotient, 2)
+            d[high] = ((value % divisor) & 0xffff) * 65536 + (quotient & 0xffff)
+          }
+        } else if (group === 12) d[high] = this.logic((d[high] & 0xffff) * by, 4)
         else {
           if (by === 0) throw new Error(`division by zero at ${from.toString(16)}`)
           const quotient = Math.floor(d[high] / by)

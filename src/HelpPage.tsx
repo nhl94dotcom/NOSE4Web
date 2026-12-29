@@ -629,7 +629,8 @@ export function HelpPage() {
         </li>
         <li>
           <b>On:</b> Sc1 is used and NLC is not. With <b>The NLC line when no line is chosen</b> (Hacks page), NLC comes
-          on at even strength when the line change box before a faceoff runs out with no line picked.
+          on at even strength when the line change box before a faceoff runs out with no line picked. On NHL 94 Genesis,{' '}
+          <b>NLC in Edit Lines</b> then lets you change it during a game, and <b>NLC in Team Roster</b> shows it there.
         </li>
       </ul>
       <p>
