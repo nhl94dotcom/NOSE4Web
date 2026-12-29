@@ -1996,8 +1996,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In the game, Team Roster shows the goalies and then each line, up to Penalty Kill 2. This adds a page for the
             NLC line before Power Play 1, as in <b>NLC in Edit Lines</b>. A ROM made on 29 December 2026 may have it last:
-            it moves the next time you change something here and choose Apply. From a league player's request. Not yet
-            tested in the game.
+            it moves the next time you change something here and choose Apply. From a league player's request. Tested in
+            the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -2012,7 +2012,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           />,
           <>
             Needs <b>NLC in Team Roster</b>. The title at the top of that page. Up to 14 letters, digits, spaces or
-            ! " ' ( ) , - . / : ? _; a shorter title is centred. From a league player's request. Not yet tested in the game.
+            ! " ' ( ) , - . / : ? _; a shorter title is centred. From a league player's request. Tested in the
+            game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
