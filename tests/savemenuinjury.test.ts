@@ -82,8 +82,27 @@ const GAMES = [
   [11, 7, 2, 5, 6, 0x835],
   [31, 3, 0, 15, 5, 0x3fff],
 ]
+// The song playing stops, all six channels its own, with $FF in d0's high bytes: the channels silenced, and whether the
+// $100 bytes below, where the original then writes, stayed as they were.
+function stopSong(cpu: M68k) {
+  const block = () => Array.from({ length: 0x80 }, (_, i) => cpu.read(BLOCK + 2 * i, 2))
+  const was = block()
+  cpu.write(0xffd3d4, 4, cpu.read(0x2c708, 4))
+  for (let i = 0; i < 6; i++) {
+    cpu.write(0xffd3a4 + 8 * i, 1, 7)
+    cpu.write(0xffd3a4 + 8 * i + 4, 1, i)
+    cpu.write(0xffd187 + i, 1, 0)
+  }
+  cpu.d.fill(0xffffffff)
+  cpu.a[7] = STACK
+  cpu.call(0x1a304, 1e6)
+  expect(cpu.a[7]).toBe(STACK)
+  expect(cpu.read(0xffd3d4, 4)).toBe(0xffffffff)
+  const now = block()
+  return { silent: Array.from({ length: 6 }, (_, i) => cpu.read(0xffd187 + i, 1)), volume: cpu.read(0xffd184, 1), kept: now.every((word, i) => word === was[i]) }
+}
 function playoff(rom: Uint8Array, works: boolean) {
-  const cpu = new Cart(rom, works, { 0x11340: (c) => (c.d[3] = 0), 0x80ba: none })
+  const cpu = new Cart(rom, works, { 0x11340: (c) => (c.d[3] = 0), 0x80ba: none, 0x1a574: none })
   const run = (at: number, a3 = 0) => {
     cpu.a[7] = STACK
     cpu.a[3] = a3
@@ -101,6 +120,8 @@ function playoff(rom: Uint8Array, works: boolean) {
     cpu.write(BLOCK + 0x80, 2, game[5])
     run(0x18192, PASSBITS)
     run(0xfe696)
+    // A game outside the playoff in between, its songs stopped.
+    stopSong(cpu)
     for (let at = 0xffb000; at < 0xffd03e; at += 2) cpu.write(at, 2, 0)
     step(0xf739e)
     // What ReadLineData leaves for the sound and the replay.
@@ -201,6 +222,17 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
       expect(kept.menus).toEqual(KEPT)
       expect(playoff(original.bytes, true).menus).toEqual(KEPT)
       expect(playoff(fixed.bytes, true)).toEqual(playoff(original.bytes, true))
+    }
+  })
+
+  it('a song that stops silences its channels and leaves the playoff alone, where the original writes into it', () => {
+    const { rom, on, fightOff, fightOn } = roms()
+    for (const [bytes, kept] of [[rom.bytes, false], [on.bytes, true], [fightOff.bytes, false], [fightOn.bytes, true]] as const) {
+      const cpu = new Cart(bytes, false, { 0x1a574: none })
+      const result = stopSong(cpu)
+      expect(result.kept).toBe(kept)
+      expect(result.volume).toBe(0x3f)
+      if (kept) expect(result.silent).toEqual(Array(6).fill(0x7f))
     }
   })
 

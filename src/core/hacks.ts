@@ -4636,6 +4636,10 @@ const faceoffFreezeFix = hookedFix({ at: 0xcb84, original: bytes('302B 005A E448
 // - GameSetUp's jsr ReadLineData ($F739E), before every game, reads the playoff EncodePW has just saved back over the
 //   good copy in RAM (databuffer $D076, $100 bytes; Opening2 does not clear it): the copy is kept instead.
 // - Begin's jsr ReadLineData ($7718), at power-on: the copy starts empty.
+// And a flaw of the original's sound driver, found by Match Viewer (2026-12-28): stop_current_song ($1A304) silences a
+// channel with move.b #$7F,0(a1,d0.w) (table $D187), only d0's low byte loaded. With $FF above it the write is $100
+// too low, inside the copy; a game outside the playoff then spoils it. The 14 bytes at $1A34C do it with d0 cleared:
+// moveq #0,d0 / move.b 4(a2),d0 / movea.w d0,a1 / move.b #$7F,$D187(a1). a1 is not used after.
 export const NO_SAVE_CODE = bytes(
   '4A78 D458 6A04 588F 4E75 303C 0000 323C 001A 4E75' +
     '4A78 D458 6B06 4EF9 000F E660 48E7 C080 4EF9 000F E67C' +
@@ -4646,25 +4650,32 @@ const NO_SAVE_HOOKS: (Hook & { entry: number })[] = [
   { at: 0xf739e, original: bytes('4EB9 000F E660'), entry: 0x14 },
   { at: 0x7718, original: bytes('4EB9 000F E660'), entry: 0x2a },
 ]
+const NO_SAVE_SOUND = {
+  at: 0x1a34c,
+  original: bytes('102A 0004 43F8 D187 13BC 007F 0000'),
+  fixed: bytes('7000 102A 0004 3240 137C 007F D187'),
+}
 function noSaveTarget(rom: Uint8Array): number | null {
+  if (!is(rom, NO_SAVE_SOUND.at, NO_SAVE_SOUND.fixed)) return null
   const target = hooked(rom, NO_SAVE_HOOKS[0], NO_SAVE_CODE)
   return target !== null && NO_SAVE_HOOKS.every((h) => hooked(rom, h, NO_SAVE_CODE.subarray(h.entry)) === target + h.entry) ? target : null
 }
 const noSaveMemory: Part<boolean> = {
   detect(rom) {
-    if (NO_SAVE_HOOKS.every((h) => is(rom, h.at, h.original))) return false
+    if ([...NO_SAVE_HOOKS, NO_SAVE_SOUND].every((h) => is(rom, h.at, h.original))) return false
     return noSaveTarget(rom) === null ? undefined : true
   },
   remove(rom) {
     const target = noSaveTarget(rom)
     if (target === null) return
     erase(rom, target, NO_SAVE_CODE.length)
-    for (const h of NO_SAVE_HOOKS) rom.set(h.original, h.at)
+    for (const h of [...NO_SAVE_HOOKS, NO_SAVE_SOUND]) rom.set(h.original, h.at)
   },
   apply(work, value) {
     if (!value) return
     const target = place(work, NO_SAVE_CODE)
     for (const h of NO_SAVE_HOOKS) writeHook(work.rom, h, target + h.entry)
+    work.rom.set(NO_SAVE_SOUND.fixed, NO_SAVE_SOUND.at)
   },
 }
 

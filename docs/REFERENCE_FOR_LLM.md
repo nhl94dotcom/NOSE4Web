@@ -1491,6 +1491,12 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
   read (`$FE67C`). Begin's `jsr` at power-on (`$7718`) goes to `+$2A`, which then clears the block. Lines saved in Edit
   Lines last until power-off too. Records and Player Cards still need save memory; a ROM over 2 MB needs a cartridge
   that switches it with `$A130F1` as well.
+- **The sound driver's stray write** (found by Match Viewer, 2026-12-28; part of `noSaveMemory`). stop_current_song
+  (`$1A304`) silences a channel with `move.b #$7F,0(a1,d0.w)` at `$1A354` (per_channel_attenuation_table `$FFD187`),
+  with only d0's low byte loaded. With `$FF` in the high byte the write is `$100` too low, in databuffer: a regular
+  season game after a playoff game spoiled the kept playoff (`$FFD089`, `$FFD08B`, `$FFD08C` became `$7F`). The 14
+  bytes at `$1A34C` become `moveq #0,d0 / move.b 4(a2),d0 / movea.w d0,a1 / move.b #$7F,$D187(a1)`. The driver's other
+  table writes clear the high byte first.
 - **Injury box.** ShowInjuryBox (`$1871C`) runs when InjCntDown (`$FFC3EC`), 4 (a fight's 3), has counted down once a
   second. It is 18 x 5 tiles at column 11, row 3; the top team's line change box is 9 wide at column 22, row 0 or 1. An
   open one is drawn over, and lcfound_close (`$BB36`) then erases the injury box's right end. Opened after the injury
