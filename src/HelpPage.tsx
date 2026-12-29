@@ -625,7 +625,7 @@ export function HelpPage() {
           <b>Off:</b> NLC plays all game. With <b>Line changes Off plays Sc1</b> (Hacks page), Sc1 does instead.
         </li>
         <li>
-          <b>Auto:</b> NLC takes Sc1's place as the first line in the rotation.
+          <b>Auto:</b> on Genesis, Sc1 is used and NLC is not.
         </li>
         <li>
           <b>On:</b> Sc1 is used and NLC is not. With <b>The NLC line when no line is chosen</b> (Hacks page), NLC comes

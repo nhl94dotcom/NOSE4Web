@@ -860,7 +860,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="off">Off</option>
             <option value="on">On</option>
           </select>,
-          'With giveaways, blocked shots, fights or time on ice on: Playoff Stats gets the same extra pages as Player Stats, added up over the whole playoff for your team. The totals are saved with the playoff, so Continue Playoffs carries on with them, and a new playoff starts at zero. If you play part of a playoff on a ROM without this option, the totals start again from the next game. Not yet tested in the game.',
+          'With giveaways, blocked shots, fights or time on ice on: Playoff Stats gets the same extra pages as Player Stats, added up over the whole playoff for your team. The totals are saved with the playoff, so Continue Playoffs carries on with them, and a new playoff starts at zero. If you play part of a playoff on a ROM without this option, the totals start again from the next game. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'threeStars',
@@ -1967,7 +1967,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Needs <b>The NLC line when no line is chosen</b>. With line changes On, the game's Edit Lines also shows NLC,
             to the left of PP1 and PP2, and you can change it like any other line. The changes last for that game only,
             even with Save Team Line. Set Original lines puts back the NLC line from the team's page. With line
-            changes on Auto, change NLC under Sc1, as in the original game. From a league player's request. Not yet tested in the game.
+            changes on Auto the game never plays NLC, so changing it there does nothing. From a league player's request.
+            Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1975,7 +1976,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           onOff('nlcRoster'),
           <>
             In the game, Team Roster shows the goalies and then each line, up to Penalty Kill 2. This adds a last page,
-            No Line Changes, with the NLC line. From a league player's request. Not yet tested in the game.
+            No Line Changes, with the NLC line. From a league player's request. Tested in the game by the NHL94 Match
+            Viewer project.
           </>,
         )}
         {hack(

@@ -36,15 +36,14 @@ function game(rom: Uint8Array, lineChanges: number, stubs: Record<number, (cpu: 
   const cpu = new M68k(rom, { 0x8d4e: none, ...stubs }) // GetNameandAttrib
   cpu.io = none
   cpu.ioRead = () => 0
-  cpu.write(OPTLINE, 2, lineChanges)
+  // SetupStart makes Auto On before the lines are copied.
+  cpu.write(OPTLINE, 2, lineChanges === 2 ? 0 : lineChanges)
   for (const [team, n] of [[HOME, 3], [AWAY, 17]]) {
     cpu.a[7] = STACK
     cpu.a[2] = team
     cpu.d[0] = n
     cpu.call(0x171be, 1e5)
   }
-  // SetupStart makes Auto On.
-  if (lineChanges === 2) cpu.write(OPTLINE, 2, 0)
   return cpu
 }
 
@@ -273,7 +272,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('NLC in Edit Lines and Team Rost
       const cpu = game(rom, setting)
       for (const [team, at] of [[HOME, 0xfff840], [AWAY, 0xfff848]]) {
         expect(line(cpu, at)).toEqual(teamLine(cpu, team, 0))
-        expect(line(cpu, team + 0x16a)).toEqual(teamLine(cpu, team, setting === 2 ? 0 : 1))
+        expect(line(cpu, team + 0x16a)).toEqual(teamLine(cpu, team, 1))
         expect(line(cpu, team + 0x172)).toEqual(teamLine(cpu, team, 2))
         expect(rosterPage(cpu, team, 8).rows).toEqual(teamLine(cpu, team, 0).slice(1))
       }

@@ -181,7 +181,8 @@ slot
 		rts
 
 ; Copy, line changes Off or Auto: jsr from CopyTeamLines' movea.l tmdata(a2),a0 / adda.w LineSets(a0),a0 ($171D6).
-; SetupStart turns Auto into On after the teams' lines are copied. (d0 and a1 are loaded after it.)
+; SetupStart turns Auto into On before a game's lines are copied, so a game comes here with Off only. (d0 and a1 are
+; loaded after it.)
 copyoff
 		bsr.w	copy
 		adda.w	LineSets(a0),a0

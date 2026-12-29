@@ -5728,7 +5728,7 @@ export const NLC_EDIT_CODE = bytes(
     '41F9 0000 879E 0C45 0007 6702 D0C0 4E75' +
     '3628 0004 47EA 016A 0C45 0007 660C 47F8 F808 B4FC C6CE 6702 504B 4E75' +
     '41EA 016A 3202 0C42 0038 6D0C 41F8 F808 B4FC C6CE 6702 5048 4E75' +
-    // copyoff, +$150: Auto is Off while the lines are copied and On in the game
+    // copyoff, +$150: with line changes Off. Auto is On before a game's lines are copied, and never plays NLC
     '6100 FECC D0E8 0006 4E75' +
     // highlight, +$15A: another game's highlight sets up its own teams, whose lines the copy would take
     '2F38 F840 2F38 F844 2F38 F848 2F38 F84C 4EB9 0001 7102 21DF F84C 21DF F848 21DF F844 21DF F840 4E75',
