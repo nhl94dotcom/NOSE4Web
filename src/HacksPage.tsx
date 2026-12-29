@@ -1430,9 +1430,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             Needs Late checks start fights. The two late checks can also start a fight with a player who has a penalty
-            coming, for injuring someone for example. A teammate on the ice serves that penalty, because the game sends a
-            player to the box for only one penalty at a time. The player gets its minutes and the fighting major. No fight
-            if no teammate can serve it. Not yet tested in the game.
+            coming, for injuring someone for example. The player skates to the box once, then both penalties are called
+            and both count in the player's minutes. Someone from the bench serves the extra penalty, so the team plays
+            short. With Instigator minutes to the fighter on, the instigator penalty works the same way in every fight.
+            Not yet tested in the game.
           </>,
         )}
         {hack(

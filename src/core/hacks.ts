@@ -243,7 +243,7 @@ export interface HackChoices {
   fightOnce: boolean
   // With fighting, the second late check by the same checker on the same opponent in one stoppage starts a fight.
   lateCheckFights: boolean
-  // With late checks starting fights, also with a player whose penalty is waiting: a teammate serves that penalty.
+  // With late checks starting fights, also with a player whose penalty is waiting: a player on the bench serves that penalty.
   latePenalty: boolean
   // With fighting, which fights may give an instigator minor: any fight, by the patch's roll; only those after the
   // whistle, by the same roll or every time; every one after the whistle and, by the roll, those in play; or none.
@@ -3492,37 +3492,47 @@ const lateCode = (fightRamAt: number, mask = LATE_MASK, penaltyAt: number | null
 export const lateCheckCode = lateCode
 const LATE_LENGTH = 0x160
 // A fight with a player whose penalty is waiting (latePenalty, 77's request, 2026-12-29: to fight a player who has just
-// injured someone). The game keeps one penalty a player (AddPenalty2 drops a second for one with pf2pen set) and one
-// box time, and he skates to the box once, so the late checks leave out a player with a penalty. With this choice the
-// one hit may have one: as the fight starts, a teammate on the ice (not the goalie, not fighting, unavailable or
-// penalized) takes over the waiting penalty, as the instigator penalty goes to a teammate: the PenBuf entry's SCnum
-// and pf2pen become the teammate's, so the fighter gets his major. No fight if there is no such teammate, if his
-// penalty is logged already (bit 7 of the entry's SCnum clear), or if it is one he serves for a fighter ($2A). One a
-// stoppage. The source: docs/asm/latepenalty68k.asm. Its RAM, $FFF07D-$FFF07F, is the late checks' own, cleared with
-// their counts at each drop and period start: the teammate's SCnum + 1, the fighter's roster place + 1, the penalty.
+// injured someone). The game drops a second penalty for a player whose first is waiting (AddPenalty2, pf2pen) and keeps
+// one box time a player, so the late checks leave out a player with a penalty. With this choice the one hit may have
+// one: as the fight starts pf2pen goes off, so he gets his major as well. InProgress takes the last penalty first, so
+// he skates to the box for the major; the other comes up with him in the box. A player on the bench (the roster's last
+// skater there) then holds its box time, so the team plays short, and no one skates for it (77, 2026-12-29: one skate,
+// then his penalties called). The call, the summary and the minutes are the penalized player's. The instigator's minor
+// ($2A) goes the same way, in any fight, where instigatorPims names the fighter: his teammate stays on the ice. No
+// fight if no skater is on the bench, if the penalty is logged already (bit 7 of the entry's SCnum clear), or if it is
+// one he serves for a fighter. The source: docs/asm/latepenalty68k.asm. Its RAM, $FFF07F, is in the late checks' own:
+// the roster place of the one on the bench. For that penalty a3 points $66 (pnum) under it from +$A2 to +$126, so that
+// instigatorPims' code at $12306, which reads pnum(a3), has the right player.
 // - +0, called by the late checks' .start in place of ChkFightValue's bits, which it goes on to.
-// - +$C4, for .Sa's move.w #asspenalty,d0 / bsr.w assreplace ($12376): for that penalty, the summary's player byte, the
-//   referee's call (TempPlOffset) and the player's minutes (where they count minutes: $12302's add.b in place) go
-//   back to the fighter. The team's totals, the box time and the trip to the box stay as logged, the teammate's. Not
-//   at $122F2 or $12306, which instigatorPims has.
+// - +$A2, for .Sa's ext.w d0 / addi.w #$102,d0 ($122FC): who holds the box time, and whose the minutes are (where the
+//   bytes count minutes: $12302's add.b in place). A player is in the box from this stoppage if his box word is over
+//   0 with bit 13 set.
+// - +$126, for .Sa's move.w #asspenalty,d0 / bsr.w assreplace ($12376): no trip to the box for that penalty, and its
+//   entry is done.
 const LATE_PENALTY_CODE = bytes(
   [
-    '082A 0004 0063 6700 00B6 4A38 F07D 6676 41F8 C3A4 761F 4A50 676C 1028 0001 0880 0007 675C B02A 0053',
-    '6656 7000 1010 43F9 0001 8E0C D2F1 0000 4A29 0001 6F42 0C00 0026 6742 0C00 0028 673C 0C00 002A 6736',
-    '43F8 B04A 082A 0006 0062 6704 43E9 0300 7605 B5C9 6710 4A69 0034 6F0A 1029 0063 0200 0015 6718 43E9',
-    '0080 51CB FFE6 6006 5448 51CB FF92 588F 4CDF 0F1F 4E75 1029 0053 0000 0080 1140 0001 08AA 0004 0063',
-    '08E9 0004 0063 1029 0053 5200 11C0 F07D 102A 0066 5200 11C0 F07E 11D0 F07F 4EF9 0020 04CA',
-    // +$C4
-    '1038 F07D 674E 5300 B02B 0053 6646 1038 F07F B010 663E 4238 F07D 7200 1200 43F9 0001 8E0C D2F1 1000',
-    '1229 0001 7000 1038 F07E 5300 1880 11C0 C471 0C79 D532 0001 2302 6610 43EA 0102 D331 0000 102B 0066',
-    '9331 0000 700C 4EF9 0001 0662',
+    '082A 0004 0063 6764 41F8 C3A4 4A50 6762 1028 0001 0880 0007 672C B02A 0053 6626 7000 1010 0C00 0026',
+    '6748 0C00 0028 6742 0C00 002A 673C 43F9 0001 8E0C D2F1 0000 4A29 0001 6E04 5448 60C2 2F0A 082A 0006',
+    '0062 347C C6CE 6704 45EA 0364 72FE 611A 245F 4A40 6B0C 08AA 0004 0063 4EF9 0020 04CA 588F 4CDF 0F1F',
+    '4E75',
+    // +$7A the last skater on the roster with box word d1
+    '4EB9 0000 9F40 3600 4EB9 0000 9F9A 5340 B043 6D10 D040 B272 0066 6704 E248 60EE E248 4E75 70FF 4E75',
+    // +$A2
+    '4880 1210 0C01 0026 6774 0C01 0028 676E 0C01 002A 661A 0C79 4EB9 0001 22F2 6610 7200 1228 0001 49F8',
+    'F7A0 4A34 1000 6614 7200 122B 0066 D241 3232 1066 6F40 0801 000D 673A 48E7 9000 72FE 618C 4A40 6A04',
+    '72FF 6184 3200 4CDF 0009 4A41 6B20 11C1 F07F 367C F019 0C79 D532 0001 2302 660C 49EA 0102 D534 0000',
+    '9534 1000 3001 0640 0102 4E75',
+    // +$126
+    'B6FC F019 6708 700C 4EF9 0001 0662 7000 1028 0001 EF48 43F8 B04A 08B1 0004 0063 4250 4E75',
   ].join(' '),
 )
-const LATE_PENALTY_SA = 0xc4
-const LATE_PENALTY_HOOK: Hook = { at: 0x12376, original: bytes('303C 000C 6100 E2E6') }
-const latePenaltyHooked = (at: number) => bytes(`4EB9 ${hex8(at + LATE_PENALTY_SA)} 4E71`)
-// For the tests, which run it.
-export const LATE_PENALTY = { code: LATE_PENALTY_CODE, sa: LATE_PENALTY_SA, hook: LATE_PENALTY_HOOK }
+const LATE_PENALTY_HOOKS = [
+  { at: 0x122fc, original: bytes('4880 0640 0102'), entry: 0xa2, pad: '' },
+  { at: 0x12376, original: bytes('303C 000C 6100 E2E6'), entry: 0x126, pad: ' 4E71' },
+]
+const latePenaltyHooked = (at: number) => LATE_PENALTY_HOOKS.map((site) => bytes(`4EB9 ${hex8(at + site.entry)}${site.pad}`))
+// For the tests.
+export const LATE_PENALTY_LENGTH = LATE_PENALTY_CODE.length
 // Where LATE_PENALTY_CODE's address is in the late check code (.start's jsr).
 const LATE_BITS_AT = 0x124
 // Where the late check code is, from the check's hook, if it is there, its mask (either version) and, with
@@ -3559,7 +3569,10 @@ const lateCheckFights: Part<boolean> = {
     if (lateHooked(rom, LATE_DROP, base + LATE_ENTRIES.drop)) rom.set(LATE_DROP.original, LATE_DROP.at)
     if (lateHooked(rom, LATE_PERIOD, base + LATE_ENTRIES.period)) rom.set(LATE_PERIOD.original, LATE_PERIOD.at)
     if (penaltyAt !== null) {
-      if (is(rom, LATE_PENALTY_HOOK.at, latePenaltyHooked(penaltyAt))) rom.set(LATE_PENALTY_HOOK.original, LATE_PENALTY_HOOK.at)
+      latePenaltyHooked(penaltyAt).forEach((hooked, i) => {
+        const site = LATE_PENALTY_HOOKS[i]
+        if (is(rom, site.at, hooked)) rom.set(site.original, site.at)
+      })
       erase(rom, penaltyAt, LATE_PENALTY_CODE.length)
     }
     erase(rom, base, LATE_LENGTH)
@@ -3570,8 +3583,8 @@ const lateCheckFights: Part<boolean> = {
 // Whether the one hit may have a penalty waiting; undefined for code not known.
 const latePenaltyState = (rom: Uint8Array): boolean | undefined => {
   const penaltyAt = lateFound(rom)?.penaltyAt ?? null
-  if (penaltyAt === null) return is(rom, LATE_PENALTY_HOOK.at, LATE_PENALTY_HOOK.original) ? false : undefined
-  return is(rom, LATE_PENALTY_HOOK.at, latePenaltyHooked(penaltyAt)) ? true : undefined
+  if (penaltyAt === null) return LATE_PENALTY_HOOKS.every((site) => is(rom, site.at, site.original)) ? false : undefined
+  return latePenaltyHooked(penaltyAt).every((hooked, i) => is(rom, LATE_PENALTY_HOOKS[i].at, hooked)) ? true : undefined
 }
 // After fighting, whose code it calls. Without fighting there are no fights: nothing to do. Fights after a penalty
 // are a part of the late checks: nothing without them.
@@ -3580,11 +3593,11 @@ function applyLate(work: Work, { lateCheckFights: late, latePenalty }: Pick<Hack
   if (![LATE_HOOK, LATE_DROP, LATE_PERIOD].every((h) => is(work.rom, h.at, h.original))) {
     throw new HackError("Late checks start fights needs the game's checks, faceoffs and period starts as the original game has them, and this ROM has them changed.")
   }
-  if (latePenalty && !is(work.rom, LATE_PENALTY_HOOK.at, LATE_PENALTY_HOOK.original)) {
+  if (latePenalty && !LATE_PENALTY_HOOKS.every((site) => is(work.rom, site.at, site.original))) {
     throw new HackError("Late checks can fight a penalized player needs the game's penalty code as the original game has it, and this ROM has it changed.")
   }
   const penaltyAt = latePenalty ? place(work, LATE_PENALTY_CODE) : null
-  if (penaltyAt !== null) work.rom.set(latePenaltyHooked(penaltyAt), LATE_PENALTY_HOOK.at)
+  if (penaltyAt !== null) latePenaltyHooked(penaltyAt).forEach((hooked, i) => work.rom.set(hooked, LATE_PENALTY_HOOKS[i].at))
   const base = place(work, lateCode(fightRam(work.rom), LATE_MASK, penaltyAt))
   writeHook(work.rom, LATE_HOOK, base + LATE_ENTRIES.check)
   writeHook(work.rom, LATE_DROP, base + LATE_ENTRIES.drop)

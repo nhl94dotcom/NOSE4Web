@@ -956,16 +956,19 @@ in after it. Design from Match Viewer's reading of collide94 and chaos's checkfi
 - **Clear:** Endfaceoff's `bclr #gmclock,(gmode).w` `$FE40` and StartPer's `cmpi.w #3,(gsp).w` `$7866` (its `bne.w`
   reads the flags the code leaves) become `jsr`s to code that clears `$FFF064`-`$FFF07F`, then does the instruction.
 - **Fights after a penalty** (`latePenalty`, NHL 94 Genesis, added 2026-12-29, not yet tested in the game;
-  `docs/asm/latepenalty68k.asm`, 288 bytes, `tests/latepenalty.test.ts`): the one hit may have pf2pen (the mask at
-  `+$62` is `#$05`), and `.start`'s `jsr $2004CA` (`+$122`) goes to the new code, which ends there. A player has one
-  penalty (AddPenalty2 drops a second with pf2pen set), one box time and one trip to the box, so a teammate on the ice
-  takes the waiting penalty over: the PenBuf entry's SCnum and pf2pen become the teammate's, and the fighter gets their
-  major. No fight with no such teammate (goalies and pflags2 bits 0, 2, 4 are out), with the entry not called or
-  already logged (bit 7 of its SCnum byte clear), for a `$26`, `$28` or `$2A` entry, or a second time in a stoppage.
-  RAM `$FFF07D` (teammate's SCnum + 1), `$FFF07E` (fighter's roster place + 1), `$FFF07F` (the penalty), cleared with the counts.
-  `.Sa`'s `move.w #asspenalty,d0 / bsr.w assreplace` at `$12376` becomes `jsr` / `nop` to `+$C4`: for that penalty the
-  PenSum player byte, TempPlOffset and, where `$12302`'s `add.b` is in place, the player's PIM byte go back to the
-  fighter. The team totals, box time and box trip are the teammate's.
+  `docs/asm/latepenalty68k.asm`, 330 bytes, `tests/latepenalty.test.ts`): the one hit may have pf2pen (the mask at
+  `+$62` is `#$05`), and `.start`'s `jsr $2004CA` (`+$122`) goes to the new code, which ends there. The game drops a
+  second penalty with pf2pen set (AddPenalty2), so the code clears it as the fight starts, and both entries stay the
+  player's. InProgress takes the last entry first: the major, for which the player skates to the box, then the other,
+  announced and logged with the player in the box and no second skate. One box time a player, so the roster's last
+  skater with box word -2 (the bench; -1 if none is left by then) holds that one, and the team plays short. No fight
+  with no skater on the bench, with the entry not called or already logged (bit 7 of its SCnum byte clear), or for a
+  `$26`, `$28` or `$2A` entry. Two hooks in `.Sa`: `$122FC` (`ext.w d0 / addi.w #$102,d0`) to `+$A2`, which finds such
+  a penalty (the player's box word over 0 with bit 13, just called), sets d0 to the bench player's place, moves the
+  minutes to the penalized player where `$12302`'s `add.b` is in place, and points a3 so that `pnum(a3)` is
+  `$FFF07F`, which holds that place; `$12376` (`move.w #asspenalty,d0 / bsr.w assreplace`) to `+$126`, which for that a3 skips the
+  trip and clears the entry. With `instigatorPims`, every fight's `$2A` entry with a known fighter goes the same way:
+  the teammate's pf2pen is cleared and they stay on the ice.
 - **No instigator:** ChkFightValue's `beq.w rtss` after `tst.w (OptPen).w` at `$2004DE` (`6700 FC5E`) becomes `bra.w`
   (`6000 FC5E`); `fight.ts` `SKIPPED` holds it. Late fights included.
 - **Instigator penalties** (2026-12-01, the GLHL's request: instigators after the whistle, none in play): `noInstigator`
