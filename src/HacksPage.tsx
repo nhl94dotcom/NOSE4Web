@@ -708,8 +708,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             playoff after every game, Record Holders can crash, and User Records can fill the screen with garbage. With
             this on, a playoff goes on from game to game until the console is turned off or reset, Record Holders does
             nothing, as Player Cards already does, and User Records stays Off. Records are still not kept. With working
-            save memory, playoffs and records work as before. Tested in the game by the NHL94 Match Viewer project, but
-            for the User Records part.
+            save memory, playoffs and records work as before. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(

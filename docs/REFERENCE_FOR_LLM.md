@@ -1498,7 +1498,8 @@ Match Viewer's computer game on the fight trial ROM froze at a stopped clock wit
   bytes at `$1A34C` become `moveq #0,d0 / move.b 4(a2),d0 / movea.w d0,a1 / move.b #$7F,$D187(a1)`. The driver's other
   table writes clear the high byte first. A stopped song's channels are now always silenced; the original sometimes let
   the last note fade out (MV measured up to about 8% in loudness for a moment).
-- **User Records without save memory** (added 2026-12-29 from the same player's real cart; not yet tested in the game).
+- **User Records without save memory** (added 2026-12-29 from the same player's real cart; MV-confirmed in the
+  game 2026-12-29, CEF66E01 and 928AEE5A: 881 menu presses, playoffs, and a save identical with working save memory).
   With User Records on, NameEntryScreen (`$FB018`) prints the name log ReadNameLog (`$F9C68`) read at every GameSetUp,
   without a look at ValidSRAM. In a String, bytes from `$80` are print's (`$11BA4`) place codes (map, x, y), and each
   takes 2 off the count: one near a name's end runs the count below 0 and print goes on for 65,536 bytes, all over the
