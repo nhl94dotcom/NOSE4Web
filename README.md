@@ -45,8 +45,9 @@ which reads the game's code in the community's disassemblies, by
 The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by
 **Abdul Ahmad** (https://github.com/abdulahmad/NHL94Genesis). Disassembly
 support: **chaos**, **StaticEck**, **McMarkis** (Mhopkinsinc) and **Drezz**.
-Special thanks to **smozoma** and **kingraph**. If you post a ROM with the bot
-in it, please include this credit.
+Special thanks to **smozoma** and **kingraph**. Expert moves by **angryjay93**,
+used with permission. If you post a ROM with the bot in it, please include this
+credit.
 
 The SNES ROM bot is by NHL94 Match Viewer, built on the NHL '94 SNES
 disassembly by **Abdul Ahmad** (https://github.com/abdulahmad/NHL94SNES) and on

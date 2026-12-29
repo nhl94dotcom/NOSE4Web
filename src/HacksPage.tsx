@@ -234,7 +234,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             // The ROM bot's earlier version stays where the current one has no room (hackRom).
             setNotice(
               romBotOutdated(done.bytes)
-                ? 'This ROM does not have the 37 KB of room the current ROM bot needs, so it keeps the bot it has. Anything else it had an earlier version of is now current. Turning off a large option, such as the box-score QR code, can make room.'
+                ? 'This ROM does not have the 38 KB of room the current ROM bot needs, so it keeps the bot it has. Anything else it had an earlier version of is now current. Turning off a large option, such as the box-score QR code, can make room.'
                 : "Done: every hack this ROM had an earlier version of is now NOSE4Web's current version. Undo puts it back.",
             )
             setError('')
@@ -1224,9 +1224,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             only play its own goalie that way, and it is much weaker without. The Game settings page can make Game Setup
             start on Manual Control. The bot also plays in the shootout and in Practice, and with fighting on it fights
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
-            rarer. It needs 37 KB of room in the ROM. A 2 MB league ROM may not have that much with fighting, the box-score
+            rarer. It needs 38 KB of room in the ROM. A 2 MB league ROM may not have that much with fighting, the box-score
             QR code or many other options on. Tested in the game by the NHL94 Match Viewer project.
-            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot, which scores less and does not follow recorded goals. It stays if the current one has no room.'}
+            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot. It stays if the current one has no room.'}
             {romBotOutdated(project.bytes) && putInCurrent}
           </>,
           wanted.romBot !== 'off' && (

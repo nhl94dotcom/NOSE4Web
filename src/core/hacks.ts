@@ -85,7 +85,7 @@ import {
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
-import { ROM_BOT_GOALS_AT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotCode, romBotGoals, romBotVersions, type RomBot } from './rombot'
+import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotGoals, romBotSize, romBotVersions, type RomBot, type RomBotVersion } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
 import { PLAYOFF_PAGE_CODES, playoffTotalsCode, PO_OVER, PO_SCREEN } from './playofftotals'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
@@ -764,7 +764,7 @@ export interface Work {
   // against smozROM's output.
   smozRom?: boolean
   // The ROM bot's earlier version the ROM has, to go back in where the current one has no room (hackRom).
-  earlierRomBot?: Uint8Array
+  earlierRomBot?: RomBotVersion
 }
 
 // A place where the game's own instructions are replaced by a call to code
@@ -6457,10 +6457,11 @@ const practiceMode: Part<boolean> = {
 // loop) and updateplayers' ReadJoy2 call (its buttons). Four tests of cont2team read its copy at $FFEA02 instead: the
 // computer's faceoff line, its goalie pull and his return, and the name entry. Match Viewer's own ROMs have the marker
 // with the version's top bit clear: their places are not the original's nor these, so they read as not known.
-const ROM_BOT_JUMPS: { at: number; original: Uint8Array; op: number; entry: number }[] = [
-  { at: 0x17fe0, original: bytes('4CDF 030F 4E75'), op: 0x4ef9, entry: 0xc },
-  { at: 0x799e, original: bytes('4EB9 0001 1FF2'), op: OP_JSR, entry: 0xc0 },
-  { at: 0xad32, original: bytes('6100 6624 7802'), op: OP_JSR, entry: 0xa2 },
+const ROM_BOT_TURN_AT = 0x799e
+const ROM_BOT_JUMPS: { at: number; original: Uint8Array; op: number; entry: (version: RomBotVersion) => number }[] = [
+  { at: 0x17fe0, original: bytes('4CDF 030F 4E75'), op: 0x4ef9, entry: () => 0xc },
+  { at: ROM_BOT_TURN_AT, original: bytes('4EB9 0001 1FF2'), op: OP_JSR, entry: ({ turn }) => turn },
+  { at: 0xad32, original: bytes('6100 6624 7802'), op: OP_JSR, entry: ({ pad }) => pad },
 ]
 const ROM_BOT_TESTS: { at: number; original: Uint8Array; hacked: Uint8Array }[] = [
   ...[0xf5aa, 0xf702, 0xf73a].map((at) => ({ at, original: bytes('B078 C32A'), hacked: bytes('B078 EA02') })),
@@ -6468,26 +6469,26 @@ const ROM_BOT_TESTS: { at: number; original: Uint8Array; hacked: Uint8Array }[] 
 ]
 const ROM_BOT_MARKER = ascii('ROMBOT94')
 const romBotOriginal = (rom: Uint8Array) => [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS].every((place) => is(rom, place.at, place.original))
-// Where the bot's code is, if its turn's jsr goes to it, and which version: the same but for the level byte and, in the
-// current one, where its goals are. `parts` are the code and the goals.
-function romBotBlock(rom: Uint8Array): { base: number; code: Uint8Array; parts: { at: number; size: number }[]; earlier: boolean } | null {
-  const [, turn] = ROM_BOT_JUMPS
-  if (turn.at + 6 > rom.length || readU16(rom, turn.at) !== turn.op) return null
-  const base = readU32(rom, turn.at + 2) - turn.entry
-  const current = romBotCode()
-  const varies = (version: Uint8Array, i: number) => i === ROM_BOT_LEVEL_AT || (version === current && i >= ROM_BOT_GOALS_AT && i < ROM_BOT_GOALS_AT + 4)
-  const code = romBotVersions().find(
-    (version) => base >= 0 && base + version.length <= rom.length && version.every((byte, i) => rom[base + i] === byte || varies(version, i)),
-  )
-  if (!code) return null
-  const parts = [{ at: base, size: code.length }]
-  if (code === current) {
+// Where the bot's code is, if its turn's jsr goes to it, and which version: the same but for the level byte and, in those
+// that follow goals, where its goals are. `parts` are the code and the goals.
+function romBotBlock(rom: Uint8Array): { base: number; version: RomBotVersion; parts: { at: number; size: number }[]; earlier: boolean } | null {
+  if (ROM_BOT_TURN_AT + 6 > rom.length || readU16(rom, ROM_BOT_TURN_AT) !== OP_JSR) return null
+  const turnAt = readU32(rom, ROM_BOT_TURN_AT + 2)
+  const varies = ({ goalsAt }: RomBotVersion, i: number) => i === ROM_BOT_LEVEL_AT || (goalsAt !== null && i >= goalsAt && i < goalsAt + 4)
+  const version = romBotVersions().find((known) => {
+    const base = turnAt - known.turn
+    return base >= 0 && base + known.code.length <= rom.length && known.code.every((byte, i) => rom[base + i] === byte || varies(known, i))
+  })
+  if (!version) return null
+  const base = turnAt - version.turn
+  const parts = [{ at: base, size: version.code.length }]
+  if (version.goalsAt !== null) {
     // The long may be negative.
-    const at = (base + ROM_BOT_GOALS_AT + readU32(rom, base + ROM_BOT_GOALS_AT)) % 0x100000000
+    const at = (base + version.goalsAt + readU32(rom, base + version.goalsAt)) % 0x100000000
     if (!is(rom, at, romBotGoals())) return null
     parts.push({ at, size: romBotGoals().length })
   }
-  return { base, code, parts, earlier: code !== current }
+  return { base, version, parts, earlier: version !== romBotVersions()[0] }
 }
 // Whether the ROM has one of the bot's earlier versions. Any Apply puts the current one in, where it has the room.
 export const romBotOutdated = (rom: Uint8Array): boolean => romBotBlock(rom)?.earlier === true
@@ -6498,27 +6499,27 @@ export function romBotOwnRom(rom: Uint8Array): boolean {
   }
   return false
 }
-// Puts the bot at `base`, and its goals at `goalsAt`, whose room is unused: the current one, or an earlier `code`, which
-// has no goals.
-export function putRomBot(rom: Uint8Array, base: number, level: Exclude<RomBot, 'off'>, code = romBotCode(), goalsAt = base + code.length): void {
-  rom.set(code, base)
+// Puts the bot at `base`, and its goals, if the version has them, at `goalsAt`, whose room is unused.
+export function putRomBot(rom: Uint8Array, base: number, level: Exclude<RomBot, 'off'>, version = romBotVersions()[0], goalsAt = base + version.code.length): void {
+  rom.set(version.code, base)
   rom[base + ROM_BOT_LEVEL_AT] = ROM_BOT_LEVELS[level]
-  if (code === romBotCode()) {
+  if (version.goalsAt !== null) {
     rom.set(romBotGoals(), goalsAt)
-    writeU32(rom, base + ROM_BOT_GOALS_AT, goalsAt - (base + ROM_BOT_GOALS_AT))
+    writeU32(rom, base + version.goalsAt, goalsAt - (base + version.goalsAt))
   }
   for (const jump of ROM_BOT_JUMPS) {
     writeU16(rom, jump.at, jump.op)
-    writeU32(rom, jump.at + 2, base + jump.entry)
+    writeU32(rom, jump.at + 2, base + jump.entry(version))
   }
   for (const test of ROM_BOT_TESTS) rom.set(test.hacked, test.at)
 }
 const romBot: Part<RomBot> = {
   detect(rom) {
     if (romBotOriginal(rom)) return 'off'
-    const base = romBotBlock(rom)?.base
-    if (base === undefined) return undefined
-    if (!ROM_BOT_JUMPS.every((jump) => readU16(rom, jump.at) === jump.op && readU32(rom, jump.at + 2) === base + jump.entry)) return undefined
+    const bot = romBotBlock(rom)
+    if (!bot) return undefined
+    const { base, version } = bot
+    if (!ROM_BOT_JUMPS.every((jump) => readU16(rom, jump.at) === jump.op && readU32(rom, jump.at + 2) === base + jump.entry(version))) return undefined
     if (!ROM_BOT_TESTS.every((test) => is(rom, test.at, test.hacked))) return undefined
     const level = (Object.keys(ROM_BOT_LEVELS) as Exclude<RomBot, 'off'>[]).find((key) => ROM_BOT_LEVELS[key] === rom[base + ROM_BOT_LEVEL_AT])
     // Any other level plays as Expert.
@@ -6533,13 +6534,14 @@ const romBot: Part<RomBot> = {
   apply(work, value) {
     if (value === 'off') return
     if (!romBotOriginal(work.rom)) throw new HackError("This ROM's code is not the original game's where the ROM bot goes in, so the bot cannot be added.")
-    const code = work.earlierRomBot ?? romBotCode()
-    const claimed = claimSpace(work.rom, code.length + (work.earlierRomBot ? 0 : romBotGoals().length), true)
+    const version = work.earlierRomBot ?? romBotVersions()[0]
+    const size = romBotSize(version)
+    const claimed = claimSpace(work.rom, size, true)
     if (!claimed) {
-      throw new HackError(`The ROM bot needs ${work.earlierRomBot ? 8 : 37} KB of room, and this ROM does not have that much left. Turn it or other options off to apply the rest.${fullRomReason(work.rom)}`)
+      throw new HackError(`The ROM bot needs ${Math.ceil(size / 1024)} KB of room, and this ROM does not have that much left. Turn it or other options off to apply the rest.${fullRomReason(work.rom)}`)
     }
     work.rom = claimed.rom
-    putRomBot(work.rom, claimed.at, value, code)
+    putRomBot(work.rom, claimed.at, value, version)
   },
 }
 
@@ -7681,7 +7683,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
 // it takes out every hack it knows and puts the wanted ones in afresh, in
 // smozROM's order, so that the same choices always give the same ROM.
 // `smozRom` puts in smozROM's own versions where NOSE4Web's differ (see Work).
-// The ROM bot grew from 8 to 37 KB with ROM Bot 4: a ROM with an earlier one keeps it where the current one, or what goes
+// The ROM bot grew from 8 to 37 KB with ROM Bot 4, and to 38 KB with 4.2: a ROM with an earlier one keeps it where the current one, or what goes
 // in after it, has no room.
 export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): Uint8Array {
   const bot = wanted.romBot === 'off' ? null : romBotBlock(rom)
@@ -7690,11 +7692,11 @@ export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): 
     return hackRomWith(rom, wanted, smozRom)
   } catch {
     // Anything but the bot's room goes wrong again here.
-    return hackRomWith(rom, wanted, smozRom, bot.code)
+    return hackRomWith(rom, wanted, smozRom, bot.version)
   }
 }
 
-function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, earlierRomBot?: Uint8Array): Uint8Array {
+function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, earlierRomBot?: RomBotVersion): Uint8Array {
   if (!validBase(wanted.baseWeight)) throw new HackError('A base weight has to be an even number from 102 to 152.')
   for (const key of Object.keys(HACK_RANGES) as (keyof typeof HACK_RANGES)[]) {
     const [least, most] = HACK_RANGES[key]
@@ -7950,7 +7952,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     // After fighting, whose menu's limits it changes and whose changes take in one of its branches (the room it
     // claims in a 3 MB ROM is below 2 MB).
     ['practiceMode', () => practiceMode.remove(work.rom), () => practiceMode.apply(work, wanted.practiceMode)],
-    // Last: 37 KB, so that the others' room comes first, and lies where it did without it.
+    // Last: 38 KB, so that the others' room comes first, and lies where it did without it.
     ['romBot', () => romBot.remove(work.rom), () => romBot.apply(work, wanted.romBot)],
   ]
   // An earlier version of a hack that is being kept is not touched either.

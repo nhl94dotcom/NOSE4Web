@@ -1,20 +1,21 @@
 // The ROM bot: a stronger computer opponent for NHL 94 on the Genesis, by the NHL94 Match Viewer project
 // (github.com/nhl94dotcom/NHL94MatchViewer, analysis/scoring_map/romhacks/rombot94 and rom_bot_patch.py), built on the
 // NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis), with permission. Disassembly support:
-// chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. The credit is a condition
-// of using it: README.md, the Hacks page, the hack sheet and the Help page give it (ROM_BOT_CREDIT).
+// chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. Expert moves by
+// angryjay93, used with permission. The credit is a condition of using it: README.md, the Hacks page, the hack sheet and
+// the Help page give it (ROM_BOT_CREDIT).
 //
 // In a one-player game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
 //
-// The current one is ROM Bot 4 (2026-12-27, version byte $85; rombot4data.ts): its code, 9,144 bytes, and 60 goals by
-// people that it follows with the puck, 28,230 bytes, each at any even address, and the goals never where the save
-// memory is switched in over the ROM ($200000 on). The two go together: $84, which was never on the site, kept its goals
-// another way.
+// The current one is ROM Bot 4.2 (2026-12-29, version byte $86): its code, 9,926 bytes, and 60 goals by people that it
+// follows with the puck, 28,230 bytes, each at any even address, and the goals never where the save memory is switched in
+// over the ROM ($200000 on). Before it was ROM Bot 4 (2026-12-27, $85; rombot4data.ts), 9,144 bytes and the same goals.
+// $84, which was never on the site, kept its goals another way.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
 //   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert;
-//   +$D08 in ROM Bot 4, a long: the goals' address less the long's own.
+//   +$DB0 in 4.2 and +$D08 in 4, a long: the goals' address less the long's own.
 //
-// The site had four before it, one block each and version byte $83: their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3
+// The site had four before those, one block each and version byte $83: their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3
 // patch.zip"), with their two shootout fixes of 2026-12-25 (3.1 and 3.2) and their dekes of 2026-12-26 (3.3).
 import { ROM_BOT_4_CODE, ROM_BOT_4_GOALS } from './rombot4data'
 
@@ -22,10 +23,9 @@ export type RomBot = 'off' | 'easy' | 'medium' | 'hard' | 'expert'
 export const ROM_BOT_TEXTS: Record<RomBot, string> = { off: 'Off', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' }
 
 export const ROM_BOT_CREDIT =
-  "The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph."
+  "The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. Expert moves by angryjay93, used with permission."
 
 export const ROM_BOT_LEVEL_AT = 10
-export const ROM_BOT_GOALS_AT = 0xd08
 export const ROM_BOT_LEVELS: Record<Exclude<RomBot, 'off'>, number> = { expert: 0, easy: 2, medium: 3, hard: 4 }
 
 const BLOCK = `
@@ -162,6 +162,43 @@ e24-0:08380000ea4a6604 e42:f510 e70:f512 e9a:f4a6 edc:f3ca f12:f440 f18:f43a f46
 1ca2:e69a 1cfa:e668 1d56:e5e6 1d8a:e51c 1dca:e4dc 1dee:e4b8 1e10:e496 1e42:e4fa 1e84:e450 1ecc:e470 1f0a:e432
 1f0e:e42e 1f56:e350 1f82:e324 1fa6:e300 1fc4:e2e2 1ff8:e344 2006:e336`
 
+// And what ROM Bot 4.2 (2026-12-29, "Genesis ROM Bot 4.2 patch (version 86).zip") changes in ROM Bot 4, the
+// Expert moves by angryjay93 among them. 782 bytes more, and the distances across them.
+const EXPERT_MOVES = `
+8:8601 18:6766 1e:6660 24:675a 7a-8:11fc 5b0:037a 5ba:0370 5fa:04a0 604:0496 64c:1a98 728:0096 74a:00aa
+848:670000984a6efff2664e3038eae4322c00029278eade4a466a04444044410c4002006f344a416f30c3f8eae283c0d278eadc0c4100226c200c41ffde6f1a925470020c4100026e00faec70060c41fffe6d00fae270004e75
+852:0441000a 856:6a06 85a:06410014 860:6c26
+878-0:302c0004ea409840302c0006ea409a4030146a0244400c4000126f1c3006906c000272ff4a466a04444072010c4000066c0670006000fa70
+884:f9cc 892:fa54 8bc:f9c2 93c:f914 964:f90a 976:f908 97e:f9f8 9ea:f8fc a02:f920 a8c:f7c4 a98:f8c4 aa0:f882 acc:664e
+ad2:f850 b12:f810 b18-0:4238ea40 b36:f744 b70:6608 b74:0570610006b0 b7c:661e61000d624a406a00018a61000e9c4a406a000180
+b92:0792 ba8:f6ba bdc:f72a c10:f6f6 c34:f452 c46:f6c0 c4c:f694 c54:fd6c c6c:065a c86:0636 c8a:f656 c9c:f632 cde:f5f0
+d0a:1916 d3e:f5c8 fd6:f330 ffc:f30a 101e:f2e8 104a:f296 1054:f28c 1090:f250 109a:f246
+10cc-0:4a38ea406600009608380000ea4a6600008c1038ea0f0200000353000c000002657a322effec0c41001e6f700c6e0096ffe66f680c6e0014ffe46d60343c007c302effee082c0007000b67044440600404420019b2426c440c40ff886f3e0c40ffd36c3861000038663211fc0002ea406100f1b20c400080642211fc0001ea4011fc0001eaf4023800fcea0f7201082c0007000b670272028338ea0f4e75
+10e0:008e 10e8:0086 10ec:053e 10f4-6:007a72660c380001eaf4660a0c380001ea4066027200b26e 10fc-4:6c00005e 1112:003e
+1116:f09c 1124:6610 112a-0:0c380001ea40660472127418 112e:0022 1142:000e 114a:ffb070014e7570004e756100ff586700009e
+1162:fe8a 118e:f096 11ba:f06a 11f2:f022 1212-e:6100 1220:f030 124a:efc4 1262-8:4e75 128c:eeee 12c2:ef64 12c8:ef5e
+12e0:01a4 12f2:02b8 12f6:fcec 1306:02a4 130e:029c 1316:0294 1320:028a 1324:0114 132e:0832 1332:010c 1346:02c8
+1350:0a2c 1358-c:f5c4 1392:ee9a 13c8:eec8 13ce:ee72 13da:07e6 13ea:ee6c 1446:ee10 1456:07a8 147a:edb2 1490:fb5c
+14de:eca6 14fa:ed5c 1580:ec04 1592:ec30 15a8:fa2a 15ae:fa24 15b6:fa36 15ce:ebf4 15d2:fa00 1606:f9cc 1610:f9c2
+1616:f9bc 1624:ec1c 162c:eb38 1670:ebd0 167a:068c 1682:f2a4 16b4-0:0c6e0046ffe46c045378ea1e 16c2:ff54 16d6:0624
+16de:f23c 16e2:06f6 1704:eb30 170e:f20c 171c:fef0 1770:eb14 177c:0382 1790:eaa4 1798:03a0 179e:eaac 17a4:fa5c
+17c6:ea6e 17d2:ea78 17dc:fa24 17e2:fa1e 17f8:ea3c
+1812-0:0c38000fea3666260c78000eea146e1470006100e9fe0c780003ea146c04000000104e7570016100ea1070ff4e75 1818:6c06
+181c:ea3f60ee4a38ea3f66e81038ea360c00000167060c00000c66d83e2effea0c47002d6dce0c4700646ec87007c02c00094a6efff06a040a0000044a0066b430070440000ac1eeffe881fc04b0d06effee6a0244400c40000b6d980c4000136e92226efffc7c05b3cc67241029000852000c00000163000018610000786f100641000a4a406a024440b0416d00ff6643e9000c51ceffd2226efff87c05b3cd672e1029000852000c00000163000022610000426f1ab2476c16c3eeffe883fc04b090416a0244400c40000e6d00ff2643e9000c51ceffc811fc0001ea3f6100e90c0c4000806400ff0c700f6100e9146000fee83011905432290002926c00024a6efff06a04444044414a414e750c38000eea366700009c0c6e0059ffec6c08
+182a:66f61038ea360c00000167060c00000c66e61038ea0f0200000353000c00000265d6382effea0c44005f6dcc0c4400af6ec66100fc640c4000236dbc0c40007d6eb60c6e001effe46dae0c6e004dffe66da64a2d000866a0
+1832-0:6100e8600c40006064904238ea3d70014a6effee6a0270ff11c0ea3e 1838-6:700e6100e8524a38
+1840:67345238ea3d0c380008ea3d632070036100e83a70021238
+1844-c:4a6efff06a0244014a016b00e7ee70066000e7e861e4000000204e75302effea0c40001c6d0e3238ea129278ea200c410078630a7001
+1852-6:e7fa6000ff18322effee343cfe804a38ea3e6a04444144424a416e08 185e-c:60b80c4100086c02720804400032c1fc018081c1
+186c-18:02306f04303c0230 1886-98:00806c04303c0080906effe6946e 1920-8:3c023e00 192e:e6cc 193e-3c:6000e762 1984:e780
+198e:e73e 1998:fb2e 19ce:e6a2 1a4e:e6a0 1a7c:ed58 1a94:fa32 1aa0:e69e 1ac6:e56c 1ae4:e674 1b0e:e5cc 1b1a:ecba
+1b30:e59c 1b40:e5c4 1b88:e552 1b9c:e496 1c16:e59e 1c1e:e574 1c7a:e53a 1ce6:e4ce 1cee:e4a4 1d32:e300 1e42:e29c
+1e54:e1de 1e90:f026 1ed2:e20c 1f02:e130 1f3e:e0f4 1f7a:e0d6 1fe8:e106 2014:e01e 2052:e076 20aa:e044 2106:dfc2
+213a:def8 217a:deb8 219e:de94 21c0:de72 21f2:ded6 2234:de2c 227c:de4c 22ba:de0e 22be:de0a 2306:dd2c 2332:dd00
+2356:dcdc 2374:dcbe 23a8:dd20
+23ae-0:4e754a2c0008675e300432056100dc760c4000236f503e00302c0004322c00066100dc620c4000806f3c3238ea129278ea2a0c41001e652ec0c7e088c0fc00b5322c0004c3c4342c0006c5c5d282b2806f1431f8ea12ea2a300432056100dcbc00000020
+23b6:dcae`
+
 function fixed(earlier: Uint8Array, fix: string): Uint8Array {
   const parts: number[] = []
   let from = 0
@@ -176,17 +213,33 @@ function fixed(earlier: Uint8Array, fix: string): Uint8Array {
 
 const decoded = (text: string) => Uint8Array.from(atob(text.replace(/\s/g, '')), (char) => char.charCodeAt(0))
 
-let versions: Uint8Array[] | null = null
-// The bot's code in each version the site has put in, the current one first: on, at Expert. The earlier ones are known so
-// that ROMs with them can have the current one put in, or keep theirs where it has no room.
-export function romBotVersions(): Uint8Array[] {
+export interface RomBotVersion {
+  // On, at Expert.
+  code: Uint8Array
+  // Where the game's jumps go into it: its turn's and its buttons'.
+  turn: number
+  pad: number
+  // Where its long for the goals' address is; null in the versions without goals.
+  goalsAt: number | null
+}
+
+let versions: RomBotVersion[] | null = null
+// The bot in each version the site has put in, the current one first. The earlier ones are known so that ROMs with them
+// can have the current one put in, or keep theirs where it has no room.
+export function romBotVersions(): RomBotVersion[] {
   if (versions) return versions
   const first = decoded(BLOCK)
   const second = fixed(first, SHOOTOUT_FIX)
   const third = fixed(second, PENALTY_SHOT_FIX)
-  return (versions = [decoded(ROM_BOT_4_CODE), fixed(third, DEKE_CHANGE), third, second, first])
+  const fourth = decoded(ROM_BOT_4_CODE)
+  return (versions = [
+    { code: fixed(fourth, EXPERT_MOVES), turn: 0xba, pad: 0x9c, goalsAt: 0xdb0 },
+    { code: fourth, turn: 0xc0, pad: 0xa2, goalsAt: 0xd08 },
+    ...[fixed(third, DEKE_CHANGE), third, second, first].map((code) => ({ code, turn: 0xc0, pad: 0xa2, goalsAt: null })),
+  ])
 }
 let goals: Uint8Array | null = null
-// The goals the current one follows (the earlier ones have none).
+// The goals that ROM Bot 4 and 4.2 follow, the same ones.
 export const romBotGoals = (): Uint8Array => (goals ??= decoded(ROM_BOT_4_GOALS))
-export const romBotCode = (): Uint8Array => romBotVersions()[0]
+// How much room a version takes, its goals with it.
+export const romBotSize = (version: RomBotVersion): number => version.code.length + (version.goalsAt === null ? 0 : romBotGoals().length)

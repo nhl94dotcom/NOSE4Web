@@ -1034,7 +1034,7 @@ test.describe('with the NHL 94 ROM', () => {
       bytes.set(readFileSync(romPath))
       bytes.fill(0, 0x100000, 0x200000 - room)
       const rom = applyHacks(readRom(bytes), NO_HACKS)
-      putRomBot(rom.bytes, 0x200000 - room + 4, 'hard', romBotVersions()[1])
+      putRomBot(rom.bytes, 0x200000 - room + 4, 'hard', romBotVersions()[2])
       return Buffer.from(buildRom(rom))
     }
     for (const [name, room, says] of [
