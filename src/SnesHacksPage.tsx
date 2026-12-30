@@ -250,6 +250,8 @@ const ABOUT: Record<SnesHack, ReactNode> = {
     "Pausing the game stops the organ, and it stays quiet after the pause until the next song starts. With this on the organ carries on with its song from where it was. The bit of the song that faded out as the pause began is heard again, and a note that was sounding comes back at the song's next note. Tested in the game by the NHL94 Match Viewer project.",
   goalReplay:
     'After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the faceoff. Any button on any controller skips it. There is no replay after a penalty shot or shootout goal. If players fight after the whistle, the replay shows the fight instead of the goal. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.',
+  practiceMode:
+    "Adds Practice to the Play Mode list on the Game Setup screen. It works like the shootout, but the home team shoots every time, each shooter in turn, and it never ends. Take the home team to shoot against the computer's goalie, or the visitors to play goal (you control the goalie whatever the Goalies setting). With two players, one shoots and one plays goal. To stop, pause and choose Exit Game. As on the Genesis. Not yet tested in the game.",
   realTime:
     "The original game's clock runs two and a half times as fast as a real one, so a 5-minute period takes 2 minutes to play. This makes the game clock count true seconds, and penalty time with it. Periods then last as long as they say, so choose shorter ones in the game's options. The time limit on a penalty shot grows with it, from about 17 to about 42 seconds. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.",
   noIcing:

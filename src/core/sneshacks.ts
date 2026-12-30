@@ -125,6 +125,7 @@ export type SnesHack =
   | 'boxScoreQrAfter'
   | 'organResume'
   | 'goalReplay'
+  | 'practiceMode'
   | 'intermissionReport'
   | 'realTime'
   | 'noIcing'
@@ -454,6 +455,7 @@ export const SNES_HACKS: SnesHack[] = [
   'boxScoreQrAfter',
   'organResume',
   'goalReplay',
+  'practiceMode',
   'intermissionReport',
   'realTime',
   'noIcing',
@@ -566,6 +568,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   boxScoreQrAfter: 'QR code after the game',
   organResume: 'Organ music after a pause',
   goalReplay: 'Replay after a goal',
+  practiceMode: 'Practice mode',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   noIcing: 'No icing',
@@ -5930,7 +5933,8 @@ function shootoutInjuryPlaces(rom: Uint8Array, noFight = false): Placed[] | null
   const copy = fightBank >= 0 ? bytesOf(word(FIGHT_COPY[fightBank]), fightBank) : null
   let startSite = -1
   if (fightinj) {
-    const starts = findCodeAll(rom, 'a9020085..22......22......22......22......a901008d')
+    // After them the first round's start, or the practice mode's jsl in its place.
+    const starts = ['a901008d', '22......eaeaeaea'].flatMap((next) => findCodeAll(rom, 'a9020085..22......22......22......22......' + next))
     if (starts.length !== 1) return null
     startSite = starts[0].at + 9
   }
@@ -6184,6 +6188,139 @@ function goalReplayPlaces(rom: Uint8Array): Placed[] | null {
     ...placed,
     { at: goalAt, original: bytesOf('A9 1E00 8D', v(0x0ca9)), hacked: call(goal) },
     { at: exitAt, original: bytesOf('A9 0400 1C', v(0x15d4)), hacked: call(exit) },
+  ]
+}
+
+// ----------------------------------------------------------- practice mode
+// As on the Genesis (hacks.ts, practiceMode): Practice, one more Play Mode,
+// an endless shootout in which the home team always shoots, its five shooters
+// in turn. In the game it stays Play Mode 4, Shootout, with a mark of its own
+// in free RAM, so no table of the menu's moves and every test for a shootout
+// holds. Beside the mark, PlayShootout's saved Line Changes setting: it sets
+// it Off, and puts it back only at a shootout's own end, which Practice has
+// not. Three places, their code one block:
+// - setoptions' lda d3 / sta [a2],y, which stores the option on line y after
+//   the step d2 (0: only drawn). Stepping Play Mode, Practice comes between
+//   Shootout and Regular Season. Drawn, a kept Line Changes setting goes back.
+// - its jsl print of a line's value: Play Mode's is Practice with the mark.
+// - PlayShootout's lda #1 / sta shootoutround / stz d1, after the pause menu
+//   before the first shot: in Practice, its own loop of home turns (jsl .t1),
+//   never decided. Pause > Exit Game leaves it (Opening2 resets the stack).
+//   The visitors' player, if there is one, has the goalie: goaliemode2 Manual.
+// A season game's shootout has Play Mode 0, so it is never Practice. The mark
+// means nothing but in mode 4, which only that step reaches.
+const PRACTICE_RAM = [
+  { shift: 0, at: 0x7eeff8 },
+  { shift: 0x6000, at: 0x40a008 },
+]
+const PRACTICE_MARK = 0x5052
+// The kept Line Changes setting (0-2) is on top of this.
+const PRACTICE_LINES = 0x5060
+
+function practicePlaces(rom: Uint8Array): Placed[] | null {
+  const moved = shift(rom)
+  const ram = PRACTICE_RAM.find((layout) => layout.shift === moved)
+  if (!ram) return null
+  const v = (address: number) => word(address + ram.shift)
+  const h = (address: number) => hex16(address + ram.shift)
+  const store = only(rom, 'af......c9020090..c90400f0..c00200d0..a9....85b520')
+  const value = only(rom, 'e00200f0..e00400f0..22......ee')
+  const names = only(rom, 'b78d85b122......22......80')
+  // The round's start, then the loop's: stz shootoutdecider (inc, with the three-round shootout), a2 2, a1 0, jsl .t1.
+  const loop = only(rom, `..................${h(0x1d89)}a902008591648d22`)
+  const goalies = only(rom, `af......8d${h(0x1c90)}8d${h(0x1c92)}`)
+  if (store < 0 || value < 0 || names < 0 || loop < 0 || goalies < 0) return null
+  const mode = readU16(rom, store + 1) | (rom[store + 3] << 16)
+  const print = rom.slice(names + 9, names + 12)
+  const turn = rom.slice(loop + 19, loop + 22)
+  const [playMode, lines] = [long24(mode), long24(mode + 10)]
+  const [mark, kept] = [long24(ram.at), long24(ram.at + 2)]
+  const [d2, d3, a1, a1Bank, a2] = [0xad, 0xb1, 0x8d, 0x8f, 0x91]
+  // Not zero unless in Practice.
+  const inPractice = (to: string): Asm65 => [
+    bytesOf('AF', playMode, 'C9 0400'),
+    { branch: BNE, to },
+    bytesOf('AF', mark, 'C9', word(PRACTICE_MARK)),
+    { branch: BNE, to },
+  ]
+  const round = bytesOf('A9 0100 8D', v(0x1d85), '64 A9')
+  const loopCode = asm65([
+    round,
+    ...inPractice('game'),
+    // Line Changes as it was: PlayShootout's push, under the jsl's return.
+    bytesOf('A3 04 29 0300 18 69', word(PRACTICE_LINES), '8F', kept),
+    bytesOf('A9 0100 8D', v(0x1c92)),
+    { label: 'next' },
+    bytesOf('9C', v(0x1d89), '64', a2, 'A9 0200 85', a1, '22', turn),
+    bytesOf('AD', v(0x1d85), '1A C9 0600'),
+    { branch: BCC, to: 'shooter' },
+    'A9 0100',
+    { label: 'shooter' },
+    bytesOf('8D', v(0x1d85)),
+    { branch: BRA, to: 'next' },
+    { label: 'game' },
+    '6B',
+  ])
+  const storeCode = asm65([
+    'C0 0000',
+    { branch: BNE, to: 'store' },
+    bytesOf('A5', d2),
+    { branch: BEQ, to: 'drawn' },
+    // The mode before the step.
+    bytesOf('B7', a2, 'C9 0400'),
+    { branch: BNE, to: 'other' },
+    bytesOf('AF', mark, 'C9', word(PRACTICE_MARK)),
+    { branch: BEQ, to: 'practice' },
+    // Shootout: on to Practice, or back to the mode before it.
+    bytesOf('A5', d2),
+    { branch: BMI, to: 'clear' },
+    { branch: BRA, to: 'set' },
+    // Practice: on to the first mode, or back to Shootout.
+    { label: 'practice' },
+    bytesOf('A5', d2),
+    { branch: BPL, to: 'clear' },
+    bytesOf('A9 0400 85', d3),
+    { branch: BRA, to: 'clear' },
+    // Any other: Practice only back from the first.
+    { label: 'other' },
+    bytesOf('A5', d2),
+    { branch: BPL, to: 'clear' },
+    bytesOf('A5', d3, 'C9 0400'),
+    { branch: BNE, to: 'clear' },
+    { label: 'set' },
+    bytesOf('A9 0400 85', d3, 'A9', word(PRACTICE_MARK), '8F', mark),
+    { branch: BRA, to: 'store' },
+    { label: 'clear' },
+    bytesOf('A9 0000 8F', mark),
+    { label: 'store' },
+    bytesOf('A5', d3, '97', a2, '6B'),
+    { label: 'drawn' },
+    bytesOf('AF', kept, '38 E9', word(PRACTICE_LINES), 'C9 0300'),
+    { branch: BCS, to: 'store' },
+    bytesOf('8F', lines, 'A9 0000 8F', kept),
+    { branch: BRA, to: 'store' },
+  ])
+  const text = 'Practice      '
+  const valueCode = asm65([
+    'E0 0000',
+    { branch: BNE, to: 'print' },
+    ...inPractice('print'),
+    bytesOf('4B 4B 68 29 FF00 85', a1Bank),
+    { per: 'text' },
+    bytesOf('68 85', a1),
+    { label: 'print' },
+    bytesOf('5C', print),
+    { label: 'text' },
+    bytesOf(word(text.length + 2), [...text].map((c) => c.charCodeAt(0))),
+  ])
+  const placed = withFarCode(rom, loop, round, 4, bytesOf(loopCode, storeCode, valueCode))
+  if (!placed) return null
+  const room = placed[1].at
+  const call = (offset: number) => bytesOf('22', word(loRomAddress(room + offset)), loRomBank(room + offset, 0x80))
+  return [
+    ...placed,
+    { at: store + 27, original: bytesOf('A5', d3, '97', a2), hacked: call(loopCode.length) },
+    { at: value + 10, original: bytesOf('22', print), hacked: call(loopCode.length + storeCode.length) },
   ]
 }
 
@@ -7379,6 +7516,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   goalieLine: (rom, _source, amount) => goalieLinePlaces(rom, amount),
   organResume: (rom) => organPlaces(rom),
   goalReplay: (rom) => goalReplayPlaces(rom),
+  practiceMode: (rom) => practicePlaces(rom),
   intermissionReport: (rom) => intermissionReportPlaces(rom),
   boxScoreQr: (rom) => boxQrPlaces(rom),
   boxScoreQrAfter: (rom) => qrAfterPlaces(rom),

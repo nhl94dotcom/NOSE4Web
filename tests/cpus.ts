@@ -239,6 +239,7 @@ export class Snes {
         }
         case 0x8b: push(this.dbr, 1); pc += 1; continue
         case 0xf4: push(w, 2); pc += 3; continue
+        case 0x62: push((pc + 3 + w) & 0xffff, 2); pc += 3; continue
         case 0xab: this.dbr = pull(1); pc += 1; continue
         case 0x4b: push(pc >> 16, 1); pc += 1; continue
         case 0x10: branch(!this.n); continue

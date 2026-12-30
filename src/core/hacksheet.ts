@@ -389,6 +389,7 @@ const SNES: Record<SnesHack, string> = {
   skipPucksIntro: 'The game starts without the flying pucks, and so without the title screen.',
   organResume: 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   goalReplay: 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
+  practiceMode: 'Game Setup has a Practice play mode: a shootout that never ends, with the home team shooting every time.',
   intermissionReport: 'Between periods, the ticker first shows a few facts about the game.',
   realTime: 'The game clock counts real seconds, so a period lasts as long as it says.',
   noIcing: 'Icing is never called.',
