@@ -3823,6 +3823,7 @@ test.describe('with the SNES game', () => {
       'Blocked shots for each player: off to on.',
       'Blocked shots in Game Stats: off to on.',
       'Blocked shots in Player Stats: off to on.',
+      'Line Changes kept after a shootout: off to on.',
       "Three stars: the original game's to improved, for line changes off.",
       'Penalty freeze fix: off to on.',
       'Stars fix for teams of 26: off to on.',
