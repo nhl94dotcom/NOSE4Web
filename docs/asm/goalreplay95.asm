@@ -15,8 +15,10 @@
 ;           the game's btst leaves it.
 ;   Replay  InProgress's .exit bclr #6,(BA_PS_flags).w ($894E0), once the whistle's countdown, the referee and PenBuf
 ;           are done and before the face-off's first call (so before the period's end, overtime's and the game's):
-;           plays the replay if the goal was marked. Every register is kept and OldVcount is set afterwards. The sound
-;           driver is left alone, where ReplayMode and Pausemode start it again.
+;           plays the replay if the goal was marked. In Practice and in a shootout it only drops the mark: one left by a
+;           game ended before its first goal's face-off fits the score of their first goal (Match Viewer, 2026-12-30).
+;           Every register is kept and OldVcount is set afterwards. The sound driver is left alone, where ReplayMode
+;           and Pausemode start it again.
 
 GMODE		equ	$FFFFBEF0	; byte: bit 0 clock stopped, bit 4 highlight
 SFLAGS		equ	$FFFFBEF2	; byte: bit 0 sfpz, 5 sfscrl, 7 sfhor
@@ -25,6 +27,7 @@ SFLAGS3		equ	$FFFFBEF6	; byte: bit 1 sf3rmplay, 5 sf3track
 BAPSFLAGS	equ	$FFFFBEF8
 SFLAGS4		equ	$FFFFBEFA	; byte: bit 4 reverse angle
 SFLAGS5		equ	$FFFFBEFC	; byte: bit 0 the replay's banner is up
+GMODE2		equ	$FFFFBF00	; byte: bit 0 shootout
 SFLAGS9		equ	$FFFFBF06	; byte: bit 7 Practice
 DISFLAGS	equ	$FFFFBB7E
 HOMESCORE	equ	$FFFFC294	; tmstruct + tmscore
@@ -95,6 +98,10 @@ Replay
 		clr.w	(FLAG).w
 		btst	#4,(GMODE).w
 		bne.s	.x			; a highlight
+		btst	#7,(SFLAGS9).w
+		bne.s	.x			; Practice, and
+		btst	#0,(GMODE2).w
+		bne.s	.x			; a shootout: a mark from a game that was ended
 		movem.l	d0-d7/a0-a6,-(sp)
 		move.w	(HOMESCORE).w,d0
 		add.w	(AWAYSCORE).w,d0

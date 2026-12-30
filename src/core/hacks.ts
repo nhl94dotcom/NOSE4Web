@@ -83,7 +83,7 @@ import {
   shotMapSize,
 } from './shotmap'
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
-import { GOAL_REPLAY_CODE, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
+import { GOAL_REPLAY_CODE, GOAL_REPLAY_CODE_FIRST, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
 import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotGoals, romBotSize, romBotVersions, type RomBot, type RomBotVersion } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
@@ -6357,7 +6357,8 @@ const organResume: Part<boolean> = {
 // - Goal's .7 btst #gmclock,(gmode).w ($1481E), on a normal goal's path only (penalty shot and shootout goals branch
 //   past it): stops recording 10 game loops after the goal, as EndPenaltyShotPlay does for a penalty shot, so the
 //   buffer (458 records, a record a game loop, about 9 s) keeps the play before the goal rather than the
-//   celebration, which runs about 6.4 s to the face-off's setup; and marks the goal at GOAL_REPLAY_FLAG.
+//   celebration, which runs about 6.4 s to the face-off's setup; and marks the goal at GOAL_REPLAY_FLAG, with the
+//   goals there will be once it is counted, so a mark left by a game that was ended is dropped (as in any shootout).
 // - InProgress's .4 bclr #6,(BA_PS_flags).w ($123BC), once the whistle's countdown, the referee and PenBuf are done
 //   and before puckfaceoff's first call, so before a period's, overtime's or the game's end: plays the marked goal's
 //   replay, 220 records back (about 4.4 s), with the pause menu's display (Pausemode's start and ending around
@@ -6367,6 +6368,7 @@ const GOAL_REPLAY_HOOKS: EntryHook[] = [
   [{ at: 0x1481e, original: bytes('0838 0000 C2EA') }, GOAL_REPLAY_MARK],
   [{ at: 0x123bc, original: bytes('08B8 0006 C2F2') }, GOAL_REPLAY_PLAY],
 ]
+const GOAL_REPLAY_VERSIONS = [GOAL_REPLAY_CODE, GOAL_REPLAY_CODE_FIRST]
 const GOAL_REPLAY_AROUND: [number, Uint8Array][] = [
   [0x10f32, bytes('48E7 8080')], // forceblack
   [0x12b40, bytes('48E7 FFFE')], // ClrHor
@@ -6399,15 +6401,18 @@ const GOAL_REPLAY_AROUND: [number, Uint8Array][] = [
 const goalReplay: Part<boolean> = {
   detect(rom) {
     if (!GOAL_REPLAY_AROUND.every(([at, code]) => is(rom, at, code))) return undefined
-    const base = entriesBase(rom, GOAL_REPLAY_HOOKS, GOAL_REPLAY_CODE)
+    const base = GOAL_REPLAY_VERSIONS.map((code) => entriesBase(rom, GOAL_REPLAY_HOOKS, code)).find((b) => b !== null) ?? null
     if (base === null) return GOAL_REPLAY_HOOKS.every(([h]) => is(rom, h.at, h.original)) ? false : undefined
     return GOAL_REPLAY_HOOKS.every((h) => entryHooked(rom, h, base)) ? true : undefined
   },
   remove(rom) {
-    const base = entriesBase(rom, GOAL_REPLAY_HOOKS, GOAL_REPLAY_CODE)
-    if (base === null) return
-    for (const h of GOAL_REPLAY_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
-    erase(rom, base, GOAL_REPLAY_CODE.length)
+    for (const code of GOAL_REPLAY_VERSIONS) {
+      const base = entriesBase(rom, GOAL_REPLAY_HOOKS, code)
+      if (base === null) continue
+      for (const h of GOAL_REPLAY_HOOKS) if (entryHooked(rom, h, base)) rom.set(h[0].original, h[0].at)
+      erase(rom, base, code.length)
+      return
+    }
   },
   apply(work, value) {
     if (!value) return
@@ -6418,6 +6423,8 @@ const goalReplay: Part<boolean> = {
     for (const [h, entry] of GOAL_REPLAY_HOOKS) writeHook(work.rom, h, base + entry)
   },
 }
+// Whether this ROM has the first version, whose mark could outlive a game that was ended.
+export const goalReplayOutdated = (rom: Uint8Array): boolean => goalReplay.detect(rom) === true && entriesBase(rom, GOAL_REPLAY_HOOKS, GOAL_REPLAY_CODE) === null
 
 // ------------------------------------------------------ practice mode
 // Practice, a sixth Play Mode on the Game Setup screen (docs/asm/practice68k.asm, from Match Viewer's reading of the

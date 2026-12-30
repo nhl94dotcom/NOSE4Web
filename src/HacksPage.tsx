@@ -15,6 +15,7 @@ import {
   blockedShotsOutdated,
   boxScoreQrOutdated,
   giveawaysOutdated,
+  goalReplayOutdated,
   fightChargeOutdated,
   fightGrabOutdated,
   fightLimitOutdated,
@@ -2262,7 +2263,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'goalReplay',
-          onOff('goalReplay'),
+          <>
+            {onOff('goalReplay')}
+            {goalReplayOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the
             faceoff. Any button on any controller skips it. There is no replay after a penalty shot or shootout goal.

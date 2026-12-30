@@ -10,7 +10,9 @@
 ;   +0  Goal's .7 btst #gmclock,(gmode).w ($1481E), a normal goal (penalty shots and shootouts branch past it):
 ;       stops recording shortly after the goal, as EndPenaltyShotPlay does for a penalty shot, so the buffer keeps
 ;       the play before the goal rather than the celebration (replaydelay under $1E: a delayed penalty's side-on
-;       view comes 32 frames after the goal), and marks the goal. Returns Z as the game's btst leaves it.
+;       view comes 32 frames after the goal), and marks the goal, with the goals there will be once it is counted: the
+;       game never clears the mark, so one left by a game ended in the celebration would otherwise replay at the next
+;       game's first whistle (the first version, GOAL_REPLAY_CODE_FIRST). Returns Z as the game's btst leaves it.
 ;   +4  InProgress's .4 bclr #6,(BA_PS_flags).w ($123BC), once the whistle's countdown, the referee and PenBuf are
 ;       done and before puckfaceoff's first call (so before the period's end, overtime's and the game's): plays the
 ;       replay if the goal was marked. Every register is kept (d7 is still used by periodicevents) and OldVcount is
@@ -40,8 +42,11 @@ EXTRACHARS	equ	$FFFFB026
 NETS		equ	$FFFFB64A	; SortCords + 12 * SCstruct: the nets, objects 12 and 13
 OLDFRAME	equ	8
 VCTRL		equ	$C00004
-FLAG		equ	$FFFFFD00	; MAGIC while a marked goal waits for its replay
-MAGIC		equ	$4752
+GMODE2		equ	$FFFFC2FA	; byte: bit 0 shootout
+HOMESCORE	equ	$FFFFC6DA	; tmstruct + tmscore
+AWAYSCORE	equ	$FFFFCA3E	; awtmstruct + tmscore
+FLAG		equ	$FFFFFD00	; while a marked goal waits for its replay: MAGIC + both teams' goals once it is counted
+MAGIC		equ	$4700		; (the first version had $4752 and no goals)
 REWIND		equ	220		; records before the goal's (a record a game loop, about 1.2 frames)
 
 forceblack	equ	$10F32
@@ -81,21 +86,34 @@ Mark
 		bne.s	.z			; a highlight
 		move.w	#$A,(REPLAYDELAY).w
 		bset	#2,(SFLAGS2).w		; sf2drec
-		move.w	#MAGIC,(FLAG).w
+		move.w	d0,-(sp)
+		move.w	#MAGIC+1,d0
+		add.w	(HOMESCORE).w,d0
+		add.w	(AWAYSCORE).w,d0
+		move.w	d0,(FLAG).w
+		move.w	(sp)+,d0
 .z		btst	#0,(GMODE).w		; Z as the game's own btst
 .x		rts
 
 Replay
 		bclr	#6,(BAPSFLAGS).w	; the instruction the jsr took the place of
-		cmpi.w	#MAGIC,(FLAG).w
-		bne.s	.x
-		clr.w	(FLAG).w
-		btst	#4,(GMODE).w
-		bne.s	.x			; a highlight
+		tst.w	(FLAG).w
+		beq.s	.x
 		movem.l	d0-d7/a0-a6,-(sp)
+		move.w	#MAGIC,d0
+		add.w	(HOMESCORE).w,d0
+		add.w	(AWAYSCORE).w,d0
+		sub.w	(FLAG).w,d0		; 0 for this game's marked goal
+		clr.w	(FLAG).w
+		tst.w	d0
+		bne.s	.no			; a mark from a game that was ended
+		btst	#4,(GMODE).w
+		bne.s	.no			; a highlight
+		btst	#0,(GMODE2).w
+		bne.s	.no			; a shootout (Practice too): the same, before its first goal
 		bsr.s	Play
-		movem.l	(sp)+,d0-d7/a0-a6
 		move.w	(VCOUNT).w,(OLDVCOUNT).w
+.no		movem.l	(sp)+,d0-d7/a0-a6
 .x		rts
 
 Play

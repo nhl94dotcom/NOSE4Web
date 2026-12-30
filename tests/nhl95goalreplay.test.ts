@@ -263,7 +263,19 @@ describe.skipIf(names.length === 0)("NHL '95's replay after a goal", () => {
     const ended = run(on(), { counted: false })
     expect(ended).toMatchObject({ marked: true, flag: 0, kept: true })
     expect(ended.shown).toEqual([])
+    // Practice's or a shootout's first goal, with the mark of a game ended just after its own first goal.
     const rom = on()
+    for (const [flags, bit] of [[SFLAGS9, 0x80], [0xffbf00, 1]]) {
+      const left = new M68k(rom)
+      left.a[7] = 0xfffc80
+      left.write(GOAL_REPLAY95_FLAG, 2, GOAL_REPLAY95_MAGIC)
+      left.write(GOAL_REPLAY95_GOALS, 2, 1)
+      left.write(HOME, 2, 1)
+      left.write(flags, 1, bit)
+      left.write(BAPS, 1, 0x60)
+      left.call(target(rom, PLAY_AT), 100)
+      expect([left.read(GOAL_REPLAY95_FLAG, 2), left.read(BAPS, 1)]).toEqual([0, 0x20])
+    }
     const cpu = new M68k(rom)
     cpu.a[7] = 0xfffc80
     // The clock stopped: Goal returns there, nothing marked.

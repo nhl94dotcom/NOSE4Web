@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
-import { GOAL_REPLAY_CODE, GOAL_REPLAY_FLAG, GOAL_REPLAY_MAGIC, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from '../src/core/goalreplay68k'
+import { applyHacks, detectHacks, goalReplayOutdated, NO_HACKS } from '../src/core/hacks'
+import { GOAL_REPLAY_CODE, GOAL_REPLAY_CODE_FIRST,GOAL_REPLAY_FLAG, GOAL_REPLAY_MAGIC, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from '../src/core/goalreplay68k'
 import { buildRom, openRom } from '../src/core/rom'
 import { ALL_HACKS } from './allhacks'
 import { M68k } from './m68k'
@@ -25,6 +25,9 @@ const VCOUNT = 0xffb03e
 const OLDVCOUNT = 0xffb040
 const PALCOUNT = 0xffbd26
 const FOURWAY = 0xffd046
+const GMODE2 = 0xffc2fa
+const HOME = 0xffc6da
+const AWAY = 0xffca3e
 
 const ROUTINES: Record<string, number> = {
   forceblack: 0x10f32,
@@ -65,6 +68,9 @@ interface Game {
   sfhor?: boolean
   highlight?: boolean
   marked?: boolean
+  // The goals kept with the mark, if not this game's 5.
+  markedGoals?: number
+  shootout?: boolean
   faceoffShowing?: boolean
 }
 
@@ -122,7 +128,10 @@ function play(rom: Uint8Array, game: Game) {
   cpu.write(OLDVCOUNT, 2, 499)
   cpu.write(PALCOUNT, 2, 0xffff)
   cpu.write(FOURWAY, 2, game.fourWay ? 1 : 0)
-  cpu.write(GOAL_REPLAY_FLAG, 2, game.marked === false ? 0 : GOAL_REPLAY_MAGIC)
+  cpu.write(HOME, 2, 3)
+  cpu.write(AWAY, 2, 2)
+  cpu.write(GMODE2, 1, game.shootout ? 1 : 0)
+  cpu.write(GOAL_REPLAY_FLAG, 2, game.marked === false ? 0 : GOAL_REPLAY_MAGIC + (game.markedGoals ?? 5))
   for (let i = 0; i < 8; i++) cpu.d[i] = 0x11110000 + i
   for (let i = 0; i < 7; i++) cpu.a[i] = 0xff0100 + 16 * i
   const regs = [...cpu.d, ...cpu.a.subarray(0, 7)]
@@ -150,6 +159,8 @@ function mark(rom: Uint8Array, clockStopped: boolean, highlight: boolean) {
   work.set([0x4e, 0xb9, ...rom.subarray(MARK_AT + 2, MARK_AT + 6), 0x57, 0xc0, 0x4e, 0x75], at)
   const cpu = new M68k(work, {})
   cpu.a[7] = 0xfff000
+  cpu.write(HOME, 2, 2)
+  cpu.write(AWAY, 2, 2)
   cpu.write(GMODE, 1, (clockStopped ? 1 : 0) | (highlight ? 0x10 : 0))
   cpu.call(at)
   return { z: (cpu.d[0] & 0xff) === 0xff, flag: cpu.read(GOAL_REPLAY_FLAG, 2), delay: cpu.read(REPLAYDELAY, 2), drec: (cpu.read(SFLAGS2, 1) & 4) !== 0 }
@@ -179,7 +190,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the automatic goal replay', () 
 
   it("marks a normal goal and stops recording 10 loops after it, keeping the game's Z", () => {
     const { on } = both()
-    expect(mark(on.bytes, false, false)).toEqual({ z: true, flag: GOAL_REPLAY_MAGIC, delay: 10, drec: true })
+    expect(mark(on.bytes, false, false)).toEqual({ z: true, flag: GOAL_REPLAY_MAGIC + 5, delay: 10, drec: true })
     // The clock stopped: the game returns (no goal), nothing marked.
     expect(mark(on.bytes, true, false)).toEqual({ z: false, flag: 0, delay: 0, drec: false })
     // A highlight: a goal, but no replay.
@@ -234,14 +245,28 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the automatic goal replay', () 
     expect(fo.disflags).toBe(0x1800)
   })
 
-  it('does nothing at other whistles or in a highlight', () => {
+  it('does nothing at other whistles, in a highlight or a shootout, or for a mark left by a game that was ended', () => {
     const { on } = both()
-    for (const game of [{ marked: false }, { highlight: true }]) {
+    for (const game of [{ marked: false }, { highlight: true }, { shootout: true }, { markedGoals: 1 }, { markedGoals: 6 }]) {
       const run = play(on.bytes, { records: 100, ...game })
       expect(run.calls).toEqual([])
       expect(run.baps).toBe(0)
       expect(run.flag).toBe(0)
+      expect(run.regsKept).toBe(true)
     }
+  })
+
+  it('reads the first version as on, and replaces it when the hacks are applied', () => {
+    const { rom, on } = both()
+    const base = target(on.bytes, MARK_AT) - GOAL_REPLAY_MARK
+    const was = on.bytes.slice()
+    was.fill(0xff, base, base + GOAL_REPLAY_CODE.length)
+    was.set(GOAL_REPLAY_CODE_FIRST, base)
+    expect(detectHacks(was).choices.goalReplay).toBe(true)
+    expect([goalReplayOutdated(was), goalReplayOutdated(on.bytes), goalReplayOutdated(rom.bytes)]).toEqual([true, false, false])
+    const project = openRom(buildRom({ ...on, bytes: was }))
+    expect(Buffer.compare(buildRom(applyHacks(project, { ...NO_HACKS, goalReplay: true })), buildRom(on))).toBe(0)
+    expect(Buffer.compare(buildRom(applyHacks(project, NO_HACKS)), buildRom(rom))).toBe(0)
   })
 
   it('goes in beside the fight misconduct, whose hook is the instruction before, and with every other hack', () => {
