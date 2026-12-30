@@ -26,6 +26,7 @@ import {
   noFansOutdated,
   noFlipsOutdated,
   noSaveOutdated,
+  teamRecordsOutdated,
   plusMinusOutdated,
   shotMapOutdated,
   shootoutOutdated,
@@ -722,15 +723,19 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         )}
         {hack(
           'teamRecords',
-          onOff('teamRecords'),
+          <>
+            {onOff('teamRecords')}
+            {teamRecordsOutdated(project.bytes) && putInCurrent}
+          </>,
           <>
             For ROMs with 30 or 34 teams. The original game has room to save User Records for 28 teams, so in those ROMs
             games by the later teams can overwrite other teams&apos; and users&apos; records. With this on, the later teams
             get their own room in the save memory. The records of the first 28 teams and the user names stay where they
             are, so they are kept when you switch to the new ROM with the same save. Records that were already overwritten
-            are not repaired. With 28 teams it changes nothing. slapshot67&apos;s 34-team ROMs do not show player records
-            properly, with or without this: Game Setup&apos;s cards leave them out, and Player Cards shows another
-            team&apos;s. They are still saved. Tested in the game by the NHL94 Match Viewer project.
+            are not repaired. With 28 teams it changes nothing. slapshot67&apos;s 34-team ROMs also hide the player
+            records: Game Setup&apos;s cards leave them out, and Player Cards shows another team&apos;s. With this on, both
+            show them as the original game does. Tested in the game by the NHL94 Match Viewer project, all but that last
+            part.
           </>,
         )}
         {hack(

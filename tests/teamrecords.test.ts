@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, RECOMMENDED_FIXES, TEAM_RECORDS_CODE } from '../src/core/hacks'
+import { applyHacks, detectHacks, RECOMMENDED_FIXES, TEAM_RECORDS_CARDS, TEAM_RECORDS_CODE, teamRecordsOutdated } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { M68k, type Size } from './m68k'
 import { expectSameBytes } from './samebytes'
@@ -78,6 +78,30 @@ describe.skipIf(here.length === 0)('User Records for every team', () => {
     const other = added.bytes.slice()
     other[0xfec65]++
     expect(detectHacks(other).unknown).toContain('teamRecords')
+  })
+
+  it.each(here)('%s: player records are shown on the cards with it, as in the original, and as they were without it', (name) => {
+    const was = openRom(read(name)).bytes
+    const added = on(read(name))
+    const slapshot = name.includes('slapshot67')
+    for (const part of TEAM_RECORDS_CARDS) {
+      const bytes = (rom: Uint8Array) => Array.from(rom.subarray(part.at, part.at + part.original.length))
+      expect(bytes(was)).toEqual(Array.from(slapshot ? part.hidden : part.original))
+      expect(bytes(added.bytes)).toEqual(Array.from(part.original))
+      expect(bytes(applyHacks(added, { ...detectHacks(added.bytes).choices, teamRecords: false }).bytes)).toEqual(bytes(was))
+    }
+    expect(teamRecordsOutdated(added.bytes)).toBe(false)
+    expectSameBytes(applyHacks(added, detectHacks(added.bytes).choices).bytes, added.bytes)
+    // The version live on 2026-12-29 left them hidden: it reads as on, and any Apply brings it up to date.
+    if (slapshot) {
+      const first = added.bytes.slice()
+      for (const part of TEAM_RECORDS_CARDS) first.set(part.hidden, part.at)
+      const code = ((first[0xf9bf2] << 24) | (first[0xf9bf3] << 16) | (first[0xf9bf4] << 8) | first[0xf9bf5]) + TEAM_RECORDS_CODE.length
+      expect(String.fromCharCode(...first.subarray(code, code + 4))).toBe('CARD')
+      first.fill(0xff, code, code + 4)
+      expect([teamRecordsOutdated(first), detectHacks(first).choices.teamRecords]).toEqual([true, true])
+      expectSameBytes(applyHacks({ ...added, bytes: first }, detectHacks(first).choices).bytes, added.bytes)
+    }
   })
 
   it.each(here)('%s: every team keeps its own records, clear of the users, the names and the rest', (name) => {

@@ -4849,6 +4849,24 @@ const teamRecordsTarget = (rom: Uint8Array): number | null => {
     TEAM_RECORDS_EDITS.every((edit) => is(rom, edit.at, edit.hacked))
   return right ? target : null
 }
+// slapshot67's 34-team ROMs hide the player records: the Game Setup cards do not print them, and Player Cards' team
+// loads are zeroed, so every team shows team 8's. With the records of teams 28-33 safe the original's code can go back
+// (Match Viewer tested it; without teamRecords those screens crash for some of them). CARD after the code says that it
+// did, so that taking teamRecords out hides them again. On without the mark: the version live on 2026-12-29.
+export const TEAM_RECORDS_CARDS = [
+  { at: 0xf8a8e, original: bytes('4EB9'), hidden: bytes('20B9') },
+  { at: 0xf8ab0, original: bytes('4EB9 000F 98C6'), hidden: bytes('4E71 4E71 4E71') },
+  { at: 0xf8b0c, original: bytes('4EB9'), hidden: bytes('20B9') },
+  { at: 0xf8b2c, original: bytes('4EB9 000F 9AAC'), hidden: bytes('4E71 4E71 4E71') },
+  { at: 0xf8b42, original: bytes('4EB9'), hidden: bytes('20B9') },
+  { at: 0xfa49c, original: bytes('3238'), hidden: bytes('0000') },
+  { at: 0xfa4a8, original: bytes('3238'), hidden: bytes('0000') },
+]
+const CARDS_SHOWN = ascii('CARD')
+const cardsHidden = (rom: Uint8Array) => TEAM_RECORDS_CARDS.every((part) => is(rom, part.at, part.hidden))
+const cardsMarked = (rom: Uint8Array, target: number) =>
+  is(rom, target + TEAM_RECORDS_CODE.length, CARDS_SHOWN) && TEAM_RECORDS_CARDS.every((part) => is(rom, part.at, part.original))
+export const teamRecordsOutdated = (rom: Uint8Array): boolean => teamRecordsTarget(rom) !== null && cardsHidden(rom)
 const teamRecords: Part<boolean> = {
   detect(rom) {
     if ([...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS].every((part) => is(rom, part.at, part.original))) return false
@@ -4857,15 +4875,19 @@ const teamRecords: Part<boolean> = {
   remove(rom) {
     const target = teamRecordsTarget(rom)
     if (target === null) return
-    erase(rom, target, TEAM_RECORDS_CODE.length)
+    const marked = cardsMarked(rom, target)
+    erase(rom, target, TEAM_RECORDS_CODE.length + (marked ? CARDS_SHOWN.length : 0))
+    if (marked) for (const part of TEAM_RECORDS_CARDS) rom.set(part.hidden, part.at)
     for (const part of [...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS]) rom.set(part.original, part.at)
   },
   apply(work, value) {
     if (!value) return
-    const target = place(work, TEAM_RECORDS_CODE)
+    const hidden = cardsHidden(work.rom)
+    const target = place(work, hidden ? Uint8Array.from([...TEAM_RECORDS_CODE, ...CARDS_SHOWN]) : TEAM_RECORDS_CODE)
     for (const h of TEAM_RECORDS_HOOKS) writeHook(work.rom, h, target + h.entry)
     writeU32(work.rom, TEAM_RECORDS_TABLE.at + 2, target + TEAM_RECORDS_TABLE.entry)
     for (const edit of TEAM_RECORDS_EDITS) work.rom.set(edit.hacked, edit.at)
+    if (hidden) for (const part of TEAM_RECORDS_CARDS) work.rom.set(part.original, part.at)
   },
 }
 
