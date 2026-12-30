@@ -499,6 +499,60 @@ export function photoFromImage(rgba: Uint8Array | Uint8ClampedArray, width: numb
 // An SNES photo the same way, in the colours 1 to 15 of the team's photo
 // colours, as they look; see-through pixels stay see-through (colour 0).
 export function colourPhotoFromImage(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, rgbs: number[][]): Picture {
-  const choices = rgbs.slice(1).map((rgb, k) => ({ pixel: k + 1, value: rgb }))
-  return dither(squareImage(rgba, width, height), choices, (rgb) => rgb, 0)
+  return dottedPhoto(squareImage(rgba, width, height), rgbs)
+}
+
+export function dottedPhoto(square: Float64Array, rgbs: number[][]): Picture {
+  return dither(square, rgbs.slice(1).map((rgb, k) => ({ pixel: k + 1, value: rgb })), (rgb) => rgb, 0)
+}
+
+// An SNES photo made for those colours: 1 to 12 are skin and hair browns, and nothing near a grey, a cool light on a
+// face or a dull dark photo is there, so matching by colour gives white, black and orange dots. Here a pixel takes the
+// brown of its brightness, however grey or cool it is, unless it is clearly a colour of its own (a red or blue sweater)
+// or nearer to a uniform colour (13 to 15: white, black and the team's, as a rule). The browns are close enough in
+// brightness to need no dots. A pixel already in one of the 15 colours keeps it, so an exported photo comes back as it was.
+export const SKIN_SHADES = 12
+export interface PhotoLook {
+  // Each -100 to 100; 0 leaves the image as it is.
+  brightness: number
+  contrast: number
+}
+const ANY_SKIN = 60 // how far a pixel's tint may be from a brown's and still be skin or hair, if it is grey or weak,
+const STRONG_SKIN = 25 // and if it is a strong colour, such as a gold sweater
+const UNIFORM_COST = 150 // a uniform colour has to be better than a brown by this (12 squared, about)
+const lumaTint = ([r, g, b]: number[]) => {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b
+  return [y, 0.564 * (b - y), 0.713 * (r - y)]
+}
+
+export function tonedPhoto(square: Float64Array, rgbs: number[][], look: PhotoLook = { brightness: 0, contrast: 0 }): Picture {
+  const choices = rgbs.slice(1).map((rgb, k) => ({ pixel: k + 1, rgb, value: lumaTint(rgb), skin: k < SKIN_SHADES }))
+  const gain = look.contrast >= 0 ? 1 + look.contrast / 50 : 1 + look.contrast / 125
+  const pixels = Uint8Array.from({ length: PHOTO_SIZE * PHOTO_SIZE }, (_, i) => {
+    if (square[i * 4 + 3] < 0.5) return 0
+    const rgb = [0, 1, 2].map((c) => Math.max(0, Math.min(255, (square[i * 4 + c] - 128) * gain + 128 + look.brightness)))
+    const own = choices.find((choice) => choice.rgb.every((v, c) => Math.abs(v - rgb[c]) < 1))
+    if (own) return own.pixel
+    const [y, blue, red] = lumaTint(rgb)
+    let best = 1
+    let least = Infinity
+    const anySkin = Math.max(STRONG_SKIN, Math.min(ANY_SKIN, ANY_SKIN - (Math.hypot(blue, red) - 40) * 1.5))
+    for (const { pixel, value, skin } of choices) {
+      const tint = Math.hypot(value[1] - blue, value[2] - red)
+      const cost = (value[0] - y) ** 2 + (skin ? Math.max(0, tint - anySkin) ** 2 : tint ** 2 + UNIFORM_COST)
+      if (cost < least) [best, least] = [pixel, cost]
+    }
+    return best
+  })
+  return { width: PHOTO_SIZE, height: PHOTO_SIZE, pixels }
+}
+
+// Whether every pixel is in the 15 colours already, as a photo exported here is.
+export function inPhotoColours(square: Float64Array, rgbs: number[][]): boolean {
+  for (let i = 0; i < PHOTO_SIZE * PHOTO_SIZE; i++) {
+    const solid = square[i * 4 + 3]
+    if (solid === 0) continue
+    if (solid < 1 || !rgbs.slice(1).some((rgb) => rgb.every((v, c) => Math.abs(v - square[i * 4 + c]) < 1))) return false
+  }
+  return true
 }

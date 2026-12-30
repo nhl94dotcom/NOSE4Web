@@ -1,6 +1,6 @@
 import { colorRgb, GENESIS_COLORS, SNES_COLORS, type ColorFormat } from './color'
 import type { Picture } from './graphics'
-import { colourPhotoFromImage, photoFromImage, photoPalette, photosSupported, teamPhotos, withPhoto, withPhotoAdded } from './photos'
+import { photoFromImage, photoPalette, photosSupported, squareImage, teamPhotos, tonedPhoto, withPhoto, withPhotoAdded } from './photos'
 import type { RomProject } from './rom'
 import { snesPhotoPalette, snesPhotoRgbs, snesPhotosSupported, snesTeamPhotos, withSnesPhoto } from './snesphotos'
 import { goalieCount, teamDisplayName } from './team'
@@ -93,7 +93,7 @@ export function importPhotoSet(
     try {
       const before = result.project
       if (project.game.platform === 'snes') {
-        const picture = colourPhotoFromImage(file.rgba, file.width, file.height, snesPhotoRgbs(before, team))
+        const picture = tonedPhoto(squareImage(file.rgba, file.width, file.height), snesPhotoRgbs(before, team))
         const current = snesTeamPhotos(before, team)[slot]
         if (!current.generic && sameLook(current.picture, picture, snesPhotoRgbs(before, team))) {
           result.unchanged++

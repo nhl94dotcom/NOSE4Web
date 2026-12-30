@@ -77,7 +77,7 @@ ROMs on disk (see 4.1); they are skipped without them.
 | `src/core/snes.ts` | SNES ROM layout, team table search, checksum (`fixSnesChecksum`), the 32-team / SA-1 builds. |
 | `src/core/snesteam.ts`, `snessettings.ts`, `snesmenu.ts`, `snesplacenames.ts`, `snesrink.ts` | Team blocks, settings, Game Setup menu, place names, rink colours. |
 | `src/core/sneshacks.ts`, `snesfight.ts`, `snesfightdata.ts` | SNES hacks (McMarkis's NHL94SNESVault patches and others); McMarkis's fighting. |
-| `src/core/snespictures.ts`, `huffman.ts`, `lz.ts`, `snesblock*.ts`, `snesscore*.ts`, `snesphotos.ts` | Packed pictures (EA Huffman, LZ), name blocks, score logos, photos. |
+| `src/core/snespictures.ts`, `huffman.ts`, `lz.ts`, `snesblock*.ts`, `snesscore*.ts`, `snesphotos.ts` | Packed pictures (EA Huffman, LZ), name blocks, score logos, photos. A team's photo colours 1-12 are skin and hair browns, 13-15 its uniform's: images are matched to the browns by brightness (`tonedPhoto`, `photos.ts`), since a match by colour with dithering turns grey, bluish or dark faces into black and white dots. |
 | `src/core/snesmusic.ts`, `snessongs.ts` | SNES songs and MIDI; team song table. |
 | Pages | `SnesHacksPage.tsx`, `SnesPicturesEditor.tsx`, `SnesRinkEditor.tsx`, `SnesPhotosEditor.tsx`, etc. |
 

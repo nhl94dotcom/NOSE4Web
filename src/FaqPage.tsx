@@ -166,6 +166,14 @@ export function FaqPage() {
           goals: the siren, the end of period horn, the crowd cheering or no siren, with one choice for visitors' goals.
         </dd>
 
+        <dt>How do I make SNES player photos look good?</dt>
+        <dd>
+          Crop a clear, evenly lit photo to the head and shoulders, and choose <b>Import…</b> under the player on the team's
+          page; don't shrink it yourself. The preview gives the face the game's skin tones. Move <b>Brightness</b> and{' '}
+          <b>Contrast</b> until it looks right, choose <b>Use this photo</b>, and touch it up with <b>Draw…</b>. Help's{' '}
+          <i>Player photos</i> has more.
+        </dd>
+
         <dt>Can I carry my league's whole look to another ROM?</dt>
         <dd>
           Yes: <b>Picture files</b>, <b>Export all pictures</b>. The zip holds every team's logos and banners, the player

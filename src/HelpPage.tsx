@@ -919,13 +919,44 @@ export function HelpPage() {
       <p>
         On the SNES every player has a photo, shown on the player cards and the matchup screens: one for each place
         on the roster. Those without one of their own share generic goalie and skater pictures, coloured in the
-        team's colours. A team's photos all share its 15 photo colours, so an imported image is shaded to them;
+        team's colours. A team's photos all share its 15 photo colours;
         see-through parts show the card behind. Photos follow their players here as on the Genesis; one traded
         to another team is drawn in that team's photo colours. Colours 1 to 12 are the skin and hair shades every
         team has, and 13 to 15 the uniform as the photos show it. These are separate from the home and away colours,
         so when you change a team's colours, change them too under <b>Uniform colours in the photos</b>, and its
         photos follow. <b>Swap with…</b> swaps two players' photos, to fix a ROM whose photos are on the wrong
         players. Importing a team with its photos brings its photo colours too.
+      </p>
+      <p>
+        <b>Making SNES photos look good.</b> Choose <b>Import…</b> under the player, and a preview shows the photo in the
+        game's colours before it goes in.
+      </p>
+      <ul>
+        <li>
+          Start with a clear, evenly lit photo of the head and shoulders, cropped to a square. Don't shrink it to 48 by 48
+          yourself: the editor does that. Black and white photos work too.
+        </li>
+        <li>
+          <b>Skin tones</b> gives the face and hair the game's own browns, by how light or dark each part is, and uses the
+          uniform colours only where the photo has them. <b>Mixed dots</b> is the old way: it mixes dots of the nearest
+          colours, and looks speckled unless the photo is already in warm skin tones.
+        </li>
+        <li>
+          If the face is too light or too dark, move <b>Brightness</b> and <b>Contrast</b>. Lower the brightness if white
+          spots show on the skin.
+        </li>
+        <li>
+          A plain background is made see-through, so that the card shows behind the player; clear the box if it takes
+          part of the photo with it. Erase a busy background first, in a program that can save see-through PNGs, such as
+          photopea.com or GIMP.
+        </li>
+        <li>
+          Choose <b>Use this photo</b>, then touch it up with <b>Draw…</b>. A photo saved with <b>Export PNG</b> and changed
+          in only its own colours goes back in as it is, without a preview.
+        </li>
+      </ul>
+      <p>
+        Photos imported with <b>Picture files</b> use Skin tones too, without a preview.
       </p>
 
       <h3 id="help-settings">Game settings</h3>

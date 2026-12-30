@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { SNES_COLORS } from './core/color'
-import { colourPhotoFromImage, PHOTO_SIZE } from './core/photos'
+import { inPhotoColours, PHOTO_SIZE, squareImage, tonedPhoto } from './core/photos'
 import type { RomProject } from './core/rom'
 import { snesPhotoPalette, snesPhotoRgbs, snesTeamPhotos, withSnesPhoto, withSnesPhotoPalette, withSnesPhotosSwapped } from './core/snesphotos'
 import { PaletteEditor } from './Palette'
@@ -8,8 +8,9 @@ import { ResetButton } from './ResetButton'
 import { goalieCount, teamDisplayName } from './core/team'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
-import { pictureToPng, readImage } from './images'
+import { pictureToPng, readImage, type LoadedImage } from './images'
 import { PixelEditor } from './PixelEditor'
+import { SnesPhotoPreview } from './SnesPhotoPreview'
 
 interface Props {
   project: RomProject
@@ -36,6 +37,9 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
   const goalies = goalieCount(roster)
   const photos = snesTeamPhotos(project, team).slice(0, roster.players.length)
   const palette = snesPhotoPalette(project, team)
+  const rgbs = useMemo(() => snesPhotoRgbs(project, team), [project, team])
+  // An image chosen for a player, shown before it goes in.
+  const [incoming, setIncoming] = useState<{ team: number; slot: number; image: LoadedImage; count: number } | null>(null)
   // The uniform colours as the ROM was opened with them, where its photos can be read.
   let opened: number[] | null = null
   try {
@@ -60,14 +64,18 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
   async function importPhoto(file: File, slot: number) {
     try {
       const image = await readImage(file)
-      const picture = colourPhotoFromImage(image.rgba, image.width, image.height, snesPhotoRgbs(project, team))
-      const resized = image.width !== PHOTO_SIZE || image.height !== PHOTO_SIZE
-      act(
-        () => withSnesPhoto(project, team, slot, picture),
-        `Photo of ${playerName(slot)} replaced.` +
-          (resized ? ` The image was ${image.width} by ${image.height}: its middle square was shrunk to ${PHOTO_SIZE} by ${PHOTO_SIZE}.` : '') +
-          " It is in the team's 15 photo colours, which all its photos share.",
-      )
+      // One already in the team's colours, as Export PNG saves it, needs no preview.
+      if (image.width === PHOTO_SIZE && image.height === PHOTO_SIZE) {
+        const square = squareImage(image.rgba, image.width, image.height)
+        if (inPhotoColours(square, rgbs)) {
+          setIncoming(null)
+          act(() => withSnesPhoto(project, team, slot, tonedPhoto(square, rgbs)), `Photo of ${playerName(slot)} replaced.`)
+          return
+        }
+      }
+      setNotice('')
+      setFailed(false)
+      setIncoming({ team, slot, image, count: (incoming?.count ?? 0) + 1 })
     } catch (e) {
       setNotice(e instanceof Error ? e.message : `${file.name} could not be read as an image.`)
       setFailed(true)
@@ -80,7 +88,7 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
       <p className="note">
         Each player's photo, on the player cards and the matchup screens. Photos follow their players when players are moved, traded or reordered here;
         Swap with puts right a ROM whose photos are on the wrong players. A photo is {PHOTO_SIZE} by {PHOTO_SIZE} pixels in the team's 15 photo colours, which all its photos share (see-through where the card shows
-        through); an imported image of any size is cropped to the square in its middle, shrunk, and shaded to those colours.
+        through). Import takes an image of any size, uses the square in its middle, and shows you how it will look before it goes in. A clear, evenly lit head and shoulders works best.
       </p>
       <h3>Uniform colours in the photos</h3>
       <p className="note">
@@ -144,6 +152,20 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
                   Draw…
                 </button>
               </p>
+              {incoming && incoming.team === team && incoming.slot === slot && (
+                <SnesPhotoPreview
+                  key={incoming.count}
+                  name={name}
+                  image={incoming.image}
+                  palette={palette}
+                  rgbs={rgbs}
+                  onUse={(picture) => {
+                    setIncoming(null)
+                    act(() => withSnesPhoto(project, team, slot, picture), `Photo of ${name} replaced. Use Draw… to touch it up.`)
+                  }}
+                  onCancel={() => setIncoming(null)}
+                />
+              )}
               <p>
                 <select
                   aria-label={`Swap the photo of ${name} with`}
