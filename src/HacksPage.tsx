@@ -278,7 +278,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   // "The original game has 150", with what this ROM has if that is different.
   const stock = (key: NumberKey) =>
     `The original game has ${NO_HACKS[key]}${!unknown(key) && state.choices[key] !== NO_HACKS[key] ? `, and this ROM has ${state.choices[key]}` : ''}.`
-  const onOff = (key: 'shotsOnAim' | 'noBobbles' | 'goalieLetThroughRatings' | 'noFlips' |'evenUpCalls' | 'cardStats' | 'noSaveMemory' | 'injuryBoxFix' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'nlcRoster' | 'offPlaysSc1' | 'restedLines' |'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode' | 'speedUp') => (
+  const onOff = (key: 'shotsOnAim' | 'noBobbles' | 'goalieLetThroughRatings' | 'noFlips' |'evenUpCalls' | 'cardStats' | 'noSaveMemory' | 'injuryBoxFix' | 'teamRecords' | 'holdALines' |'shootoutSc1' | 'playoffsRound2' | 'clockwiseSprites' |'clutchTime' | 'choppyIce' | 'nhlShootout' | 'timeOnIce' | 'secondAssist' | 'oneTimerAssist' | 'regainAssist' | 'plusMinus' | 'aggressionFix' | 'ppPkFix' | 'comebackFix' | 'passFix' | 'openNetFix' | 'repeatCheckFix' | 'faceoffFix' | 'paintedDots' | 'longNames' | 'runawayFix' | 'penaltyShotTableFix' | 'penaltyShotFixes' | 'goaliePullFix' | 'blindRingFix' | 'snipingFix' | 'awarenessFix' | 'centreDefenceFix' | 'goalieTurnFix' | 'goalieBladeFix' | 'shotScatterFix' | 'crowdFix' | 'skatersFix' | 'benchHopFix' | 'starsCrashFix' | 'faceoffFreezeFix' | 'matchupColourFix' | 'faceoffFadeFix' | 'stickShots' | 'stamina' | 'realTime' | 'injuryNames' | 'noIcing' | 'hybridIcing' | 'shootoutInjuries' | 'delayedCalls' | 'greenFan' | 'noFans' | 'noTitleLettering' | 'noTitleShield' | 'noTitleNhlpa' | 'intermissionReport' | 'barrPick' | 'barrCoin' | 'anyPosition' | 'nlcDefault' | 'nlcRoster' | 'offPlaysSc1' | 'restedLines' |'noSkatingDrain' | 'headBleeding' | 'giveaways' | 'blockedShots' | 'posts' | 'shotMap' | 'boxScoreQr' | 'organResume' | 'goalReplay' | 'practiceMode' | 'speedUp') => (
     <select aria-label={HACK_TITLES[key]} disabled={unknown(key)} value={wanted[key] ? 'on' : 'off'} onChange={(e) => set({ [key]: e.target.value === 'on' })}>
       <option value="off">Off</option>
       <option value="on">On</option>
@@ -718,6 +718,17 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             In the original game, if the team at the top of the screen has its line change box open when the injury box
             comes up, closing it cuts off the end of the injury box. With this on, the line change box closes first, and
             that team picks its line at the face-off. Tested in the game by the NHL94 Match Viewer project.
+          </>,
+        )}
+        {hack(
+          'teamRecords',
+          onOff('teamRecords'),
+          <>
+            For ROMs with 30 or 34 teams. The original game has room to save User Records for 28 teams, so in those ROMs
+            games by the later teams can overwrite other teams&apos; and users&apos; records. With this on, the later teams
+            get their own room in the save memory. The records of the first 28 teams and the user names stay where they
+            are, so they are kept when you switch to the new ROM with the same save. Records that were already overwritten
+            are not repaired. With 28 teams it changes nothing. Not yet tested in the game.
           </>,
         )}
         {hack(

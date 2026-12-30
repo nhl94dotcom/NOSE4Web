@@ -119,8 +119,12 @@ ROMs on disk (see 4.1); they are skipped without them.
     records go over the crowd records of teams 0-6, team 32's over the player records of 9 and 10, teams 29-31 and 33
     point outside the save memory, and the crowd records of 28-33 go over user records 0-5; the checksum stays good.
     Every 30-team ROM on the maintainer's machine has the same table (its teams 28 and 29: read, not tested in the
-    game). A fix needs 34 words there, the crowd records, user records and name log moved up (to about `$10F0`; playoff
-    totals are at `$1C00`), and the loops at `$FBA76` and `$FEC5E`, which stop at 28 teams. Not built.
+    game). The option `teamRecords` (built 2026-12-29, not yet tested in the game; `docs/asm/teamrecords68k.asm`) moves
+    nothing: teams 28-33 get the unused bytes after the name log, player records at `$E20-$108F` and crowd records at
+    `$1090-$10EF`, so a save carries over both ways. PlayerRecordIO (`$F9BA6`) gets a table of 34 words, CrowdRecordIO
+    (`$F9BF0`) its base from code, and the loops at `$FBA76` (WriteNameRecord) and `$FEC5E` (GetLeagueCrowdRecord) go
+    through 34 teams, skipping what lies between. With fewer teams the extra records are 0, so one version fits all.
+    The save bytes `$10F0-$1BFF` stay free.
   - The other games' draw marks teams in 32 bits, so 32 shares a mark with 0 and 33 with 1: never both in it. Harmless.
   - Teams 30-33 are in one of the 32 playoff draws only, so new playoffs with any of them have the same bracket.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in

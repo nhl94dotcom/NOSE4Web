@@ -2776,7 +2776,7 @@ export function HelpPage() {
         <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the 30-team and
         34-team ROMs still save that way. With User Records on, games by the teams after the 28th can overwrite other
         teams' and users' records, or are not saved, and the game does not notice. Keep User Records off with those
-        teams. Playoffs are saved correctly.
+        teams, or turn on <b>User Records for every team</b> on the Hacks page. Playoffs are saved correctly.
       </p>
       <p>
         ROMs set up with the hack program smozROM open too, in any of its combinations. The editor can tell how

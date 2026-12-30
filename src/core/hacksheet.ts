@@ -95,6 +95,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   faceoffFadeFix: () => 'After a whistle, the face-off fades in once it is drawn and the camera has stopped, not while it is still loading.',
   noSaveMemory: () => 'On a cartridge without working save memory, a playoff goes on from game to game until the console is turned off, Record Holders no longer crashes the game, and User Records stays Off.',
   injuryBoxFix: () => "An open line change box no longer cuts off the end of the injury box: it closes first, and the line is picked at the face-off.",
+  teamRecords: () => 'With User Records on, records are saved for every team, up to 34, not only the first 28.',
   stickShots: () => "A hard low shot the goalie's stick knocks away now counts as a shot on goal, as one the goalie catches already does.",
   bodychecks: () => "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
   clutchTime: () => "In the last 2:00 of a close third period (the score within a goal), everyone on the ice plays half a rating point better.",

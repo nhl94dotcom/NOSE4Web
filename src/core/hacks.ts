@@ -205,6 +205,8 @@ export interface HackChoices {
   noSaveMemory: boolean
   // The top team's open line change box closes as the injury box comes up, so that it does not cut into it.
   injuryBoxFix: boolean
+  // User Records are saved for teams past the 28th too, in save memory of their own (ROMs with 30 or 34 teams).
+  teamRecords: boolean
   // A goalie's stick deflection counts as a shot on goal, as a catch or a body save does.
   stickShots: boolean
   checkFix: CheckFix
@@ -462,6 +464,7 @@ export type HackPart =
   | 'faceoffFadeFix'
   | 'noSaveMemory'
   | 'injuryBoxFix'
+  | 'teamRecords'
   | 'stickShots'
   | 'goalieHold'
   | 'diveHold'
@@ -614,6 +617,7 @@ export const NO_HACKS: HackChoices = {
   faceoffFadeFix: false,
   noSaveMemory: false,
   injuryBoxFix: false,
+  teamRecords: false,
   stickShots: false,
   goalieHold: 140,
   diveHold: 5,
@@ -4816,6 +4820,55 @@ export const INJURY_BOX_CODE = bytes(
 )
 const injuryBoxFix = hookedFix({ at: 0x79f2, original: bytes('4EF9 0001 871C') }, INJURY_BOX_CODE, [])
 
+// User Records for every team (teamRecords): the save memory holds the player and crowd records of 28 teams, and ROMs
+// with 30 or 34 teams kept that, so the later teams' went over other records or outside it (found by Match Viewer,
+// 2026-12-29). The later teams, 34 at the most, get the unused bytes after the user names ($E20-$10EF); all the others
+// stay where they are, so saves carry over both ways (docs/asm/teamrecords68k.asm). The same for any number of teams.
+export const TEAM_RECORDS_CODE = bytes(
+  '0680 0000 0B60 0C80 0000 0D20 6506 0680 0000 0370 4E75 0C80 0000 0B60 6604 303C 0E20 4EF9 0001 A244 0C80 0000 0D20 6604 303C 1090 4EF9 0001 A244 0000 001A 0034 004E 0068 0082 009C 00B6 00D0 00EA 0104 011E 0138 0152 016C 0186 01A0 01BA 01D4 01EE 0208 0222 023C 0256 0270 028A 02A4 02BE 0388 03A2 03BC 03D6 03F0 040A',
+)
+export const TEAM_RECORDS_HOOKS: (Hook & { entry: number })[] = [
+  { at: 0xf9bf0, original: bytes('0680 0000 0B60'), entry: 0 }, // CrowdRecordIO's addi.l #CrowdRecBase,d0
+  { at: 0xfba8e, original: bytes('4EB9 0001 A244'), entry: 0x16 }, // WriteNameRecord's ReadSRAM: player records
+  { at: 0xfbada, original: bytes('4EB9 0001 A244'), entry: 0x28 }, // and crowd records
+]
+// PlayerRecordIO's movea.l #PlayerRecordOffsets,a1, and the table in the code above.
+const TEAM_RECORDS_TABLE = { at: 0xf9ba6, original: bytes('227C 000F 9CA4'), entry: 0x3a }
+const TEAM_RECORDS_EDITS = [
+  { at: 0xfba7a, original: bytes('3E3C 02D7'), hacked: bytes('3E3C 0373') }, // 34 x 26 player records
+  { at: 0xfbac2, original: bytes('3E3C 001B'), hacked: bytes('3E3C 0021') },
+  { at: 0xfec62, original: bytes('323C 001B'), hacked: bytes('323C 0021') }, // GetLeagueCrowdRecord
+]
+const teamRecordsTarget = (rom: Uint8Array): number | null => {
+  const target = readU32(rom, TEAM_RECORDS_HOOKS[0].at + 2)
+  const right =
+    is(rom, target, TEAM_RECORDS_CODE) &&
+    TEAM_RECORDS_HOOKS.every((h) => readU16(rom, h.at) === OP_JSR && readU32(rom, h.at + 2) === target + h.entry) &&
+    readU16(rom, TEAM_RECORDS_TABLE.at) === readU16(TEAM_RECORDS_TABLE.original, 0) &&
+    readU32(rom, TEAM_RECORDS_TABLE.at + 2) === target + TEAM_RECORDS_TABLE.entry &&
+    TEAM_RECORDS_EDITS.every((edit) => is(rom, edit.at, edit.hacked))
+  return right ? target : null
+}
+const teamRecords: Part<boolean> = {
+  detect(rom) {
+    if ([...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS].every((part) => is(rom, part.at, part.original))) return false
+    return teamRecordsTarget(rom) === null ? undefined : true
+  },
+  remove(rom) {
+    const target = teamRecordsTarget(rom)
+    if (target === null) return
+    erase(rom, target, TEAM_RECORDS_CODE.length)
+    for (const part of [...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS]) rom.set(part.original, part.at)
+  },
+  apply(work, value) {
+    if (!value) return
+    const target = place(work, TEAM_RECORDS_CODE)
+    for (const h of TEAM_RECORDS_HOOKS) writeHook(work.rom, h, target + h.entry)
+    writeU32(work.rom, TEAM_RECORDS_TABLE.at + 2, target + TEAM_RECORDS_TABLE.entry)
+    for (const edit of TEAM_RECORDS_EDITS) work.rom.set(edit.hacked, edit.at)
+  },
+}
+
 // The matchup pictures fix (matchupColourFix); the flaw was found by Abdul Ahmad's NHL94Genesis project (mods/
 // matchupsync), this is NOSE4Web's own code (docs/asm/matchupsync68k.asm). On the scouting report's matchups screen
 // DrawMatchupBitmap draws each side's 6 x 6 picture with dobitmap ($1169A): the map at once, the tiles over more than a
@@ -7634,6 +7687,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     faceoffFadeFix: found('faceoffFadeFix', faceoffFadeFix.detect(rom), NO_HACKS.faceoffFadeFix),
     noSaveMemory: found('noSaveMemory', noSaveMemory.detect(rom), NO_HACKS.noSaveMemory),
     injuryBoxFix: found('injuryBoxFix', injuryBoxFix.detect(rom), NO_HACKS.injuryBoxFix),
+    teamRecords: found('teamRecords', teamRecords.detect(rom), NO_HACKS.teamRecords),
     stickShots: found('stickShots', stickShots.detect(rom), NO_HACKS.stickShots),
     goalieHold: found('goalieHold', goalieHold.detect(rom), NO_HACKS.goalieHold),
     diveHold: found('diveHold', diveHold.detect(rom), NO_HACKS.diveHold),
@@ -7895,6 +7949,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     ['faceoffFadeFix', () => faceoffFadeFix.remove(work.rom), () => faceoffFadeFix.apply(work, wanted.faceoffFadeFix)],
     ['noSaveMemory', () => noSaveMemory.remove(work.rom), () => noSaveMemory.apply(work, wanted.noSaveMemory)],
     ['injuryBoxFix', () => injuryBoxFix.remove(work.rom), () => injuryBoxFix.apply(work, wanted.injuryBoxFix)],
+    ['teamRecords', () => teamRecords.remove(work.rom), () => teamRecords.apply(work, wanted.teamRecords)],
     ['bCheckPenaltiesOff', () => bCheckPenaltiesOff.remove(work.rom), () => bCheckPenaltiesOff.apply(work, wanted.bCheckPenaltiesOff)],
     ['goalieDelay', () => goalieDelay.remove(work.rom), () => goalieDelay.apply(work, wanted.goalieDelay)],
     ['fewerSkaterLines', () => fewerSkaterLines.remove(work.rom), () => fewerSkaterLines.apply(work, wanted.fewerSkaterLines)],
@@ -8281,6 +8336,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   faceoffFadeFix: 'Face-off fade-in fix',
   noSaveMemory: 'Carts without save memory',
   injuryBoxFix: 'Injury box fix',
+  teamRecords: 'User Records for every team',
   stickShots: 'Count stick deflections as shots',
   goalieHold: 'Goalie hold time',
   diveHold: 'Goalie hold after a dive catch',
@@ -8429,6 +8485,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   faceoffFadeFix: 'faceoffFadeFix',
   noSaveMemory: 'noSaveMemory',
   injuryBoxFix: 'injuryBoxFix',
+  teamRecords: 'teamRecords',
   stickShots: 'stickShots',
   goalieHold: 'goalieHold',
   diveHold: 'diveHold',

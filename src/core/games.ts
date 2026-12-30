@@ -239,8 +239,9 @@ export const NHL94_34_TEAMS: GameConfig = {
   title: 'NHL 94 (34 teams)',
   teamCount: 34,
   notice:
-    'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup: ' +
-    "with it on, games by the last six teams can overwrite other teams' and users' records.",
+    'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup, ' +
+    'or turn on User Records for every team on the Hacks page: without it, games by the last six teams can overwrite ' +
+    "other teams' and users' records.",
 }
 
 // NHL 94: EVO, a hack that rebuilds much of the game. It keeps the original
