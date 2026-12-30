@@ -3870,6 +3870,7 @@ test.describe('with the SNES game', () => {
         '- **Timeouts rest both teams**',
         '- **Goalie poke check reaches the ice**',
         '- **Defence control on**',
+        '- **Line Changes kept after a shootout**',
         '- **Skip the EA intro**',
         '- **Skip the flying pucks intro**',
       ].join('\n'),
