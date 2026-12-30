@@ -21,6 +21,8 @@ const find = (rom: Uint8Array, pattern: string) => {
   expect(found.length, pattern).toBe(1)
   return found[0]
 }
+// Whether the variables are the SA-1 builds' ($6000 on), from Goal's sta replaydelay.
+const isSa1 = (rom: Uint8Array) => rom[find(rom, 'a91e008d....64..a9020085') + 5] >= 0x60
 const long = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
 
 describe.skipIf(BUILDS.length === 0)('SNES: replay after a goal', () => {
@@ -33,6 +35,31 @@ describe.skipIf(BUILDS.length === 0)('SNES: replay after a goal', () => {
     expect(detectSnesHacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, goalReplay: true } })
     expectSameBytes(buildRom(applySnesHacks(on, { goalReplay: true })), buildRom(on))
     expectSameBytes(buildRom(applySnesHacks(on, { goalReplay: false })), buildRom(rom))
+  })
+
+  it.each(BUILDS)('%s: the first version reads as on, is replaced, and comes out', (name) => {
+    const rom = open(name)
+    const on = reopen(applySnesHacks(rom, { goalReplay: true }))
+    const loopAt = find(on.bytes, `22......22......ad${isSa1(rom.bytes) ? 'd875' : 'd815'}890100d0`) + 4
+    const at = long(on.bytes, loopAt + 1)
+    const block = ((at >> 16) & 0x7f) * 0x8000 + (at & 0x7fff)
+    // The exit's look at the shootout (lda shootoutmode / bne), the only one straight after the mark's test: gone, and that test's bne 5 less.
+    const shootout = block + Buffer.from(on.bytes.subarray(block, block + 600)).indexOf(Buffer.from(isSa1(rom.bytes) ? 'c95247d027ad817d' : 'c95247d027ad811d', 'hex')) + 5
+    expect(shootout).toBeGreaterThan(block + 5)
+    const end = shootout + 5 + 41
+    const was = on.bytes.slice()
+    was.copyWithin(shootout, shootout + 5, end)
+    was[shootout - 1] -= 5
+    was.fill(0xff, end - 5, end)
+    const state = detectSnesHacks(was)
+    expect(state.choices.goalReplay).toBe(true)
+    expect(state.vaultVersions).toContain('goalReplay')
+    expect(detectSnesHacks(on.bytes).vaultVersions).not.toContain('goalReplay')
+    const project = openRom(buildRom({ ...on, bytes: was }))
+    // As the page's Put in NOSE4Web's version does it; any other change leaves it as it is.
+    expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: true }, true)), buildRom(on))
+    expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: true })), buildRom(project))
+    expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: false })), buildRom(rom))
   })
 
   it.each(BUILDS)('%s: its code run', (name) => {
@@ -117,6 +144,16 @@ describe.skipIf(BUILDS.length === 0)('SNES: replay after a goal', () => {
       expect(exits(other)).toBe(5)
       expect([other.word(mark), other.word(v(0x15d4))]).toEqual([0, 0x0100])
     }
+
+    // A shootout's first goal, with the mark of a game quit after its own first: the mark goes, the exit goes on.
+    const shootout = fresh()
+    shootout.setWord(mark, 0x4752)
+    shootout.setWord(mark + 2, 1)
+    shootout.setWord(v(0x1d81), 1)
+    shootout.setWord(v(0x15d4), 0x0104)
+    score(shootout, 1, 0)
+    expect(exits(shootout)).toBe(5)
+    expect([shootout.word(mark), shootout.word(v(0x15d4))]).toEqual([0, 0x0100])
 
     // The game loop: nothing asked for, only demoread; else the replay, once.
     const play = (which: Snes, records: number, pressAt = -1) => {

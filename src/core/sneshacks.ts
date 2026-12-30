@@ -6027,7 +6027,9 @@ interface GoalReplayEnv {
   setvideo: number
   frameEnd: number
 }
-function goalReplayCode(env: GoalReplayEnv): { code: Uint8Array; goal: number; exit: number } {
+// `first`: the first version (30 December 2026), whose exit did not look at the shootout: a game quit in the
+// celebration of its first goal left a mark that fit a shootout's first goal, and that was replayed (Match Viewer).
+function goalReplayCode(env: GoalReplayEnv, first = false): { code: Uint8Array; goal: number; exit: number } {
   const { v } = env
   const jsl = (address: number) => bytesOf('22', long24(address))
   const mark = long24(env.mark)
@@ -6107,6 +6109,8 @@ function goalReplayCode(env: GoalReplayEnv): { code: Uint8Array; goal: number; e
   const exit = asm65([
     bytesOf('AF', mark, 'C9', word(REPLAY_MARK)),
     { branch: BNE, to: 'exit' },
+    // In a shootout (shootoutmode) any mark is an ended game's.
+    ...(first ? [] : [bytesOf('AD', v(0x1d81)), { branch: BNE, to: 'old' }]),
     bytesOf('AD', v(0x178e), '18 6D', v(0x1790), 'CF', goals),
     { branch: BNE, to: 'old' },
     bytesOf('A9', word(REPLAY_PLAY), '8F', mark),
@@ -6153,7 +6157,7 @@ function goalReplayPlaces(rom: Uint8Array): Placed[] | null {
   const block = loRomOffset(rom[loopSite + 3], readU16(rom, loopSite + 1))
   const isIn = block >= 0 && block + 12 < rom.length && rom[block] === 0x22 && same(rom, block + 4, bytesOf('AF', long24(ram.at), 'C9', word(REPLAY_PLAY)))
   const demoread = operand(isIn ? block + 1 : loopSite + 1)
-  const { code, goal, exit } = goalReplayCode({
+  const env: GoalReplayEnv = {
     v,
     mark: ram.at,
     demoread,
@@ -6167,9 +6171,13 @@ function goalReplayPlaces(rom: Uint8Array): Placed[] | null {
     frameStart: operand(draw + 10),
     setvideo: operand(draw + 14),
     frameEnd: operand(draw + 18),
-  })
+  }
+  const firstCode = goalReplayCode(env, true)
+  const earlier = isIn && same(rom, block, firstCode.code)
+  const { code, goal, exit } = earlier ? firstCode : goalReplayCode(env)
   const placed = withFarCode(rom, loopSite, bytesOf('22', long24(demoread)), 0, code)
   if (!placed) return null
+  if (earlier) placed[1].earlier = true
   const room = placed[1].at
   const call = (offset: number) => bytesOf('22', word(loRomAddress(room + offset)), loRomBank(room + offset, 0x80), 'EA EA')
   return [

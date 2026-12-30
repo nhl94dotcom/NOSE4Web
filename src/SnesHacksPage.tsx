@@ -377,6 +377,7 @@ const VAULT_VERSION_NOTE: Partial<Record<SnesHack, string>> = {
   romBot: "The current bot is harder to check: when you are about to hit its puck carrier, it usually passes first. It tries more one-timers, and no longer takes soft shots from far out to the side. The level stays the same.",
   skipEaIntro: "The version before 25 December 2026 garbles the title screen's credits and small logos; this one leaves them as they should be. With the flying pucks skipped too there is no title screen, so nothing shows.",
   boxScoreQr: "NOSE4Web's versions before 14 December 2026 had no QR Code item in the end-of-game menu; this one has it.",
+  goalReplay: "NOSE4Web's first version (30 December 2026) could replay the first goal of a shootout, if you had quit the game before it just after its first goal; this one never does.",
   shotMap: "NOSE4Web's first version counted a shot as blocked when any skater of the other team touched it, with the stick too; this one counts only shots that hit their body, as Blocked shots does.",
   fighting: "NOSE4Web's versions before 3 December 2026 could hand a fighter to the first controller on their team when a teammate's controller already had them; with this one they stay with whoever has them.",
   blockedShotsShown: "NOSE4Web's first version showed the wrong numbers in this row (65535 or 0); this one shows each team's blocked shots.",
