@@ -1876,6 +1876,10 @@ export function HelpPage() {
           quiet.
         </li>
         <li>
+          <b>Replay after a goal</b> (NHL 94, Genesis and SNES): the instant replay shows the last few seconds once by
+          itself. Any button skips it.
+        </li>
+        <li>
           <b>Injuries</b>: as in the original game; <b>never</b> (a hit is only a fall); <b>the penalty, but no
           injury</b> (the hit is still called and the player lies down about ten seconds before they skate on); every
           injury lasting the period, or the whole game; or <b>a long fall instead</b> (a hit that would injure keeps
@@ -3023,7 +3027,7 @@ export function HelpPage() {
               Many more options, each explained on the Hacks page: penalty and fighting penalty times, fight
               momentum, one fight a game, fights from late checks, instigator penalties, fight injuries, B-checks with penalties off, hybrid
               icing and no icing, the injured sitting out the shootout, shootout shooters from Sc1, a three-round shootout, playoffs from round 2, giveaways and takeaways, blocked shots, time on ice, three stars, the intermission
-              report, organ music after a pause, a real-time clock, choppy ice, clutch time, the goalie and skating
+              report, organ music after a pause, a replay after a goal, a real-time clock, choppy ice, clutch time, the goalie and skating
               settings, the open net shot fix, the return from the penalty box fix (recommended), the penalty freeze fix
               (recommended), the stars fix for teams of 26 (recommended), line changes after a penalty shot, posts counted for the right team, the SA-1 timing fixes and the computer goalie save fix for SA-1 builds (recommended), and the line
               options (the NLC line, line changes Off playing Sc1, the

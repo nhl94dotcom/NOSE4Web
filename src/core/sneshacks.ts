@@ -124,6 +124,7 @@ export type SnesHack =
   | 'boxScoreQr'
   | 'boxScoreQrAfter'
   | 'organResume'
+  | 'goalReplay'
   | 'intermissionReport'
   | 'realTime'
   | 'noIcing'
@@ -452,6 +453,7 @@ export const SNES_HACKS: SnesHack[] = [
   'boxScoreQr',
   'boxScoreQrAfter',
   'organResume',
+  'goalReplay',
   'intermissionReport',
   'realTime',
   'noIcing',
@@ -563,6 +565,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   boxScoreQr: 'Box-score QR code',
   boxScoreQrAfter: 'QR code after the game',
   organResume: 'Organ music after a pause',
+  goalReplay: 'Replay after a goal',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   noIcing: 'No icing',
@@ -5977,6 +5980,205 @@ function shootoutInjuryPlaces(rom: Uint8Array, noFight = false): Placed[] | null
   ]
 }
 
+// ------------------------------------------------------- replay after a goal
+// As on the Genesis (hacks.ts, goalReplay): after a goal the last few seconds
+// play once by themselves, then the faceoff (or the period's or game's end)
+// comes; a new press of any button on any pad ends it. None after a penalty
+// shot or shootout goal, or in a highlight. The game's own Goal stops the
+// recording 30 steps after the goal (replaydelay), so the buffer (300 records)
+// ends with it. One block of code, three places:
+// - Goal's lda #$1E / sta replaydelay: does that, and marks the goal with the
+//   goals the game will have after it (so that a mark left by a game that was
+//   quit is never taken for a later whistle). On the SA-1 builds the SA-1 runs
+//   this, so the mark is in BW-RAM there.
+// - InProgress_exit, when the whistle's work is done (lda #gmpen / trb gmode,
+//   to the puck's faceoff assignment): with the mark, "play it" and the exit
+//   left for the next step, as the faceoff's first step can end the period
+//   (PeriodOver never comes back). The code skips the exit's 16 other bytes.
+// - Gameloop's jsl demoread, after each step (the SNES's own processor in
+//   every build): calls it, then plays the replay where that was asked for.
+// The replay is ReplayMode's own pieces: back 264 frames' worth of records,
+// ClrHor (its fade, the rink from above and the score), then a record at a
+// time with the camera as it was, each for the frames it took, the clock
+// hidden and no sounds (the music goes on). Then the last record again, the
+// players' roster numbers and positions as they were, and ClrHor's fade.
+// Every address is read from ReplayMode's and the loop's own code.
+const REPLAY_RAM = [
+  { shift: 0, at: 0x7eeff4 },
+  { shift: 0x6000, at: 0x40a004 },
+]
+const REPLAY_MARK = 0x4752
+const REPLAY_PLAY = 0x4753
+const REPLAY_FRAMES = 264
+const REPLAY_EXIT_REST = 16
+
+interface GoalReplayEnv {
+  v: (address: number) => number[]
+  mark: number
+  demoread: number
+  suba4: number
+  adda4: number
+  restore: number
+  clrHor: number
+  readPads: number
+  waitFrame: number
+  sprSort: number
+  frameStart: number
+  setvideo: number
+  frameEnd: number
+}
+function goalReplayCode(env: GoalReplayEnv): { code: Uint8Array; goal: number; exit: number } {
+  const { v } = env
+  const jsl = (address: number) => bytesOf('22', long24(address))
+  const mark = long24(env.mark)
+  const goals = long24(env.mark + 2)
+  const sflags = v(0x15d8)
+  // The record pointer to a4 ($99).
+  const toLast = bytesOf('AD', v(0x0d21), '85 9B AD', v(0x0d1f), '85 99')
+  const loop = asm65([
+    jsl(env.demoread),
+    bytesOf('AF', mark, 'C9', word(REPLAY_PLAY)),
+    { branch: BEQ, to: 'play' },
+    '6B',
+    { label: 'play' },
+    bytesOf('A9 0000 8F', mark),
+    bytesOf('AD', v(0x0ceb), '48 AD', v(0x0d37), '48 AD', v(0x0adb), '48'),
+    'A2 1600',
+    { label: 'keep' },
+    bytesOf('BD', v(0x13c3), '48 BD', v(0x0f43), '48 CA CA'),
+    { branch: BPL, to: 'keep' },
+    bytesOf('A9 0008 0C', sflags, 'A9 2000 1C', sflags),
+    toLast,
+    bytesOf('A9', word(REPLAY_FRAMES), '48'),
+    { label: 'back' },
+    jsl(env.suba4),
+    'A5 C1',
+    { branch: BEQ, to: 'there' },
+    '68 38 E5 C1 48',
+    { branch: BPL, to: 'back' },
+    { label: 'there' },
+    '68',
+    jsl(env.clrHor),
+    jsl(env.readPads),
+    'A5 83 48',
+    { label: 'next' },
+    jsl(env.adda4),
+    'A5 C1',
+    { branch: BEQ, to: 'end' },
+    bytesOf('8D', v(0x0adb)),
+    jsl(env.sprSort),
+    jsl(env.frameStart),
+    jsl(env.setvideo),
+    jsl(env.frameEnd),
+    { label: 'wait' },
+    jsl(env.waitFrame),
+    'A5 83 38 E3 01 C5 C1',
+    { branch: BCC, to: 'wait' },
+    '68 A5 83 48',
+    jsl(env.readPads),
+    bytesOf('AD', v(0x0ab8), '0D', v(0x0aba), '0D', v(0x0abc), '0D', v(0x0abe), '0D', v(0x0ac0), '29 F0F0'),
+    { branch: BEQ, to: 'next' },
+    { label: 'end' },
+    '68',
+    toLast,
+    jsl(env.restore),
+    'A2 0000',
+    { label: 'putBack' },
+    bytesOf('68 9D', v(0x0f43), '68 9D', v(0x13c3), 'E8 E8 E0 1800'),
+    { branch: BNE, to: 'putBack' },
+    bytesOf('68 8D', v(0x0adb), '68 8D', v(0x0d37), '68 8D', v(0x0ceb)),
+    bytesOf('A9 0008 1C', sflags, 'A9 FFFF 8D', v(0x0cad), '8D', v(0x0cb3)),
+    jsl(env.clrHor),
+    bytesOf('A5 83 8D', v(0x0d35), '8D', v(0x0d01), '6B'),
+  ])
+  const goal = asm65([
+    bytesOf('A9 1E00 8D', v(0x0ca9)),
+    // A shootout, a penalty shot or a highlight (gmode's $10): no mark. (In this order: gmode's first would read as
+    // the fight check's start to the penalty freeze fix's search, FREEZE_FIGHTS.)
+    bytesOf('AD', v(0x1d81), '0D', v(0x163a), '0D', v(0x1e9b)),
+    { branch: BNE, to: 'out' },
+    bytesOf('AD', v(0x15d4), '29 1000'),
+    { branch: BNE, to: 'out' },
+    bytesOf('AD', v(0x178e), '18 6D', v(0x1790), '1A 8F', goals),
+    bytesOf('A9', word(REPLAY_MARK), '8F', mark),
+    { label: 'out' },
+    '6B',
+  ])
+  const exit = asm65([
+    bytesOf('AF', mark, 'C9', word(REPLAY_MARK)),
+    { branch: BNE, to: 'exit' },
+    bytesOf('AD', v(0x178e), '18 6D', v(0x1790), 'CF', goals),
+    { branch: BNE, to: 'old' },
+    bytesOf('A9', word(REPLAY_PLAY), '8F', mark),
+    bytesOf('68 18 69', word(REPLAY_EXIT_REST), '48 6B'),
+    { label: 'old' },
+    bytesOf('A9 0000 8F', mark),
+    { label: 'exit' },
+    bytesOf('A9 0400 1C', v(0x15d4), '6B'),
+  ])
+  return { code: bytesOf(loop, goal, exit), goal: loop.length, exit: loop.length + goal.length }
+}
+
+function goalReplayPlaces(rom: Uint8Array): Placed[] | null {
+  const moved = shift(rom)
+  const ram = REPLAY_RAM.find((layout) => layout.shift === moved)
+  if (!ram) return null
+  const v = (address: number) => word(address + ram.shift)
+  const h = (address: number) => hex16(address + ram.shift)
+  const operand = (at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
+  // The three places, each with the original code or the option's jsl there.
+  const goalAt = only(rom, `............6491a9020085..ad${h(0x0dd3)}10`)
+  const exitAt = only(rom, '............a21c008695a91b0085a522......ad' + h(0x1e9b) + 'd0')
+  const loopAt = only(rom, `22......22......ad${h(0x15d8)}890100d0..ad....f0..ad${h(0x15d4)}891000`)
+  // ReplayMode: its start (ClrHor), the way back (suba4, adda4), a frame drawn, the pads, and its end.
+  const start = only(rom, `a900080c${h(0x15d8)}22......a9ffff8d....9c`)
+  const back = only(rom, 'a900004822......681a48a5c1d0f5684a48a301f0..22')
+  const draw = only(rom, `a5c18d${h(0x0adb)}22......22......22......22......9c`)
+  const pads = only(rom, 'a0000022......22......22......a9010085c1a5..890800')
+  const end = only(rom, `a920001c${h(0x15d8)}ad${h(0x0d21)}859bad${h(0x0d1f)}859922......a900081c${h(0x15d8)}22`)
+  // The variables it uses: the view, the record pointer, the objects' roster numbers and positions, the sounds
+  // recorded, the pads' new presses and the loop's last frame.
+  const checks = [
+    `a920001c${h(0x15d8)}ad${h(0x0d37)}48ad${h(0x0ceb)}48ad${h(0x0d1f)}c9`,
+    `ad80219d${h(0x13c3)}ad80219d${h(0x13c5)}9e`,
+    `a9ff9d${h(0x0f44)}9d${h(0x0f43)}9e`,
+    `a9ffff8d${h(0x0cad)}8d${h(0x0cb3)}a5838d${h(0x0d35)}8d${h(0x0d01)}6b`,
+    `ad${h(0x0776)}4d....8d....2d${h(0x0776)}8d${h(0x0ab8)}ad`,
+  ]
+  if ([goalAt, exitAt, loopAt, start, back, draw, pads, end, ...checks.map((check) => only(rom, check))].some((at) => at < 0)) return null
+  const waitAt = loRomOffset(rom[pads + 6], readU16(rom, pads + 4))
+  // WaitFrames_Inc: iny / jsl WaitFrame / dex / bne.
+  if (!same(rom, waitAt, hexBytes('C822')) || !same(rom, waitAt + 5, hexBytes('CAD0'))) return null
+  const loopSite = loopAt + 4
+  const block = loRomOffset(rom[loopSite + 3], readU16(rom, loopSite + 1))
+  const isIn = block >= 0 && block + 12 < rom.length && rom[block] === 0x22 && same(rom, block + 4, bytesOf('AF', long24(ram.at), 'C9', word(REPLAY_PLAY)))
+  const demoread = operand(isIn ? block + 1 : loopSite + 1)
+  const { code, goal, exit } = goalReplayCode({
+    v,
+    mark: ram.at,
+    demoread,
+    suba4: operand(back + 5),
+    adda4: operand(back + 23),
+    restore: operand(end + 17),
+    clrHor: operand(start + 7),
+    readPads: operand(pads + 8),
+    waitFrame: operand(waitAt + 2),
+    sprSort: operand(draw + 6),
+    frameStart: operand(draw + 10),
+    setvideo: operand(draw + 14),
+    frameEnd: operand(draw + 18),
+  })
+  const placed = withFarCode(rom, loopSite, bytesOf('22', long24(demoread)), 0, code)
+  if (!placed) return null
+  const room = placed[1].at
+  const call = (offset: number) => bytesOf('22', word(loRomAddress(room + offset)), loRomBank(room + offset, 0x80), 'EA EA')
+  return [
+    ...placed,
+    { at: goalAt, original: bytesOf('A9 1E00 8D', v(0x0ca9)), hacked: call(goal) },
+    { at: exitAt, original: bytesOf('A9 0400 1C', v(0x15d4)), hacked: call(exit) },
+  ]
+}
+
 // ------------------------------------------------------ organ after a pause
 // As on the Genesis (hacks.ts, organResume). The SNES game sequences its songs
 // on the 65816 (SoundUpdate, every NMI); the SPC700 only plays what it is
@@ -6493,7 +6695,9 @@ function shotMapSites(rom: Uint8Array): ShotMapSites | null {
     outdated = version > 0
   }
   const chk = snesLong(count)
-  const goals = findCodeAll(rom, '22' + hexOf(Uint8Array.from(long24(base === null ? chk : snesLong(base) + SNES_SHOTMAP_GOAL))) + '22......a91e008d')
+  const goalCall = '22' + hexOf(Uint8Array.from(long24(base === null ? chk : snesLong(base) + SNES_SHOTMAP_GOAL))) + '22......'
+  // What follows is the replay after a goal's jsl where that option is in.
+  const goals = [...findCodeAll(rom, goalCall + 'a91e008d'), ...findCodeAll(rom, goalCall + '22......eaea64')]
   if (goals.length !== 1) return null
   return {
     shift: s,
@@ -7166,6 +7370,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   goalieOut: (rom, _source, amount) => goalieOutPlaces(rom, amount),
   goalieLine: (rom, _source, amount) => goalieLinePlaces(rom, amount),
   organResume: (rom) => organPlaces(rom),
+  goalReplay: (rom) => goalReplayPlaces(rom),
   intermissionReport: (rom) => intermissionReportPlaces(rom),
   boxScoreQr: (rom) => boxQrPlaces(rom),
   boxScoreQrAfter: (rom) => qrAfterPlaces(rom),
