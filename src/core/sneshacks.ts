@@ -9045,7 +9045,9 @@ export const RECOMMENDED_SNES_FIXES: SnesHack[] = ['ppPkFix', 'comebackFix', 'pe
   'sixtyFpsFixes', 'puckFrictionFix',
   // The commissioner's additions of 2026-12-16 (the bot ROM suite's SA-1 fixed ROM); hybrid icing, also in that ROM,
   // left out on purpose. The three stars' way follows the menu's line changes (recommendedSnesAmounts).
-  'postsFix', 'giveaways', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'threeStars']
+  'postsFix', 'giveaways', 'giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages', 'threeStars',
+  // The commissioner's addition of 2026-12-30.
+  'shootoutLinesFix']
 
 // The amounts for recommended choices that hold one: the improved three stars for the way the ROM's menu starts
 // (line changes on or off; off where the menu does not say), unless one is chosen already.

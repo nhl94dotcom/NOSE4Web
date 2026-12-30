@@ -253,7 +253,7 @@ const ABOUT: Record<SnesHack, ReactNode> = {
   practiceMode:
     "Adds Practice to the Play Mode list on the Game Setup screen. It works like the shootout, but the home team shoots every time, each shooter in turn, and it never ends. Take the home team to shoot against the computer's goalie, or the visitors to play goal (you control the goalie whatever the Goalies setting). With two players, one shoots and one plays goal. To stop, pause and choose Exit Game. The score shows only its last two digits, so 100 goals shows as 0. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.",
   shootoutLinesFix:
-    'In the original game, leaving a Shootout before it ends, with Exit Game in the pause menu, turns Line Changes off for the next game. With the fix the setting stays as it was. Found by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
+    'Among the recommended fixes. In the original game, leaving a Shootout before it ends, with Exit Game in the pause menu, turns Line Changes off for the next game. With the fix the setting stays as it was. Found by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.',
   realTime:
     "The original game's clock runs two and a half times as fast as a real one, so a 5-minute period takes 2 minutes to play. This makes the game clock count true seconds, and penalty time with it. Periods then last as long as they say, so choose shorter ones in the game's options. The time limit on a penalty shot grows with it, from about 17 to about 42 seconds. As on the Genesis. Tested in the game by the NHL94 Match Viewer project.",
   noIcing:

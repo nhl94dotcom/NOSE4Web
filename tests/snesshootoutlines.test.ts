@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
-import { applySnesHacks, detectSnesHacks, type SnesHack } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, RECOMMENDED_SNES_FIXES, type SnesHack } from '../src/core/sneshacks'
 import { Snes } from './cpus'
 import { expectSameBytes } from './samebytes'
 
@@ -22,6 +22,10 @@ const find = (rom: Uint8Array, pattern: string) => {
   return found[0]
 }
 const long = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8) | (rom[at + 2] << 16)
+
+it('is among the recommended fixes', () => {
+  expect(RECOMMENDED_SNES_FIXES).toContain('shootoutLinesFix')
+})
 
 describe.skipIf(BUILDS.length === 0)('SNES: Line Changes kept after a shootout', () => {
   it.each(BUILDS)('%s: in, found, out, and beside the shootout options', (name) => {
