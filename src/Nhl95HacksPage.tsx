@@ -103,6 +103,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   fightingOff: 'What the Fighting setting on Game Setup is set to when the game is switched on. Players can still change it.',
   fightingArcade: '',
   organResume: 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
+  goalReplay: 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
   runawayFix: 'A skater no longer keeps gliding, barely slowing, after a fall into the boards or when you switch to them.',
   goaliePullFix: 'In the last minute the computer pulls its goalie when one or two goals behind, not only when exactly two.',
   snipingFix: "While a team's goalie is off the ice, its shots are only as accurate as the shooter, instead of always going exactly where aimed.",
@@ -290,6 +291,13 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       Pausing the game stops the organ, and in the original it stays quiet after the pause until the next song starts.
       With this on the organ picks its song up where it left off. {TESTED}
+    </p>
+  ),
+  goalReplay: (
+    <p className="note">
+      After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the faceoff.
+      A, B, C or Start on any controller skips it. There is no replay after a penalty shot or shootout goal, or in
+      Practice. As in NHL 94. Not yet tested in the game.
     </p>
   ),
   runawayFix: (

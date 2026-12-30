@@ -1876,7 +1876,7 @@ export function HelpPage() {
           quiet.
         </li>
         <li>
-          <b>Replay after a goal</b> (NHL 94, Genesis and SNES): the instant replay shows the last few seconds once by
+          <b>Replay after a goal</b> (all three games): the instant replay shows the last few seconds once by
           itself. Any button skips it.
         </li>
         <li>
@@ -3266,7 +3266,8 @@ export function HelpPage() {
               differently.
             </li>
             <li>
-              Edit Lines and sound: any skater at any position, organ music after a pause, and NHL 94's line options:{' '}
+              Edit Lines, looks and sound: any skater at any position, organ music after a pause, a replay after a goal,
+              and NHL 94's line options:{' '}
               <b>The NLC line when no line is chosen</b>, <b>Line changes Off plays Sc1</b>, <b>Line change box time</b>{' '}
               and <b>Line names</b>. NHL 94's Hold A to change lines is not needed: holding A in NHL '95 already opens the
               line change box and keeps the puck.

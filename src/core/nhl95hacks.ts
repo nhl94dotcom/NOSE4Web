@@ -55,6 +55,7 @@ import {
 } from './hacks'
 import { clockTime, fightTimeText, penaltyLengths, penaltyTimeText } from './penaltytime'
 import type { HackSheet } from './hacksheet'
+import { GOAL_REPLAY95_MARK, GOAL_REPLAY95_PLAY } from './goalreplay95'
 import { LETTHROUGH95_CHANCE_AT, LETTHROUGH95_CODE } from './letthrough68k'
 import { ROUND2_95 } from './menuteams'
 import { FIGHT95_AT, FIGHT95_BLOCK, FIGHT95_CHOICES_AT, FIGHT95_HOOKS, FIGHT95_LABELS_AT } from './nhl95fightdata'
@@ -100,6 +101,7 @@ export interface Nhl95HackChoices {
   penaltyShotTableFix: boolean
   penaltyShotFixes: boolean
   organResume: boolean
+  goalReplay: boolean
   passFix: boolean
   ppPkFix: boolean
   faceoffFix: boolean
@@ -198,7 +200,7 @@ export type Nhl95Hack = keyof Nhl95HackChoices
 // whose code its winner hook goes into; the line names after the NLC line,
 // whose copy of them they are written to as well.
 export const NHL95_HACKS: Nhl95Hack[] = [
-  'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
+  'fighting', 'fightingOff', 'fightingArcade', 'secondAssist', 'oneTimerAssist', 'regainAssist', 'aggressionFix', 'comebackFix', 'rocketFix', 'openNetFix', 'blindRingFix', 'seasonOvertime', 'seasonShootout', 'seasonShootoutNow', 'nhlShootout', 'threeOnThree', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll', 'runawayFix', 'goaliePullFix', 'snipingFix', 'penaltyShotTableFix', 'penaltyShotFixes', 'organResume', 'goalReplay', 'passFix', 'ppPkFix', 'faceoffFix', 'awarenessFix', 'centreDefenceFix', 'stickShots',
   'goalieTurnFix', 'shotScatterFix', 'stickReachFix', 'bodyBlockFix', 'lockedChangeFix', 'skatersFix', 'benchHopFix', 'anyPosition',
   'threeStars', 'bodychecks', 'realTime', 'penaltySeconds', 'fightSeconds', 'fightsFour', 'fightMomentum', 'fightOnce', 'lateCheckFights', 'instigator', 'noIcing', 'hybridIcing', 'delayedCalls', 'bCheckPenaltiesOff', 'injuries', 'referees', 'evenUpCalls', 'shootoutInjuries', 'shootoutSc1', 'playoffsRound2', 'fourthPeriodOvertime',
   'stamina', 'energyDrain', 'energyRecovery', 'noSkatingDrain', 'burstEnergy', 'hitEnergy', 'injuryBonus', 'injuryCap', 'holdEnergy',
@@ -232,6 +234,7 @@ export const NO_NHL95_HACKS: Nhl95HackChoices = {
   penaltyShotTableFix: false,
   penaltyShotFixes: false,
   organResume: false,
+  goalReplay: false,
   passFix: false,
   ppPkFix: false,
   faceoffFix: false,
@@ -362,6 +365,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   penaltyShotTableFix: 'Penalty shot table fix',
   penaltyShotFixes: 'Penalty shot fixes',
   organResume: 'Organ music after a pause',
+  goalReplay: 'Replay after a goal',
   passFix: 'Pass direction fix',
   ppPkFix: 'Power play and penalty kill fix',
   faceoffFix: 'Faceoffs on the dots',
@@ -1157,6 +1161,53 @@ function organState(rom: Uint8Array): boolean | undefined {
   const [save, restore] = [organSave().detect(rom), organRestore().detect(rom)]
   if (save === false && restore === false) return false
   return save === true && restore === true ? true : undefined
+}
+
+// --------------------------------------------------- replay after a goal
+// NHL 94's option (hacks.ts, goalReplay), with NHL '95's own screen: after a
+// normal goal the instant replay plays the last few seconds once by itself,
+// then the game goes on to the face-off (docs/asm/goalreplay95.asm). A new
+// press of A, B, C or Start on any pad ends it.
+// - Goal's .6 btst #gmclock,(gmode).w ($8C382; penalty shot and shootout goals
+//   branch past it) stops recording 10 game loops after the goal and marks it
+//   at $FFF820, with the goals there will be at $FFF822; not in Practice.
+// - InProgress's .exit bclr #6,(BA_PS_flags).w ($894E0), before the face-off's
+//   first call and so before a period's or the game's end, plays the marked
+//   goal's replay, 220 records back. The overtime options' recount
+//   (OT3_RECOUNT_HOOK, $894C6-$894D5) is just before it.
+// The code is the same in the original game and the WN95HL's ROMs; the replay
+// pictures' places are read from ReplayMode's own instructions.
+const REPLAY_MARK_HOOK = { at: 0x8c382, original: hex('0838 0000 BEF0') }
+const REPLAY_PLAY_HOOK = { at: 0x894e0, original: hex('08B8 0006 BEF8') }
+const REPLAY_AROUND = [
+  { at: 0x8c388, bytes: hex('6600 0292 08F8 0000') }, // Goal's bne.w after the btst
+  { at: 0x894d6, bytes: hex('08B8 0002 BEF0 367C B362') }, // InProgress before the second hook
+  { at: 0x894e6, bytes: hex('08B8 0006 BF06') }, // and after it
+  { at: 0x7a02a, bytes: hex('48E7 8080 307C B942') }, // forceblack
+  { at: 0x7ebbe, bytes: hex('48E7 FFFE 4278 AC48') }, // RestoreGameScreen
+  { at: 0x79902, bytes: hex('48E7 1040') }, // DoFill
+  { at: 0x79ac0, bytes: hex('42B8 CAF4 48E7 C0FE') }, // DecompressGraphicsPlain
+  { at: 0x8d6fc, bytes: hex('247C') }, // ReplayMode's movea.l #ReplayMap+8,a2
+  { at: 0x8d70c, bytes: hex('247C') }, // and #ReplayIconMap+8,a2
+  { at: 0x8db0a, bytes: hex('31FC 00F0 DB7E') }, // ShowReplayIcon
+  { at: 0x8db40, bytes: hex('4EB9 0007 C810') }, // EraseReplayIcon
+  { at: 0x8dbb0, bytes: hex('B9FC FFFF 0000') }, // suba4
+  { at: 0x8dbe2, bytes: hex('08B8 0006 BEFA') }, // adda4
+  { at: 0x8dd42, bytes: hex('48E7 E082') }, // RestoreReplayFrame
+  { at: 0x8d572, bytes: hex('4A78 DBB8') }, // updatereplay's tst.w (replaydelay).w
+  { at: 0xa8e6, bytes: hex('48E7 F8E0 247C FFFF') }, // SprSort
+  { at: 0xa204, bytes: hex('48E7 FFFE 0838 0000 BB7E') }, // setvideo
+  { at: 0x7a4b0, bytes: hex('1038 BAF4') }, // ReadJoy1-4
+  { at: 0x7a4c8, bytes: hex('1038 BAF5') },
+  { at: 0x7a4e0, bytes: hex('4A78 CC4A') },
+  { at: 0x7a50c, bytes: hex('4A78 CC4A') },
+]
+const replayMark = once(() => hookedFix(REPLAY_MARK_HOOK, GOAL_REPLAY95_MARK, [], placeCode))
+const replayPlay = once(() => hookedFix(REPLAY_PLAY_HOOK, GOAL_REPLAY95_PLAY, [], placeCode))
+function replayState(rom: Uint8Array): boolean | undefined {
+  if (!REPLAY_AROUND.every((around) => matches(rom, around.at, around.bytes))) return undefined
+  const [mark, play] = [replayMark().detect(rom), replayPlay().detect(rom)]
+  return mark === play ? mark : undefined
 }
 
 // ------------------------------------------------------- rocket pass fix
@@ -3350,6 +3401,7 @@ export function detectNhl95Hacks(rom: Uint8Array): Nhl95HackState {
     penaltyShotTableFix: switchState(rom, 'penaltyShotTableFix'),
     penaltyShotFixes: psFixes().detect(rom),
     organResume: organState(rom),
+    goalReplay: replayState(rom),
     passFix: passFixState(rom),
     ppPkFix: switchState(rom, 'ppPkFix'),
     faceoffFix: faceoffState(rom),
@@ -3527,6 +3579,11 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
       'organResume',
       () => [organSave(), organRestore()].forEach((part) => part.remove(work.rom)),
       () => [organSave(), organRestore()].forEach((part) => part.apply(work, want.organResume)),
+    ],
+    [
+      'goalReplay',
+      () => [replayMark(), replayPlay()].forEach((part) => part.remove(work.rom)),
+      () => [replayMark(), replayPlay()].forEach((part) => part.apply(work, want.goalReplay)),
     ],
     ['passFix', () => work.rom.set(ORIGINAL, PASS_AT), () => want.passFix && work.rom.set(FIXED, PASS_AT)],
     ['awarenessFix', () => setAware(work.rom, false), () => want.awarenessFix && setAware(work.rom, true)],
@@ -3816,6 +3873,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   benchHopFix: 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
   stickShots: "A hard low shot knocked away by the goalie's stick counts as a shot on goal, as one they catch does.",
   organResume: 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
+  goalReplay: 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
   runawayFix:
     'A skater no longer keeps gliding, barely slowing, after getting up from a fall into the boards or when you switch to them as a pass comes.',
   goaliePullFix: 'In the last minute the computer pulls its goalie when one or two goals behind, not only when exactly two behind.',
@@ -3888,7 +3946,7 @@ export const NHL95_HACK_SECTIONS: { id: string; title: string; hacks: Nhl95Hack[
   { id: 'goalies', title: 'Goalies', hacks: ['goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieDelay', 'goalieLetThrough', 'goalieLetThroughRatings'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['shotsOnAim', 'noBobbles', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips'] },
   { id: 'lines', title: 'Edit Lines and controls', hacks: ['anyPosition', 'nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] },
-  { id: 'looks', title: 'Looks and sound', hacks: ['organResume'] },
+  { id: 'looks', title: 'Looks and sound', hacks: ['organResume', 'goalReplay'] },
 ]
 
 // What a ROM has that the original game does not: each hack on, and each setting not at the original's value.
