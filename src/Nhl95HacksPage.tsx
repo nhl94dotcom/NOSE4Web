@@ -297,7 +297,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the faceoff.
       A, B, C or Start on any controller skips it. There is no replay after a penalty shot or shootout goal, or in
-      Practice. As in NHL 94. Not yet tested in the game.
+      Practice. As in NHL 94. {TESTED}
     </p>
   ),
   runawayFix: (
