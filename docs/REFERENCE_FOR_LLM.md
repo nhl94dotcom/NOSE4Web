@@ -101,6 +101,18 @@ ROMs on disk (see 4.1); they are skipped without them.
 - Detection is by the header product code at `$180` (14 chars), via `findGame` (`games.ts`). NHL '95:
   `GM T-50856 -00` (retail USA) and `GM T-50856 -34` (the WN95HL's 34-team league ROMs). NHL 94 Genesis uses
   `GM T-50656 ...` with smozROM's marks; the SNES game is found by its team table (`snes.ts`).
+- **NHL 94 with 34 teams** (`NHL94_34_TEAMS`; slapshot67's template, read 2026-12-29; not yet tested in the game):
+  `GM T-50656 -34`, v1.0 (2 MB, CRC32 CC0ED570) and v1.1 (3 MB, 9060BA0E). Built on the 30-team ROM.
+  - The 4 is where smozROM's base weight letter goes. A base weight other than 140 puts its letter there (`-3V`), so a
+    `-3x` ROM whose team table (`$30E`) has four more laid-out teams at 30-33 is a 34-team one (`hasFourMoreTeams`).
+  - The banners' maps say 60 rows (30 teams) and have 68; the game goes by the team, so `withLaterRows`
+    (`graphics.ts`) reads the rest where they are more of the same map. The number in the ROM is left.
+  - v1.0's team data runs to `$1FC7F2`, over `$1F9A00`: no fighting patch, and no 38 KB for the ROM bot.
+  - v1.1 has chaos's 94_expand (save memory switching) byte for byte: `$1F9A00` and its three jumps (`$1A050`,
+    `$1A1E4`, `$1A244`). `fightState` reads that as no fighting; the patch goes in over it, and `withoutFight` leaves it
+    in any ROM that stays past 2 MB. Its logos and banners are at `$20A880`-`$222EB2`, clear of the patch and its menu.
+  - The computer's goalie pull (`$F758`) has `cmp #1`: only when exactly one behind (`PULL_ONE_BEHIND`), kept unless the
+    fix goes over it.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in
   `tests/local.json` as `nhl95Roms` (on the maintainer's machine: `NHL95/W18.bin` and `NHL95/W18p.bin`, the
   WN95HL's Season 18 ROMs). README.md "tests" section.

@@ -135,6 +135,11 @@ describe.skipIf(leagueRoms.length === 0)('head bleeding in league ROMs', () => {
       // Not offered only in the EVO builds, whose code is their own.
       expect(canAddGenesisBlood(project), name).toBe(!name.includes('EVO'))
       if (name.includes('EVO')) continue
+      // slapshot67's 2 MB 34-team ROM is full to its end.
+      if (name.includes('34 Team') && project.bytes.length === 0x200000) {
+        expect(() => withGenesisBloodAdded(project)).toThrow('This ROM has no room left for head bleeding.')
+        continue
+      }
       const added = withGenesisBloodAdded(project)
       expect(frames(added.bytes).filter((_, f) => f < 369 || f > 372), name).toEqual(frames(project.bytes).filter((_, f) => f < 369 || f > 372))
       expect(hasGenesisBlood(added), name).toBe(true)

@@ -2767,6 +2767,12 @@ export function HelpPage() {
         hack's altered game code exactly as it is, so what a hack does differently keeps working.
       </p>
       <p>
+        slapshot67's 34-team ROMs of NHL 94 open too, with the Hacks page. Use the 3 MB version (v1.1) if you want
+        fighting or the ROM bot: the 2 MB version (v1.0) has no room for either, and little for anything else. In both,
+        the computer pulls its goalie late in the game only when exactly one goal behind; the <b>Computer goalie pull
+        fix</b> changes that to one or two behind. Not yet tested in the game.
+      </p>
+      <p>
         ROMs set up with the hack program smozROM open too, in any of its combinations. The editor can tell how
         such a ROM was set up, as NOSE does, and the top bar says so:
       </p>

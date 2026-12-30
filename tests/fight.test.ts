@@ -150,6 +150,11 @@ describe.skipIf(leagues.length === 0)("chaos's fighting patch in the ROMs on thi
         expect(() => applyHacks(opened, { ...choices, fighting: 'arcade' })).toThrow(new HackError('Hacks cannot be applied to this kind of ROM.'))
         return
       }
+      // slapshot67's 2 MB 34-team ROM has its own data where the patch goes.
+      if (name.includes('34 Team') && opened.bytes.length === 0x200000) {
+        expect(() => applyHacks(opened, { ...choices, fighting: 'arcade' })).toThrow('Something is already in this ROM where the fighting patch puts its code')
+        return
+      }
       const fighting = applyHacks(opened, { ...choices, fighting: 'arcade' })
       const again = openRom(buildRom(fighting))
       expect(detectHacks(again.bytes).choices.fighting).toBe('arcade')

@@ -230,6 +230,16 @@ export const NHL94_30_TEAMS: GameConfig = {
   teamCount: 30,
 }
 
+// The 30-team hack with four more teams, as slapshot67's 34-team template has it (v1.0, 2 MB; v1.1, 3 MB, with chaos's
+// save memory switching in: fight.ts): the team table made longer in the same place. Its banners' maps still say 60
+// rows, with the last teams' rows after them (graphics.ts).
+export const NHL94_34_TEAMS: GameConfig = {
+  ...NHL94,
+  productCode: 'GM T-50656 -34',
+  title: 'NHL 94 (34 teams)',
+  teamCount: 34,
+}
+
 // NHL 94: EVO, a hack that rebuilds much of the game. It keeps the original
 // layout of a team's data, with each of its 64 teams in a place of fixed size,
 // and its pictures are found the same way. Its menus, clock and playoffs are
@@ -486,7 +496,7 @@ export const NHL95_34_TEAMS: GameConfig = {
 // Whether this ROM is NHL 94 on the Genesis (the original or a hack of it), for which the editor's own additions are made.
 export const isGenesis94 = (game: GameConfig): boolean => game.platform === 'genesis' && game.edition !== 95
 
-export const SUPPORTED_GAMES = [NHL94, NHL94_30_TEAMS, NHL94_EVO, NHL94_SNES, NHL95, NHL95_34_TEAMS].map((game) => game.title)
+export const SUPPORTED_GAMES = [NHL94, NHL94_30_TEAMS, NHL94_34_TEAMS, NHL94_EVO, NHL94_SNES, NHL95, NHL95_34_TEAMS].map((game) => game.title)
 
 // ---------------------------------------------------------- product codes
 // The hack program smozROM marks a ROM's product code to say how it is set
@@ -496,20 +506,35 @@ export const SUPPORTED_GAMES = [NHL94, NHL94_30_TEAMS, NHL94_EVO, NHL94_SNES, NH
 //   "0" for the original 28 teams, or "3" for the 30-team ROM;
 //   a letter for the weight a player's lowest weight value stands for, A for
 //   102 pounds up to Z for 152 in twos, or "0" for the original 140 (as is T).
+//
+// The 34-team ROM's code ends in "34", the 4 where the weight's letter goes: the original 140. With another base weight
+// the letter takes its place, and the ROM is known by its team table instead (hasFourMoreTeams).
 
 const HEADER_NAME_AT = 0x120
-const SMOZROM_CODE = /^GM T-50656( -|-F)([03])([0A-Z])$/
+export const SMOZROM_CODE = /^GM T-50656( -|-F)(?:([03])([0A-Z])|34)$/
 
 const variants = new Map<string, GameConfig>()
 
-function variant(productCode: string): GameConfig | undefined {
-  const known = variants.get(productCode)
-  if (known) return known
+// Whether the team table goes on past 30 teams: four more addresses, each of a team laid out as the first is (the
+// words at 2, 6, 8 and 10 of a team are the same for every team). In a 30-team ROM other data follows the table.
+function hasFourMoreTeams(rom: Uint8Array): boolean {
+  const long = (at: number) => ((rom[at] << 24) | (rom[at + 1] << 16) | (rom[at + 2] << 8) | rom[at + 3]) >>> 0
+  const team = (i: number) => long(NHL94.teamTableOffset + i * 4)
+  if (NHL94.teamTableOffset + 34 * 4 > rom.length || team(0) + 12 > rom.length) return false
+  const laidOut = (at: number) => at % 2 === 0 && at + 12 <= rom.length && [2, 3, 6, 7, 8, 9, 10, 11].every((o) => rom[at + o] === rom[team(0) + o])
+  return [30, 31, 32, 33].every((i) => laidOut(team(i)))
+}
+
+function variant(productCode: string, rom: Uint8Array): GameConfig | undefined {
   const marks = SMOZROM_CODE.exec(productCode)
   if (!marks) return undefined
+  const base = marks[2] === undefined || (marks[2] === '3' && hasFourMoreTeams(rom)) ? NHL94_34_TEAMS : marks[2] === '3' ? NHL94_30_TEAMS : NHL94
+  const key = `${productCode} ${base.teamCount}`
+  const known = variants.get(key)
+  if (known) return known
   const wideRatings = marks[1] === '-F'
-  const base = marks[2] === '3' ? NHL94_30_TEAMS : NHL94
-  const baseWeight = marks[3] === '0' ? 140 : 100 + 2 * (marks[3].charCodeAt(0) - 64)
+  const letter = marks[3] ?? '0'
+  const baseWeight = letter === '0' ? 140 : 100 + 2 * (letter.charCodeAt(0) - 64)
   if (!wideRatings && baseWeight === 140) return base
 
   const details = [...(wideRatings ? ['0–15 ratings'] : []), ...(baseWeight === 140 ? [] : [`base weight ${baseWeight}`])]
@@ -529,7 +554,7 @@ function variant(productCode: string): GameConfig | undefined {
         'average for comparing players, not the number the game shows.'
       : '',
   }
-  variants.set(productCode, config)
+  variants.set(key, config)
   return config
 }
 
@@ -565,5 +590,5 @@ export function findGame(productCode: string, rom: Uint8Array): GameConfig | und
     const name = game.headerName ?? ''
     return game.productCode === productCode && name.split('').every((char, i) => rom[HEADER_NAME_AT + i] === char.charCodeAt(0))
   })
-  return named ?? variant(productCode)
+  return named ?? variant(productCode, rom)
 }

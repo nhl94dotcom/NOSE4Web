@@ -220,12 +220,27 @@ const unused = (rom: Uint8Array, at: number, length: number) => {
   return true
 }
 
+// A 3 MB ROM can have chaos's save memory switching (94_expand) without the fighting, as slapshot67's 34-team ROM
+// v1.1 does: the first of the patch's blocks and the three places that jump into it, byte for byte. The ROM needs it for
+// as long as it is larger than 2 MB, fighting or not. The patch goes in over it, and leaves it when it comes out.
+const SWITCH_AT = 0x1f9a00
+const SWITCH_JUMPS = [0x1a050, 0x1a1e4, 0x1a244]
+const isSwitch = (part: { at: number }) => part.at === SWITCH_AT || SWITCH_JUMPS.includes(part.at)
+function savesSwitched(rom: Uint8Array): boolean {
+  const { changes, blocks } = patch()
+  return blocks.filter(isSwitch).every((b) => same(rom, b.at, b.bytes)) && changes.filter(isSwitch).every((c) => same(rom, c.at, c.patched))
+}
+
 // What the ROM has: the patch with its menu's starting choice; none, where
 // nothing is where the patch puts its code (whatever else the ROM has, which
-// fightBlocked judges); or undefined where something else is there.
+// fightBlocked judges), or only the save memory switching; or undefined where
+// something else is there.
 export function fightState(rom: Uint8Array): FightChoice | undefined {
   const { changes, blocks } = patch()
   if (blocks.every((b) => unused(rom, b.at, b.bytes.length))) return 'none'
+  if (savesSwitched(rom) && blocks.every((b) => isSwitch(b) || unused(rom, b.at, b.bytes.length))) return 'none'
+  // A 2 MB ROM with data of its own up to its end, as slapshot67's v1.0: not the patch, and no room for it.
+  if (rom.length <= 0x200000 && changes.every((c) => same(rom, c.at, c.original))) return 'none'
   const choice = rom.length >= DEFAULT_AT + 2 ? DEFAULTS[u16(rom, DEFAULT_AT)] : undefined
   if (!choice) return undefined
   const skips: [number, number][] = [...SKIPPED, [coloursAt(rom), coloursAt(rom) + SPRITE_COLOURS]]
@@ -290,6 +305,11 @@ export function withoutFight(rom: Uint8Array): Uint8Array {
   let length = out.length
   if (noted > 0 && noted < length && unused(out, noted, length - noted)) length = noted
   for (const size of [0x200000, 0x100000]) if (length > size && unused(out, size, length - size)) length = size
+  // A ROM still past 2 MB has data of its own there, and cannot save without the switching.
+  if (length > 0x200000) {
+    for (const c of changes.filter(isSwitch)) out.set(c.patched, c.at)
+    for (const b of blocks.filter(isSwitch)) out.set(b.bytes, b.at)
+  }
   return length === out.length ? out : out.slice(0, length)
 }
 
@@ -321,12 +341,14 @@ export function fightBlocked(rom: Uint8Array): string | null {
   const state = fightState(rom)
   if (state !== undefined && state !== 'none') return null
   const { changes, blocks } = patch()
-  const differs = changes.filter((c) => !same(rom, c.at, c.original))
+  const switched = savesSwitched(rom)
+  const differs = changes.filter((c) => !(switched && isSwitch(c)) && !same(rom, c.at, c.original))
   if (differs.some((c) => c.at === 0x5de7c)) return 'Head bleeding is in this ROM, and it and the fighting patch both add animation frames; the two cannot be in one ROM yet.'
   if (differs.length > 0) return "This ROM's code differs from the original game's where the fighting patch goes, so the patch would not fit it."
-  if (!ownMenu(rom)) return "This ROM's main menu is not as the original game has it, so the fighting patch's menu could not be made from it."
+  const menu = ownMenu(rom)
+  if (!menu) return "This ROM's main menu is not as the original game has it, so the fighting patch's menu could not be made from it."
   if (rom.length > FIGHT_ROM_SIZE) return 'This ROM is larger than 3 MB.'
-  if (!blocks.every((b) => unused(rom, b.at, b.bytes.length))) return 'Something is already in this ROM where the fighting patch puts its code (at 2 MB).'
+  if (!blocks.every((b) => (switched && isSwitch(b)) || unused(rom, b.at, b.bytes.length)) || !unused(rom, MENU_AT, menuRoom(menu))) return 'Something is already in this ROM where the fighting patch puts its code (at 2 MB).'
   return null
 }
 
@@ -405,6 +427,9 @@ function ownMenu(rom: Uint8Array): OwnMenu | null {
 
 // After the menu: 'N4WF' and the ROM's size before the patch.
 const SIZE_MARK = [0x4e, 0x34, 0x57, 0x46]
+// The most writeMenu's menu and the note after it take: its parts, and a byte before two of them to start them even.
+const menuRoom = (menu: OwnMenu) =>
+  menu.captions.length + CAPTION_BYTES + 1 + (LINES + 1) * 2 + menu.texts.length + FIGHT_CHOICE_COUNT * CHOICE_BYTES + 1 + LIMITS_AT.length * (LINES + 1) * 2 + SIZE_MARK.length + 4
 
 // The menu made from the ROM's own with the Fighting line, after the patch,
 // and the patch's code pointed at it. Where it ends.

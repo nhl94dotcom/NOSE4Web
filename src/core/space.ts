@@ -48,7 +48,7 @@ const SWITCHED_BELOW = 0x1f9a00
 
 // Said where a ROM has no room left because it is as large as it may be.
 export function fullRomReason(rom: Uint8Array): string {
-  if (rom.length === FIGHT_ROM) return " The room under 2 MB is full, and past it is the fighting patch's."
+  if (rom.length === FIGHT_ROM) return ' The room under 2 MB is full, and NOSE4Web adds nothing past it: that part is for the fighting patch.'
   return rom.length >= LARGEST_ROM
     ? ' It is 2 MB, the largest a ROM can be while the game can still save its records, which it keeps just past 2 MB.'
     : ''

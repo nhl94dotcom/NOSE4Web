@@ -61,7 +61,7 @@ import { bloodAdded, bloodChoice, bloodInNow, bloodTakenOut } from './genesisblo
 import { clockwiseKept, clockwiseState, hasNoseTape, putClockwise, putFightTape, takeOutClockwise, takeOutFightTape } from './clockwise'
 import { GENESIS_HACK_GROUPS } from './hackgroups'
 import { fixHurtTimes, hurtTimesKnown, hurtTimesRunAlone, PAIR, pairingOff, setPairingOff } from './fightpairing'
-import { findGame, NHL94, type GameConfig } from './games'
+import { findGame, NHL94, NHL94_34_TEAMS, SMOZROM_CODE, type GameConfig } from './games'
 import type { RomProject } from './rom'
 import { discordPost } from './discord'
 import { genesisOptionLimits } from './menuteams'
@@ -2435,7 +2435,18 @@ const penaltyShotFixes: Part<boolean> = {
 // goal down (found by the Match Viewer project). bgt alone would let a tie
 // through (0 passes the bmi), so both change: ble leaves if leading or tied,
 // and bgt if more than two behind.
-const goaliePullFix = switchPart(0xf758, bytes('6B00 5D0A B07C 0002 6600 5D02'), bytes('6F00 5D0A B07C 0002 6E00 5D02'))
+// slapshot67's 34-team ROM has cmp #1 instead: it pulls the goalie only when exactly one behind. That is kept where the
+// fix is off; the fix goes over it, and taken out again leaves the original's.
+const PULL_AT = 0xf758
+const PULL_ONE_BEHIND = bytes('6B00 5D0A B07C 0001 6600 5D02')
+const pullSwitch = switchPart(PULL_AT, bytes('6B00 5D0A B07C 0002 6600 5D02'), bytes('6F00 5D0A B07C 0002 6E00 5D02'))
+const goaliePullFix: Part<boolean> = {
+  ...pullSwitch,
+  detect: (rom) => (is(rom, PULL_AT, PULL_ONE_BEHIND) ? false : pullSwitch.detect(rom)),
+  remove: (rom) => {
+    if (!is(rom, PULL_AT, PULL_ONE_BEHIND)) pullSwitch.remove(rom)
+  },
+}
 
 // The goalie's blind ring (Match Viewer's GENESIS_SHOOTING). checkpuckcoll
 // hands a puck within a stick's reach (14 units) to puckstick and then skips
@@ -8032,10 +8043,9 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
 
 // smozROM marks the product code to say how a ROM is set up: see games.ts.
 const PRODUCT_CODE_AT = 0x180
-const SMOZROM_CODE = /^GM T-50656( -|-F)([03])([0A-Z])$/
 
 // Whether hacks can be looked for in a ROM of this kind. They are made for
-// the original game and the 30-team ROM built on it.
+// the original game and the 30- and 34-team ROMs built on it.
 export function hacksSupported(game: GameConfig): boolean {
   return SMOZROM_CODE.test(game.productCode) && game.headerName === undefined
 }
@@ -8182,7 +8192,8 @@ export function applyHacks(project: RomProject, wanted: HackChoices, smozRom = f
 
   // The marks say what the ROM now is, which for a part left alone is what it was.
   const code = readAscii(rom, PRODUCT_CODE_AT, 14)
-  const letter = after.baseWeight === ORIGINAL_BASE_WEIGHT ? '0' : String.fromCharCode(64 + (after.baseWeight - 100) / 2)
+  // The original base weight is marked 0, or 4 in a 34-team ROM.
+  const letter = after.baseWeight === ORIGINAL_BASE_WEIGHT ? (project.game.teamCount === NHL94_34_TEAMS.teamCount ? '4' : '0') : String.fromCharCode(64 + (after.baseWeight - 100) / 2)
   const baseKnown = !before.unknown.includes('baseWeight')
   const ratingsKnown = !before.unknown.includes('ratings')
   writeAscii(rom, PRODUCT_CODE_AT + 10, (ratingsKnown ? (after.wideRatings ? '-F' : ' -') : code.slice(10, 12)) + code[12] + (baseKnown ? letter : code[13]))

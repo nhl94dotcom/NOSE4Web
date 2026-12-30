@@ -120,6 +120,18 @@ function readBlock(rom: Uint8Array, at: number): Block {
   return { at, tileCount, capacity, paletteAt: at + paletteOffset, mapAt, mapWidth, mapHeight, entries, end: mapAt + 4 + entries.length * 2 }
 }
 
+// A banners' map that says fewer rows than the league has teams for, with the last teams' rows right after them, as the
+// 34-team ROM's has (it says 60, for 30 teams, and the game goes by the team, not by that number): the block with all
+// `height` rows. The number in the ROM is left as it is. Refused where what follows is not more of the same map.
+function withLaterRows(rom: Uint8Array, block: Block, height: number): Block {
+  const count = block.mapWidth * height
+  if (block.mapAt + 4 + count * 2 > rom.length) throw new Error('too few banners')
+  const entries = Array.from({ length: count }, (_, i) => readU16(rom, block.mapAt + 4 + i * 2))
+  const drawnAs = (entry: number) => entry & ~(TILE_NUMBER | FLIP_H | FLIP_V)
+  if (entries.some((entry) => (entry & TILE_NUMBER) >= block.tileCount || drawnAs(entry) !== drawnAs(entries[0]))) throw new Error('too few banners')
+  return { ...block, mapHeight: height, entries, end: block.mapAt + 4 + count * 2 }
+}
+
 function drawTile(rom: Uint8Array, tileAt: number, flags: number, picture: Picture, left: number, top: number): void {
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 8; x++) {
@@ -250,8 +262,10 @@ function layout(rom: Uint8Array, game: GameConfig): Layout {
     if (ref.opcode !== undefined && readU16(rom, ref.at - 2) !== ref.opcode) throw new Error('unexpected code')
     const block = readBlock(rom, readU32(rom, ref.at) - ref.offset)
     if (block.mapAt === 0) throw new Error('picture has no map')
-    if (block.mapHeight < game.teamCount * BANNER_TILES_HIGH) throw new Error('too few banners')
-    return block
+    const height = game.teamCount * BANNER_TILES_HIGH
+    if (block.mapHeight >= height) return block
+    if (!isGenesis94(game)) throw new Error('too few banners')
+    return withLaterRows(rom, block, height)
   }
   let banners: Partial<Record<BannerKind, Block>> | null = null
   if (g.banners && g.bannersPerKind) {

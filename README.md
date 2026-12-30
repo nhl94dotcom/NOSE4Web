@@ -257,6 +257,8 @@ It can also:
 - NHL 94 (product code `GM T-50656 -00`)
 - The 30-team hack of NHL 94 (product code `GM T-50656 -30`), and the league
   and season ROMs built on it
+- slapshot67's 34-team ROMs of NHL 94 (product code `GM T-50656 -34`), v1.0
+  (2 MB) and v1.1 (3 MB, with room for fighting and the ROM bot)
 - Hacks of either that put fewer skaters on the ice (3 on 3, 2 on 2, 1 on 1)
 - Either of them set up with smozROM for 0 to 15 ratings or for another era's
   player weights (product codes `GM T-50656 -0A` to `-3Z` and `-F0A` to
