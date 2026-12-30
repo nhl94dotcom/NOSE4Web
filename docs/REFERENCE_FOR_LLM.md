@@ -133,8 +133,8 @@ ROMs on disk (see 4.1); they are skipped without them.
     no record lines (`$F8A8E`, `$F8B0C`, `$F8B42`: `20B9` for `4EB9`; `$F8AB0` and `$F8B2C`: NOPs for `4EB9 000F98C6` and
     `4EB9 000F9AAC`). The original bytes put both right, but only with `teamRecords` on (tested by Match Viewer): without
     it those screens crash for some of teams 28-33. So `teamRecords` puts them back where all seven are hidden, with
-    `CARD` after its code, and hides them again when it is taken out (NOSE4Web's build of it: not yet tested in the
-    game). On with the cards still hidden is the version live on 2026-12-29 (`teamRecordsOutdated`).
+    `CARD` after its code, and hides them again when it is taken out (MV-confirmed in the game 2026-12-29, 70A07E67,
+    7FE05883 with `cardStats`, and 2B6D65A7: every card of all 34 teams, User Records off, and no save memory). On with the cards still hidden is the version live on 2026-12-29 (`teamRecordsOutdated`).
   - The other games' draw marks teams in 32 bits, so 32 shares a mark with 0 and 33 with 1: never both in it. Harmless.
   - Teams 30-33 are in one of the 32 playoff draws only, so new playoffs with any of them have the same bracket.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in

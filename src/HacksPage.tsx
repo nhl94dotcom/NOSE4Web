@@ -734,8 +734,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             are, so they are kept when you switch to the new ROM with the same save. Records that were already overwritten
             are not repaired. With 28 teams it changes nothing. slapshot67&apos;s 34-team ROMs also hide the player
             records: Game Setup&apos;s cards leave them out, and Player Cards shows another team&apos;s. With this on, both
-            show them as the original game does. Tested in the game by the NHL94 Match Viewer project, all but that last
-            part.
+            show them as the original game does. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
