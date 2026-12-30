@@ -63,6 +63,6 @@ export const SNES_HACK_GROUPS: HackGroup<SnesHack>[] = [
   { id: 'energy', title: 'Energy and injury risk', hacks: ['noSkatingDrain', 'freeBurst', 'energySpeed', 'timeoutBothTeams', 'hitEnergy', 'holdEnergy', 'injuries', 'injuryBonus'] },
   { id: 'goalies', title: 'Goalies', hacks: ['goaliePoke', 'manualPullGoalie', 'goalieHold', 'diveHold', 'goalieWidth', 'goalieOut', 'goalieLine', 'goalieLetThrough', 'goalieLetThroughRatings'] },
   { id: 'skating', title: 'Skating and the puck', hacks: ['shotsOnAim', 'noBobbles', 'speedBurst', 'turnRate', 'puckFriction', 'choppyIce', 'noFlips'] },
-  { id: 'lines', title: 'Edit Lines and controls', hacks: ['forwardsAndDefence', 'showMaxBoost', 'defenceControl', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1'] },
+  { id: 'lines', title: 'Edit Lines and controls', hacks: ['forwardsAndDefence', 'showMaxBoost', 'defenceControl', 'lineBoxSeconds', 'nlcDefault', 'offPlaysSc1', 'shootoutLinesFix'] },
   { id: 'looks', title: 'Looks and sound', hacks: ['skipEaIntro', 'skipPucksIntro', 'barrPick', 'barrCoin', 'organResume', 'goalReplay'] },
 ]

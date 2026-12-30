@@ -126,6 +126,7 @@ export type SnesHack =
   | 'organResume'
   | 'goalReplay'
   | 'practiceMode'
+  | 'shootoutLinesFix'
   | 'intermissionReport'
   | 'realTime'
   | 'noIcing'
@@ -456,6 +457,7 @@ export const SNES_HACKS: SnesHack[] = [
   'organResume',
   'goalReplay',
   'practiceMode',
+  'shootoutLinesFix',
   'intermissionReport',
   'realTime',
   'noIcing',
@@ -569,6 +571,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   organResume: 'Organ music after a pause',
   goalReplay: 'Replay after a goal',
   practiceMode: 'Practice mode',
+  shootoutLinesFix: 'Line Changes kept after a shootout',
   intermissionReport: 'Intermission report',
   realTime: 'Real-time clock',
   noIcing: 'No icing',
@@ -6324,6 +6327,46 @@ function practicePlaces(rom: Uint8Array): Placed[] | null {
   ]
 }
 
+// ------------------------------------------- Line Changes after a shootout
+// PlayShootout pushes the Line Changes setting, sets it Off, and puts it back
+// only at its own end, so a shootout left early left it Off (Match Viewer,
+// 2026-12-30). Its lda #0 / sta OptLine becomes a jsl to code that also keeps
+// the setting (the practice mode's word, the same value), and the two jml
+// Opening2 that leave a game early, PauseExitGame's and demoread's (any
+// button while the computer plays itself), go by code that puts it back
+// where shootoutmode is on.
+function shootoutLinesPlaces(rom: Uint8Array): Placed[] | null {
+  const moved = shift(rom)
+  const ram = PRACTICE_RAM.find((layout) => layout.shift === moved)
+  if (!ram) return null
+  const mode = word(0x1d81 + ram.shift)
+  const start = only(rom, `af......48..............a901008d${hex16(0x1d81 + ram.shift)}649122`)
+  const exit = only(rom, 'a5a9898080d0034c....22......c90000d0034c....9c')
+  const demo = only(rom, 'a5a9890010f0034c....a5a9d0016b9c....9c')
+  const opening = only(rom, 'a900008f......c230a9ff1f1b4bab22')
+  if (start < 0 || exit < 0 || demo < 0 || opening < 0) return null
+  const lines = rom.slice(start + 1, start + 4)
+  const kept = long24(ram.at + 2)
+  const opening2 = bytesOf(word(loRomAddress(opening)), loRomBank(opening, 0x80))
+  const off = bytesOf('A9 0000 8F', lines)
+  const keep = bytesOf('18 69', word(PRACTICE_LINES), '8F', kept, off, '6B')
+  const leave = asm65([
+    bytesOf('AD', mode),
+    { branch: BEQ, to: 'go' },
+    bytesOf('AF', kept, '38 E9', word(PRACTICE_LINES), 'C9 0300'),
+    { branch: BCS, to: 'go' },
+    bytesOf('8F', lines),
+    { label: 'go' },
+    bytesOf('5C', opening2),
+  ])
+  const placed = withFarCode(rom, start + 5, off, 3, bytesOf(keep, leave))
+  if (!placed) return null
+  const room = placed[1].at + keep.length
+  const hacked = bytesOf('5C', word(loRomAddress(room)), loRomBank(room, 0x80))
+  const original = bytesOf('5C', opening2)
+  return [...placed, { at: exit + 25, original, hacked }, { at: demo + 21, original, hacked }]
+}
+
 // ------------------------------------------------------ organ after a pause
 // As on the Genesis (hacks.ts, organResume). The SNES game sequences its songs
 // on the 65816 (SoundUpdate, every NMI); the SPC700 only plays what it is
@@ -7517,6 +7560,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   organResume: (rom) => organPlaces(rom),
   goalReplay: (rom) => goalReplayPlaces(rom),
   practiceMode: (rom) => practicePlaces(rom),
+  shootoutLinesFix: (rom) => shootoutLinesPlaces(rom),
   intermissionReport: (rom) => intermissionReportPlaces(rom),
   boxScoreQr: (rom) => boxQrPlaces(rom),
   boxScoreQrAfter: (rom) => qrAfterPlaces(rom),
