@@ -2770,7 +2770,13 @@ export function HelpPage() {
         slapshot67's 34-team ROMs of NHL 94 open too, with the Hacks page. Use the 3 MB version (v1.1) if you want
         fighting or the ROM bot: the 2 MB version (v1.0) has no room for either, and little for anything else. In both,
         the computer pulls its goalie late in the game only when exactly one goal behind; the <b>Computer goalie pull
-        fix</b> changes that to one or two behind. Not yet tested in the game.
+        fix</b> changes that to one or two behind. Tested in the game by the NHL94 Match Viewer project.
+      </p>
+      <p>
+        <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the 30-team and
+        34-team ROMs still save that way. With User Records on, games by the teams after the 28th can overwrite other
+        teams' and users' records, or are not saved, and the game does not notice. Keep User Records off with those
+        teams. Playoffs are saved correctly.
       </p>
       <p>
         ROMs set up with the hack program smozROM open too, in any of its combinations. The editor can tell how

@@ -101,7 +101,8 @@ ROMs on disk (see 4.1); they are skipped without them.
 - Detection is by the header product code at `$180` (14 chars), via `findGame` (`games.ts`). NHL '95:
   `GM T-50856 -00` (retail USA) and `GM T-50856 -34` (the WN95HL's 34-team league ROMs). NHL 94 Genesis uses
   `GM T-50656 ...` with smozROM's marks; the SNES game is found by its team table (`snes.ts`).
-- **NHL 94 with 34 teams** (`NHL94_34_TEAMS`; slapshot67's template, read 2026-12-29; not yet tested in the game):
+- **NHL 94 with 34 teams** (`NHL94_34_TEAMS`; slapshot67's template, read 2026-12-29; MV-confirmed in the game 2026-12-29 on
+  8E480C7B, BFD7C508, 1D221D9B and BD33B77C, with the bot, speed-up, fighting, QR code and playoff totals):
   `GM T-50656 -34`, v1.0 (2 MB, CRC32 CC0ED570) and v1.1 (3 MB, 9060BA0E). Built on the 30-team ROM.
   - The 4 is where smozROM's base weight letter goes. A base weight other than 140 puts its letter there (`-3V`), so a
     `-3x` ROM whose team table (`$30E`) has four more laid-out teams at 30-33 is a 34-team one (`hasFourMoreTeams`).
@@ -113,6 +114,15 @@ ROMs on disk (see 4.1); they are skipped without them.
     in any ROM that stays past 2 MB. Its logos and banners are at `$20A880`-`$222EB2`, clear of the patch and its menu.
   - The computer's goalie pull (`$F758`) has `cmp #1`: only when exactly one behind (`PULL_ONE_BEHIND`), kept unless the
     fix goes over it.
+  - **Save memory holds 28 teams** (Match Viewer, 2026-12-29; the ROMs' own). The offset table at `$F9CA4` has 28 words
+    (`$1A` apart, the last `$2BE`); past it are `$2D8` and the code after. With User Records on, team 28's player
+    records go over the crowd records of teams 0-6, team 32's over the player records of 9 and 10, teams 29-31 and 33
+    point outside the save memory, and the crowd records of 28-33 go over user records 0-5; the checksum stays good.
+    Every 30-team ROM on the maintainer's machine has the same table (its teams 28 and 29: read, not tested in the
+    game). A fix needs 34 words there, the crowd records, user records and name log moved up (to about `$10F0`; playoff
+    totals are at `$1C00`), and the loops at `$FBA76` and `$FEC5E`, which stop at 28 teams. Not built.
+  - The other games' draw marks teams in 32 bits, so 32 shares a mark with 0 and 33 with 1: never both in it. Harmless.
+  - Teams 30-33 are in one of the 32 playoff draws only, so new playoffs with any of them have the same bracket.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in
   `tests/local.json` as `nhl95Roms` (on the maintainer's machine: `NHL95/W18.bin` and `NHL95/W18p.bin`, the
   WN95HL's Season 18 ROMs). README.md "tests" section.

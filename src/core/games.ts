@@ -238,6 +238,9 @@ export const NHL94_34_TEAMS: GameConfig = {
   productCode: 'GM T-50656 -34',
   title: 'NHL 94 (34 teams)',
   teamCount: 34,
+  notice:
+    'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup: ' +
+    "with it on, games by the last six teams can overwrite other teams' and users' records.",
 }
 
 // NHL 94: EVO, a hack that rebuilds much of the game. It keeps the original
@@ -551,8 +554,9 @@ function variant(productCode: string, rom: Uint8Array): GameConfig | undefined {
     notice: wideRatings
       ? 'This ROM has been set up for ratings from 0 to 15, in place of the original 0 to 6. They are shown as the ' +
         'numbers stored. With them comes a different way of working out overall ratings, so Ovr here is a plain ' +
-        'average for comparing players, not the number the game shows.'
-      : '',
+        'average for comparing players, not the number the game shows.' +
+        (base.notice && ` ${base.notice}`)
+      : base.notice,
   }
   variants.set(key, config)
   return config
