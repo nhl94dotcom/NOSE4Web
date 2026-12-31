@@ -79,7 +79,8 @@ export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPl
   const after = marked ? [0x60, 0xfe] : ended ? END_TAG : []
   const needed = at + size + after.length
   let length = rom.length
-  if (needed > length) length = (length === 0x80000 || length === 0x100000) && length * 2 <= LARGEST_ROM ? length * 2 : 0
+  // 512 KB to 1 MB, and 1 MB or 1.5 MB (Match Viewer's own ROM Bot ROMs) to 2 MB.
+  if (needed > length) length = length === 0x80000 ? 0x100000 : length === 0x100000 || length === 0x180000 ? LARGEST_ROM : 0
   if (needed > length) return null
   if (inPlace && length === rom.length) {
     if (odd) rom[at - 1] = UNUSED

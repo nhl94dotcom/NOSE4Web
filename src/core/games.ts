@@ -78,9 +78,9 @@ export interface GameConfig {
   // Places in the game's code that hold the address of the playoff draw tables.
   playoffDrawPointerOffsets: number[]
   playoffDrawCount: number
-  // Places in the game's code that hold the addresses of the opening screen text.
+  // The place in the game's code that holds the address of the opening screen text (its second page's: pagesPointerAt, in
+  // credits.ts).
   copyrightTextPointerOffset: number
-  introTextPointerOffset: number
   introTextSize: number
   // The 32 colours used to draw the ice and the arena around it.
   rinkPaletteOffset: number
@@ -165,7 +165,6 @@ export const NHL94: GameConfig = {
   playoffDrawPointerOffsets: [0x17d26, 0x17d90],
   playoffDrawCount: 32,
   copyrightTextPointerOffset: 0xff226,
-  introTextPointerOffset: 0xff292,
   introTextSize: 0x364,
   rinkPaletteOffset: 0x59924,
   stripColorsKnown: true,
@@ -444,7 +443,6 @@ export const NHL95: GameConfig = {
   },
   playoffDrawPointerOffsets: [0x87a04, 0x87a6e],
   copyrightTextPointerOffset: 0xa1444,
-  introTextPointerOffset: 0xa14f8,
   introTextSize: 0x656,
   rinkPaletteOffset: 0xc8506,
   // What each strip colour is for, as the NHL94 Match Viewer project found by recolouring each in the game; shown

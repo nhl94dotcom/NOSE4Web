@@ -1,4 +1,5 @@
 import { FIGHT_BLOCKS, FIGHT_CHANGES } from './fightdata'
+import { romBotOwnRom } from './rombot'
 import { FIGHT_TAPE } from './tapedata'
 
 // chaos's fighting patch for NHL 94 on the Genesis (github.com/Chaos81/nhl94-patches,
@@ -340,6 +341,7 @@ function menuBack(rom: Uint8Array, out: Uint8Array) {
 export function fightBlocked(rom: Uint8Array): string | null {
   const state = fightState(rom)
   if (state !== undefined && state !== 'none') return null
+  if (romBotOwnRom(rom)) return "Fighting can't go into this ROM: its Difficulty line is where the Fighting line goes on Game Setup. For both, open another ROM and turn on ROM bot and Fighting there."
   const { changes, blocks } = patch()
   const switched = savesSwitched(rom)
   const differs = changes.filter((c) => !(switched && isSwitch(c)) && !same(rom, c.at, c.original))

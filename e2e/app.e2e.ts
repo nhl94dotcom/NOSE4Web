@@ -1049,6 +1049,17 @@ test.describe('with the NHL 94 ROM', () => {
     await romPicker(page).setInputFiles(romPath)
     await expect(notice).toHaveCount(0)
     for (const button of downloads) await expect(button).toBeEnabled()
+    // One of their own with nothing moved can be saved; its bot stays, and fighting is off, with the reason.
+    const own = Buffer.from(applyHacks(readRom(new Uint8Array(readFileSync(romPath))), { ...NO_HACKS, romBot: 'expert' }).bytes)
+    own[own.indexOf('ROMBOT94') + 8] = 5
+    await romPicker(page).setInputFiles({ name: 'own.bin', mimeType: 'application/octet-stream', buffer: own })
+    await expect(page.locator('input.rom-name')).toHaveValue('own')
+    await expect(notice).toHaveCount(0)
+    for (const button of downloads) await expect(button).toBeEnabled()
+    await entry(page, 'Hacks').click()
+    await expect(page.locator('#hack-romBot')).toContainText('the bot is already in it')
+    await expect(page.locator('#hacks-fighting')).toContainText("Fighting can't go into this ROM")
+    await expect(page.locator('#hack-fighting select')).toBeDisabled()
   })
 
   test('puts the current ROM bot in over an earlier one, or keeps that one where there is no room', async ({ page }) => {

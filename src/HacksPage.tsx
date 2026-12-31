@@ -3,14 +3,13 @@ import { HitsTable } from './HitsTable'
 import { WEIGHT_BASES } from './core/attributes'
 import { clockTime, penaltyLengths } from './core/penaltytime'
 import { clockwiseOutdated } from './core/clockwise'
-import { FIGHT_TEXTS, fightToolBuild, type FightChoice } from './core/fight'
+import { FIGHT_TEXTS, fightBlocked, fightToolBuild, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
-import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, type RomBot } from './core/rombot'
+import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, romBotOwnRom, type RomBot } from './core/rombot'
 import { SPEED_UP_CREDIT, SPEED_UP_PIECES, speedUpPiecesIn } from './core/speedup'
 import {
   applyHacks,
   romBotOutdated,
-  romBotOwnRom,
   lineNamesOf,
   blockedShotsOutdated,
   boxScoreQrOutdated,
@@ -215,6 +214,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
     setError('')
   }
   const unknown = (key: keyof HackChoices) => state.unknown.includes(HACK_PARTS[key])
+  // One of Match Viewer's own ROM Bot ROMs: the bot stays, and fighting cannot go in beside its Difficulty line.
+  const ownBot = romBotOwnRom(project.bytes)
   const changes = hackChanges(state.choices, wanted, state.unknown)
   useEffect(() => onKeep?.(changes.length > 0 ? { base: state.choices, wanted, count: changes.length } : null), [onKeep, changes.length, state.choices, wanted])
   const rescaled = !unknown('wideRatings') && wanted.wideRatings !== state.choices.wideRatings
@@ -262,6 +263,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {unknown(key) &&
           (key === 'fighting' && toolFights ? (
             <b> This ROM's fighting was put in with chaos's own fight tool, so the editor leaves it exactly as it is. The fight options below work with it.</b>
+          ) : key === 'romBot' && ownBot ? (
+            <b> This is one of the NHL94 Match Viewer project's own ROM Bot ROMs, so the bot is already in it and stays exactly as it is. Players choose its level on the Difficulty line of Game Setup.</b>
           ) : (
             <b> This ROM has its own changes here, which the editor does not recognise, so this is left exactly as it is.</b>
           ))}
@@ -1254,16 +1257,19 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             </p>
           ),
         )}
-        {unknown('romBot') && romBotOwnRom(project.bytes) && (
-          <p className="note">This is one of the NHL94 Match Viewer project's own ROM Bot ROMs. Its bot is left as it is.</p>
+        {ownBot && (
+          <p className="note">
+            {ROM_BOT_CREDIT} <b>Please include this credit wherever you post the ROM.</b>
+          </p>
         )}
       </section>
 
       <section id="hacks-fighting">
         <h3>Fighting</h3>
+        {ownBot && <p className="note">{fightBlocked(project.bytes)}</p>}
         {hack(
           'fighting',
-          <select aria-label={HACK_TITLES.fighting} className="wide" disabled={unknown('fighting')} value={wanted.fighting} onChange={(e) => set({ fighting: e.target.value as FightChoice })}>
+          <select aria-label={HACK_TITLES.fighting} className="wide" disabled={unknown('fighting') || (ownBot && wanted.fighting === 'none')} value={wanted.fighting} onChange={(e) => set({ fighting: e.target.value as FightChoice })}>
             {(Object.keys(FIGHT_TEXTS) as FightChoice[]).map((choice) => (
               <option key={choice} value={choice}>
                 {FIGHT_TEXTS[choice]}

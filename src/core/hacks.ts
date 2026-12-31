@@ -6608,7 +6608,6 @@ const ROM_BOT_TESTS: { at: number; original: Uint8Array; hacked: Uint8Array }[] 
   ...[0xf5aa, 0xf702, 0xf73a].map((at) => ({ at, original: bytes('B078 C32A'), hacked: bytes('B078 EA02') })),
   { at: 0xfbbb0, original: bytes('4A78 C32A'), hacked: bytes('4A78 EA02') },
 ]
-const ROM_BOT_MARKER = ascii('ROMBOT94')
 const romBotOriginal = (rom: Uint8Array) => [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS].every((place) => is(rom, place.at, place.original))
 // Where the bot's code is, if its turn's jsr goes to it, and which version: the same but for the level byte and, in those
 // that follow goals, where its goals are. `parts` are the code and the goals.
@@ -6633,13 +6632,6 @@ function romBotBlock(rom: Uint8Array): { base: number; version: RomBotVersion; p
 }
 // Whether the ROM has one of the bot's earlier versions. Any Apply puts the current one in, where it has the room.
 export const romBotOutdated = (rom: Uint8Array): boolean => romBotBlock(rom)?.earlier === true
-// Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone.
-export function romBotOwnRom(rom: Uint8Array): boolean {
-  for (let at = rom.indexOf(ROM_BOT_MARKER[0]); at >= 0; at = rom.indexOf(ROM_BOT_MARKER[0], at + 1)) {
-    if (is(rom, at, ROM_BOT_MARKER)) return rom[at + ROM_BOT_MARKER.length] < 0x80
-  }
-  return false
-}
 // Puts the bot at `base`, and its goals, if the version has them, at `goalsAt`, whose room is unused.
 export function putRomBot(rom: Uint8Array, base: number, level: Exclude<RomBot, 'off'>, version = romBotVersions()[0], goalsAt = base + version.code.length): void {
   rom.set(version.code, base)

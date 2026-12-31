@@ -25,6 +25,18 @@ export const ROM_BOT_TEXTS: Record<RomBot, string> = { off: 'Off', easy: 'Easy',
 export const ROM_BOT_CREDIT =
   "The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. Expert moves by angryjay93, used with permission."
 
+const MARKER = Uint8Array.from('ROMBOT94', (char) => char.charCodeAt(0))
+// The version byte of the bot in this ROM, whichever it is; null where there is none.
+export function romBotVersionByte(rom: Uint8Array): number | null {
+  for (let at = rom.indexOf(MARKER[0]); at >= 0; at = rom.indexOf(MARKER[0], at + 1)) {
+    if (at + MARKER.length < rom.length && MARKER.every((byte, i) => rom[at + i] === byte)) return rom[at + MARKER.length]
+  }
+  return null
+}
+// Whether this is one of Match Viewer's own ROM Bot ROMs, whose bot is left alone. Game Setup's last line there is
+// Difficulty, the bot's level.
+export const romBotOwnRom = (rom: Uint8Array): boolean => (romBotVersionByte(rom) ?? 0x80) < 0x80
+
 export const ROM_BOT_LEVEL_AT = 10
 export const ROM_BOT_LEVELS: Record<Exclude<RomBot, 'off'>, number> = { expert: 0, easy: 2, medium: 3, hard: 4 }
 

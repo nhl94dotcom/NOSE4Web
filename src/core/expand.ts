@@ -1,5 +1,5 @@
 import { isGenesis94 } from './games'
-import { creditsAt, parseCredits } from './credits'
+import { creditsAt, pagesPointerAt, parseCredits } from './credits'
 import { readU32, writeU32 } from './bytes'
 import type { RomProject } from './rom'
 import { claimSpace, claimSpace95 } from './space'
@@ -38,7 +38,8 @@ export function nextExpansion(project: RomProject): Expansion | null {
   const playoffs = game.playoffDrawPointerOffsets.map((o) => readU32(bytes, o))
   const playoffSize = game.playoffDrawCount * PLAYOFF_DRAW_SIZE
   const copyright = readU32(bytes, game.copyrightTextPointerOffset)
-  const intro = readU32(bytes, game.introTextPointerOffset)
+  const introAt = pagesPointerAt(bytes)
+  const intro = introAt === null ? 0 : readU32(bytes, introAt)
   // Both steps need the playoff tables to sit right after the team data.
   if (playoffs.some((p) => p !== layout.end)) return null
 
@@ -73,12 +74,13 @@ export function expandTeamSpace(project: RomProject): RomProject {
   if (!claimed) return project
   const { rom: bytes, at: destination } = claimed
   const playoffSize = game.playoffDrawCount * PLAYOFF_DRAW_SIZE
-  if (expansion.step === 'introText') {
+  const introAt = pagesPointerAt(bytes)
+  if (expansion.step === 'introText' && introAt !== null) {
     const copyright = readU32(bytes, game.copyrightTextPointerOffset)
-    const intro = readU32(bytes, game.introTextPointerOffset)
+    const intro = readU32(bytes, introAt)
     bytes.copyWithin(destination, copyright, copyright + gain)
     writeU32(bytes, game.copyrightTextPointerOffset, destination)
-    writeU32(bytes, game.introTextPointerOffset, destination + (intro - copyright))
+    writeU32(bytes, introAt, destination + (intro - copyright))
     // The playoff tables slide along into the space the text left.
     bytes.copyWithin(layout.end + gain, layout.end, layout.end + playoffSize)
     for (const o of game.playoffDrawPointerOffsets) writeU32(bytes, o, layout.end + gain)

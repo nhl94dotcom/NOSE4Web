@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { checkProject } from '../src/core/check'
-import { creditsBytes, parseCredits } from '../src/core/credits'
+import { readU32 } from '../src/core/bytes'
+import { creditsBytes, pagesPointerAt, parseCredits } from '../src/core/credits'
 import { buildRom, openRom } from '../src/core/rom'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -111,6 +112,47 @@ describe.skipIf(!hasRom)('the second credits pointer', () => {
     expect(moved.settings.credits!.pages).toEqual(pages)
     const at = (moved.bytes[0xff226] << 24) | (moved.bytes[0xff227] << 16) | (moved.bytes[0xff228] << 8) | moved.bytes[0xff229]
     expect(pagesPointer(moved.bytes)).toBe(at + creditsBytes([pages[0]]).length - 4)
+  })
+})
+
+describe.skipIf(!hasRom)('a ROM with added credits of its own, as Match Viewer\'s ROM Bot ROMs have', () => {
+  // A jmp at $FF290 to code that shows its own pages, loads the game's second page and jumps back.
+  const JUMP = [0x4e, 0xf9, 0x00, 0x10, 0x02, 0x22]
+  const POINTER = 0x100222 + 8
+  const added = () => {
+    const rom = new Uint8Array(0x180000).fill(0xff)
+    rom.set(open().bytes)
+    rom.set(JUMP, 0xff290)
+    rom.set([0x4e, 0x71, 0x4e, 0x71, 0x4e, 0x71, 0x22, 0x7c, 0x00, 0x00, 0x57, 0xb8, 0x4e, 0xf9, 0x00, 0x0f, 0xf2, 0x96], 0x100222)
+    return openRom(rom)
+  }
+
+  it('has its second pointer followed, and its jump left alone, by edits and by the roster space expansion', async () => {
+    const { expandTeamSpace, nextExpansion } = await import('../src/core/expand')
+    const project = added()
+    expect(pagesPointerAt(open().bytes)).toBe(0xff292)
+    expect(pagesPointerAt(project.bytes)).toBe(POINTER)
+    expect(Buffer.compare(Buffer.from(buildRom(project).subarray(0x200)), Buffer.from(project.bytes.subarray(0x200)))).toBe(0)
+    const credits = project.settings.credits!
+    const pages = [['NHL 94 League'], ...credits.pages.slice(1, 5)]
+    const edited = openRom(buildRom({ ...project, settings: { ...project.settings, credits: { ...credits, pages } } }))
+    expect(nextExpansion(edited)).toMatchObject({ step: 'introText', gain: 934 })
+    const moved = openRom(buildRom(expandTeamSpace(edited)))
+    for (const [{ bytes, settings }, first] of [[edited, 0x5776], [moved, readU32(moved.bytes, 0xff226)]] as const) {
+      expect(settings.credits!.pages).toEqual(pages)
+      expect(readU32(bytes, POINTER)).toBe(first + creditsBytes([pages[0]]).length - 4)
+      expect(Array.from(bytes.subarray(0xff290, 0xff296))).toEqual(JUMP)
+    }
+    expect(readU32(moved.bytes, 0xff226)).toBeGreaterThan(0x100000)
+  })
+
+  it('is offered no such expansion where the pointer is not found', async () => {
+    const { nextExpansion } = await import('../src/core/expand')
+    const project = added()
+    const bytes = project.bytes.slice()
+    bytes.fill(0xff, 0x100222, 0x100240)
+    expect(pagesPointerAt(bytes)).toBeNull()
+    expect(nextExpansion({ ...project, bytes })).toBeNull()
   })
 })
 

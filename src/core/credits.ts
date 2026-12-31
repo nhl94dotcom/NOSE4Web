@@ -1,3 +1,4 @@
+import { readU32, writeU32 } from './bytes'
 import { snesCreditsBytes, snesCreditsFit } from './snescredits'
 
 // The credits the Genesis game rolls on its title screen (smozoma's forum
@@ -109,16 +110,26 @@ export function writeCredits(rom: Uint8Array, credits: Credits): boolean {
   if (!found || !creditsFit({ ...credits, room: found.room })) return false
   // The second pointer, to the pages after the first: moved with the first page's end.
   const pagesAt = found.at + creditsBytes(credits.pages.slice(0, 1)).length - PAGE_END.length
-  const pointerFound = rom[PAGES_POINTER_CODE_AT] === POINTER_CODE[0] && rom[PAGES_POINTER_CODE_AT + 1] === POINTER_CODE[1]
-  if (!pointerFound && pagesAt !== found.at + creditsBytes(found.pages.slice(0, 1)).length - PAGE_END.length) return false
+  const pointerAt = pagesPointerAt(rom)
+  if (pointerAt === null && pagesAt !== found.at + creditsBytes(found.pages.slice(0, 1)).length - PAGE_END.length) return false
   rom.fill(0, found.at, found.at + found.room)
   rom.set(creditsBytes(credits.pages), found.at)
-  if (pointerFound) setPagesPointer(rom, pagesAt)
+  if (pointerAt !== null) writeU32(rom, pointerAt, pagesAt)
   return true
 }
 
-const setPagesPointer = (rom: Uint8Array, at: number) => {
-  for (let i = 0; i < 4; i++) rom[PAGES_POINTER_CODE_AT + 2 + i] = (at >>> (24 - i * 8)) & 0xff
+// Where the second pointer is: in the movea.l at $FF290, or, where a jmp there goes to added code that shows its own
+// pages first (Match Viewer's own ROM Bot ROMs), in the movea.l that code ends with, before its jmp back to $FF296.
+// Null where neither is found.
+const PAGES_CODE_AFTER = [0x4e, 0xf9, 0x00, 0x0f, 0xf2, 0x96]
+const PAGES_CODE_MOST = 0x200
+export function pagesPointerAt(rom: Uint8Array): number | null {
+  const has = (at: number, wanted: number[]) => wanted.every((byte, i) => rom[at + i] === byte)
+  if (has(PAGES_POINTER_CODE_AT, POINTER_CODE)) return PAGES_POINTER_CODE_AT + 2
+  if (!has(PAGES_POINTER_CODE_AT, [0x4e, 0xf9])) return null
+  const code = readU32(rom, PAGES_POINTER_CODE_AT + 2)
+  for (let at = code; at < code + PAGES_CODE_MOST; at += 2) if (has(at, POINTER_CODE) && has(at + 6, PAGES_CODE_AFTER)) return at + 2
+  return null
 }
 
 // Points the second pointer just past the first page where it points anywhere
@@ -126,12 +137,12 @@ const setPagesPointer = (rom: Uint8Array, at: number) => {
 // if it was moved.
 export function repairCreditsPointer(rom: Uint8Array): boolean {
   const found = locateCredits(rom)
-  if (!found || rom[PAGES_POINTER_CODE_AT] !== POINTER_CODE[0] || rom[PAGES_POINTER_CODE_AT + 1] !== POINTER_CODE[1]) return false
+  const pointerAt = pagesPointerAt(rom)
+  if (!found || pointerAt === null) return false
   // Where the first page ends as the ROM has it, not as the editor would write it again.
   const pagesAt = found.secondPageAt
-  const now = ((rom[PAGES_POINTER_CODE_AT + 2] << 24) | (rom[PAGES_POINTER_CODE_AT + 3] << 16) | (rom[PAGES_POINTER_CODE_AT + 4] << 8) | rom[PAGES_POINTER_CODE_AT + 5]) >>> 0
-  if (now === pagesAt) return false
-  setPagesPointer(rom, pagesAt)
+  if (readU32(rom, pointerAt) === pagesAt) return false
+  writeU32(rom, pointerAt, pagesAt)
   return true
 }
 

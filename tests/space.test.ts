@@ -105,6 +105,16 @@ describe('claiming room', () => {
     even.set([0x60, 0xfe], 0x8000)
     expect(claimSpace(even, 10)!.at).toBe(0x8000)
   })
+
+  it('makes a full ROM larger, 512 KB to 1 MB and 1 MB or 1.5 MB to 2 MB, and no larger', () => {
+    for (const [from, to] of [[0x80000, 0x100000], [0x100000, 0x200000], [0x180000, 0x200000]]) {
+      const claimed = claimSpace(new Uint8Array(from).fill(0x11), 0x100)!
+      expect([claimed.rom.length, claimed.at >= from]).toEqual([to, true])
+    }
+    expect(claimSpace(new Uint8Array(0x200000).fill(0x11), 0x100)).toBeNull()
+    // More than the larger ROM holds.
+    expect(claimSpace(new Uint8Array(0x180000).fill(0x11), 0x80000)).toBeNull()
+  })
 })
 
 // A ROM without NOSE's end mark (most league ROMs): the editor's data is followed by an end tag (the review of

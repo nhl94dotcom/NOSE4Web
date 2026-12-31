@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOutdated, romBotOwnRom } from '../src/core/hacks'
-import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, romBotGoals, romBotSize, romBotVersions, type RomBot } from '../src/core/rombot'
+import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOutdated } from '../src/core/hacks'
+import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, romBotGoals, romBotOwnRom, romBotSize, romBotVersions, type RomBot } from '../src/core/rombot'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 import { ALL_HACKS } from './allhacks'
@@ -143,6 +143,12 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     own[base + 8] = 0x03
     expect(detectHacks(own).unknown).toEqual(['romBot'])
     expect(romBotOwnRom(own)).toBe(true)
+    // Fighting's menu line has no place beside their Difficulty line; other options go in, and the bot stays.
+    const project = openRom(own)
+    expect(() => applyHacks(project, { ...detectHacks(own).choices, fighting: 'on' })).toThrow('its Difficulty line is where the Fighting line goes')
+    const more = applyHacks(project, { ...detectHacks(own).choices, passFix: true }).bytes
+    expect(detectHacks(more)).toMatchObject({ choices: { passFix: true }, unknown: ['romBot'] })
+    expect(Buffer.from(more.subarray(base, base + SIZE)).equals(Buffer.from(own.subarray(base, base + SIZE)))).toBe(true)
     // One of its places changed.
     const part = on.slice()
     part.set([0xb0, 0x78, 0xc3, 0x2a], 0xf702)

@@ -2865,10 +2865,12 @@ export function HelpPage() {
         fix</b> changes that to one or two behind. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
-        <b>Match Viewer's own ROM Bot ROMs for the Genesis</b>, up to version 4.2, open only to be looked at. Part of
-        their code is in a different place than in the original game, so saving would damage them, and the download
-        buttons are off. To use the bot with your own teams, open your league's ROM or the original game and turn
-        on <b>ROM bot</b> on the Hacks page. ROMs that got the bot there can be saved as usual.
+        <b>Match Viewer's own ROM Bot ROMs for the Genesis</b> can be edited and saved, from the version 4.2 that can
+        be edited on. The bot stays as it is, and so does the Difficulty line on Game Setup, where players choose its
+        level. Fighting can't go into them, as its line would need the same place. The earlier ones open only to be
+        looked at: part of their code is in a different place than in the original game, so saving would damage them,
+        and the download buttons are off. You can also start from your league's ROM and turn on <b>ROM bot</b> on the
+        Hacks page.
       </p>
       <p>
         <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the 30-team and

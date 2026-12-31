@@ -3500,6 +3500,17 @@ call the speed-up's refresh took for its own). `codeMoved` finds 18 bytes of Use
 within 1,024 bytes of it; no league ROM checked reads so. Such a ROM opens, a notice says why, the download buttons are off and
 `buildRom` throws `MovedCodeError`. The bot's marker is not the test: a bot ROM that moves nothing can be saved.
 
+**Match Viewer's own ROM Bot 4.2 that can be edited** (2026-12-31, 1.5 MB, `0E0A8B1F`, version byte 5): nothing of the original
+moved, every change the length of what it replaces. A save with nothing changed gives the same file. `$100000`-`$100353` the
+Difficulty line and added title credits, `$1022D0`-`$10C8D3` NOSE4Web's fixes, `$110000`-`$11950B` the bot (level at `$11000A`: 0
+Expert, 1 Original, 2 Easy, 3 Medium, 4 Hard; in play the word at `$FFEAE6`), `$17C000`-`$17D477` the speed-up. Game Setup places:
+`$F750E`, `$F7520`, `$F75A2`, `$F7756`, `$F777A`, `$F7942`, `$F7B44`, `$F7B8E`, `$F7C08`, `$F80BE`; fighting's menu line changes
+several of them, so `fightBlocked` refuses it (`romBotOwnRom`). The bot reads as `unknown` and stays; the other options go in,
+after the bot's end, and the speed-up after them. The title credits' `movea.l` at `$FF290` is `jmp $100222`, whose code ends with
+the game's own `movea.l #CreditsPages,a1` (the pointer at `$10025A`) and `jmp $FF296`: `pagesPointerAt` (`credits.ts`) finds it for
+the credits' editor and the roster space expansion, which both wrote over the jmp before. A 1.5 MB ROM grows to 2 MB when it needs
+to (`claimSpace`). It lacks the save memory switching a ROM past 2 MB needs; nothing but fighting makes one.
+
 **The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, among the recommended fixes (the user's
 choice, the same day), tested in
 the game by Match Viewer that day on three off/on pairs: the same play in 337 of 349 windows of 200 frames, the other 12
