@@ -3492,6 +3492,14 @@ address. It goes in last, so the others' code lies where it did without it. EVO 
 (the five CRC32s of Match Viewer's recipe). Taking the bot out by hand with the speed-up in: the speed-up's copy of
 updateplayers (+`$924`) calls the bot too, so take the speed-up out first and put it back last.
 
+**ROMs that are not saved** (`src/core/movedcode.ts`, 2026-12-31): NHL 94 Genesis ROMs built from the disassembly with code
+added in the middle, such as Match Viewer's own ROM Bot ROMs up to 4.2 (`EBC97D84`), have the game's code from about `$F7538` to
+`$FFFFF` 4 to 50 bytes later (up to 100 in other builds); the rest, rosters and pictures included, lies where the original has
+it. A save with nothing changed damaged them (`$F7C96`-`$F7C99`, the New York name's redirect; in 4.2 also `$17C927`-`$17C929`, a
+call the speed-up's refresh took for its own). `codeMoved` finds 18 bytes of UserNameEntry (`$FBBC0`) not in their place but
+within 1,024 bytes of it; no league ROM checked reads so. Such a ROM opens, a notice says why, the download buttons are off and
+`buildRom` throws `MovedCodeError`. The bot's marker is not the test: a bot ROM that moves nothing can be saved.
+
 **The speed-up** (`speedUp`, NHL 94 Genesis; `src/core/speedup.ts`; added 2026-12-25, among the recommended fixes (the user's
 choice, the same day), tested in
 the game by Match Viewer that day on three off/on pairs: the same play in 337 of 349 windows of 200 frames, the other 12

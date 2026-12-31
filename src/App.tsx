@@ -13,6 +13,7 @@ import { playoffsRound2Offered } from './core/menuteams'
 import { findPlayers } from './core/league'
 import { emptyLineSlots } from './core/lines'
 import { overallRating } from './core/rating'
+import { cannotSave } from './core/movedcode'
 import { resetTeam, teamChanged } from './core/reset'
 import { buildPatch, buildRom, openRom, type RomProject } from './core/rom'
 import { withTeamOrder } from './core/teamorder'
@@ -233,6 +234,8 @@ export default function App() {
   })
 
   const findings = useMemo(() => (project ? checkProject(project) : []), [project])
+  // Why the ROM opened cannot be saved (movedcode.ts), or null.
+  const notSaved = useMemo(() => (project ? cannotSave(project.source, project.game) : null), [project])
   // The ROM as it was opened, which the Reset buttons go back to. Where the
   // game has been hacked since, it is given the same hacks, so that players
   // are compared and reset on the scales the work now uses.
@@ -829,19 +832,20 @@ export default function App() {
           </button>
         )}
         <span className="extra">{picker}</span>
-        <button onClick={() => handleDownload(false)} disabled={left < 0}>
+        <button onClick={() => handleDownload(false)} disabled={left < 0 || notSaved !== null}>
           Download ROM
         </button>
         <button
           className="extra"
           title="An IPS patch holds only your changes. Anyone with the same ROM you opened can apply it to get your version, so you can share your work without sharing the ROM."
           onClick={() => handleDownload(true)}
-          disabled={left < 0}
+          disabled={left < 0 || notSaved !== null}
         >
           Download patch
         </button>
       </header>
       {error && <p className="error">{error}</p>}
+      {notSaved && <p className="notice pending-notice cannot-save">{notSaved}</p>}
       {downloaded && (
         <p className="notice pending-notice downloaded" role="status">
           <b>Saved as {downloaded.file}</b>, where your browser puts downloads.{' '}

@@ -7,6 +7,7 @@ import { graphicsSupported, NO_GRAPHICS_EDITS, writeGraphics, type GraphicsEdits
 import { refreshGreyFloor } from './greyfloor'
 import { createIps } from './ips'
 import { NO_LEAGUE_RULES, type LeagueRules } from './leaguerules'
+import { cannotSave, MovedCodeError } from './movedcode'
 import { ownTreeBackground } from './playofftree'
 import type { Baseline } from './season'
 import { NO_SETTINGS, parseSettings, writeSettings, type Settings } from './settings'
@@ -251,6 +252,8 @@ function writePlayoffTreeArenaColour(rom: Uint8Array, project: RomProject): void
 }
 
 export function buildRom(project: RomProject): Uint8Array {
+  const refused = cannotSave(project.source, project.game)
+  if (refused) throw new MovedCodeError(refused)
   const rom = project.bytes.slice()
   writeTeams(rom, project.game, project.teams, project.layout)
   if (project.game.platform === 'snes') {

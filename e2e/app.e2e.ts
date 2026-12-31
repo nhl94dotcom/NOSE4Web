@@ -1030,6 +1030,27 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByRole('button', { name: 'Add score logos for every team' })).toBeVisible()
   })
 
+  test('opens a ROM whose code was moved, says why it cannot be saved, and turns the downloads off', async ({ page }) => {
+    await openRom(page)
+    const notice = page.locator('.cannot-save')
+    const downloads = ['Download ROM', 'Download patch'].map((name) => page.getByRole('button', { name, exact: true }))
+    await expect(notice).toHaveCount(0)
+    for (const button of downloads) await expect(button).toBeEnabled()
+    // Match Viewer's own ROM Bot ROMs have the end of the first 1 MB 50 bytes later.
+    const bytes = Buffer.from(applyHacks(readRom(new Uint8Array(readFileSync(romPath))), { ...NO_HACKS, romBot: 'expert' }).bytes)
+    bytes.copyWithin(0xf8168 + 50, 0xf8168, 0x100000 - 50)
+    await romPicker(page).setInputFiles({ name: 'bot.bin', mimeType: 'application/octet-stream', buffer: bytes })
+    await expect(notice).toContainText('turn on ROM bot on the Hacks page')
+    await expect(teamList(page).locator('option')).toHaveCount(28)
+    for (const button of downloads) await expect(button).toBeDisabled()
+    // On every page, and gone with the next ROM.
+    await entry(page, 'Hacks').click()
+    await expect(notice).toBeVisible()
+    await romPicker(page).setInputFiles(romPath)
+    await expect(notice).toHaveCount(0)
+    for (const button of downloads) await expect(button).toBeEnabled()
+  })
+
   test('puts the current ROM bot in over an earlier one, or keeps that one where there is no room', async ({ page }) => {
     await openRom(page)
     // Opening the second ROM asks about the first one's changes.
