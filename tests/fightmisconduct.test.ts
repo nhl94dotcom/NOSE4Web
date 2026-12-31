@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
 import { nhl94Rules } from '../src/hackdraft'
-import { detectHacks, fightLimitOutdated, hackRom, HACK_RANGES, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, fightLimitOutdated, hackRom, HACK_RANGES, NO_HACKS } from '../src/core/hacks'
 import { M68k } from './m68k'
 import { expectSameBytes } from './samebytes'
 
@@ -24,12 +23,8 @@ const VISITORS = HOME + 0x364
 const PENBUF = 0xffc390
 
 describe('10-minute misconduct for fights, in NHL 94', () => {
-  it('is off to start with, in the Fighting group after the fight limit', () => {
-    expect(NO_HACKS.fightMisconduct).toBe(0)
+  it('is from the 1st to the 5th fight, 0 for none', () => {
     expect(HACK_RANGES.fightMisconduct).toEqual([0, 5])
-    expect(HACK_TITLES.fightMisconduct).toBe('10-minute misconduct for fights')
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
-    expect(hacks.indexOf('fightMisconduct')).toBe(hacks.indexOf('fightLimit') + 1)
   })
 
   it('goes off on the page with fights 4 on 4, and instigator misconducts without instigator minutes', () => {

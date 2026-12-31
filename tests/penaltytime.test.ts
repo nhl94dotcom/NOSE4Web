@@ -43,7 +43,8 @@ describe('penalty time', () => {
       expect(after.amounts?.penaltyTime, name).toBe(30)
       // Only that byte changes, and on McMarkis's builds FightCoincidental, which goes by the penalty when fights are not
       // 5:00.
-      const differ = [...half.bytes].flatMap((b, i) => (b !== project.bytes[i] ? [i] : []))
+      const differ: number[] = []
+      for (let i = 0; i < half.bytes.length; i++) if (half.bytes[i] !== project.bytes[i]) differ.push(i)
       const pairing = findSnesPairing(project.bytes)
       expect(differ.filter((i) => !pairing || i < pairing.at || i >= pairing.at + SNES_PAIRING_LENGTH).length, name).toBe(1)
       if (pairing) expect(findSnesPairing(half.bytes), name).toMatchObject({ at: pairing.at, byPenalty: true })

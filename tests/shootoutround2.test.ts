@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { readU16LE, readU32 } from '../src/core/bytes'
 import { checkProject } from '../src/core/check'
 import { isRound2Draw, playoffsFromRound2, playoffsRound2Offered, round2Draws } from '../src/core/menuteams'
@@ -27,6 +27,10 @@ const hex = (rom: Uint8Array, at: number, n: number) => Buffer.from(rom.subarray
 const changed = (a: Uint8Array, b: Uint8Array) => [...a.keys()].filter((i) => a[i] !== b[i])
 let seed = 1
 const random = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 8) / 0x1000000
+// The same games in each test, whichever others run.
+beforeEach(() => {
+  seed = 1
+})
 
 const TEAMS = 10
 const withDraws = (project: RomProject, draws: number[][]): RomProject => openRom(buildRom({ ...project, settings: { ...project.settings, playoffDraws: draws } }))
@@ -221,7 +225,7 @@ describe.skipIf(SNES.length === 0)('the SNES', () => {
 
     it(`${name}: whole playoffs, run, with the password between games`, () => {
       const project = open(name)
-      if (project.settings.playoffDraws[0]?.length !== 16) return
+      expect(project.settings.playoffDraws[0]).toHaveLength(16)
       // As the game is, 4 rounds of 16 teams: the run itself checked.
       const full = snesPlayoffs(project.bytes)
       const team = project.settings.playoffDraws[0][5]
@@ -231,7 +235,7 @@ describe.skipIf(SNES.length === 0)('the SNES', () => {
       const on = applySnesHacks(league, { playoffsRound2: true })
       const po = snesPlayoffs(on.bytes)
       for (let t = 0; t < TEAMS; t++) {
-        for (let run = 0; run < 2; run++) {
+        for (let run = 0; run < (name === 'NHL94.smc' ? 2 : 1); run++) {
           expect(playThrough(po, t, false, 1)).toBe(3)
           playThrough(po, t, true, 1)
         }

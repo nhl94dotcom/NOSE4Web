@@ -143,7 +143,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the short-handed lineup fix', (
 
   it.each(names)('%s: goes in and comes out', (name) => {
     const rom = open(name)
-    if (!hacksSupported(rom.game)) return
+    // Only the EVO builds, whose code is their own, take no hacks.
+    expect(hacksSupported(rom.game)).toBe(!name.includes('EVO'))
+    if (name.includes('EVO')) return
     const state = detectHacks(rom.bytes)
     expect(state.unknown).not.toContain('skatersFix')
     expect(state.choices.skatersFix).toBe(false)

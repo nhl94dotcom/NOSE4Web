@@ -24,7 +24,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))("Ron Barr's pick on the Genesis"
   })
 })
 
-goesInAndOutOfLeagueRoms("Ron Barr's pick on the Genesis", { barrPick: true })
+// The pick every game goes into the league ROMs in hacks.test.ts, with other small hacks.
 goesInAndOutOfLeagueRoms("Ron Barr's pick by a coin flip on the Genesis", { barrCoin: true })
 
 // The original, its headered copy, the 2 MB build and the SA-1 build: the same code, the RAM moved.

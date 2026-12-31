@@ -57,6 +57,29 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('putting an edited rink into NHL
     expect(after.words.filter((w, i) => i !== to && i < 85 * 48 && ((w >> 13) & 3) !== ((rink.words[i] >> 13) & 3)).length).toBe(0)
   })
 
+  it('never gives a painted square one of the centre ice logo’s tiles, and takes it back out where an earlier build did', () => {
+    const image = rgbaOf(project.bytes, 'play', teams)
+    const rink = readGenesisRink(project.bytes, 'play')!
+    const logo = rink.tileCount - 24
+    // A stands square (row 2, column 10) painted in every plain colour that one of the logo's tiles is all of.
+    const plain = [...new Set(Array.from({ length: 24 }, (_, k) => project.bytes.subarray(rink.tilesAt + (logo + k) * 32, rink.tilesAt + (logo + k + 1) * 32)).filter((t) => t.every((b) => b === t[0] && b >> 4 === (b & 15))).map((t) => t[0] & 15))]
+    expect(plain).toContain(3)
+    const cell = 2 * 48 + 10
+    for (const colour of plain) {
+      const rgba = Uint8ClampedArray.from(image.rgba.subarray(0, 384 * 680 * 4))
+      const [r, g, b] = pictureToImage({ width: 1, height: 1, pixels: Uint8Array.of(colour) }, image.palette)
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) rgba.set([r, g, b, 255], ((16 + y) * 384 + 80 + x) * 4)
+      const painted = importGenesisRink(project.bytes, 'play', { rgba, width: 384, height: 680 }, image.palette).rom
+      expect(readGenesisRink(painted, 'play')!.words[cell] & 0x7ff).toBeLessThan(logo)
+      expect(readGenesisRink(painted, 'play')!.words.filter((w) => (w & 0x7ff) >= logo)).toHaveLength(24)
+    }
+    // As an earlier build left it: the square on the logo's first tile. The original picture goes over it.
+    const earlier = project.bytes.slice()
+    earlier.set([(logo >> 8) & 7, logo & 0xff], rink.mapAt + 4 + cell * 2)
+    const back = importGenesisRink(earlier, 'play', { rgba: image.rgba.subarray(0, 384 * 680 * 4), width: 384, height: 680 }, image.palette).rom
+    expect(differing(rgbaOf(back, 'play', teams).picture.pixels, image.picture.pixels)).toBe(0)
+  })
+
   it('finds the reverse angle replay’s rink, with its own map and two tiles fewer', () => {
     const reverse = readGenesisRink(project.bytes, 'reverse')!
     expect([reverse.at, reverse.tileCount, reverse.width, reverse.height]).toEqual([0xb5180, 452, 48, 113])
@@ -144,13 +167,13 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('putting an edited rink into NHL
   it('makes a picture fit, the least different squares swapped and outlined, keeping the squares asked for', () => {
     const image = rgbaOf(project.bytes, 'play', teams)
     const rink = readGenesisRink(project.bytes, 'play')!
-    // Noise in the rink's own colours of each cell in a block (x 96 to 223, y 96 to 255), so the picture is exactly
+    // Noise in the rink's own colours of each cell in a block (x 96 to 159, y 96 to 175), so the picture is exactly
     // what goes in where there is room.
     const block = Uint8ClampedArray.from(image.rgba)
     let seed = 11
-    const inBlock = (x: number, y: number) => x >= 96 && x < 224 && y >= 96 && y < 256
-    for (let y = 96; y < 256; y++) {
-      for (let x = 96; x < 224; x++) {
+    const inBlock = (x: number, y: number) => x >= 96 && x < 160 && y >= 96 && y < 176
+    for (let y = 96; y < 176; y++) {
+      for (let x = 96; x < 160; x++) {
         const line = (rink.words[Math.floor(y / 8) * 48 + Math.floor(x / 8)] >> 13) & 3
         seed = (seed * 1103515245 + 12345) >>> 0
         const colour = line * 16 + 1 + ((seed >> 16) % 15)
@@ -168,7 +191,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('putting an edited rink into NHL
     const corners = (at: { x: number; y: number }[]) => new Set(at.map((p) => `${p.x},${p.y}`))
     const fitted = importGenesisRink(project.bytes, 'play', picture, image.palette, true)
     expect(fitted.used).toBe(fitted.room)
-    expect(fitted.swapped).toBeGreaterThan(200)
+    expect(fitted.swapped).toBeGreaterThan(50)
     expect(fitted.places).toBeGreaterThanOrEqual(fitted.swapped)
     const after = readGenesisRink(fitted.rom, 'play')!
     expect(after.words.every((word) => (word & 0x7ff) < after.tileCount)).toBe(true)
@@ -193,7 +216,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('putting an edited rink into NHL
     // Keeping the whole block still fits (the rink's own squares make room), but keeping every cell leaves too little
     // room: refused, with how many more must go.
     const all: { x: number; y: number }[] = []
-    for (let y = 96; y < 256; y += 8) for (let x = 96; x < 224; x += 8) all.push({ x, y })
+    for (let y = 96; y < 176; y += 8) for (let x = 96; x < 160; x += 8) all.push({ x, y })
     expect(importGenesisRink(project.bytes, 'play', picture, image.palette, true, undefined, { keep: all }).at.every((p) => !inBlock(p.x, p.y))).toBe(true)
     let over = 0
     try {

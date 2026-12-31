@@ -204,7 +204,7 @@ describe.skipIf(here.length === 0)('User Records for every team', () => {
   })
 })
 
-it('the code is what docs/asm/teamrecords68k.asm assembles to: its table is 34 teams, the later ones after the names', () => {
+it("the code's table is 34 teams, the later ones after the names", () => {
   const table = Array.from({ length: TEAMS }, (_, i) => (TEAM_RECORDS_CODE[0x3a + 2 * i] << 8) | TEAM_RECORDS_CODE[0x3b + 2 * i])
   expect(TEAM_RECORDS_CODE).toHaveLength(0x3a + 2 * TEAMS)
   expect(table).toEqual(Array.from({ length: TEAMS }, (_, i) => (i < 28 ? i * 26 : 0xe20 / 4 + (i - 28) * 26)))

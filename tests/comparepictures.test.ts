@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { compareProjects } from '../src/core/compare'
 import { rinkLogo, withMenuLogo, menuLogo, menuLogoPalette, withRinkLogo } from '../src/core/graphics'
 import { buildRom, openRom } from '../src/core/rom'
-import { snesLogo } from '../src/core/snespictures'
+import { snesCentreIce, snesLogo } from '../src/core/snespictures'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
@@ -49,8 +49,14 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('comparing SNES logos', () => {
     const logo = snesLogo(before.bytes, teams, before.snesPictures!, 1)
     const palette = logo.palette.slice()
     palette[3] ^= 0x1f
-    const after = { ...before, snesPictures: { ...before.snesPictures!, logos: { 1: { picture: logo.picture, palette } } } }
-    expect(lines(compareProjects(before, after)).filter((line) => line.includes('logo'))).toEqual([expect.stringMatching(/: Team logo changed\.$/)])
+    const ice = snesCentreIce(before.bytes, teams, before.snesPictures!, 1).picture
+    const pixels = ice.pixels.slice()
+    pixels[pixels.findIndex((p) => p !== 0)] = 0
+    const after = { ...before, snesPictures: { logos: { 1: { picture: logo.picture, palette } }, centreIce: { 1: { ...ice, pixels } } } }
+    expect(lines(compareProjects(before, after)).filter((line) => line.includes('logo')).sort()).toEqual([
+      expect.stringMatching(/^Boston.*: Centre ice logo changed\.$/),
+      expect.stringMatching(/^Boston.*: Team logo changed\.$/),
+    ])
   })
 })
 

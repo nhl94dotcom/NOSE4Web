@@ -12,7 +12,6 @@ import { checkProject } from '../src/core/check'
 import { expandTeamSpace, nextExpansion } from '../src/core/expand'
 import { hacksSupported } from '../src/core/hacks'
 import { hasLeagueValue } from '../src/core/leaguevalue'
-import { pictureKinds } from '../src/core/pictureset'
 import { overallRating } from '../src/core/rating'
 import { buildRom, openRom } from '../src/core/rom'
 import { TeamEditor } from '../src/TeamEditor'
@@ -93,8 +92,6 @@ describe.skipIf(!existsSync(path(RETAIL)))("NHL '95", () => {
   it("leaves out what the editor made for NHL 94: its hacks, the league value", () => {
     const project = openRom(read(RETAIL))
     expect(hacksSupported(project.game)).toBe(false)
-    // The logos and the banners (nhl95logos.test.ts, nhl95banners.test.ts).
-    expect(pictureKinds(project)).toEqual(['rinkLogo', 'menuLogo', 'menuBanner', 'gameBanner', 'pauseBanner'])
     expect(hasLeagueValue(project.game)).toBe(false)
     expect(project.settings.credits ?? null).toBeNull()
     expect(project.teams.every((team) => team.shownOverall === undefined)).toBe(true)
@@ -152,7 +149,9 @@ describe.skipIf(!existsSync(path(RETAIL)))("NHL '95", () => {
       expect(stickHandling && bulkValues(stickHandling.kind)).toHaveLength(16)
     })
 
-    it(`${name}: shows every team, without NHL 94's notes on what the ratings do`, () => {
+    // Of a league ROM the first two teams and those past the original game's 28; none of W18p.bin's, W18.bin's again.
+    if (name.endsWith('W18p.bin')) return
+    it(`${name}: shows ${name === RETAIL ? 'every team' : 'its teams'}, without NHL 94's notes on what the ratings do`, () => {
       const project = openRom(read(name))
       const rest = {
         changed: false,
@@ -172,7 +171,7 @@ describe.skipIf(!existsSync(path(RETAIL)))("NHL '95", () => {
         otherTeams: [{ teamName: 'Other Team', index: 1 }],
         onMovePlayers: () => '',
       }
-      for (const team of project.teams) {
+      for (const team of project.teams.filter((_, i) => name === RETAIL || i < 2 || i >= 28)) {
         const html = renderToStaticMarkup(<TeamEditor game={project.game} team={team} original={team} {...rest} />)
         expect(html).not.toContain('In play:')
         expect(html.split('class="name"').length - 1).toBe(team.players.length)

@@ -60,6 +60,8 @@ const allPictures = (project: RomProject) =>
     menu: banner(project, 'menu', team),
     game: banner(project, 'game', team),
   }))
+// Many pictures as text, the pixels as characters: quicker to compare than arrays.
+const flat = (value: unknown) => JSON.stringify(value, (_, v) => (v instanceof Uint8Array ? Buffer.from(v).toString('latin1') : v))
 
 describe('pictures from image files', () => {
   const palette = [0x0000, 0x000e, 0x00e0, 0x0e00, 0x0eee, ...new Array<number>(27).fill(0)]
@@ -179,7 +181,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
     const rom = buildRom(edited)
     const after = allPictures(openRom(rom))
     expect(after[MONTREAL].rink).toEqual(picture)
-    expect(after.map((p, i) => (i === MONTREAL ? before[i] : p))).toEqual(before.map((p, i) => (i === MONTREAL ? before[i] : p)))
+    expect(flat(after.map((p, i) => (i === MONTREAL ? before[i] : p)))).toBe(flat(before))
     // Only the 24 tiles of that logo differ from an unedited build.
     const changed = differingOffsets(buildRom(project), rom).filter((o) => o < 0x18e || o > 0x18f)
     expect(changed.length).toBeGreaterThan(0)
@@ -208,7 +210,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
     const after = allPictures(openRom(rom))
     expect(after[BOSTON].logo).toEqual(picture)
     expect(after[BOSTON].palette).toEqual(palette)
-    expect(after.map((p, i) => (i === BOSTON ? before[i] : p))).toEqual(before.map((p, i) => (i === BOSTON ? before[i] : p)))
+    expect(flat(after.map((p, i) => (i === BOSTON ? before[i] : p)))).toBe(flat(before))
     // The logos after Boston's moved along, within the space they had.
     const table = readU32(rom, 0xf8682)
     expect(readU32(rom, table + (BOSTON + 1) * 4)).toBeGreaterThan(readU32(base!, table + (BOSTON + 1) * 4))
@@ -233,7 +235,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
     const after = allPictures(openRom(buildRom({ ...project, graphics })))
     expect(after[BOSTON].menu).toEqual(before[MONTREAL].menu)
     expect(after[BOSTON].game).toEqual(before[MONTREAL].game)
-    expect(after.map((p, i) => (i === BOSTON ? before[i] : p))).toEqual(before.map((p, i) => (i === BOSTON ? before[i] : p)))
+    expect(flat(after.map((p, i) => (i === BOSTON ? before[i] : p)))).toBe(flat(before))
 
     const busy = Object.fromEntries([0, 1, 2, 3, 4, 5].map((team) => [team, noise(88, 16, [1, 2, 5, 6], 40 + team)]))
     expect(() => buildRom({ ...project, graphics: { ...project.graphics, menuBanners: busy } })).toThrow(
@@ -248,7 +250,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
     expect(roomy.bytes.length).toBe(0x200000)
     expect(pictureSpace(roomy)).toBeNull()
     // Nothing looks different, and nothing in the first megabyte changed but addresses.
-    expect(allPictures(roomy)).toEqual(allPictures(project))
+    expect(flat(allPictures(roomy))).toBe(flat(allPictures(project)))
     const changed = differingOffsets(project.bytes, roomy.bytes.subarray(0, project.bytes.length))
     const addresses = [0x17b7e, 0xf84d4, 0xf84e4, 0x16d26, 0x17672, 0x17b9e, 0x11f24]
     const table = readU32(project.bytes, 0xf8682)
@@ -276,7 +278,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
       expect(after[team].menu).toEqual(graphics.menuBanners[team])
       expect(after[team].game).toEqual(graphics.gameBanners[team])
     })
-    expect(after.map((p) => p.rink)).toEqual(allPictures(project).map((p) => p.rink))
+    expect(flat(after.map((p) => p.rink))).toBe(flat(allPictures(project).map((p) => p.rink)))
     expect(reopened.teams).toEqual(project.teams)
     expect(reopened.settings).toEqual(project.settings)
   })
@@ -298,7 +300,7 @@ describe.skipIf(!base)('team pictures in NHL 94', () => {
       expect(reopened.teams.map((t) => t.players)).toEqual(project.teams.map((t) => t.players))
       expect(reopened.settings).toEqual(project.settings)
       expect(banner(reopened, 'menu', 3)).toEqual(project.graphics.menuBanners[3])
-      expect(allPictures(reopened).map((p) => p.logo)).toEqual(pictures.map((p) => p.logo))
+      expect(flat(allPictures(reopened).map((p) => p.logo))).toBe(flat(pictures.map((p) => p.logo)))
       expect(pictureSpace(reopened)).toBeNull()
       expect(nextExpansion(reopened)).toBeNull()
     }
@@ -333,7 +335,7 @@ describe.skipIf(!league)('team pictures in the 30-team league ROM', () => {
     expect(after[7].logo).toEqual(graphics.menuLogos[7])
     expect(after[9].game).toEqual(graphics.gameBanners[9])
     const untouched = (list: typeof before) => list.filter((_, i) => ![4, 7, 9].includes(i))
-    expect(untouched(after)).toEqual(untouched(before))
+    expect(flat(untouched(after))).toBe(flat(untouched(before)))
   })
 
   it('draws its menu logos in their own colours and replaces them with new ones', () => {
@@ -377,9 +379,8 @@ describe.skipIf(!league)('team pictures in the 30-team league ROM', () => {
       expect(banner(reopened, 'menu', team)).toEqual(home)
       expect(banner(reopened, 'visitor', team)).toEqual(away)
     }
-    expect(allPictures(reopened).map((p) => [p.rink, p.logo, p.game])).toEqual(
-      allPictures(project).map((p) => [p.rink, p.logo, p.game]),
-    )
+    const shared = (from: RomProject) => flat(allPictures(from).map((p) => [p.rink, p.logo, p.game]))
+    expect(shared(reopened)).toBe(shared(project))
     expect(reopened.teams).toEqual(project.teams)
     // One team alone cannot have a different banner while there is room for only one.
     expect(() =>
@@ -464,7 +465,7 @@ describe.skipIf(!league)('team pictures in the 30-team league ROM', () => {
     expect(pictureSpace(project)).toEqual({ romSize: league!.length, grows: false })
     const roomy = expandPictureSpace(project)
     expect(pictureSpace(roomy)).toBeNull()
-    expect(allPictures(roomy)).toEqual(allPictures(project))
+    expect(flat(allPictures(roomy))).toBe(flat(allPictures(project)))
     expect(bannerSharedWith(roomy, 'menu', 2)).toEqual([2])
 
     const home = noise(88, 16, [1, 2, 5, 6], 8)

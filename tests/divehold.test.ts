@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, HACK_RANGES, HACK_TITLES, hackValueText, hacksSupported, NO_HACKS } from '../src/core/hacks'
-import { applyNhl95Hacks, detectNhl95Hacks, NHL95_HACK_RANGES, NHL95_HACK_TITLES, NO_NHL95_HACKS } from '../src/core/nhl95hacks'
+import { applyHacks, detectHacks, HACK_RANGES, hackValueText, NO_HACKS } from '../src/core/hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, NHL95_HACK_RANGES } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 
@@ -10,8 +10,7 @@ import { expectSameBytes } from './samebytes'
 // and NHL '95 (Genesis).
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
-const local: { league30Rom?: string; otherRoms?: string[]; nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const names94 = ['nhl94.bin', ...(local.league30Rom ? [local.league30Rom] : []), ...(local.otherRoms ?? [])].filter((name) => existsSync(path(name)))
+const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const RETAIL95 = 'NHL95/NHL_95.bin'
 const names95 = [RETAIL95, ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
@@ -19,13 +18,11 @@ const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at,
 const changes = (a: Uint8Array, b: Uint8Array) => a.reduce((list, byte, i) => (byte !== b[i] ? [...list, i] : list), [] as number[])
 
 describe('the goalie hold after a dive catch', () => {
-  it('is 5 frames in the original games, from 1 to 3600, shown in seconds', () => {
-    expect([NO_HACKS.diveHold, NO_NHL95_HACKS.diveHold]).toEqual([5, 5])
+  it('is from 1 to 3600 frames, shown in seconds', () => {
     expect([HACK_RANGES.diveHold, NHL95_HACK_RANGES.diveHold]).toEqual([
       [1, 3600],
       [1, 3600],
     ])
-    expect([HACK_TITLES.diveHold, NHL95_HACK_TITLES.diveHold]).toEqual(['Goalie hold after a dive catch', 'Goalie hold after a dive catch'])
     expect(hackValueText('diveHold', { ...NO_HACKS, diveHold: 30 })).toBe('0.5 seconds')
   })
 })
@@ -70,23 +67,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the goalie hold after a dive ca
       expectSameBytes(applyHacks(holdFirst, { ...both, goalieHold: 140 }).bytes, applyHacks(rom, { ...NO_HACKS, diveHold: 120 }).bytes)
     }
   })
-
-  names94.forEach((name) => {
-    it(`${name}: goes in and comes out, leaving the ROM as its own hacks make it`, () => {
-      const rom = open(name)
-      // Only the EVO builds, whose code is their own, take no hacks.
-      expect(hacksSupported(rom.game)).toBe(!name.includes('EVO'))
-      if (name.includes('EVO')) return
-      const state = detectHacks(rom.bytes)
-      expect(state.unknown).not.toContain('diveHold')
-      expect(state.choices.diveHold).toBe(5)
-      const on = openRom(buildRom(applyHacks(rom, { ...state.choices, diveHold: 30 })))
-      expect(detectHacks(on.bytes).choices).toEqual({ ...state.choices, diveHold: 30 })
-      const off = applyHacks(on, { ...detectHacks(on.bytes).choices, diveHold: 5 })
-      expect(Buffer.compare(buildRom(off), buildRom(applyHacks(rom, state.choices)))).toBe(0)
-    })
-  })
 })
+// The NHL 94 league ROMs: hacks.test.ts, with other small hacks.
 
 describe.skipIf(names95.length === 0)("the goalie hold after a dive catch in NHL '95", () => {
   it.each(names95)('is the word after puckglue\'s dive test in %s, and only it changes', (name) => {

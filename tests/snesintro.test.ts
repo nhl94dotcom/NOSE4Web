@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { openRom } from '../src/core/rom'
@@ -8,7 +8,10 @@ import { expectSameBytes } from './samebytes'
 // "Skip the EA intro" on the SNES: the logo's routine returns after its setup, which the title screen needs too. The
 // earlier version took the call to it out, setup and all.
 const folder = fileURLToPath(new URL('../../', import.meta.url))
-const names = readdirSync(folder).filter((name) => /\.(sfc|smc)$/i.test(name) && !/NHLPA/i.test(name) && existsSync(folder + name))
+const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
+const local: { snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
+// The last two come with the intro skipped.
+const names = ['NHL94.smc', ...(local.snesRoms ?? []), 'nhl94snes_SA1_2026-12.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey_20261205.smc'].filter((name) => existsSync(folder + name))
 const read = (name: string) => new Uint8Array(readFileSync(folder + name))
 const changed = (a: Uint8Array, b: Uint8Array) => Array.from(b.keys()).filter((at) => a[at] !== b[at])
 

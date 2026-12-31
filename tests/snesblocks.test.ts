@@ -63,7 +63,6 @@ describe('SNES blocked shots', () => {
     expect(withSnesHackChoice(page, 'blockedShots', false).blockedShotPages).toBe(false)
     const stats = SNES_HACK_GROUPS.find((group) => group.id === 'statistics')!.hacks
     expect(stats.slice(stats.indexOf('giveawayPages'), stats.indexOf('giveawayPages') + 4)).toEqual(['giveawayPages', 'blockedShots', 'blockedShotsShown', 'blockedShotPages'])
-    expect(COUNT_CODE.length / 2).toBe(0x8e)
   })
 
   it.skipIf(!hasRetail)('counts at puckbody in NHL94.smc, the code byte for byte', () => {
@@ -131,7 +130,10 @@ describe('SNES blocked shots', () => {
     expect(Buffer.compare(buildRom(off), buildRom(rom))).toBe(0)
   })
 
-  it.skipIf(names.length === 0).each(names)('%s: the page with the giveaway and time on ice pages, either order', (name) => {
+  // One ROM of each kind (the original code, LoROM with the code moved, SA-1): snes.test.ts and snesgiveaways.test.ts
+  // put the same pages in and out of every ROM.
+  const kinds = ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc'].filter((name) => existsSync(path(name)))
+  it.skipIf(kinds.length === 0).each(kinds)('%s: the page with the giveaway and time on ice pages, either order', (name) => {
     const rom = open(name)
     const before = detectSnesHacks(rom.bytes)
     const toi = !before.notOffered?.timeOnIceShown

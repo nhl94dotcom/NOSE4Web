@@ -8,6 +8,7 @@ import { M68k, type Size } from './m68k'
 // Carts without save memory (noSaveMemory) and the injury box fix (a league player's reports, 2026-12-28).
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const LEAGUES = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin'].filter((name) => existsSync(path(name)))
 const STACK = 0xffeff0
 const none = () => {}
 
@@ -318,9 +319,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
     }
   })
 
-  it('go into league ROMs', () => {
-    for (const name of ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin']) {
-      if (!existsSync(path(name))) continue
+  it.skipIf(LEAGUES.length === 0)('go into league ROMs, and come out', () => {
+    for (const name of LEAGUES) {
       const league = open(name)
       const before = detectHacks(league.bytes)
       expect([name, before.choices.noSaveMemory, before.choices.injuryBoxFix]).toEqual([name, false, false])
@@ -328,6 +328,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Record Holders and injury b
       const fixed = applyHacks(league, wanted)
       expect(detectHacks(fixed.bytes)).toEqual({ ...before, choices: wanted })
       expect(recordHolders(fixed.bytes, false)).toBe('back at the menu')
+      expect(Buffer.compare(buildRom(applyHacks(fixed, before.choices)), buildRom(applyHacks(league, before.choices)))).toBe(0)
     }
   })
 })

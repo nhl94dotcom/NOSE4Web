@@ -34,7 +34,6 @@ import { expectSameBytes } from './samebytes'
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const RETAIL = 'NHL95/NHL_95.bin'
 const W18 = 'NHL95/W18.bin'
-const W18P = 'NHL95/W18p.bin'
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const OPERAND = 0xbad0
 const u32 = (rom: Uint8Array, at: number) => ((rom[at] << 24) | (rom[at + 1] << 16) | (rom[at + 2] << 8) | rom[at + 3]) >>> 0
@@ -306,10 +305,20 @@ const at = (start: number, length: number, note: number, channel: number, veloci
 
 describe.skipIf(!existsSync(path(RETAIL)))("NHL '95's other music from MIDI files", () => {
   it("puts each piece back from its own MIDI file: each part on its own patch and octave as heard, within the driver's limits", () => {
-    for (const name of [RETAIL, W18, W18P].filter((n) => existsSync(path(n)))) {
+    const retail = open(RETAIL).bytes
+    for (const name of [RETAIL, W18].filter((n) => existsSync(path(n)))) {
       const rom = open(name).bytes
       for (const { number } of NHL95_GAME_MUSIC) {
         const label = `${name} ${number}`
+        // The WN95HL's ROM has the original game's pieces, so what is shown of those holds for it.
+        if (name !== RETAIL) {
+          const [own, original] = [rom, retail].map((bytes) => {
+            const item = findBankItem(bytes, 3, number)!
+            return bytes.subarray(item.at, item.at + item.size)
+          })
+          expectSameBytes(own, original, label)
+          continue
+        }
         const song = readNhl95Music(rom, number)!
         const { notes, end, programs } = readMidi(gameMusicToMidi(song, 'Again', 95))
         const choices = nhl95PartChoices(musicParts(notes), notes, programs)
@@ -479,7 +488,7 @@ describe.skipIf(!existsSync(path(RETAIL)))("NHL '95's other music from MIDI file
   })
 
   it('keeps the new pieces in its own bank with the organ songs, and puts each back byte for byte', () => {
-    for (const name of [RETAIL, W18, W18P].filter((n) => existsSync(path(n)))) {
+    for (const name of [RETAIL, W18].filter((n) => existsSync(path(n)))) {
       const opened = open(name)
       const rom = opened.bytes
       const tune = (number: number) => {
@@ -520,7 +529,7 @@ describe.skipIf(!existsSync(path(RETAIL)))("NHL '95's other music from MIDI file
     expectSameBytes(nhl95CustomSongBytes(result.project.bytes, 2)!, nhl95CustomSongBytes(project.bytes, 2)!)
     expect(readNhl95Song(result.project.bytes, 0x4f)?.custom?.name).toBe('Brass')
     expect(nhl95CustomSongBytes(opened.bytes, 2)).toBeNull()
-    expect(() => withNhl95SongBytes(opened.bytes, 1, nhl95CustomSongBytes(project.bytes, 2)!)).toThrow()
+    expect(() => withNhl95SongBytes(opened.bytes, 1, nhl95CustomSongBytes(project.bytes, 2)!)).toThrow('This ROM has no place for the song.')
     const music = (before: typeof project, after: typeof project) => compareProjects(before, after).flatMap((d) => (d.heading === 'Game music' ? d.changes : []))
     expect(music(opened, project)).toEqual(['End of period music: "Scouting", from a MIDI file.'])
     expect(music(project, { ...project, bytes: withOriginalNhl95Song(project.bytes, 2) })).toEqual(["End of period music: the game's own again."])

@@ -156,6 +156,15 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     expect(detectHacks(all.bytes)).toEqual({ choices: ALL_HACKS, unknown: [] })
     expect(goalsOf(all.bytes)).toBe(baseOf(all.bytes) + 9926)
     expect(baseOf(all.bytes) + SIZE).toBeLessThanOrEqual(0x1f9a00)
+    // Without head bleeding and the speed-up, which go in after it: but for its own room and its seven places, the ROM is
+    // the one without it.
+    const rest = { ...ALL_HACKS, headBleeding: false, speedUp: false }
+    const same = applyHacks(rom, rest).bytes.slice()
+    const without = applyHacks(rom, { ...rest, romBot: 'off' }).bytes
+    for (const [at, length] of [[TURN, 6], [0xad32, 6], [0x17fe0, 6], [0xf5aa, 4], [0xf702, 4], [0xf73a, 4], [0xfbbb0, 4]]) same.set(without.subarray(at, at + length), at)
+    const base = baseOf(applyHacks(rom, rest).bytes)
+    same.fill(0xff, base, base + SIZE)
+    expectSameBytes(same, without)
   })
 
   it('keeps an earlier version where the current one, or the speed-up after it, has no room', () => {

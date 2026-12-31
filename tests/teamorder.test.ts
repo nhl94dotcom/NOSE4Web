@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -30,6 +31,10 @@ const GENESIS = path('nhl94.bin')
 const open = (file: string) => openRom(new Uint8Array(readFileSync(file)))
 const reopen = (project: RomProject) => openRom(buildRom(project))
 
+// Pictures by their hash, quicker to compare than the pixels.
+const hash = (bytes: Uint8Array) => createHash('md5').update(bytes).digest('hex')
+const pixels = (value: unknown) => JSON.stringify(value, (_, v) => (v instanceof Uint8Array ? hash(v) : v))
+
 // Everything the game keeps for one team, as the editor reads it.
 function looks(project: RomProject, team: number) {
   const t = project.teams[team]
@@ -39,18 +44,16 @@ function looks(project: RomProject, team: number) {
     lines: t.lines.join('|'),
     palette: t.palette.join(),
     songs: t.songs?.join(),
-    rinkLogo: Array.from(rinkLogo(project, team).pixels).join(''),
-    menuLogo: Array.from(menuLogo(project, team).pixels).join(''),
+    rinkLogo: hash(rinkLogo(project, team).pixels),
+    menuLogo: hash(menuLogo(project, team).pixels),
     menuLogoColours: menuLogoPalette(project, team).join(),
     menuColours: menuPalette(project, team).join(),
-    banners: (['menu', 'visitor', 'game'] as const).map((kind) => Array.from(banner(project, kind, team).pixels).join('')).join('/'),
-    photos: teamPhotos(project, team).map((photo) => `${photo.slot}:${Array.from(photo.picture.pixels).join('')}`).join(','),
+    banners: (['menu', 'visitor', 'game'] as const).map((kind) => hash(banner(project, kind, team).pixels)).join('/'),
+    photos: teamPhotos(project, team).map((photo) => `${photo.slot}:${hash(photo.picture.pixels)}`).join(','),
     rating: shownTeamRatings(project.bytes, project.teams.length)?.[team],
-    scoreLogo: hasGenesisScoreLogos(project) ? JSON.stringify(genesisScoreLogo(project, team), (_, v) => (v instanceof Uint8Array ? Array.from(v).join('') : v)) : null,
+    scoreLogo: hasGenesisScoreLogos(project) ? pixels(genesisScoreLogo(project, team)) : null,
   }
 }
-
-const pixels = (value: unknown) => JSON.stringify(value, (_, v) => (v instanceof Uint8Array ? Array.from(v).join('') : v))
 
 // The same on the SNES.
 function snesLooks(project: RomProject, team: number) {
@@ -74,9 +77,17 @@ function snesLooks(project: RomProject, team: number) {
   }
 }
 
+// A team's looks, worked out once for each project (no test changes a project it has compared).
+const seen = new WeakMap<RomProject, Map<number, unknown>>()
+function looksOf(project: RomProject, team: number): unknown {
+  let teams = seen.get(project)
+  if (!teams) seen.set(project, (teams = new Map()))
+  if (!teams.has(team)) teams.set(team, project.game.platform === 'snes' ? snesLooks(project, team) : looks(project, team))
+  return teams.get(team)
+}
+
 function expectMoved(before: RomProject, after: RomProject, order: number[]) {
-  const of = before.game.platform === 'snes' ? snesLooks : looks
-  order.forEach((was, n) => expect(of(after, n), `team ${n + 1}`).toEqual(of(before, was)))
+  order.forEach((was, n) => expect(looksOf(after, n), `team ${n + 1}`).toEqual(looksOf(before, was)))
   // The draws and the menu's teams name the same teams as before.
   const named = (project: RomProject) => project.settings.playoffDraws.map((draw) => draw.map((team) => teamDisplayName(project.teams[team])))
   expect(named(after)).toEqual(named(before))
@@ -244,7 +255,7 @@ const snes = ['NHL94.smc', ...(local.snesRoms ?? [])].filter((name) => existsSyn
 describe.skipIf(snes.length === 0)('moving teams, SNES', () => {
   // Numbered, so that no ROM's name appears in the test results.
   snes.forEach((name, i) => {
-    it(`SNES ROM ${i + 1}: moves every team's tables, or says why not`, () => {
+    it(`SNES ROM ${i + 1}: moves every team's tables`, () => {
       const project = open(path(name))
       const range = teamMoveRange(project)
       if ('reason' in range) throw new Error(range.reason)

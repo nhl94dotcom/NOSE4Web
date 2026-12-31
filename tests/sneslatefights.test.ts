@@ -12,7 +12,7 @@ import { Mini65816 } from './mini65816'
 // builds; and the instigator's choices by the clock. The code runs in a small interpreter with the fights' own.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const BUILDS = ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc'].filter((name) => existsSync(path(name)))
-const MORE = ['NHL94_Classic.smc', 'NHL94-2on2-xstioph-fix2.smc', 'pond_hockey_nhl94_1min.smc', 'nhl94_SA1_Original.sfc'].filter((name) => existsSync(path(name)))
+const MORE = ['NHL94_Classic.smc', 'NHL94-2on2-xstioph-fix2.smc', 'pond_hockey_nhl94_1min.smc'].filter((name) => existsSync(path(name)))
 const opened = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const ownFights = (name: string) => !/2026|SA1/.test(name)
 const withFights = (name: string) => (ownFights(name) ? applySnesHacks(opened(name), { fighting: true }) : opened(name))
@@ -55,16 +55,20 @@ describe.skipIf(BUILDS.length === 0)('late checks start fights in a ROM', () => 
     expect(text.find((item) => item.title === 'Instigator penalties')!.text).toBe('Every fight after the whistle gives an instigator minor; fights in play never do.')
   })
 
-  it.each(BUILDS)('takes every instigator choice in and out, in %s', (name) => {
+  // McMarkis's build of 2 December 2026 too, one of snesfightoptions.test.ts's.
+  it.each([...BUILDS, 'nhl94snes_SA1_2026-12.sfc'].filter((name) => existsSync(path(name))))('takes every instigator choice in and out, in %s', (name) => {
     const rom = withFights(name)
+    expect(state(rom).amounts!.instigator).toBe(0)
     let last = rom
     for (const choice of [3, 4, 5, 1, 2, 5, 3]) {
       const on = applySnesHacks(rom, {}, false, { instigator: choice })
       last = applySnesHacks(last, {}, false, { instigator: choice })
       expect([choice, same(on, last)]).toEqual([choice, 0])
-      expect(state(on).amounts!.instigator).toBe(choice)
-      expect(same(applySnesHacks(on, {}, false, { instigator: 0 }), rom)).toBe(0)
+      expect(state(on).amounts).toEqual({ ...state(rom).amounts, instigator: choice })
+      expect(state(on).choices).toEqual({ ...state(rom).choices, instigator: true })
       expect(state(on).unknown).toEqual(state(rom).unknown)
+      expect(same(applySnesHacks(on, {}, false, { instigator: 0 }), rom)).toBe(0)
+      expect(same(applySnesHacks(on, { instigator: false }), rom)).toBe(0)
     }
   })
 

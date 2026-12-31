@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_BITS_AT, FIGHT_EXIT_AT, FIGHT_INSTIGATOR_AT, FIGHT_ONCE_TEST_AT, FIGHT_START_AT } from '../src/core/fight'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, HACK_TITLES, hackRom, lateCheckCode, lateCheckFightsOutdated, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, hackRom, lateCheckCode, lateCheckFightsOutdated } from '../src/core/hacks'
 
 // Late checks start fights, and no instigator penalties: two options for NHL 94 Genesis with chaos's fighting.
 // nhl94.bin and CDL_Season_12.bin, one level above the repository.
@@ -308,14 +307,6 @@ describe('late checks start fights', () => {
   const home = player(2, 2)
   const visitor = player(8, 2)
   const other = player(9, 3)
-
-  it('are fighting options after one fight a game', () => {
-    expect([NO_HACKS.lateCheckFights, NO_HACKS.instigator]).toEqual([false, 'every'])
-    expect([HACK_TITLES.lateCheckFights, HACK_TITLES.instigator]).toEqual(['Late checks start fights', 'Instigator penalties'])
-    const hacks = GENESIS_HACK_GROUPS.find((g) => g.id === 'fighting')!.hacks
-    expect(hacks.slice(-13, -3)).toEqual(['fightOnce', 'fightLimit', 'fightMisconduct', 'lateCheckFights', 'latePenalty', 'instigator', 'instigatorPims', 'instigatorMisconduct', 'fightInjuries', 'injuredFightFix'])
-    expect(lateCheckCode(0xf080).length).toBe(0x160)
-  })
 
   it('start a fight at the same pair’s second late check, and leave CCStart', () => {
     const m = stoppage()

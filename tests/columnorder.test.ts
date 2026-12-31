@@ -4,7 +4,6 @@ import {
   DEFAULT_ORDER_NAMES,
   groupLabels,
   loadOrder,
-  missingNames,
   moveColumn,
   orderKey,
   saveOrder,
@@ -31,7 +30,6 @@ describe('attribute column order', () => {
       expect(shown(labels, defaultOrder(labels, DEFAULT_ORDER_NAMES.skaters))).toEqual([
         'Wgt', 'Chk', 'Spd', 'Agl', 'ShP', 'ShA', 'StH', 'Pas', 'OfA', 'DfA', 'End', 'Agr', 'Rgh', 'H/F',
       ])
-      expect(missingNames(labels, DEFAULT_ORDER_NAMES.skaters)).toEqual([])
     }
   })
 
@@ -41,15 +39,13 @@ describe('attribute column order', () => {
       'Wgt', 'PkC', 'Spd', 'Agl', 'OfA', 'DfA', 'StR', 'StL', 'GvR', 'GvL', 'L@0', 'GlH', 'L@0', 'L@0',
     ])
     expect(defaultOrder(labels, DEFAULT_ORDER_NAMES.goalies).slice(10)).toEqual([6, 7, 8, 9])
-    expect(missingNames(labels, DEFAULT_ORDER_NAMES.goalies)).toEqual([])
     const evo = groupLabels(NHL94_EVO, 'goalies')
     expect(shown(evo, defaultOrder(evo, DEFAULT_ORDER_NAMES.goalies)).slice(10)).toEqual(['G7', 'GlH', 'G9', 'G10'])
   })
 
-  it('appends what a game has that the list does not name, and reports names it lacks', () => {
+  it('appends what a game has that the list does not name, and passes over names it lacks', () => {
     const labels = ['Spd', 'Foo', 'Wgt', 'Bar']
     expect(defaultOrder(labels, ['wgt', 'spd', 'Chk'])).toEqual([2, 0, 1, 3])
-    expect(missingNames(labels, ['wgt', 'spd', 'Chk'])).toEqual(['Chk'])
   })
 
   it('takes only a saved order that names every column once', () => {

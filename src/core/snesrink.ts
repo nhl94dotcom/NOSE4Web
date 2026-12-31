@@ -93,13 +93,6 @@ function readRink(rom: Uint8Array): Rink | null {
   return rink
 }
 
-// The palette rows the rink's map draws in.
-export function snesRinkRowsUsed(rom: Uint8Array): number[] {
-  const rink = readRink(rom)
-  if (!rink) return []
-  return [...new Set(rink.words.map((word) => (word & PALETTE_BITS) >> PALETTE_SHIFT))].sort((a, b) => a - b)
-}
-
 // SNES 4 bits a pixel tiles: two planes interleaved by row, then the other two.
 function tilePixel(tiles: Uint8Array, tile: number, x: number, y: number): number {
   const bit = 7 - x

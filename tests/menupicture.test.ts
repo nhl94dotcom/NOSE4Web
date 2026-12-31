@@ -138,7 +138,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Game Setup background', () 
 
   it('merges the most alike squares of a busy picture into the room there is, in at most 25 colours of its own', () => {
     const project = open()
-    const made = menuPictureFromImage(busy(320, 224), 320, 224, menuPicturePalette(project.bytes)!)
+    const screen = menuPicturePalette(project.bytes)!
+    const made = menuPictureFromImage(busy(320, 224), 320, 224, screen)
     expect(made.distinct).toBeGreaterThan(MENU_PICTURE_TILES)
     expect(made.tiles.length).toBeLessThanOrEqual(MENU_PICTURE_TILES)
     expect(MENU_PICTURE_COLOURS).toBe(25)
@@ -148,8 +149,12 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Game Setup background', () 
     expect(made.map[6] & 0x7ff).toBe(blank)
     expect(made.map[2 * 40 + 7] & 0x7ff).toBe(blank)
     expect(made.map[4 * 40 + 6] & 0x7ff).not.toBe(blank)
-    const own = new Set([0, 2, 8, 9, 10, 11, 12, 13, 14, 15, ...Array.from({ length: 15 }, (_, i) => 49 + i)].map((i) => made.palette[i]))
-    expect(own.size).toBeLessThanOrEqual(25)
+    // Its own colours: ten of row 0 and row 3's fifteen (whose see-through place, 48, may change too). The rest stay
+    // the screen's.
+    const own = [0, 2, 8, 9, 10, 11, 12, 13, 14, 15, ...Array.from({ length: 15 }, (_, i) => 49 + i)]
+    expect(own).toHaveLength(MENU_PICTURE_COLOURS)
+    const others = (palette: number[]) => palette.filter((_, i) => i !== 48 && !own.includes(i))
+    expect(others(made.palette)).toEqual(others(screen))
     const hacked = openRom(buildRom(withMenuPicture(project, made)))
     expect(readMenuPicture(hacked.bytes)!.tiles).toBe(made.tiles.length)
   })

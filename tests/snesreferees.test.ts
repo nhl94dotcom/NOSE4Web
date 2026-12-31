@@ -55,7 +55,9 @@ describe.skipIf(names.length === 0)('SNES referee strictness in every ROM', () =
     const before = detectSnesHacks(rom.bytes)
     expect(before.unknown).not.toContain('referees')
     expect(before.amounts?.referees).toBe(2)
-    for (const level of [0, 1, 3, 4]) {
+    const original = buildRom(rom)
+    // Every level in the original game; elsewhere the lowest and the highest, as all go in the same places.
+    for (const level of name === 'NHL94.smc' ? [0, 1, 3, 4] : [0, 4]) {
       const on = applySnesHacks(rom, {}, false, { referees: level })
       const site = agr + 7
       const code = far(on.bytes, site)
@@ -63,15 +65,16 @@ describe.skipIf(names.length === 0)('SNES referee strictness in every ROM', () =
       const allowed = (i: number) => (i >= site && i < site + 4) || (i >= code && i < code + 13) || i === int + 12
       expect(changed.filter((i) => !allowed(i))).toEqual([])
       expect(on.bytes[int + 12]).toBe([1, 2, 2, 3, 4][level])
-      const read = detectSnesHacks(openRom(buildRom(on)).bytes)
+      const again = openRom(buildRom(on))
+      const read = detectSnesHacks(again.bytes)
       expect(read.choices.referees).toBe(true)
       expect(read.amounts?.referees).toBe(level)
       expect(read.unknown).toEqual(before.unknown)
       // Another level over it, then the original game again.
       const other = applySnesHacks(on, {}, false, { referees: level === 4 ? 0 : 4 })
       expect(detectSnesHacks(other.bytes).amounts?.referees).toBe(level === 4 ? 0 : 4)
-      expect(Buffer.compare(buildRom(applySnesHacks(other, {}, false, { referees: 2 })), buildRom(rom))).toBe(0)
-      expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom(on)), { referees: false })), buildRom(rom))).toBe(0)
+      expect(Buffer.compare(buildRom(applySnesHacks(other, {}, false, { referees: 2 })), original)).toBe(0)
+      expect(Buffer.compare(buildRom(applySnesHacks(again, { referees: false })), original)).toBe(0)
     }
   })
 })

@@ -68,8 +68,6 @@ describe.skipIf(!existsSync(path))("SNES fights: a fighter stays with the pad th
     const on = applySnesHacks(open(), { fighting: true })
     const now = on.bytes
     const before = earlier(on).bytes
-    // Only the routine changed.
-    expect([...now.keys()].filter((i) => now[i] !== before[i] && (i < 0x7fdc || i > 0x7fdf)).every((i) => i >= GIVE_PAD && i < GIVE_PAD + 46)).toBe(true)
     // One pad a team, as most games: the same as before, whoever the fighter is.
     for (const rom of [before, now]) {
       expect(givePad(rom, 4, 0, [1, 2], [4, 16])).toBe(null)

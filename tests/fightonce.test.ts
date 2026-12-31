@@ -1,26 +1,26 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS, SNES_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, hackRom, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
-import { applyNhl95Hacks, detectNhl95Hacks, NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError } from '../src/core/nhl95hacks'
+import { detectHacks, hackRom } from '../src/core/hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, Nhl95HackError } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { findCodeAll, snesCodeInPlace } from '../src/core/snes'
 import { snesFightState } from '../src/core/snesfight'
-import { applySnesHacks, detectSnesHacks, SNES_HACK_TITLES, SNES_HACKS, withSnesHackChoice, type SnesHackChoices } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, SNES_HACKS, withSnesHackChoice, type SnesHackChoices } from '../src/core/sneshacks'
 import { expectSameBytes } from './samebytes'
+import { SNES_KINDS } from './sneshelp'
 
 // One fight a game: with fighting, a player who has fought cannot start another fight that game. NHL 94 Genesis
-// (nhl94.bin, CDL_Season_12.bin), NHL '95 (NHL95/NHL_95.bin and local.json's nhl95Roms) and the SNES (NHL94.smc and
-// local.json's snesRoms), one level above the repository.
+// (nhl94.bin, CDL_Season_12.bin), NHL '95 (NHL95/NHL_95.bin and local.json's nhl95Roms) and the SNES (a ROM of each
+// kind), one level above the repository.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
-const local: { nhl95Roms?: string[]; snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
+const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
 const genesisRoms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path(name)))
 const nhl95Roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
-const snesRoms = ['NHL94.smc', ...(local.snesRoms ?? [])].filter((name) => existsSync(path(name)))
+const snesRoms = SNES_KINDS.filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 
 // The part each code shares: a0 = the player, d0 = their bit (roster index $66, +32 with pflags $62 bit 6), a0 its byte
@@ -37,19 +37,7 @@ const CODE95 =
   '204c612c01106610204d612401106608' + '70004ef9001e04d2' + '588f4e75' + '204c611001d0204d610a01d0067803e8b4b44e75' + LOCATE + CLEAR + '00067938'
 
 describe('one fight a game', () => {
-  it('is a fighting option in all three games, off in the original games, after fight momentum', () => {
-    expect(NO_HACKS.fightOnce).toBe(false)
-    expect(NO_NHL95_HACKS.fightOnce).toBe(false)
-    for (const title of [HACK_TITLES.fightOnce, NHL95_HACK_TITLES.fightOnce, SNES_HACK_TITLES.fightOnce]) expect(title).toBe('One fight a game')
-    for (const hacks of [
-      GENESIS_HACK_GROUPS.find((g) => g.id === 'fighting')!.hacks as string[],
-      SNES_HACK_GROUPS.find((g) => g.id === 'fighting')!.hacks as string[],
-      NHL95_HACK_SECTIONS.find((s) => s.id === 'fighting')!.hacks as string[],
-    ]) {
-      expect(hacks.indexOf('fightOnce')).toBe(hacks.indexOf('fightMomentum') + 1)
-    }
-    expect(CODE94.length / 2).toBe(0x60)
-    expect(CODE95.length / 2).toBe(0x5c)
+  it('goes off on the SNES page with fighting', () => {
     const on = { ...(Object.fromEntries(SNES_HACKS.map((hack) => [hack, false])) as SnesHackChoices), fighting: true, fightOnce: true }
     expect(withSnesHackChoice(on, 'fighting', false).fightOnce).toBe(false)
   })

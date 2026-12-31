@@ -93,7 +93,7 @@ it.skipIf(!existsSync(path('nhl94.bin')))('follows the benches as they are when 
   const painted = importGenesisRink(floored, 'play', { rgba: pictureToImage({ width: 384, height: 680, pixels: px }, palette), width: 384, height: 680 }, palette, true).rom
   const built = buildRom({ ...p, bytes: painted })
   const at = readU32(built, 0x15f02)
-  checkOnFloor(built, at)
+  expect(checkOnFloor(built, at)).toBeGreaterThan(0)
   // Both benches painted solid: no floor left to draw on the rink in play, the colour still known, the reverse
   // rink's as it was.
   const solid = d.picture.pixels.slice(0, 384 * 680)
@@ -115,8 +115,6 @@ it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95", ()
   expect(readGreyFloor(p)).toBeUndefined()
 })
 
-// The floor's room in the sprite list (Match Viewer, 2026-11-30): setvideo's jsr AddArenaAnimSprite counts the floor
-// sprites on screen and keeps $40 less that at $FFF9A0, and the bench animation's and showcrowd's caps compare with it.
 // The penalty boxes' floor too (a league user's boxes showed the ice, 2026-11-30): their see-through pixels covered,
 // nothing else; the setting kept through a colour change and a rebuild, and not on a floor made before.
 it.skipIf(!existsSync(path('nhl94.bin')))("draws the penalty boxes' floor too when asked", () => {
@@ -145,6 +143,8 @@ it.skipIf(!existsSync(path('nhl94.bin')))("draws the penalty boxes' floor too wh
   expect(Buffer.compare(withGreyFloor(both, 5, false), benches)).toBe(0)
 })
 
+// The floor's room in the sprite list (Match Viewer, 2026-11-30): setvideo's jsr AddArenaAnimSprite counts the floor
+// sprites on screen and keeps $40 less that at $FFF9A0, and the bench animation's and showcrowd's caps compare with it.
 it.skipIf(!existsSync(path('nhl94.bin')))('keeps room for the floor in the sprite list, and takes it out with the floor', () => {
   const p = openRom(new Uint8Array(readFileSync(path('nhl94.bin'))))
   const hex = (rom: Uint8Array, at: number, n: number) => Buffer.from(rom.subarray(at, at + n)).toString('hex')

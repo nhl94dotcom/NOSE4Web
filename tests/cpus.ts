@@ -345,7 +345,6 @@ export class Genesis {
   private z = 0
   private v = 0
   private c = 0
-  private x = 0
 
   constructor(private rom: Uint8Array) {}
 
@@ -389,18 +388,17 @@ export class Genesis {
       const mask = maskOf(size)
       const sum = ((left & mask) >>> 0) + ((right & mask) >>> 0)
       const out = sum % (mask + 1)
-      this.c = this.x = sum > mask ? 1 : 0
+      this.c = sum > mask ? 1 : 0
       this.n = signed(out, size) < 0 ? 1 : 0
       this.z = out === 0 ? 1 : 0
       this.v = signed(left, size) + signed(right, size) !== signed(out, size) ? 1 : 0
       return out
     }
-    const minus = (left: number, right: number, size: Size, compare: boolean) => {
+    const minus = (left: number, right: number, size: Size) => {
       const mask = maskOf(size)
       const [l, r] = [(left & mask) >>> 0, (right & mask) >>> 0]
       const out = ((l - r) & mask) >>> 0
       this.c = l < r ? 1 : 0
-      if (!compare) this.x = this.c
       this.n = signed(out, size) < 0 ? 1 : 0
       this.z = out === 0 ? 1 : 0
       this.v = signed(l, size) - signed(r, size) !== signed(out, size) ? 1 : 0
@@ -448,7 +446,7 @@ export class Genesis {
       if (reg === 3) return indexed(pc)
       if (reg !== 4) throw new Error(`mode at ${pc.toString(16)}`)
       const value = size === 4 ? next(4) : next(2) & maskOf(size)
-      return { get: () => value, set: () => {} }
+      return { get: () => value, set: () => { throw new Error(`write to an immediate at ${pc.toString(16)}`) } }
     }
     const call = (to: number) => {
       const hook = hooks.get(to)
@@ -483,11 +481,12 @@ export class Genesis {
           if (kind > 0) it.set((kind === 1 ? value ^ bit : kind === 2 ? value & ~bit : value | bit) >>> 0)
           continue
         }
-        if (!size) throw unknown()
+        // ori, andi and eori to the flags or SR (7, 4), and to an address register, which there is none of.
+        if (!size || mode === 1 || (mode === 7 && reg === 4)) throw unknown()
         const value = size === 4 ? next(4) : next(2) & maskOf(size)
         const it = operand(mode, reg, size)
-        if (high === 6) minus(it.get(), value, size, true)
-        else if (high === 2) it.set(minus(it.get(), value, size, false))
+        if (high === 6) minus(it.get(), value, size)
+        else if (high === 2) it.set(minus(it.get(), value, size))
         else if (high === 3) it.set(plus(it.get(), value, size))
         else if (high === 0 || high === 1 || high === 5) {
           const old = it.get()
@@ -547,7 +546,7 @@ export class Genesis {
         logic(0, size)
       } else if ((op & 0xff00) === 0x4400 && size) {
         const it = operand(mode, reg, size)
-        it.set(minus(0, it.get(), size, false))
+        it.set(minus(0, it.get(), size))
       } else if ((op & 0xff00) === 0x4a00 && size) {
         logic(operand(mode, reg, size).get(), size)
       } else if (line === 5 && size) {
@@ -555,7 +554,7 @@ export class Genesis {
         if (mode === 1) a[reg] += op & 0x100 ? -value : value
         else {
           const it = operand(mode, reg, size)
-          it.set(op & 0x100 ? minus(it.get(), value, size, false) : plus(it.get(), value, size))
+          it.set(op & 0x100 ? minus(it.get(), value, size) : plus(it.get(), value, size))
         }
       } else if (line === 5 && mode === 1) {
         const to = pc + signed(next(2), 2)
@@ -572,7 +571,7 @@ export class Genesis {
         if (!short) pc += 2
         if (((op >> 8) & 15) === 1) call(to)
         else if (holds((op >> 8) & 15)) pc = to
-      } else if (line === 7) {
+      } else if (line === 7 && !(op & 0x100)) {
         d[high] = signed(op & 0xff, 1)
         logic(d[high], 4)
       } else if ((line === 8 || line === 12) && !size && !(op & 0x100)) {
@@ -594,17 +593,19 @@ export class Genesis {
         // suba, cmpa, adda.
         const bytes: Size = op & 0x100 ? 4 : 2
         const value = signed(operand(mode, reg, bytes).get(), bytes)
-        if (line === 11) minus(a[high], value, 4, true)
+        if (line === 11) minus(a[high], value, 4)
         else a[high] += line === 13 ? value : -value
       } else if ([8, 9, 11, 12, 13].includes(line) && size) {
+        // Dn to a register is another instruction: sbcd, subx, cmpm, abcd or addx (of these only eor has Dn to Dn).
+        if (op & 0x100 && (mode === 1 || (mode === 0 && line !== 11))) throw unknown()
         const it = operand(mode, reg, size)
         const value = it.get()
         const mine = (d[high] & maskOf(size)) >>> 0
         const toMemory = !!(op & 0x100)
-        if (line === 11 && !toMemory) minus(mine, value, size, true)
+        if (line === 11 && !toMemory) minus(mine, value, size)
         else {
           let out: number
-          if (line === 9) out = toMemory ? minus(value, mine, size, false) : minus(mine, value, size, false)
+          if (line === 9) out = toMemory ? minus(value, mine, size) : minus(mine, value, size)
           else if (line === 13) out = plus(mine, value, size)
           else logic((out = (line === 8 ? mine | value : line === 12 ? mine & value : mine ^ value) >>> 0), size)
           if (toMemory) it.set(out)
@@ -618,10 +619,10 @@ export class Genesis {
         this.c = 0
         for (let i = 0; i < count; i++) {
           if (op & 0x100) {
-            this.c = this.x = Math.floor(value / 2 ** (size * 8 - 1)) & 1
+            this.c = Math.floor(value / 2 ** (size * 8 - 1)) & 1
             value = ((value << 1) & maskOf(size)) >>> 0
           } else {
-            this.c = this.x = value & 1
+            this.c = value & 1
             value = ((kind === 0 ? signed(value, size) >> 1 : value >>> 1) & maskOf(size)) >>> 0
           }
         }

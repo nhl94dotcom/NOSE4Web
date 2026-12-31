@@ -6,9 +6,6 @@ import { buildRom, openRom } from '../src/core/rom'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
-const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
-const local: { snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const snesNames = ['NHL94.smc', ...(local.snesRoms ?? [])].filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at, at + n)).toString('hex')
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1]
@@ -54,8 +51,10 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('three-round shootout (SNES)', (
     expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom({ ...rom, bytes: on })), { nhlShootout: false })), buildRom(rom))).toBe(0)
   })
 
-  snesNames.forEach((name) => {
-    it(`${name}: goes in and comes out`, () => {
+  // One of each kind: a rebuilt league ROM and an SA-1 one (the original's is above). snes.test.ts puts it into every
+  // SNES ROM with the other hacks.
+  ;['nhl94snes_2026.sfc', 'nhl94snes_SA1.sfc'].forEach((name) => {
+    it.skipIf(!existsSync(path(name)))(`${name}: goes in and comes out`, () => {
       const rom = open(name)
       expect(detectSnesHacks(rom.bytes).unknown).not.toContain('nhlShootout')
       const on = openRom(buildRom(applySnesHacks(rom, { nhlShootout: true })))

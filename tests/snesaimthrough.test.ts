@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
-import { applySnesHacks, detectSnesHacks, SNES_AMOUNT_RANGES, withSnesHackChoice } from '../src/core/sneshacks'
-import { loRomOffset } from '../src/core/snes'
+import { applySnesHacks, detectSnesHacks, withSnesHackChoice } from '../src/core/sneshacks'
+import { findCodeAll, loRomOffset } from '../src/core/snes'
 import { expectSameBytes } from './samebytes'
 
 // Shots on aim, no bobbles and goalies letting shots through (the user's ideas of 2026-12-22), on every local build.
@@ -14,22 +14,12 @@ const BUILDS = ['NHL94.smc', ...(local.snesRoms ?? []), 'SA1_60fps_league.smc', 
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
-const findAll = (rom: Uint8Array, pattern: string) => {
-  const parts = pattern.match(/../g)!.map((p) => (p === '..' ? -1 : parseInt(p, 16)))
-  const found: number[] = []
-  for (let i = 0; i + parts.length <= rom.length; i++) if (parts.every((p, j) => p < 0 || rom[i + j] === p)) found.push(i)
-  return found
-}
 const one = (rom: Uint8Array, pattern: string) => {
-  const found = findAll(rom, pattern)
+  const found = findCodeAll(rom, pattern)
   expect(found.length).toBe(1)
-  return found[0]
+  return found[0].at
 }
 const far = (rom: Uint8Array, site: number) => loRomOffset(rom[site + 3], rom[site + 1] | (rom[site + 2] << 8))
-
-it('the let-through chance runs 0 to 20', () => {
-  expect(SNES_AMOUNT_RANGES.goalieLetThrough).toEqual([0, 20])
-})
 
 describe.skipIf(BUILDS.length === 0)('SNES: shots on aim, no bobbles, goalies let shots through', () => {
   it.each(BUILDS)('%s', (name) => {
@@ -63,7 +53,8 @@ describe.skipIf(BUILDS.length === 0)('SNES: shots on aim, no bobbles, goalies le
     expectSameBytes(buildRom(applySnesHacks(caught, { noBobbles: true })), buildRom(caught))
     expectSameBytes(buildRom(applySnesHacks(caught, { noBobbles: false })), buildRom(rom))
 
-    // Goalies let shots through: 20%, a set chance.
+    // Goalies let shots through: 20%, a set chance, and the most there can be.
+    expect(() => applySnesHacks(rom, {}, false, { goalieLetThrough: 21 })).toThrow(/from 0 to 20/)
     const flat = reopen(applySnesHacks(rom, { goalieLetThrough: true }, false, { goalieLetThrough: 20 }))
     const flatState = detectSnesHacks(flat.bytes)
     expect(flatState.choices).toEqual({ ...before.choices, goalieLetThrough: true })

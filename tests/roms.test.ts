@@ -31,8 +31,13 @@ const problems = (project: RomProject) => checkProject(project).filter((finding)
 const asMade = (name: string) => (/2on2/i.test(name) ? ['Playoff draws'] : [])
 const newProblems = (name: string, project: RomProject) => problems(project).filter((finding) => !asMade(name).includes(finding.where))
 const state = (project: RomProject) => ({ teams: project.teams.map((t) => ({ ...t, freeBytes: 0 })), settings: project.settings, rink: project.rinkPalette })
+// A team's pictures as text, the pixels as characters: much quicker to compare than arrays.
 const pictures = (project: RomProject) =>
-  project.teams.map((_, team) => [menuLogoPalette(project, team), ...pictureKinds(project).map((kind) => currentPicture(project, team, kind).picture)])
+  project.teams.map((_, team) =>
+    JSON.stringify([menuLogoPalette(project, team), ...pictureKinds(project).map((kind) => currentPicture(project, team, kind).picture)], (_, value) =>
+      value instanceof Uint8Array ? Buffer.from(value).toString('latin1') : value,
+    ),
+  )
 
 describe.skipIf(names.length === 0)('every ROM on this computer', () => {
   // Numbered, so that no ROM's name appears in the test results.
@@ -98,11 +103,6 @@ describe.skipIf(names.length === 0)('every ROM on this computer', () => {
         expect(state(reopened)).toEqual(state(project))
       })
     })
-  })
-
-  it('treats a position as empty by design only when most teams leave it empty', () => {
-    const project = open(names[0])
-    expect(emptyLineSlots(project.teams).flat().some(Boolean)).toBe(names[0] !== 'nhl94.bin')
   })
 })
 
@@ -201,7 +201,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('a ROM whose teams each have the
     const space = teamSpace(project.teams, project.layout)
     expect(space.available).toBe(SLOT)
     expect(space.team).toBeDefined()
-    expect(space.used).toBe(Math.max(...project.teams.map(teamContentSize)))
+    expect(space.used).toBe(Math.max(...project.teams.map((team) => teamContentSize(team, project.layout))))
 
     // Anaheim has 18 players; four more still fit its own room.
     let anaheim = project.teams[0]

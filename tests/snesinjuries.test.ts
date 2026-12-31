@@ -48,12 +48,13 @@ describe.skipIf(names.length === 0)('the SNES injuries choice', () => {
       const project = open(name)
       const state = detectSnesHacks(project.bytes)
       expect(state.unknown).not.toContain('injuries')
+      // Each choice over the last, then out.
+      let rom = project
       for (const choice of [1, 2, 3, 4, 5]) {
-        const on = applySnesHacks(project, {}, false, { injuries: choice })
-        const again = openRom(buildRom(on))
-        expect(detectSnesHacks(again.bytes).amounts?.injuries).toBe(choice)
-        expect(Buffer.compare(buildRom(applySnesHacks({ ...again, source: project.source }, {}, false, { injuries: 0 })), buildRom(project))).toBe(0)
+        rom = openRom(buildRom(applySnesHacks(rom, {}, false, { injuries: choice })))
+        expect(detectSnesHacks(rom.bytes).amounts?.injuries).toBe(choice)
       }
+      expect(Buffer.compare(buildRom(applySnesHacks(rom, {}, false, { injuries: 0 })), buildRom(project))).toBe(0)
     })
   })
 })

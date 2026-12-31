@@ -23,7 +23,6 @@ for (const [name, pointers, original] of [
       expect([title.picture.width, title.picture.height]).toEqual([256, 224])
       const rgba = pictureToImage(title.picture, title.palette)
       const made = titlePictureFromImage(project, rgba, 256, 224, titlePicturePalette(project)!)
-      expect(made.tiles.length).toBeLessThanOrEqual(896)
       const on = withTitlePicture(project, made)
       // Both pointers to the new picture, in free room.
       const at = readU32(on.bytes, pointers[0] + 2)
@@ -49,14 +48,21 @@ for (const [name, pointers, original] of [
       expect(readTitlePicture(back)!.original).toBe(true)
     })
 
-    it('fits a photo-like picture of any size, in at most 896 squares and the colours there are', () => {
+    it('fits a photo-like picture of any size, setting only the colours there are for it', () => {
       const project = openRom(new Uint8Array(readFileSync(path(name))))
       const [w, h] = [640, 360]
       const rgba = new Uint8ClampedArray(w * h * 4)
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgba.set([(x * 255) / w, (y * 255) / h, ((x ^ y) & 255), 255], (y * w + x) * 4)
-      const made = titlePictureFromImage(project, rgba, w, h, titlePicturePalette(project)!)
-      expect(made.tiles.length).toBeLessThanOrEqual(896)
+      const fixed = titlePicturePalette(project)!
+      const made = titlePictureFromImage(project, rgba, w, h, fixed)
+      expect(made.colours).toBeGreaterThan(titlePictureColours(project))
       expect(made.palette[0]).toBe(0)
+      // Rows 0 and 2 are the picture's (15 each) and so is some of row 1, whose 1 and 13 stay the ROM's, as row 3 does.
+      const set = made.palette.slice(16, 32).filter((colour, i) => colour !== fixed[16 + i])
+      expect(set.length).toBeGreaterThan(0)
+      expect(set.length).toBeLessThanOrEqual(titlePictureColours(project) - 30)
+      expect([made.palette[17], made.palette[29]]).toEqual([fixed[17], fixed[29]])
+      expect(made.palette.slice(48, 64)).toEqual(fixed.slice(48, 64))
       const title = readTitlePicture(withTitlePicture(project, made))!
       expect(title.original).toBe(false)
     })

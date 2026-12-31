@@ -154,6 +154,9 @@ describe.skipIf(!existsSync(ORIGINAL))("Clockwise's sprite edit on the original 
     const together = hackRom(rom, all)
     expect(detectHacks(together)).toEqual({ choices: all, unknown: [] })
     expect(tally(together)).toEqual({ original: 0, patched: 3498, own: 0 })
+    // The other two leave the fight frames' tape alone, and come out leaving it.
+    for (const t of clockwiseExtras().fight) expect(together.subarray(t.at, t.at + t.patched.length)).toEqual(t.patched)
+    expectSameBytes(withChoices(together, { headBleeding: false, goalieBladeFix: false }), hackRom(rom, { ...NO_HACKS, fighting: 'on', clockwiseSprites: true }))
     const withoutIt = hackRom(rom, { ...NO_HACKS, ...others })
     expect(together.length).toBe(withoutIt.length)
     expect(outsideDiffers(together, withoutIt)).toEqual([])
@@ -300,9 +303,10 @@ describe("NOSE4Web's additions to Clockwise's sprite edit: data", () => {
     // The fight frames lie in the fighting patch's frames, past Clockwise's records.
     expect(fight[0].at).toBeGreaterThan(clockwiseRecords().at(-1)!.at)
     // The untaped frames' tape is in the sprite tiles among Clockwise's records, but in none of them.
+    const records = clockwiseRecords()
     for (const t of sprite) {
       expect(t.at).toBeGreaterThanOrEqual(0x5de84)
-      for (const r of clockwiseRecords()) expect(t.at < r.at + r.original.length && r.at < t.at + t.original.length).toBe(false)
+      expect(records.filter((r) => t.at < r.at + r.original.length && r.at < t.at + t.original.length)).toEqual([])
     }
   })
 
@@ -419,16 +423,6 @@ describe.skipIf(!existsSync(ORIGINAL))("NOSE4Web's additions on the original gam
     expectSameBytes(withChoices(taped, { clockwiseSprites: false }), withChoices(other, {}))
     // No fight frames, no fight tape: the original game's bytes there are not chaos's frames.
     expect(fightFrames(rom)).toBe(false)
-  })
-
-  it('goes with head bleeding and the goalie stick fix besides, which leave the fight frames’ tape alone', () => {
-    const rom = openRom(new Uint8Array(readFileSync(ORIGINAL))).bytes
-    const all: HackChoices = { ...NO_HACKS, fighting: 'on', clockwiseSprites: true, headBleeding: true, goalieBladeFix: true }
-    const together = hackRom(rom, all)
-    expect(detectHacks(together)).toEqual({ choices: all, unknown: [] })
-    for (const t of clockwiseExtras().fight) expect(together.subarray(t.at, t.at + t.patched.length)).toEqual(t.patched)
-    expectSameBytes(withChoices(together, { headBleeding: false, goalieBladeFix: false }), hackRom(rom, { ...NO_HACKS, fighting: 'on', clockwiseSprites: true }))
-    expectSameBytes(hackRom(together, NO_HACKS), rom)
   })
 
   it('leaves a ROM with Clockwise in and none of the tape as it is, and gives it the tape when the edit is turned on', () => {

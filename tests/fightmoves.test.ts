@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_CPU_PUNCH_AT, FIGHT_CPU_TEST_AT, FIGHT_GRAB_AT, FIGHT_HELD_TEST_AT, FIGHT_HIT_HIGH_AT, FIGHT_HIT_LOW_AT, FIGHT_INPUT_AT, FIGHT_INPUT_PUNCH_AT, FIGHT_KNOCKBACK_AT } from '../src/core/fight'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, fightChargeCode, fightChargeEarlier, fightChargeOutdated, fightGrabCode, fightGrabFirst, fightGrabOutdated, hackRom, HACK_TITLES, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { detectHacks, fightChargeCode, fightChargeEarlier, fightChargeOutdated, fightGrabCode, fightGrabFirst, fightGrabOutdated, hackRom, type HackChoices } from '../src/core/hacks'
 import { Genesis } from './cpus'
 import { expectSameBytes } from './samebytes'
 
@@ -16,15 +15,6 @@ const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path
 
 const MOVES = ['fightNoKnockback', 'fightCharge', 'fightGrabPunch'] as const
 const OTHERS = { fightBannerFix: true, fightInjuries: 'half' as const, instigator: 'lateAlways' as const, fightOnce: true, fightMomentum: true, lateCheckFights: true, fightLimit: 2, instigatorPims: true }
-
-describe('fight moves, in NHL 94', () => {
-  it('are off to start with, in the Fighting group', () => {
-    for (const key of MOVES) expect(NO_HACKS[key]).toBe(false)
-    expect([HACK_TITLES.fightNoKnockback, HACK_TITLES.fightCharge, HACK_TITLES.fightGrabPunch]).toEqual(['No knock-back', 'Charged punch', 'Punch out of a grab'])
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
-    for (const key of MOVES) expect(hacks).toContain(key)
-  })
-})
 
 describe.skipIf(roms.length === 0)('fight moves, in NHL 94 ROMs', () => {
   it.each(roms)('%s: each goes in alone, all together and with the other fight options, and comes out again', (name) => {

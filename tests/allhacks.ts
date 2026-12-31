@@ -1,7 +1,6 @@
 import { NO_HACKS, type HackChoices } from '../src/core/hacks'
 
-// Every Genesis hack on at once, each away from the original game. Left out only where two cannot both be on:
-// Ron Barr's coin flip (barrPick is on) and the net colours (Clockwise's sprites redraw the nets).
+// Every Genesis hack on at once, each away from the original game, but for those of ALL_HACKS_LEFT_OUT, below.
 // Fighting makes the ROM 3 MB.
 export const ALL_HACKS: HackChoices = {
   ...NO_HACKS,
@@ -150,6 +149,7 @@ export const ALL_HACKS: HackChoices = {
   speedUp: true,
 }
 
-// The keys ALL_HACKS leaves at the original game's value, on purpose (injuredFightFix: only for fighting tool builds;
+// The keys ALL_HACKS leaves at the original game's value, on purpose (barrCoin: not with barrPick; netColours:
+// Clockwise's sprites redraw the nets; injuredFightFix: only for fighting tool builds, tests/fighttool.test.ts;
 // fightMisconduct and instigatorMisconduct: not with fights 4 on 4, tests/fightmisconduct.test.ts).
 export const ALL_HACKS_LEFT_OUT: (keyof HackChoices)[] = ['barrCoin', 'netColours', 'injuredFightFix', 'fightMisconduct', 'instigatorMisconduct']

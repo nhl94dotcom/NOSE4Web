@@ -21,24 +21,22 @@ const state = (p: RomProject) => detectSnesHacks(p.bytes)
 const changes = (a: RomProject, b: RomProject) => [...a.bytes.keys()].filter((i) => a.bytes[i] !== b.bytes[i] && (i < 0x7fdc || i > 0x7fdf))
 
 describe.skipIf(!existsSync(path('NHL94.smc')))('SNES fight options', () => {
-  it.each(BUILDS)('puts each choice in and takes it out byte for byte, in %s', (name) => {
+  it.each(BUILDS)('puts each fight injuries choice in and takes it out byte for byte, and goes with the other fight options, in %s', (name) => {
     const rom = withFights(name)
     const before = state(rom)
-    for (const hack of ['instigator', 'fightInjuries'] as const) {
-      expect([hack, before.choices[hack], before.unknown.includes(hack), before.amounts![hack]]).toEqual([hack, false, false, 0])
-      const most = hack === 'instigator' ? 2 : 3
-      let last = rom
-      for (let choice = 1; choice <= most; choice++) {
-        // From the one before, and from none: the same ROM.
-        const on = set(rom, { [hack]: choice })
-        last = set(last, { [hack]: choice })
-        expect(same(on, last)).toBe(0)
-        expect(state(on).amounts).toEqual({ ...before.amounts, [hack]: choice })
-        expect(state(on).choices).toEqual({ ...before.choices, [hack]: true })
-        expect(state(on).unknown).toEqual(before.unknown)
-        expect(same(set(on, { [hack]: 0 }), rom)).toBe(0)
-        expect(same(applySnesHacks(on, { [hack]: false }), rom)).toBe(0)
-      }
+    for (const hack of ['instigator', 'fightInjuries'] as const) expect([hack, before.choices[hack], before.unknown.includes(hack), before.amounts![hack]]).toEqual([hack, false, false, 0])
+    // The fight injuries; the instigator's choices each in and out: sneslatefights.test.ts.
+    let last = rom
+    for (const choice of [1, 2, 3]) {
+      // From the one before, and from none: the same ROM.
+      const on = set(rom, { fightInjuries: choice })
+      last = set(last, { fightInjuries: choice })
+      expect(same(on, last)).toBe(0)
+      expect(state(on).amounts).toEqual({ ...before.amounts, fightInjuries: choice })
+      expect(state(on).choices).toEqual({ ...before.choices, fightInjuries: true })
+      expect(state(on).unknown).toEqual(before.unknown)
+      expect(same(set(on, { fightInjuries: 0 }), rom)).toBe(0)
+      expect(same(applySnesHacks(on, { fightInjuries: false }), rom)).toBe(0)
     }
     // Both with the fights' other options.
     const all = { fightsFour: true, fightMomentum: true, fightOnce: true, penaltyFreezeFix: true }

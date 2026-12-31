@@ -281,9 +281,12 @@ describe.skipIf(!existsSync(snesPath))('the SNES rink colours sheet', () => {
     const rows = sheet.rows(project)
     expect(rows).toHaveLength(129)
     expect(rows.slice(1).map((row) => row[1])).toContain('Centre ice')
-    // An SNES word is 5 bits each of blue, green, red: red's top bit alone is #840000 or so, never Genesis's reading.
-    const red = project.rinkPalette.findIndex((word) => word === 0x001f)
-    if (red >= 0) expect(rows[red + 1][2]).toMatch(/^#f/i)
+    // An SNES word is 5 bits each of blue, green and red, from the top: a colour whose three differ is shown so.
+    const channels = (word: number) => [word & 31, (word >> 5) & 31, (word >> 10) & 31]
+    const at = project.rinkPalette.findIndex((word) => new Set(channels(word)).size === 3)
+    expect(at).toBeGreaterThanOrEqual(0)
+    const hex = channels(project.rinkPalette[at]).map((level) => Math.round((level * 255) / 31).toString(16).padStart(2, '0'))
+    expect(rows[at + 1][2]).toBe(`#${hex.join('')}`)
     const back = importCsv(sheet, project, formatCsv(rows))
     expect(back.project.rinkPalette).toEqual(project.rinkPalette)
     // A colour changed comes back in the SNES format: pure white.

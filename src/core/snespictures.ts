@@ -342,8 +342,25 @@ export function snesLogoColoursSharedWith(rom: Uint8Array, teamCount: number, te
 // comes out smallest. It may use at most 36 tiles, as many as the largest of
 // the original logos. `like` is the frame it replaces, whose last two header
 // words, which the editor does not know the use of, are kept.
-// The smallest layout of a logo, and the box its pixels fill.
-function bestLayout(picture: Picture): { best: Layout; box: [number, number, number, number] } {
+// The smallest layout of a logo, and the box its pixels fill. It takes about 50 ms, and a build may lay every team's
+// logo out again, so the last hundred are remembered (by their pixels; nothing changes a layout once made).
+interface LogoLayout {
+  best: Layout
+  box: [number, number, number, number]
+}
+const LAYOUTS_KEPT = 100
+const layouts = new Map<string, LogoLayout>()
+function bestLayout(picture: Picture): LogoLayout {
+  let key = `${picture.width}x${picture.height}:`
+  for (const pixel of picture.pixels) key += String.fromCharCode(pixel)
+  const made = layouts.get(key) ?? workOutLayout(picture)
+  // Put in last, so that the first is the one used longest ago.
+  layouts.delete(key)
+  layouts.set(key, made)
+  if (layouts.size > LAYOUTS_KEPT) layouts.delete(layouts.keys().next().value!)
+  return made
+}
+function workOutLayout(picture: Picture): LogoLayout {
   const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < picture.width && y < picture.height ? picture.pixels[y * picture.width + x] : 0)
   const opaque: [number, number][] = []
   for (let y = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++) if (at(x, y)) opaque.push([x, y])

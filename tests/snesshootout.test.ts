@@ -189,7 +189,9 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('the new SNES choices in a proje
     expect(state.amounts).toMatchObject({ fighting: 4, injuries: 5, seasonShootout: 2 })
     expect(state.choices).toMatchObject({ fighting: true, injuries: true, seasonShootout: true })
   })
+})
 
+describe.skipIf(!existsSync(path('NHL94.smc')))('what the SNES shootout saves on the 2 MB builds', () => {
   // The SA-1 builds: their low variables in BW-RAM at $6000 on and bank $7E's game state in bank $40, so the state is
   // saved to $40:4810 up; the mark stays in WRAM ($7E:F0F0), which the game clears when it starts.
   // SA-1 by the header's map mode.

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { detectHacks, hackRom, hacksSupported, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, hackRom, hacksSupported } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 
@@ -9,7 +9,7 @@ import { expectSameBytes } from './samebytes'
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { league30Rom?: string; otherRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const names = ['nhl94.bin', ...(local.league30Rom ? [local.league30Rom] : []), ...(local.otherRoms ?? [])].filter((name) => existsSync(path(name)))
+const names = [...(local.league30Rom ? [local.league30Rom] : []), ...(local.otherRoms ?? [])].filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at, at + n)).toString('hex')
 const read32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0
@@ -48,9 +48,5 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the organ after a pause', () =>
     expect(detectHacks(bytes).choices).toEqual({ ...state.choices, organResume: true })
     // And out again: the ROM as its own hacks put in afresh make it.
     expectSameBytes(hackRom(bytes, { ...state.choices, organResume: false }), hackRom(project.bytes, state.choices))
-  })
-
-  it('is off in a ROM with no hacks', () => {
-    expect(NO_HACKS.organResume).toBe(false)
   })
 })

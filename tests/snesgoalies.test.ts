@@ -47,7 +47,7 @@ function run(code: Uint8Array, a: number, x: number, ram: Map<number, number>) {
       c = true
       pc += 1
     } else if (op === 0xe5) {
-      const r = a - (ram.get(code[pc + 1]) ?? 0) - (c ? 0 : 1)
+      const r: number = a - (ram.get(code[pc + 1]) ?? 0) - (c ? 0 : 1)
       set(r)
       c = r >= 0
       pc += 2
@@ -141,6 +141,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES goalie settings in the ori
   })
 })
 
+const KINDS = ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc']
 describe.skipIf(names.length === 0)('SNES goalie settings in every ROM', () => {
   it.each(names)('%s: each reads back, changes, goes with the others and comes out', (name) => {
     const rom = open(name)
@@ -151,7 +152,8 @@ describe.skipIf(names.length === 0)('SNES goalie settings in every ROM', () => {
       expect(before.amounts?.[hack]).toBe(SNES_AMOUNT_OFF[hack])
     }
     const amounts: Record<SnesAmount, number[]> = { goalieHold: [0, 300, 1], goalieWidth: [40, 0], goalieOut: [240, 255], goalieLine: [120, 210, 0] } as Record<SnesAmount, number[]>
-    for (const hack of GOALIES) {
+    // Each amount on one ROM of each kind (the others have the code in the same places as one of these).
+    for (const hack of KINDS.includes(name) ? GOALIES : []) {
       for (const amount of amounts[hack]) {
         const on = applySnesHacks(rom, {}, false, { [hack]: amount })
         const read = detectSnesHacks(openRom(buildRom(on)).bytes)

@@ -39,6 +39,7 @@ import { changesSince } from '../src/core/season'
 import { claimSpace } from '../src/core/space'
 import expected from './smozrom-hashes.json'
 import { ALL_HACKS, ALL_HACKS_LEFT_OUT } from './allhacks'
+import { goesInAndOutOfLeagueRoms } from './leaguehacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -206,7 +207,9 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
       // smozROM's own versions where NOSE4Web's differ (plus-minus and three stars).
       const hacked = applyHacks(opened, choices, true).bytes
       if (createHash('sha256').update(hacked).digest('hex').slice(0, 16) !== hash) wrong.push(answers)
-      // What was put in is what is found, and taking it all out gives the ROM back.
+      // What was put in is what is found, and taking it all out gives the ROM back: for one season, as the season
+      // changes only the base weight.
+      if (year !== '1950') continue
       const state = detectHacks(hacked)
       if (state.unknown.length > 0 || JSON.stringify(state.choices) !== JSON.stringify(choices)) wrong.push(`${answers} read back`)
       if (Buffer.compare(applyHacks({ ...opened, bytes: hacked }, NO_HACKS).bytes, opened.bytes) !== 0) wrong.push(`${answers} removed`)
@@ -221,100 +224,93 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect(detectHacks(stock())).toEqual({ choices: NO_HACKS, unknown: [] })
   })
 
-  it('makes each hack on its own, and the same ROM whatever was there before', () => {
+  // Every hack of ALL_HACKS by itself, so a new one cannot be forgotten. The options here go in only with others, which
+  // are put in with them: a new hack that is not read back alone fails until what it needs is listed.
+  const FIGHTS: Partial<HackChoices> = { fighting: 'on' }
+  const NEEDS: Partial<Record<keyof HackChoices, Partial<HackChoices>>> = {
+    fightMomentum: FIGHTS,
+    fightsFour: FIGHTS,
+    fightOnce: FIGHTS,
+    lateCheckFights: FIGHTS,
+    latePenalty: { ...FIGHTS, lateCheckFights: true },
+    instigator: FIGHTS,
+    fightInjuries: FIGHTS,
+    fightBannerFix: FIGHTS,
+    fightLimit: FIGHTS,
+    instigatorPims: FIGHTS,
+    fightNoKnockback: FIGHTS,
+    fightCharge: FIGHTS,
+    fightGrabPunch: FIGHTS,
+    nlcEdit: { nlcDefault: true },
+    nlcRosterTitle: { nlcRoster: true },
+    injuryCap: { injuryBonus: 2 },
+    boxScoreQrAfter: { boxScoreQr: true },
+    playoffTotals: { giveaways: true },
+    goalieLetThroughRatings: { goalieLetThrough: 5 },
+  }
+
+  it('makes every hack on its own, or with what it needs, reads it back and takes it out', () => {
     const opened = openRom(stock())
+    const full = applyHacks(opened, FULL).bytes
+    const wrong: string[] = []
+    // The ROM with only what a hack needs, made once for the hacks that need the same.
+    const needed = new Map<Partial<HackChoices>, Uint8Array>()
+    const withNeeds = (needs: Partial<HackChoices> | undefined): Uint8Array => {
+      if (!needs) return opened.bytes
+      if (!needed.has(needs)) needed.set(needs, applyHacks(opened, { ...NO_HACKS, ...needs }).bytes)
+      return needed.get(needs)!
+    }
+    for (const key of Object.keys(NO_HACKS) as (keyof HackChoices)[]) {
+      if (ALL_HACKS_LEFT_OUT.includes(key)) continue
+      const without: HackChoices = { ...NO_HACKS, ...NEEDS[key] }
+      const wanted: HackChoices = { ...without, [key]: ALL_HACKS[key] }
+      const direct = applyHacks(opened, wanted)
+      const state = detectHacks(direct.bytes)
+      if (state.unknown.length > 0 || JSON.stringify(state.choices) !== JSON.stringify(wanted)) wrong.push(`${key} read back`)
+      // Out again: as it was, but that a ROM grown for the code keeps the room, unused.
+      const before = withNeeds(NEEDS[key])
+      const out = applyHacks(direct, without).bytes
+      if (Buffer.compare(out.subarray(0, before.length), before) !== 0 || !out.subarray(before.length).every((byte) => byte === 0xff)) wrong.push(`${key} taken out`)
+      if (NEEDS[key]) continue
+      // The same ROM from one with other hacks. (Applied again, nothing changes: all of them at once, below.)
+      if (Buffer.compare(applyHacks({ ...opened, bytes: full }, wanted).bytes, direct.bytes) !== 0) wrong.push(`${key} over other hacks`)
+    }
+    expect(wrong).toEqual([])
+  }, 60000)
+
+  it('makes the other values, and hacks that share code, the same whatever was there before', () => {
+    const opened = openRom(stock())
+    // What the test above does not make: values ALL_HACKS does not have, and hacks in the same code together.
     const each: Partial<HackChoices>[] = [
-      { weightFix: 'on' },
       { weightFix: 'simple' },
-      { bodychecks: 'on' },
-      { secondAssist: true },
-      { oneTimerAssist: true },
       { oneTimerAssist: true, secondAssist: true },
-      { regainAssist: true },
       { regainAssist: true, secondAssist: true },
       { regainAssist: true, oneTimerAssist: true },
       { regainAssist: true, oneTimerAssist: true, secondAssist: true },
-      { plusMinus: true },
-      { wideRatings: true },
-      { bonuses: 'disabled' },
       { threeStars: 'linesOff' },
       { baseWeight: 102 },
       { baseWeight: 152 },
-      { checkFix: 'all120' },
       { checkFix: 'all240' },
-      { aggressionFix: true },
-      { ppPkFix: true },
-      { comebackFix: true },
-      { passFix: true },
-      { faceoffFix: true },
-      { runawayFix: true },
-      { penaltyShotTableFix: true },
-      { penaltyShotFixes: true },
-      { goaliePullFix: true },
-      { blindRingFix: true },
-      { snipingFix: true },
-      { awarenessFix: true },
-      { centreDefenceFix: true },
-      { goalieTurnFix: true },
-      { goalieBladeFix: true },
-      { shotScatterFix: true },
-      { shotsOnAim: true },
-      { noBobbles: true },
-      { goalieLetThrough: 5 },
       { goalieLetThrough: 3, goalieLetThroughRatings: true },
       { referees: 'veryLenient' },
       { referees: 'veryStrict' },
-      { crowdFix: true },
-      { skatersFix: true },
       { skatersFix: true, threeOnThree: 'season' },
-      { benchHopFix: true },
-      { barrPick: true },
-      { stickShots: true },
-      { openNetFix: true },
-      { seasonTies: 'overtime' },
-      { repeatCheckFix: true },
-      { goalieHold: 0 },
+      { barrCoin: true },
       { goalieHold: 300 },
-      { diveHold: 30 },
       { goalieHold: 0, diveHold: 300 },
-      { goalieWidth: 40, goalieOut: 224 },
       { goalieLine: 96 },
-      { stamina: true },
-      { energyDrain: 65, energyRecovery: 6 },
-      { noSkatingDrain: true },
-      { burstEnergy: 0 },
       { noSkatingDrain: true, burstEnergy: 0, hitEnergy: 1365, holdEnergy: 683 },
-      { speedBurst: 24 },
-      { turnRate: 300 },
-      { realTime: true },
       { injuries: 'never' },
       { injuries: 'penaltyOnly' },
-      { injuries: 'period' },
       { injuries: 'game' },
-      { hotColdRange: 4 },
       { hotColdRange: 0 },
-      { noIcing: true },
-      { hybridIcing: true },
-      { fightSeconds: 150 },
-      { shootoutInjuries: true },
       { fightSeconds: 150, penaltySeconds: 30 },
-      { bCheckPenaltiesOff: 'asPenaltiesOn' },
       { bCheckPenaltiesOff: 'forum' },
-      { goalieDelay: 12 },
-      { introWait: 20 },
-      { puckFriction: 8 },
-      { puckColours: 'home' },
       { puckColours: 'away' },
       { netColours: 'crowd' },
       { netColours: 'home' },
-      { greenFan: true },
       { goalieDelay: 128 },
-      { fourthPeriodOvertime: 5940 },
-      { anyPosition: true },
-      { hitEnergy: 204 },
-      { holdEnergy: 102 },
       { hitEnergy: 204, holdEnergy: 102 },
-      { injuryBonus: 2 },
       { injuryBonus: 2, injuryCap: 12, hitEnergy: 204 },
     ]
     // Built once: applyHacks works on a copy, so every change below starts from the same full set.
@@ -822,50 +818,9 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     expect(Buffer.compare(applyHacks({ ...opened, bytes: both }, NO_HACKS).bytes, opened.bytes)).toBe(0)
   })
 
-  it('makes every hack at once, reads them all back and takes them all out', () => {
-    const opened = openRom(stock())
-    const all: HackChoices = {
-      ...FULL,
-      oneTimerAssist: true,
-      checkFix: 'all120',
-      aggressionFix: true,
-      ppPkFix: true,
-      comebackFix: true,
-      passFix: true,
-      faceoffFix: true,
-      runawayFix: true,
-      penaltyShotTableFix: true,
-      penaltyShotFixes: true,
-      goaliePullFix: true,
-      blindRingFix: true,
-      snipingFix: true,
-      awarenessFix: true,
-      centreDefenceFix: true,
-      goalieTurnFix: true,
-      goalieBladeFix: true,
-      shotScatterFix: true,
-      crowdFix: true,
-      barrPick: true,
-      stickShots: true,
-      goalieHold: 300,
-      goalieWidth: 40,
-      goalieOut: 224,
-      goalieLine: 144,
-      stamina: true,
-      energyDrain: 65,
-      energyRecovery: 6,
-      speedBurst: 24,
-      turnRate: 300,
-      realTime: true,
-    }
-    const hacked = applyHacks(opened, all)
-    expect(detectHacks(hacked.bytes)).toEqual({ choices: all, unknown: [] })
-    expect(Buffer.compare(applyHacks(hacked, NO_HACKS).bytes, opened.bytes)).toBe(0)
-  })
-
   it('makes every hack there is at once, fighting included, reads them all back and takes them all out', () => {
     const opened = openRom(stock())
-    // Every choice is away from the original game, but for the two that cannot be on with others.
+    // Every choice is away from the original game, but for those allhacks.ts leaves out on purpose.
     for (const key of Object.keys(NO_HACKS) as (keyof HackChoices)[]) {
       if (ALL_HACKS_LEFT_OUT.includes(key)) expect(ALL_HACKS[key], key).toBe(NO_HACKS[key])
       else expect(ALL_HACKS[key], key).not.toBe(NO_HACKS[key])
@@ -873,6 +828,8 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     const hacked = applyHacks(opened, ALL_HACKS)
     expect(hacked.bytes.length).toBe(0x300000)
     expect(detectHacks(hacked.bytes)).toEqual({ choices: ALL_HACKS, unknown: [] })
+    // Applied again, nothing changes.
+    expectSameBytes(applyHacks(hacked, ALL_HACKS).bytes, hacked.bytes)
     // Taken out, the ROM is the original game again. So much code fills the first 1 MB, so the ROM grew to 2 MB
     // before fighting made it 3; the fights' MB goes, the room the other hacks were given stays, unused.
     const out = applyHacks(hacked, NO_HACKS).bytes
@@ -1182,6 +1139,17 @@ describe.skipIf(leagueNames.length === 0)("a league ROM's own hacks applied agai
       expectSameBytes(applyHacks(again, off).bytes, applyHacks(opened, off).bytes)
     }
   }, 120000)
+})
+
+// Six hacks with code or numbers apart from each other's, in and out of every league ROM together (each alone in the
+// original game above).
+goesInAndOutOfLeagueRoms('six small hacks together (Genesis)', {
+  barrPick: true,
+  choppyIce: true,
+  clutchTime: true,
+  fightSeconds: 150,
+  delayedCalls: true,
+  diveHold: 30,
 })
 
 describe.skipIf(!hasRom)('the checking fix', () => {

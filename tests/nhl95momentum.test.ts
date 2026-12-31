@@ -1,16 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, Nhl95HackError } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 
 // Fight momentum in NHL '95: with Vancecookcobxin's fighting, the winner's team gets +2 Agility and +2 Speed for 90
-// seconds of play. NHL '95 (USA) at ../NHL95/NHL_95.bin, and the NHL '95 league ROMs named in local.json's nhl95Roms.
+// seconds of play. NHL '95 (USA) at ../NHL95/NHL_95.bin, and the NHL '95 league ROMs named in local.json's nhl95Roms
+// but W18p.bin, whose code is W18.bin's.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const names = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const names = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
@@ -26,15 +27,6 @@ const CODE =
   '4a78f75267045378f7524ef90008abb4' +
   '4278c0204278c0284278f7504278f7524e75' +
   '11eb0062f75002380040f75031fc005af752377cffff00444e75'
-
-describe("fight momentum in NHL '95", () => {
-  it('is a fighting option, off in the original game', () => {
-    expect(NO_NHL95_HACKS.fightMomentum).toBe(false)
-    expect(NHL95_HACK_TITLES.fightMomentum).toBe('Fight momentum')
-    expect(NHL95_HACK_SECTIONS.find((s) => s.id === 'fighting')!.hacks).toContain('fightMomentum')
-    expect(CODE.length / 2).toBe(0x9a)
-  })
-})
 
 describe.skipIf(names.length === 0)("fight momentum in each NHL '95 ROM", () => {
   it.each(names)('goes in with fighting and comes out of %s', (name) => {

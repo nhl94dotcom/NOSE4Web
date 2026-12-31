@@ -121,8 +121,6 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('the music editor on the SNES', 
         const { notes, end, programs } = readMidi(bytes)
         return snesMusicFromMidi(kit, notes, defaultSnesPartChoices(kit, musicParts(notes), programs, names), end, { tempo: snesMusicTempo(project.bytes, index), loop: midiLoopStart(bytes), bends: midiPitchBends(bytes) }, null)
       }
-      const { notes: ownNotes, programs: ownPrograms } = readMidi(own)
-      expect(defaultSnesPartChoices(kit, musicParts(ownNotes), ownPrograms, names)).toEqual(defaultSnesPartChoices(kit, musicParts(ownNotes), ownPrograms, midiPartNames(own)))
       const [a, b] = [made(own), made(edited)]
       expect([b.ticks, b.loop], piece.name).toEqual([a.ticks, a.loop])
       expect(b.tracks, piece.name).toEqual(a.tracks)

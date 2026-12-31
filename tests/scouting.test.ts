@@ -222,7 +222,7 @@ describe.skipIf(!existsSync(path('CDL_Season_12.bin')))('a script with a line ta
       expect(all(fixed).replace(/ +/g, ' '), name).toBe(all(before).replace(/ +/g, ' '))
       if (name.startsWith('CDL')) expect(line(fixed, 27).text, name).toContain('Ace here.' + ' '.repeat(21) + "Tonight's")
       const built = buildRom({ ...rom, settings: { ...rom.settings, scouting: fixed } })
-      // Only the script's room and the checksum change; the menu picture after it is as it was.
+      // It reads back as written, and the bytes after the script's room, where the menu picture is, are as they were.
       const reopened = openRom(built)
       expect(reopened.settings.scouting!.missing, name).toBeUndefined()
       expect(reopened.settings.scouting!.lines.map((l) => l.text), name).toEqual(fixed.lines.map((l) => l.text))

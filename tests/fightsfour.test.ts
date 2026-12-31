@@ -98,15 +98,17 @@ describe.skipIf(!has('NHL94.smc'))('SNES: fights 4 on 4', () => {
     const rom = open(name)
     const base = name === 'NHL94.smc' ? { fighting: true } : {}
     const others = { ...base, releaseFix: true, fightMomentum: true, fightOnce: true, shootoutInjuries: true, injuryBonus: true }
-    const a = reopen(applySnesHacks(reopen(applySnesHacks(rom, others, false, { threeOnThree: 1 })), { fightsFour: true }))
+    const without = reopen(applySnesHacks(rom, others, false, { threeOnThree: 1 }))
+    const a = reopen(applySnesHacks(without, { fightsFour: true }))
     const b = reopen(applySnesHacks(reopen(applySnesHacks(rom, { ...base, fightsFour: true })), others, false, { threeOnThree: 1 }))
     for (const p of [a, b]) {
       const state = detectSnesHacks(p.bytes)
       expect(state.choices).toMatchObject({ ...others, fightsFour: true, threeOnThree: true })
-      expectSameBytes(buildRom(applySnesHacks(p, { fightsFour: false })), buildRom(applySnesHacks(p, { fightsFour: false, fightOnce: true })))
       const off = applySnesHacks(p, { ...Object.fromEntries(Object.keys(others).map((hack) => [hack, detectSnesHacks(rom.bytes).choices[hack as 'fighting']])), fightsFour: false }, false, { threeOnThree: 0 })
       expectSameBytes(buildRom(off), buildRom(rom))
     }
+    // Off alone: the others as they were. (Where it went in first, theirs is not where it would be without it.)
+    expectSameBytes(buildRom(applySnesHacks(a, { fightsFour: false })), buildRom(without))
   })
 
   it('needs fights, and goes out with them', () => {
@@ -262,9 +264,9 @@ describe('fights 4 on 4: a power-play goal lets out the one with the least time 
     const on = applySnesHacks(fights, { fightsFour: true })
     for (const team of [0, 1] as const) checkGoals((box) => snesGoal(fights.bytes, team, box), (box) => snesGoal(on.bytes, team, box))
   })
-  it.skipIf(!has('NHL94.bin'))('NHL 94 Genesis', () => {
-    const fights = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on' }))
-    const on = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }))
+  it.skipIf(!has('nhl94.bin'))('NHL 94 Genesis', () => {
+    const fights = buildRom(applyHacks(open('nhl94.bin'), { ...NO_HACKS, fighting: 'on' }))
+    const on = buildRom(applyHacks(open('nhl94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }))
     checkGoals((box) => genesisGoal(fights, 0x1286c, box), (box) => genesisGoal(on, 0x1286c, box))
     // A hurt fighter as anyone else.
     expect(genesisGoal(on, 0x1286c, [[FIGHTER, 0x1000 + 20], [SERVER, 60]])).toBe(FIGHTER)
@@ -359,13 +361,15 @@ function run94(rom: Uint8Array, word: number, tmap: number, list: [number, numbe
   throw new Error('ran too long')
 }
 
-describe.skipIf(!has('NHL94.bin'))('NHL 94 Genesis: fights 4 on 4', () => {
+describe.skipIf(!has('nhl94.bin'))('NHL 94 Genesis: fights 4 on 4', () => {
   const sites = (b: Uint8Array) => [hex(b, 0x1228c, 14), hex(b, 0x123fa, 10), hex(b, 0x12900, 6)]
   it('goes in with fighting, stays at any length of fight, and comes out', () => {
-    const rom = open('NHL94.bin')
+    const rom = open('nhl94.bin')
     const fights = reopen(applyHacks(rom, { ...NO_HACKS, fighting: 'on' }))
     const on = reopen(applyHacks(fights, { ...NO_HACKS, fighting: 'on', fightsFour: true }))
     expect(detectHacks(on.bytes)).toEqual({ choices: { ...NO_HACKS, fighting: 'on', fightsFour: true }, unknown: [] })
+    // The second, in InProgress_ap: move.w #$7FF,d2 / and.w tmpdst(a2,d0.w),d2 / beq.s .nap, where the bne.w it replaces
+    // went: a hurt fighter counts until their time has run out.
     expect(sites(on.bytes)).toEqual(['72dad2005701600608f80005c2f6', '343c07ffc4720066670a', '7450c4320066'])
     expect(hex(on.bytes, 0x12984, 4)).toBe('60000006')
     const short = { ...on, settings: { ...on.settings, rules: on.settings.rules.map((rule) => (rule.text.startsWith('Fighting') ? { ...rule, penaltyMinutes: 2 } : rule)) } }
@@ -379,7 +383,7 @@ describe.skipIf(!has('NHL94.bin'))('NHL 94 Genesis: fights 4 on 4', () => {
   })
 
   it("a hurt fighter's substitute comes out when their time ends", () => {
-    const rom = applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }).bytes
+    const rom = applyHacks(open('nhl94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }).bytes
     const out = run94(rom, 0x0fff, 4, LIST, STATES)
     expect([out.released, out.words.get(14), out.tmap]).toEqual([9, 0x1000, 5])
     // Paired (never with the option on), or the team full: only out for the game.
@@ -398,14 +402,6 @@ describe.skipIf(!has('NHL94.bin'))('NHL 94 Genesis: fights 4 on 4', () => {
     // No one on the bench: one skater more from the next change.
     const none = run94(rom, 0x0fff, 4, [[1, 0], [3, 1], [4, 2], [6, 4], [0, 3], [0, 0]], STATES)
     expect([none.released, none.tmap]).toEqual([null, 5])
-  })
-
-  it('InProgress_ap counts a hurt fighter until their time has run out', () => {
-    const rom = applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }).bytes
-    // move.w #$7FF,d2 / and.w tmpdst(a2,d0.w),d2 / beq.s .nap: where the bne.w it replaces went.
-    const beq = 0x123fa + 8
-    expect(rom[beq]).toBe(0x67)
-    expect(beq + 2 + rom[beq + 1]).toBe(0x12402 + 0x0c)
   })
 })
 

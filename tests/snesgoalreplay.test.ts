@@ -10,7 +10,7 @@ import { expectSameBytes } from './samebytes'
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const BUILDS = [
   'NHL94.smc', 'NHL94_Classic.smc', 'NHL94-2on2-xstioph-fix2.smc', 'pond_hockey_nhl94_1min.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94_2026_classic.sfc',
-  'nhl94_SA1_Original.sfc', 'nhl94snes_SA1.sfc', 'nhl94snes_SA1_2026-12.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey_20261205.smc',
+  'nhl94snes_SA1.sfc', 'nhl94snes_SA1_2026-12.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey_20261205.smc',
 ].filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
@@ -33,7 +33,7 @@ describe.skipIf(BUILDS.length === 0)('SNES: replay after a goal', () => {
     expect(before.choices.goalReplay).toBe(false)
     const on = reopen(applySnesHacks(rom, { goalReplay: true }))
     expect(detectSnesHacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, goalReplay: true } })
-    expectSameBytes(buildRom(applySnesHacks(on, { goalReplay: true })), buildRom(on))
+    expectSameBytes(applySnesHacks(on, { goalReplay: true }).bytes, on.bytes)
     expectSameBytes(buildRom(applySnesHacks(on, { goalReplay: false })), buildRom(rom))
   })
 
@@ -58,7 +58,7 @@ describe.skipIf(BUILDS.length === 0)('SNES: replay after a goal', () => {
     const project = openRom(buildRom({ ...on, bytes: was }))
     // As the page's Put in NOSE4Web's version does it; any other change leaves it as it is.
     expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: true }, true)), buildRom(on))
-    expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: true })), buildRom(project))
+    expectSameBytes(applySnesHacks(project, { goalReplay: true }).bytes, project.bytes)
     expectSameBytes(buildRom(applySnesHacks(project, { goalReplay: false })), buildRom(rom))
   })
 

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
 import { loRomOffset } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, FIGHT_HOOKERS, SnesHackError, snesIntermissionCode } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks, SnesHackError, snesIntermissionCode } from '../src/core/sneshacks'
 import {
   SNES_INTREPORT_2MB_V1,
   SNES_INTREPORT_2MB_V2,
@@ -19,12 +19,12 @@ import {
 } from '../src/core/snesintreportcode'
 const readWord = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8)
 import { expectSameBytes } from './samebytes'
-import { otherSnesHacks, snesHackBase } from './sneshelp'
 
 // Match Viewer's intermission report on the SNES (sneshacks.ts, intermissionReport), version 3: the seven ROMs Match
 // Viewer tested it on, each with the hooks and routine CRC32 of Match Viewer's settings.txt (the routine as assembled
 // at $A0:8000, its RAM at $7E:EF00 or $40:4800), and builds it is not made for. The placed code is checked by that
-// routine CRC32, once moved back to $A0:8000 (and the SA-1 RAM back to $40:4800).
+// routine CRC32, once moved back to $A0:8000 (and the SA-1 RAM back to $40:4800). With the other hacks: snes.test.ts
+// and snestogether.test.ts.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at, at + n)).toString('hex')
@@ -154,47 +154,12 @@ for (const [name, build] of Object.entries(BUILDS)) {
         expectSameBytes(applySnesHacks(oldProject, { intermissionReport: false }).bytes, project.bytes)
       })
     }
-
-    it('goes in with every other hack this ROM takes, and both are recognised', { timeout: 60_000 }, () => {
-      const project = open(name)
-      const before = detectSnesHacks(project.bytes)
-      const others = otherSnesHacks(project, ['intermissionReport', 'showMaxBoost', 'fighting', ...FIGHT_HOOKERS, 'seasonShootout', 'barrCoin', 'blockedShotsShown'])
-      const all = applySnesHacks(project, Object.fromEntries(others.map((hack) => [hack, true])))
-      const both = applySnesHacks(all, { intermissionReport: true })
-      const read = detectSnesHacks(both.bytes)
-      expect(read.choices).toEqual({ ...detectSnesHacks(all.bytes).choices, intermissionReport: true })
-      expect(read.unknown).toEqual(before.unknown)
-      expectSameBytes(applySnesHacks(both, { intermissionReport: false }).bytes, all.bytes)
-      // And the other way round: the report first, then everything else, and everything out again.
-      const first = applySnesHacks(applySnesHacks(project, { intermissionReport: true }), Object.fromEntries(others.map((hack) => [hack, true])))
-      expect(detectSnesHacks(first.bytes).choices).toEqual(read.choices)
-      // (But for growth to 2 MB, which the shot map's room may need: the header's size, the new half blank.)
-      const back = applySnesHacks(first, before.choices).bytes
-      const was = project.bytes.slice()
-      if (back.length > was.length) was[0x7fd7] = back[0x7fd7]
-      expect(back.subarray(was.length).every((b) => b === 0xff)).toBe(true)
-      expectSameBytes(back.subarray(0, was.length), was)
-    })
   })
 }
 
-describe.skipIf(!existsSync(path('NHL94.smc')))('the SNES intermission report with each other hack', () => {
-  it('goes in and out with each, in NHL94.smc', { timeout: 120_000 }, () => {
-    const rom = open('NHL94.smc')
-    for (const hack of otherSnesHacks(rom, ['intermissionReport'])) {
-      const base = snesHackBase(rom, hack)
-      const with2 = applySnesHacks(base, { intermissionReport: true })
-      const read = detectSnesHacks(with2.bytes)
-      expect(read.choices.intermissionReport, hack).toBe(true)
-      expect(read.choices[hack], hack).toBe(true)
-      expectSameBytes(applySnesHacks(with2, { intermissionReport: false }).bytes, base.bytes, hack)
-    }
-  })
-})
-
 // ROMs made from those builds, whose code is as theirs (SDL16 is the 1 MB game grown, with a copier header; the 1996
-// World Cup ROMs and nhl94_SA1_Original are the SA-1 build with nhl94snes_SA1's NewTicker3Pos): offered too.
-for (const name of ['SDL16.smc', '1996 World Cup of Hockey.smc', 'nhl94_SA1_Original.sfc', 'nhl94_2026_classic.sfc']) {
+// World Cup ROMs are the SA-1 build with nhl94snes_SA1's NewTicker3Pos): offered too.
+for (const name of ['SDL16.smc', '1996 World Cup of Hockey.smc', 'nhl94_2026_classic.sfc']) {
   describe.skipIf(!existsSync(path(name)))(`the SNES intermission report in ${name}`, () => {
     it('is offered, and goes in and out', () => {
       const project = open(name)

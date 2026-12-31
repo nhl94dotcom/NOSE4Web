@@ -2,23 +2,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_INSTIGATOR_CALL_AT } from '../src/core/fight'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, hackRom, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, hackRom } from '../src/core/hacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
 const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path(name)))
-
-describe('instigator minutes to the fighter, in NHL 94', () => {
-  it('is off to start with, in the Fighting group after instigator penalties', () => {
-    expect(NO_HACKS.instigatorPims).toBe(false)
-    expect(HACK_TITLES.instigatorPims).toBe('Instigator minutes to the fighter')
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
-    expect(hacks.indexOf('instigatorPims')).toBe(hacks.indexOf('instigator') + 1)
-  })
-})
 
 describe.skipIf(roms.length === 0)('instigator minutes to the fighter, in NHL 94 ROMs', () => {
   it.each(roms)('%s: names the fighter for the instigator penalty, the teammate serving it, and comes out again', (name) => {

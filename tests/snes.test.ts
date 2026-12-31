@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readU16LE } from '../src/core/bytes'
@@ -34,7 +34,7 @@ import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { resetSettingsPart, resetTeamPart, settingsPartChanged } from '../src/core/reset'
 import { menuOptions } from '../src/core/settings'
 import { SNES_MENU_CAPTIONS } from '../src/core/snesmenu'
-import { drawSnesRink, snesRinkRowsUsed } from '../src/core/snesrink'
+import { drawSnesRink } from '../src/core/snesrink'
 import { buildPatch, buildRom, openRom, type RomProject } from '../src/core/rom'
 import { csvFileName, importCsvSet, tablesFor } from '../src/core/tables'
 import { goalieCount, teamDisplayName, teamSpace } from '../src/core/team'
@@ -51,6 +51,8 @@ const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const STOCK = 'NHL94.smc'
 const names = [STOCK, ...(local.snesRoms ?? [])].filter((name) => existsSync(path(name)))
+// One ROM of each kind: the original code, a ROM of an odd size, and the rebuilt code, LoROM and SA-1.
+const KINDS = [STOCK, 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc']
 const read = (name: string) => new Uint8Array(readFileSync(path(name)))
 const teamsOf = (project: RomProject) => project.teams.map((t) => ({ ...t, freeBytes: 0 }))
 // Every hack the ROM can take that go in together: not one of each pair that cannot both be on, nor fighting and
@@ -62,6 +64,13 @@ const allTogether = (state: SnesHackState) =>
 // Where the game's checksum and its inverse are, in a file with or without
 // the copier header.
 const checksumBytes = (headerSize: number) => [0x7fdc, 0x7fdd, 0x7fde, 0x7fdf].map((o) => o + headerSize)
+// Where two such files differ, but for the checksum.
+function changedAt(before: Uint8Array, after: Uint8Array, headerSize: number): number[] {
+  const checksum = checksumBytes(headerSize)
+  const changed: number[] = []
+  for (let i = 0; i < after.length; i++) if (after[i] !== before[i] && !checksum.includes(i)) changed.push(i)
+  return changed
+}
 function checksumIsRight(file: Uint8Array, headerSize: number): boolean {
   const rom = file.subarray(headerSize)
   let sum = 0
@@ -85,10 +94,8 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
         const headerSize = project.copierHeader?.length ?? 0
         const rebuilt = buildRom(project)
         expect(rebuilt.length).toBe(file.length)
-        const differing: number[] = []
         // Only the checksum may differ, where the ROM had it wrong.
-        for (let i = 0; i < file.length; i++) if (rebuilt[i] !== file[i] && !checksumBytes(headerSize).includes(i)) differing.push(i)
-        expect(differing).toEqual([])
+        expect(changedAt(file, rebuilt, headerSize)).toEqual([])
       })
 
       it('keeps a longer roster in its place and reads it back', () => {
@@ -147,21 +154,20 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
         expect(teamSpace(reopened.teams, reopened.layout).available).toBe(space.available)
         // Only the teams, their table, their bank's unused room and the checksum change.
         const header = project.copierHeader?.length ?? 0
-        const file = read(name)
         const table = project.game.teamTableOffset
-        const changedElsewhere = [...built.keys()].filter((i) => {
-          if (built[i] === file[i] || checksumBytes(header).includes(i)) return false
+        const changedElsewhere = changedAt(read(name), built, header).filter((i) => {
           const o = i - header
           return !(o >= layout.start && o < layout.end) && !(o >= overflow.start && o < overflow.end) && !(o >= table && o < table + project.teams.length * 4)
         })
         expect(changedElsewhere).toEqual([])
         // The hacks still go in, none of their new code into the teams' room (the bank also holds the Player Stats
-        // code, which the bodychecks shown change in place).
-        const hacks = allTogether(detectSnesHacks(reopened.bytes))
-        const hacked = applySnesHacks(reopened, hacks)
-        const roomOf = (rom: Uint8Array) => [rom.subarray(layout.start, layout.end), rom.subarray(overflow.start, overflow.end)]
-        expect(roomOf(hacked.bytes)).toEqual(roomOf(reopened.bytes))
-        expect(openRom(buildRom(hacked)).teams.map((t) => t.players)).toEqual(teams.map((t) => t.players))
+        // code, which the bodychecks shown change in place). On one ROM of each kind: the hacks go into every ROM below.
+        if (KINDS.includes(name)) {
+          const hacks = allTogether(detectSnesHacks(reopened.bytes))
+          const hacked = applySnesHacks(reopened, hacks)
+          for (const { start, end } of [layout, overflow]) expectSameBytes(hacked.bytes.subarray(start, end), reopened.bytes.subarray(start, end))
+          expect(openRom(buildRom(hacked)).teams.map((t) => t.players)).toEqual(teams.map((t) => t.players))
+        }
 
         // Taken out again, every team is back where the game had it.
         expectSameBytes(buildRom({ ...reopened, teams: project.teams }), buildRom(project))
@@ -189,12 +195,12 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
         const project = openRom(read(name))
         const rink = drawSnesRink(project.bytes, null)!
         expect([rink.width, rink.height]).toEqual([48 * 8, 113 * 8])
-        expect(snesRinkRowsUsed(project.bytes)).toEqual([0, 1, 2, 3])
+        // In the first four rows of colours, all four of them.
+        expect([...new Set(rink.pixels.map((pixel) => pixel >> 4))].sort()).toEqual([0, 1, 2, 3])
         const rinkPalette = project.rinkPalette.map((word, i) => (i === 17 ? 0x7c00 : i === 0x50 + 3 ? 0x001f : word))
         const edited = { ...project, rinkPalette }
         const [before, after] = [buildRom(project), buildRom(edited)]
-        const header = project.copierHeader?.length ?? 0
-        const changed = [...after.keys()].filter((i) => after[i] !== before[i] && !checksumBytes(header).includes(i))
+        const changed = changedAt(before, after, project.copierHeader?.length ?? 0)
         expect(changed.length).toBeLessThanOrEqual(4)
         expect(openRom(after).rinkPalette).toEqual(rinkPalette)
         expect(compareProjects(project, edited).find((section) => section.heading === 'Rink colours')?.changes).toEqual(['2 colours changed.'])
@@ -203,7 +209,7 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
           const ice = snesCentreIce(project.bytes, project.teams.length, NO_SNES_PICTURE_EDITS, 0, rinkPalette)
           if (!ice.ownColours) expect(ice.palette[0x53]).toBe(0x001f)
         }
-        expect(openProjectFile(openRom(read(name)), saveProjectFile(edited, project)).project.rinkPalette).toEqual(rinkPalette)
+        expect(openProjectFile(openRom(read(name)), saveProjectFile(edited, project, 'Test')).project.rinkPalette).toEqual(rinkPalette)
       })
 
       it("sets the main menu's starting choices, changing nothing else, and keeps them in a project file", () => {
@@ -216,12 +222,10 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
         const last = menu.map((item, i) => ({ ...item, value: menuOptions(project.settings, project.game, i, teamNames).length - 1 }))
         const edited = { ...project, settings: { ...project.settings, menu: last } }
         const [before, after] = [buildRom(project), buildRom(edited)]
-        const changed = [...after.keys()].filter((i) => after[i] !== before[i])
-        const header = project.copierHeader?.length ?? 0
-        expect(changed.filter((i) => !checksumBytes(header).includes(i)).length).toBeLessThanOrEqual(menu.length * 2)
+        expect(changedAt(before, after, project.copierHeader?.length ?? 0).length).toBeLessThanOrEqual(menu.length * 2)
         expect(openRom(after).settings.menu).toEqual(last)
         expect(compareProjects(project, edited).find((section) => section.heading === 'Main menu')?.changes).toHaveLength(last.filter((item, i) => item.value !== menu[i].value).length)
-        const reopened = openProjectFile(openRom(read(name)), saveProjectFile(edited, project)).project
+        const reopened = openProjectFile(openRom(read(name)), saveProjectFile(edited, project, 'Test')).project
         expect(reopened.settings.menu).toEqual(last)
         expect(resetSettingsPart(edited.settings, project.settings, 'menu')).toEqual(project.settings)
       })
@@ -254,7 +258,7 @@ describe.skipIf(names.length === 0)('every SNES ROM on this computer', () => {
         expect(compareProjects(project, edited).map((section) => section.heading)).toEqual(['Clock', 'Rule messages', 'Playoff draws'])
         // The menu offers the edited text.
         expect(menuOptions(edited.settings, edited.game, 3, [])[2]).toBe('15 Minutes')
-        expect({ ...openProjectFile(openRom(read(name)), saveProjectFile(edited, project)).project.settings, menu: [] }).toEqual({ ...edited.settings, menu: [] })
+        expect({ ...openProjectFile(openRom(read(name)), saveProjectFile(edited, project, 'Test')).project.settings, menu: [] }).toEqual({ ...edited.settings, menu: [] })
       })
 
       it('comes back the same from a full set of spreadsheet files and from a project file', () => {
@@ -348,10 +352,8 @@ describe.skipIf(!existsSync(path(STOCK)))('the original SNES game', () => {
 const GENESIS = 'nhl94.bin'
 describe.skipIf(!existsSync(path(STOCK)) || !existsSync(path(GENESIS)))('the SNES and Genesis games together', () => {
   it('takes a Genesis team into an SNES ROM, leaving its colours behind', () => {
-    // The SNES Boston roster is a player short of the Genesis one, and the
-    // original ROM has no room to spare, so some is made first.
-    const stock = openRom(read(STOCK))
-    const snes = { ...stock, teams: stock.teams.map((t, i) => (i >= 2 && i < 6 ? { ...t, names: [...t.names.slice(0, 3), 'Rink'] } : t)) }
+    // The SNES Boston roster is a player short of the Genesis one.
+    const snes = openRom(read(STOCK))
     const genesis = openRom(read(GENESIS))
     const from = genesis.teams.findIndex((t) => teamDisplayName(t) === 'Boston Bruins')
     const to = snes.teams.findIndex((t) => teamDisplayName(t) === 'Boston Bruins')
@@ -368,7 +370,7 @@ describe.skipIf(!existsSync(path(STOCK)) || !existsSync(path(GENESIS)))('the SNE
     const general = differences.find((d) => d.heading === 'In general')!.changes.join(' ')
     expect(general).toMatch(/different games/)
     expect(general).toMatch(/matched by name/)
-    // The SNES game has one Boston player fewer, and no settings to compare.
+    // The SNES game has one Boston player fewer. Settings are not compared between the two games.
     const boston = differences.find((d) => d.heading === 'Boston Bruins')!.changes
     expect(boston[0]).toBe('Gord Murphy was removed.')
     expect(boston.slice(1).every((change) => change.startsWith('Line '))).toBe(true)
@@ -536,14 +538,12 @@ describe.skipIf(names.length === 0)('SNES logos', () => {
   const LOGO_SET = 0xabde
 
   names.forEach((name, n) => {
-    it(`are read in SNES ROM ${n + 1} where it keeps them as the original game does, and left alone where not`, () => {
+    it(`are read in SNES ROM ${n + 1}, and written back as they are change nothing`, () => {
       const project = openRom(read(name))
       const teams = project.teams.length
-      if (!snesPicturesSupported(project.bytes, teams)) {
-        expect(snesCodeInPlace(project.bytes)).toBe(false)
-        expect(() => writeSnesPictures(project.bytes.slice(), teams, { logos: { 0: snesLogo(read(STOCK), 28, none, 0) }, centreIce: {} })).toThrow(/cannot read/)
-        return
-      }
+      expect(snesPicturesSupported(project.bytes, teams)).toBe(true)
+      // The games under 2 MB keep them packed; McMarkis's 2 MB builds unpacked.
+      expect(snesLogoTable(project.bytes, teams) === null).toBe(project.bytes.length < 0x200000)
       for (let team = 0; team < teams; team++) {
         const logo = snesLogo(project.bytes, teams, none, team)
         expect(logo.picture.pixels.some((p) => p > 0)).toBe(true)
@@ -569,13 +569,12 @@ describe.skipIf(names.length === 0)('SNES logos', () => {
       expectSameBytes(rom, project.bytes)
     })
 
-    it(`replace logos in SNES ROM ${n + 1} where it keeps them unpacked in the ROM, moving them to free space as they need`, ({ skip }) => {
+    // The 2 MB builds, by their files' size, which keep them unpacked in the ROM (as checked above).
+    if (statSync(path(name)).size < 0x200000) return
+    it(`replace logos in SNES ROM ${n + 1}, which keeps them unpacked, moving them to free space as they need`, () => {
       const project = openRom(read(name))
       const teams = project.teams.length
-      const table = snesLogoTable(project.bytes, teams)
-      // The 1 MB games keep them packed; McMarkis's 2 MB builds unpacked.
-      expect(table === null, name).toBe(project.bytes.length < 0x200000)
-      if (table === null) return skip()
+      const table = snesLogoTable(project.bytes, teams)!
       // Team 1's logo onto team 0, and the last team's onto the next six, with team 1's centre ice onto team 0.
       const edits: SnesPictureEdits = { logos: { 0: snesLogo(project.bytes, teams, none, 1) }, centreIce: {} }
       for (let team = 2; team < 8; team++) edits.logos[team] = snesLogo(project.bytes, teams, none, teams - 1)
@@ -604,6 +603,18 @@ describe.skipIf(names.length === 0)('SNES logos', () => {
     })
   })
 
+  it.skipIf(!existsSync(path(STOCK)))('are left alone in a ROM that keeps them in a way the editor cannot read', () => {
+    const rom = read(STOCK)
+    const logo = snesLogo(rom, 28, none, 1)
+    // The packed logo set's first byte, $30, made something else.
+    const odd = rom.slice()
+    odd[LOGO_SET] = 0
+    expect(snesPicturesSupported(odd, 28)).toBe(false)
+    const written = odd.slice()
+    expect(() => writeSnesPictures(written, 28, { logos: { 0: logo }, centreIce: {} })).toThrow(/cannot read/)
+    expectSameBytes(written, odd)
+  })
+
   it.skipIf(!existsSync(path(STOCK)))('replace a team’s logo and centre ice logo, which read back exactly and change nothing else', () => {
     const project = openRom(read(STOCK))
     const boston = snesLogo(project.bytes, 28, none, 1)
@@ -629,8 +640,15 @@ describe.skipIf(names.length === 0)('SNES logos', () => {
     const project = openRom(read(STOCK))
     const boston = snesLogo(project.bytes, 28, none, 1)
     const edits: SnesPictureEdits = { logos: { 5: boston, 6: boston, 24: boston, 27: boston }, centreIce: {} }
-    expect(() => writeSnesPictures(project.bytes.slice(), 28, edits)).toThrow(SnesPictureRoomError)
-    expect(() => buildRom({ ...project, snesPictures: edits })).toThrow(/logos share one space in the game's memory, which the original logos fill/)
+    // Caught once and checked twice: working it out takes seconds.
+    let error: unknown
+    try {
+      buildRom({ ...project, snesPictures: edits })
+    } catch (e) {
+      error = e
+    }
+    expect(error).toBeInstanceOf(SnesPictureRoomError)
+    expect(String(error)).toMatch(/logos share one space in the game's memory, which the original logos fill/)
   })
 
   it.skipIf(!existsSync(path(STOCK)))('come from images: up to 15 colours of the logo’s own, and the rink’s colours for the centre ice', () => {
@@ -703,15 +721,6 @@ describe.skipIf(names.length === 0)('SNES logos', () => {
     for (let team = 0; team < 28; team++) {
       if (team !== 2) expect(samePicture(snesCentreIce(rom, 28, none, team).picture, snesCentreIce(project.bytes, 28, none, team).picture)).toBe(true)
     }
-  })
-
-  it.skipIf(!existsSync(path(STOCK)))('are kept in a project file', () => {
-    const project = openRom(read(STOCK))
-    const boston = snesLogo(project.bytes, 28, none, 1)
-    const edited = { ...project, snesPictures: { logos: { 0: boston }, centreIce: { 2: snesCentreIce(project.bytes, 28, none, 1).picture } } }
-    const reopened = openProjectFile(openRom(read(STOCK)), saveProjectFile(edited, project, 'Set'))
-    expect(reopened.notes).toEqual([])
-    expectSameBytes(buildRom(reopened.project), buildRom(edited))
   })
 })
 

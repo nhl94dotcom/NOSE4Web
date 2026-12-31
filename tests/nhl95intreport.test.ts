@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackStateChanges, NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackStateChanges, Nhl95HackError } from '../src/core/nhl95hacks'
 import { INTERMISSION_REPORT_CODE95 } from '../src/core/nhl95intreportcode'
 import { buildRom, openRom } from '../src/core/rom'
 import { goalieCount, type Team } from '../src/core/team'
@@ -14,7 +14,9 @@ import { expectSameBytes } from './samebytes'
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const RETAIL = 'NHL95/NHL_95.bin'
+// Not W18p.bin, whose code is W18.bin's.
+const roms = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 
@@ -23,10 +25,7 @@ const STEP = '21fc00000708dbb4'
 const LENGTH = INTERMISSION_REPORT_CODE95.length / 2
 
 describe("the intermission report in NHL '95", () => {
-  it('is a Statistics option, off at first', () => {
-    expect(NO_NHL95_HACKS.intermissionReport).toBe(false)
-    expect(NHL95_HACK_TITLES.intermissionReport).toBe('Intermission report')
-    expect(NHL95_HACK_SECTIONS.find((section) => section.id === 'statistics')!.hacks.at(-1)).toBe('intermissionReport')
+  it('has its code whole, by its check sum', () => {
     expect(crc32(Uint8Array.from(Buffer.from(INTERMISSION_REPORT_CODE95, 'hex')))).toBe(0x590055ee)
   })
 
@@ -43,7 +42,9 @@ describe("the intermission report in NHL '95", () => {
     expect(hex(on.bytes, at, LENGTH)).toBe(INTERMISSION_REPORT_CODE95)
     // It ends with the step it took the place of, and nothing else of the ROM changes.
     expect(INTERMISSION_REPORT_CODE95).toContain(`${STEP}4e75`)
-    expect([...rom.bytes].filter((byte, i) => byte !== on.bytes[i] && (i < HOOK || i >= HOOK + 8) && (i < at || i >= at + LENGTH))).toEqual([])
+    const besides = on.bytes.slice()
+    for (const [from, to] of [[HOOK, HOOK + 8], [at, at + LENGTH]]) besides.set(rom.bytes.subarray(from, to), from)
+    expectSameBytes(besides, rom.bytes)
     expect(rom.bytes.subarray(at, at + LENGTH).every((byte) => byte === 0xff)).toBe(true)
     expect(detectNhl95Hacks(buildRom(on))).toEqual({ choices: { ...base.choices, intermissionReport: true }, unknown: [] })
     expect(nhl95HackStateChanges(base, detectNhl95Hacks(on.bytes)).join(' ')).toContain('Intermission report')
@@ -307,7 +308,9 @@ describe.each(roms)("the intermission report's code run in %s", (name) => {
     const pick = random(95)
     let deepest = 0
     let most = 0
-    for (let n = 0; n < 1500; n++) {
+    // The code is the same in each ROM: the league's needs its own teams, not as many games.
+    const games = name === RETAIL ? 1500 : 100
+    for (let n = 0; n < games; n++) {
       // Every team, then any two.
       const ids: [number, number] = n < usable.length ? [usable[n], usable[usable.length - 1 - n]] : [usable[pick(0, usable.length - 1)], usable[pick(0, usable.length - 1)]]
       const gsp = pick(1, 4)

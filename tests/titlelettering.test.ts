@@ -45,6 +45,7 @@ it.skipIf(!existsSync(ROM))('reads the original lettering, and a league one goes
   const back = withTitleLettering(again, null).project
   expect(readU32(back.bytes, 0xff1d6)).toBe(0x5394e)
   expect(readTitleLettering(back)!.original).toBe(true)
+  expect(Buffer.compare(back.bytes.subarray(0, p.bytes.length), p.bytes)).toBe(0)
 })
 
 it.skipIf(!existsSync(ROM))('takes a PNG of its own colours, and fits a title picture drawn in them again', () => {

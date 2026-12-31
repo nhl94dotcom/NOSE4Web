@@ -9,6 +9,7 @@ import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { buildRom, openRom } from '../src/core/rom'
 import { websiteRosterRows, websiteRosterSupported } from '../src/core/websiteroster'
 import { Nhl95HacksPage } from '../src/Nhl95HacksPage'
+import { M68k } from './m68k'
 import { expectSameBytes } from './samebytes'
 
 // NHL 94's settings at NHL '95's places. The expected bytes are the research's (port95: play95_sites, codes95,
@@ -17,7 +18,10 @@ const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.met
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const RETAIL = 'NHL95/NHL_95.bin'
-const names = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const allNames = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+// W18p.bin has W18.bin's code, but for the period lengths beside the extra length's place ($7D4B8): only the tests of
+// those, the reading and everything at once are run on it too.
+const names = allNames.filter((name) => !name.endsWith('W18p.bin'))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const clean = (text: string) => text.replace(/\s/g, '').toLowerCase()
 const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at, at + n)).toString('hex')
@@ -159,8 +163,8 @@ const FALL_LISTS = {
   longFall: '0000' + '00e3000600e4000600e5000800e6012c00e700080041fff8' + '00f7000600f8000600f9000800fa012c00fb00080045fff8',
 }
 
-describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
-  it.each(names)('reads %s as the original game but its injuries, which the WN95HL sets for the game', (name) => {
+describe.skipIf(allNames.length === 0)("NHL 94's settings in NHL '95", () => {
+  it.each(allNames)('reads %s as the original game but its injuries, which the WN95HL sets for the game', (name) => {
     const rom = open(name)
     const { choices, unknown } = detectNhl95Hacks(rom.bytes)
     expect(unknown).toEqual([])
@@ -202,7 +206,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     expect(detectNhl95Hacks(half).unknown).toEqual(['injuries'])
   })
 
-  it.each(names)('puts each hooked rule into %s, the code as the research has it, and takes it out', (name) => {
+  it.each(allNames)('puts each hooked rule into %s, the code as the research has it, and takes it out', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
     const cases: { set: Partial<Nhl95HackChoices>; check: (b: Uint8Array) => void }[] = [
@@ -323,12 +327,32 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
       expectCode(on.bytes, 0x7b47c, 8, rollCode(bonus.toString(16).padStart(4, '0'), cap.toString(16).padStart(4, '0')))
       expect(detectNhl95Hacks(on.bytes).choices).toMatchObject({ injuryBonus: bonus, injuryCap: cap })
     }
-    // What the roll's code adds to the impact for a count of knockdowns, against NHL 94's chance: the same share of
-    // its roll, bonus / 160 a knockdown, as bonus x 2.5 / 400, to the nearest whole impact.
-    const added = (count: number, bonus: number, cap: number) => (Math.min(count * bonus, cap) * 5 + 1) >> 1
-    expect([0, 1, 2, 5, 6].map((count) => added(count, 5, 25))).toEqual([0, 13, 25, 63, 63])
-    for (const [count, bonus, cap] of [[1, 5, 25], [3, 7, 33], [10, 10, 60]]) {
-      expect(Math.abs(added(count, bonus, cap) / 400 - Math.min(count * bonus, cap) / 160)).toBeLessThanOrEqual(0.5 / 400 + 1e-12)
+    // The roll's code run: what it adds to the impact for a player's count of knockdowns is the most a roll can be and
+    // still injure. NHL 94's share of its roll, bonus / 160 a knockdown, as bonus x 2.5 / 400, to the nearest whole.
+    const [HURT, IMPACT] = [0xffb000, 0x32]
+    const injures = (rom: Uint8Array, roll: number, { count, impact = 0, visitor = false }: { count: number; impact?: number; visitor?: boolean }) => {
+      let injured = true
+      // Without an injury it returns to $7B4FA in place of its caller.
+      const cpu = new M68k(rom, { 0x7b4fa: () => void (injured = false) })
+      cpu.a[7] = 0xfffe00
+      cpu.write(0xfffe00, 4, 0xfffffe)
+      cpu.a[2] = HURT
+      cpu.write(HURT + 0x66, 1, 3)
+      cpu.write(HURT + 0x62, 1, visitor ? 0x40 : 0)
+      cpu.write(HURT + IMPACT, 2, impact)
+      cpu.write(0xfff703 + (visitor ? 0x20 : 0), 1, count)
+      cpu.d[0] = roll
+      cpu.call(read32(rom, 0x7b47c + 2))
+      return injured
+    }
+    for (const [count, bonus, cap, added] of [[0, 5, 25, 0], [1, 5, 25, 13], [2, 5, 25, 25], [5, 5, 25, 63], [6, 5, 25, 63], [3, 7, 33, 53], [10, 10, 60, 150]]) {
+      const on = applyNhl95Hacks(rom, { injuryBonus: bonus, injuryCap: cap }).bytes
+      for (const visitor of [false, true]) {
+        for (const impact of [0, 40]) {
+          const found = [added + impact, added + impact + 1].map((roll) => injures(on, roll, { count, impact, visitor }))
+          expect(found, `${count} knockdowns of ${bonus}, at most ${cap}, impact ${impact}${visitor ? ', a visitor' : ''}`).toEqual([true, false])
+        }
+      }
     }
     // NHL 94's ranges.
     expect(() => applyNhl95Hacks(rom, { injuryBonus: 11 })).toThrow(Nhl95HackError)
@@ -442,7 +466,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     }
   })
 
-  it.each(names)("keeps the extra period length's count in the fighting patch's copy of Game Setup's in %s, either way round", (name) => {
+  it.each(allNames)("keeps the extra period length's count in the fighting patch's copy of Game Setup's in %s, either way round", (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
     const FIGHT_COUNT = 0x1e0e73
@@ -461,7 +485,7 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     }
   })
 
-  it.each(names)('puts every setting into %s at once with every other NHL 95 option, each read back and each out on its own', (name) => {
+  it.each(allNames)('puts every setting into %s at once with every other NHL 95 option, each read back and each out on its own', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
     const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootoutNow', 'threeOnThreeAll', 'fourOnFour', 'fourOnFourAll']
@@ -523,15 +547,16 @@ describe.skipIf(names.length === 0)("NHL 94's settings in NHL '95", () => {
     const sections = [...html.matchAll(/<section id="hacks-([a-z]+)"[^>]*>(.*?)<\/section>/gs)].map((m) => ({ id: m[1], html: m[2] }))
     expect(sections.map((s) => s.id)).toEqual([...NHL95_HACK_SECTIONS.map((s) => s.id), 'apply'])
     const TESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Tested in the game by the NHL94 Match Viewer project.'
-    const UNTESTED = 'The same option as in NHL 94; it works on the WN95HL&#x27;s ROMs too. Not yet tested in the game.'
-    const notYet: string[] = []
     for (const section of NHL95_HACK_SECTIONS) {
       const shown = sections.find((s) => s.id === section.id)!.html
       for (const hack of section.hacks.filter((hack) => hack !== 'fightingArcade' && hack !== 'fightingOff')) {
-        const at = shown.indexOf(`<b>${NHL95_HACK_TITLES[hack].replace(/'/g, '&#x27;')}</b>`)
+        // Its title and then its box (another option's note may name it, in bold too).
+        const title = `<b>${NHL95_HACK_TITLES[hack].replace(/'/g, '&#x27;')}</b> <`
+        expect(html.split(title).length - 1, hack).toBe(1)
+        const at = shown.indexOf(title)
         expect(at, hack).toBeGreaterThanOrEqual(0)
         // NHL 94's settings: their note ends with the line for them.
-        if (NHL95_HACKS.indexOf(hack) >= NHL95_HACKS.indexOf('threeStars')) expect(shown.slice(at).split('</details>')[0], hack).toContain(notYet.includes(hack) ? UNTESTED : TESTED)
+        if (NHL95_HACKS.indexOf(hack) >= NHL95_HACKS.indexOf('threeStars')) expect(shown.slice(at).split('</details>')[0], hack).toContain(TESTED)
       }
     }
     expect(html).not.toContain('undefined')

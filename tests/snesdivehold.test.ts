@@ -81,6 +81,6 @@ describe.skipIf(names.length === 0)('the SNES goalie hold after a dive catch in 
     twice.set(rom.bytes.subarray(at - 17, at + 2), twice.length - 64)
     const state = detectSnesHacks(twice)
     expect(state.unknown).toContain('diveHold')
-    expect(() => applySnesHacks({ ...rom, bytes: twice }, {}, false, { diveHold: 30 })).toThrow()
+    expect(() => applySnesHacks({ ...rom, bytes: twice }, {}, false, { diveHold: 30 })).toThrow(/other code in its place/)
   })
 })

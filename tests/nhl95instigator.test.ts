@@ -1,17 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackStateChanges, NHL95_HACK_SECTIONS, NO_NHL95_HACKS, Nhl95HackError } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackStateChanges, Nhl95HackError } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { nhl95Rules } from '../src/hackdraft'
 import { expectSameBytes } from './samebytes'
 
 // Instigator penalties in NHL '95, with the fighting patch: some fights as it rolls, every fight, or none. The choices by
-// the clock are in nhl95latefights.test.ts.
+// the clock are in nhl95latefights.test.ts. Not on W18p.bin, whose code is W18.bin's.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 
@@ -20,9 +20,7 @@ const CODE = (beq: string, bne: string) => `4a78cc5a${beq}303900c0000802400003${
 const PATCH = CODE('67000058', '6600004a')
 
 describe("instigator penalties in NHL '95", () => {
-  it('are a fighting option, as in the patch at first, and go back to it without fighting', () => {
-    expect(NO_NHL95_HACKS.instigator).toBe('patch')
-    expect(NHL95_HACK_SECTIONS.find((section) => section.id === 'fighting')!.hacks.at(-1)).toBe('instigator')
+  it('go back to the patch as it came without fighting', () => {
     expect(nhl95Rules({ fighting: false })).toMatchObject({ instigator: 'patch' })
   })
 
@@ -44,7 +42,9 @@ describe("instigator penalties in NHL '95", () => {
       const on = applyNhl95Hacks(rom, { fighting: true, instigator: choice })
       expect(hex(on.bytes, 0x1e055e, code.length / 2)).toBe(code)
       // Nothing else changes.
-      expect([...on.bytes].filter((byte, i) => byte !== fights.bytes[i] && (i < 0x1e0562 || i >= 0x1e0574))).toEqual([])
+      const besides = on.bytes.slice()
+      besides.set(fights.bytes.subarray(0x1e0562, 0x1e0574), 0x1e0562)
+      expectSameBytes(besides, fights.bytes)
       expect(detectNhl95Hacks(buildRom(on))).toEqual({ choices: { ...base.choices, fighting: true, instigator: choice }, unknown: [] })
       // With the other fighting options, put in before or after it.
       const all = applyNhl95Hacks(on, others)

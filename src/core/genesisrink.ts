@@ -177,7 +177,17 @@ export interface RinkImport {
   floor?: number
 }
 
+// The centre ice logo: the rink's last 24 tiles, which the game fills with the home team's, shown by the same 6 by 4
+// cells in every ROM (columns 21-26, rows 44-47 on NHL 94's rink of 113 rows, 42-45 on NHL '95's of 85). Only those
+// cells are the logo's: an import used to give another square that matched one of the tiles (plain colour 3) that tile,
+// and then took the square for the logo, so that it could not be changed again (found by a test, 2026-12-31).
 const CENTRE_TILES = 24
+const CENTRE_COLS = [21, 26]
+export function isCentreIce(rink: Pick<GenesisRink, 'words' | 'width' | 'height' | 'tileCount'>, cell: number): boolean {
+  const [col, row] = [cell % rink.width, Math.floor(cell / rink.width)]
+  const top = rink.height === 85 ? 42 : 44
+  return (rink.words[cell] & 0x7ff) >= rink.tileCount - CENTRE_TILES && col >= CENTRE_COLS[0] && col <= CENTRE_COLS[1] && row >= top && row < top + 4
+}
 const SHOWN_ROWS = 85
 
 // The squares of NHL 94's rink drawn in the teams' palette lines in the original game: the benches (the seated players)
@@ -302,14 +312,13 @@ export function genesisRinkGuide(rom: Uint8Array, view: RinkView, palette: numbe
       }
     }
   }
-  const centreFrom = rink.tileCount - CENTRE_TILES
   const rgba = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const cell = Math.floor(y / 8) * across + Math.floor(x / 8)
       const c = pixelAt(x, y)
       let [r, g, b] = c === 0 ? [200, 235, 255] : colorRgb(palette[c])
-      if ((rink.words[cell] & 0x7ff) >= centreFrom) [r, g, b] = [r * 0.4 + 150, g * 0.4, b * 0.4]
+      if (isCentreIce(rink, cell)) [r, g, b] = [r * 0.4 + 150, g * 0.4, b * 0.4]
       else if (!boards.has(cell)) [r, g, b] = [r * 0.4, g * 0.4, b * 0.4]
       if (x % 8 === 0 || y % 8 === 0) [r, g, b] = [r * 0.6 + 90, g * 0.6 + 90, b * 0.6 + 90]
       rgba.set([Math.round(r), Math.round(g), Math.round(b), 255], (y * width + x) * 4)
@@ -402,15 +411,15 @@ export function importGenesisRink(
     // 2026-11-29).
     if (v === 'reverse' && row >= SHOWN_ROWS) return true
     if (id < MAP_CELLS && held.has(cell)) return true
-    return row >= img.height / 8 || (r.words[cell] & 0x7ff) >= centreFrom || KEPT_AREAS[v].some((a) => col >= a.col[0] && col <= a.col[1] && row >= a.row[0] && row <= a.row[1])
+    return row >= img.height / 8 || isCentreIce(r, cell) || KEPT_AREAS[v].some((a) => col >= a.col[0] && col <= a.col[1] && row >= a.row[0] && row <= a.row[1])
   }
   const ids = maps.flatMap((m, k) => m.rink.words.map((_, cell) => k * MAP_CELLS + cell))
   const wordOf = (id: number) => mapOf(id).rink.words[id % MAP_CELLS]
-  // The tiles the kept cells show keep their place and their pixels.
+  // The tiles the kept cells show keep their place and their pixels. So do the centre ice logo's, which no other square
+  // may use: the game puts each home team's logo in them.
   const pinned = new Set<number>()
-  for (const id of ids) if (kept(id)) pinned.add(wordOf(id) & 0x7ff)
-  for (let t = centreFrom; t < rink.tileCount; t++) pinned.add(t)
-  const free = Array.from({ length: rink.tileCount }, (_, t) => t).filter((t) => !pinned.has(t))
+  for (const id of ids) if (kept(id) && (wordOf(id) & 0x7ff) < centreFrom) pinned.add(wordOf(id) & 0x7ff)
+  const free = Array.from({ length: centreFrom }, (_, t) => t).filter((t) => !pinned.has(t))
 
   const rgb = palette.map((word) => colorRgb(word))
   const pixelOf = (bytes: Uint8Array, x: number, y: number) => (x & 1 ? bytes[y * 4 + (x >> 1)] & 15 : bytes[y * 4 + (x >> 1)] >> 4)

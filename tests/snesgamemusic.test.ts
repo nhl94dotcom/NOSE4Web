@@ -41,14 +41,14 @@ const open = (name = 'NHL94.smc') => openRom(new Uint8Array(readFileSync(path(na
 // A ROM with room for the longest pieces: the 2 MB 2026 build where it is here, else the original game.
 const roomy = ['nhl94_2026.sfc', 'nhl94snes_2026.sfc'].find((name) => names.includes(name)) ?? 'NHL94.smc'
 
-// A piece's own MIDI file put back in its place, with the editor's first choices.
+// A piece's own MIDI file put back in its place, with the editor's first choices, its pitch bends too (as the page does).
 function roundTrip(project: RomProject, index: number) {
   const piece = SNES_GAME_MUSIC[index]
   const bytes = snesMusicToMidi(readSnesMusic(project.bytes, piece.pointer)!, piece.name)
   const { notes, end, programs } = readMidi(bytes)
   const kit = snesMusicKit(project.bytes, piece.sounds)!
   const choices = defaultSnesPartChoices(kit, musicParts(notes), programs, midiPartNames(bytes))
-  const made = snesMusicFromMidi(kit, notes, choices, end, { tempo: snesMusicTempo(project.bytes, index), loop: midiLoopStart(bytes) }, snesOwnMidi(kit, bytes))
+  const made = snesMusicFromMidi(kit, notes, choices, end, { tempo: snesMusicTempo(project.bytes, index), loop: midiLoopStart(bytes), bends: midiPitchBends(bytes) }, snesOwnMidi(kit, bytes))
   return { made, choices, bytes, next: withSnesMusic(project, index, made, `${piece.name} again`) }
 }
 
@@ -570,65 +570,7 @@ describe.skipIf(names.length === 0)("the SNES game's other music from MIDI files
   })
 })
 
-describe.skipIf(!existsSync(path('NHL94.smc')))('a MIDI file put in as the page does', () => {
-  it("puts the playoff music's own MIDI file back as the page's Replace does, as wide as the original", () => {
-    const project = openRom(new Uint8Array(readFileSync(path('NHL94.smc'))))
-    const piece = SNES_GAME_MUSIC[2]
-    const midi = snesMusicToMidi(readSnesMusic(project.bytes, piece.pointer)!, piece.name)
-    const done = snesMusicFromFile(project, 2, midi, 'Again')
-    const width = (bytes: Uint8Array, pointer: number) => {
-      const r = renderSnesMusic(bytes, pointer, piece.sounds)!
-      let side = 0
-      let mid = 0
-      for (let i = 0; i < r.left.length; i++) {
-        side += (r.left[i] - r.right[i]) ** 2
-        mid += (r.left[i] + r.right[i]) ** 2
-      }
-      return Math.sqrt(side / mid)
-    }
-    const original = width(project.bytes, piece.pointer)
-    expect(Math.abs(width(done.bytes, snesMusicPointer(done.bytes, 2)) - original) / original).toBeLessThan(0.05)
-  })
-
-  // Each note the game plays: its frame, sample, left and right volumes (its entry's side times its track volume and
-  // velocity), pitch and frames to its let go.
-  const heard = (rom: Uint8Array, pointer: number, samples?: number[]) =>
-    renderSnesMusic(rom, pointer, 'menu', false)!
-      .notes.filter((n) => !samples || samples.includes(n.sample))
-      .map((n) => `${Math.round(n.start * SNES_FRAMES_PER_SECOND)} sample ${n.sample} L${n.left} R${n.right} rate ${n.rate.toFixed(0)} for ${Math.round((Math.min(n.release, 1e6) - n.start) * SNES_FRAMES_PER_SECOND)}`)
-  // The notes of `was` not in `now` (as many times as they are there).
-  const missing = (was: string[], now: string[]) => {
-    const left = [...now]
-    return was.filter((key) => {
-      const at = left.indexOf(key)
-      if (at >= 0) left.splice(at, 1)
-      return at < 0
-    })
-  }
-  // The kick, snare, crash played backwards, hi-hats, toms, crash and cowbell.
-  const PERCUSSION = [0, 2, 3, 4, 5, 6, 7, 11]
-
-  it.each(names)('puts the percussion of each piece in %s back from its own MIDI file at its own volume, side and pitch', (name) => {
-    const project = open(name)
-    SNES_GAME_MUSIC.forEach((piece, index) => {
-      const done = snesMusicFromFile(project, index, snesMusicToMidi(readSnesMusic(project.bytes, piece.pointer)!, piece.name), 'Again')
-      const pointer = snesMusicPointer(done.bytes, index)
-      // Every percussion note as the game plays it, on its own entry at its track volume and pitch: the title music's
-      // 'cowbell #21' at 69 and 'crash #14' at 97, the menu music's 'crshbkwd/cow #4, #35' at 79, 97 and its own, its
-      // 'crash #15' and 'ohat #32' at 97, the playoff music's 'xtra crsh #15' and 'crshbkwd #4' (before, on the drum
-      // track, at their entries' own volumes, the drum track's pitch, and the hat on the drums' 56). (Before, one crash
-      // of the playoff music's drums at frame 1268 was cut a frame later than the game's, its organ's copies planned on
-      // free voices only.)
-      const was = heard(project.bytes, piece.pointer, PERCUSSION)
-      const now = heard(done.bytes, pointer, PERCUSSION)
-      expect(now.length, piece.name).toBe(was.length)
-      expect(missing(was, now), piece.name).toHaveLength(0)
-      // Every note as the game's. (Before, the title music all but one of its dist's: the file's two notes of one key
-      // on its entry of two voices, the first cut at the second.)
-      expect(missing(heard(project.bytes, piece.pointer), heard(done.bytes, pointer)), piece.name).toEqual([])
-    })
-  })
-
+describe.skipIf(!existsSync(path('NHL94.smc')))("a piece's own MIDI file put back with the editor's first choices (snesMusicFromFile, the page's steps in one)", () => {
   // Each frame's voices as the DSP is told them (sample, pitch, left and right volumes, key-on), as an emulator's log
   // of its registers gives them: Match Viewer's measure.
   const traced = (rom: Uint8Array, pointer: number, times: number) =>

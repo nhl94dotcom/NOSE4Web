@@ -18,6 +18,8 @@ const local: { snesRoms?: string[]; otherRoms?: string[]; league30Rom?: string }
 const there = (names: (string | undefined)[]) => [...new Set(names)].filter((name): name is string => !!name && existsSync(path(name)))
 const GENESIS = there(['nhl94.bin', local.league30Rom, ...(local.otherRoms ?? [])]).filter((name) => !/EVO/.test(name))
 const SNES = there(['NHL94.smc', ...(local.snesRoms ?? [])])
+// The ROMs every number of teams is tried on: both originals, a 30-team league's and a rebuilt SNES one. The rest have two.
+const EVERY_NUMBER = ['nhl94.bin', 'NHL94.smc', local.league30Rom, 'nhl94_2026.sfc']
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const withTeams = (project: RomProject, offered: number, otherScores?: boolean): RomProject => {
   const menuTeams = menuTeamsOf(offered, project.settings.menuTeams)
@@ -28,9 +30,9 @@ describe.skipIf(GENESIS.length + SNES.length === 0)('other scores from the teams
   for (const name of [...GENESIS, ...SNES]) {
     it(`${name}: goes in with the number, changes with it and comes out`, () => {
       const project = open(name)
-      if (!project.settings.menuTeams) return
+      expect(project.settings.menuTeams).toBeDefined()
       expect(otherGames(project.bytes, project.game)).toBe(8)
-      for (const [teams, games] of [[4, 1], [8, 3], [10, 4], [14, 6], [17, 7]]) {
+      for (const [teams, games] of EVERY_NUMBER.includes(name) ? [[4, 1], [8, 3], [10, 4], [14, 6], [17, 7]] : [[4, 1], [10, 4]]) {
         // A number the ROM has already is not a change: its box is ticked.
         const built = openRom(buildRom(withTeams(project, teams, true)))
         expect(built.settings.menuTeams).toEqual({ offered: teams, otherScores: true })
@@ -51,13 +53,15 @@ describe.skipIf(GENESIS.length + SNES.length === 0)('other scores from the teams
     const ten = openRom(buildRom(withTeams(project, 10)))
     const off = withTeams(ten, 10, false)
     expect(compareProjects(ten, off).find((section) => section.heading === 'Main menu')?.changes).toEqual(["Other scores from the menu's teams only: on to off."])
-    expect(openProjectFile(ten, saveProjectFile(off, ten)).project.settings.menuTeams).toEqual({ offered: 10, otherScores: false })
+    expect(openProjectFile(ten, saveProjectFile(off, ten, 'Test')).project.settings.menuTeams).toEqual({ offered: 10, otherScores: false })
     expectSameBytes(buildRom(openRom(buildRom(off))), buildRom(off))
     // Back to all its teams, the ROM is as it was.
     expectSameBytes(buildRom(withTeams(ten, 28)), buildRom(project))
   })
 })
 
+// Where randomd0 is in each ROM run, found once.
+const randomAt = new WeakMap<Uint8Array, number>()
 // Just enough of the 65816 (16-bit throughout) to run the SNES game's InitializeGameStructures and GetShifter.
 function runSnes(rom: Uint8Array, start: number, ram: Map<number, number>, random: () => number) {
   const bankOf = (at: number) => 0x80 | (at >> 15)
@@ -73,7 +77,8 @@ function runSnes(rom: Uint8Array, start: number, ram: Map<number, number>, rando
   }
   // Bank $7E's and $40's low 8 KB are what direct and absolute addresses read.
   const long = (at: number) => rom[at] | (rom[at + 1] << 8)
-  const randomd0 = findCodeAll(rom, 'a9(....)85..22(....)..20....ad....c90000d0')[0].groups[1]
+  const randomd0 = randomAt.get(rom) ?? findCodeAll(rom, 'a9(....)85..22(....)..20....ad....c90000d0')[0].groups[1]
+  randomAt.set(rom, randomd0)
   for (let steps = 0; steps < 200000; steps++) {
     const op = rom[pc]
     const b = rom[pc + 1]
@@ -151,8 +156,7 @@ describe.skipIf(SNES.length === 0)('the SNES code, run', () => {
       }
       let seed = 7
       const random = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 8)
-      const shifted = (rom: Uint8Array, round: number, mode: number) => {
-        const p = find(rom)
+      const shifted = (rom: Uint8Array, p: ReturnType<typeof find>, round: number, mode: number) => {
         const ram = new Map([[p.round, round], [p.mode, mode]])
         const { a, y } = runSnes(rom, p.shifter, ram, random)
         return { last: ram.get(0xa9), bit: ram.get(0xad), a, y }
@@ -160,6 +164,7 @@ describe.skipIf(SNES.length === 0)('the SNES code, run', () => {
       // Without the copier header some files start with.
       const build = (made: RomProject) => openRom(buildRom(made)).bytes
       const original = build(withTeams(project, 18))
+      const originalPlaces = find(original)
       for (const teams of [4, 5, 8, 10, 17, 18]) {
         const rom = build(withTeams(project, teams, teams < 18 ? true : undefined))
         const games = Math.floor((teams - 2) / 2)
@@ -177,8 +182,8 @@ describe.skipIf(SNES.length === 0)('the SNES code, run', () => {
         // Rounds 1 to 4 and after the last, in each play mode: the playoffs (1 to 3) as the original.
         for (let round = 0; round <= 4; round++) {
           for (let mode = 0; mode <= 4; mode++) {
-            const was = shifted(original, round, mode)
-            const now = shifted(rom, round, mode)
+            const was = shifted(original, originalPlaces, round, mode)
+            const now = shifted(rom, p, round, mode)
             expect(was.last).toBe(((8 >> round) - 1) & 0xffff)
             const capped = mode === 0 || mode === 4 ? Math.min(8 >> round, games) - 1 : (8 >> round) - 1
             expect([now.last, now.bit, now.y]).toEqual([capped & 0xffff, was.bit, was.y])

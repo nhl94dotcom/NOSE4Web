@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, hacksSupported, NO_HACKS, RECOMMENDED_FIXES } from '../src/core/hacks'
+import { applyHacks, detectHacks, hacksSupported, RECOMMENDED_FIXES } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { M68k } from './m68k'
+import { expectSameBytes } from './samebytes'
 
 // The line change freeze fix (Match Viewer, 2026-12-04): the end of a hop over the boards with no one left to bring on.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -12,7 +13,8 @@ const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { league30Rom?: string; otherRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const there = (names: string[]) => names.filter((name) => existsSync(path(name)))
 const G94 = there(['nhl94.bin', ...(local.league30Rom ? [local.league30Rom] : []), ...(local.otherRoms ?? [])])
-const G95 = there(['NHL95/NHL_95.bin', 'NHL95/W18.bin', 'NHL95/W18p.bin'])
+// W18p.bin, the playoffs', has W18.bin's code.
+const G95 = there(['NHL95/NHL_95.bin', 'NHL95/W18.bin'])
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (bytes: Uint8Array, at: number, count: number) => Buffer.from(bytes.subarray(at, at + count)).toString('hex')
 
@@ -50,22 +52,20 @@ function check(rom: RomProject, on: RomProject, jump: number, setplayer: number)
 describe('the line change freeze fix', () => {
   it.each(G94)('NHL 94: %s', (name) => {
     const rom = open(name)
-    if (!hacksSupported(rom.game)) return expect(name).not.toBe('nhl94.bin')
+    // Only the EVO builds, whose code is their own, take no hacks.
+    expect(hacksSupported(rom.game)).toBe(!name.includes('EVO'))
+    if (name.includes('EVO')) return
     const before = detectHacks(rom.bytes)
-    if (before.unknown.includes('benchHopFix')) return expect(name).not.toBe('nhl94.bin')
-    expect(before.choices.benchHopFix).toBe(false)
+    expect([before.choices.benchHopFix, before.unknown.includes('benchHopFix')]).toEqual([false, false])
     const on = openRom(buildRom(applyHacks(rom, { ...before.choices, benchHopFix: true })))
     expect(detectHacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, benchHopFix: true } })
     check(rom, on, 0xc842, 0x15aa4)
-    expect(detectHacks(applyHacks(on, before.choices).bytes)).toEqual(before)
-    expect(hex(applyHacks(on, before.choices).bytes, 0xc842, 6)).toBe('4ef900015aa4')
+    // Out again: the ROM as its own hacks put back make it (a league ROM's are rewritten when applied).
+    expectSameBytes(buildRom(applyHacks(on, before.choices)), buildRom(applyHacks(rom, before.choices)))
   })
 
-  it.skipIf(!G94.includes('nhl94.bin'))('is among the recommended fixes, and comes out byte for byte', () => {
+  it('is among the recommended fixes', () => {
     expect(RECOMMENDED_FIXES.benchHopFix).toBe(true)
-    const rom = open('nhl94.bin')
-    const back = applyHacks(applyHacks(rom, { ...NO_HACKS, benchHopFix: true }), NO_HACKS)
-    expect(Buffer.compare(buildRom(back), buildRom(rom))).toBe(0)
   })
 
   it.each(G95)("NHL '95: %s", (name) => {

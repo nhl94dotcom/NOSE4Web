@@ -52,7 +52,8 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Genesis photos follow their pla
 
   it('leaves alone an edit that changed no players, and a team whose photos the edit set', () => {
     const project = stock()
-    expect(photosFollowPlayers(project, { ...project })).toEqual({ ...project })
+    const unchanged = { ...project }
+    expect(photosFollowPlayers(project, unchanged)).toBe(unchanged)
     const layout = photoLayout(project.bytes, project.teams.length)!
     expect(layout.lists[1].entries.length).toBeGreaterThan(1)
     // In the same step, Boston's photos set by hand (the pictures given the other way round) and a skater with a

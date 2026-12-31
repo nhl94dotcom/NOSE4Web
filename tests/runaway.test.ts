@@ -116,7 +116,6 @@ describe.skipIf(!existsSync(romPath))('the penalty shot fixes', () => {
     // puckshootout: andi.b #$83,(BA_PS_flags).w clears bits 2-6, where the original's four bclr cleared 2, 4, 5 and 6.
     expect(Buffer.from(hacked.subarray(0xed0e, 0xed14)).toString('hex')).toBe('02380083c2f2')
     for (let at = 0xed14; at < 0xed26; at += 2) expect(readU16(hacked, at)).toBe(0x4e71)
-    expect((~0x83 & 0xff).toString(2)).toBe('1111100')
     // The next instruction is the game's own: bset #1,(sflags6).w.
     expect(readU16(hacked, 0xed26)).toBe(0x08f8)
     // SetupPenaltyShot: movem, then the call in place of movea.w tmsort(a2),a3 / moveq #5,d4, then its loop.

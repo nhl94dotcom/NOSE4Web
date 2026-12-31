@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BOXQR68K_PARAMS, genesisMenuList, genesisQrTarget, NHL94_QR } from '../src/core/boxqr'
@@ -7,7 +7,6 @@ import {
   applyHacks,
   boxScoreQrOutdated,
   detectHacks,
-  HackError,
   hacksSupported,
   NO_HACKS,
   shotMapOutdated,
@@ -72,7 +71,7 @@ const LAYOUTS = [
 type Layout = (typeof LAYOUTS)[number]
 
 // The video chip, enough for the code: VRAM, CRAM and VSRAM writes, VRAM reads, registers.
-export class Vdp {
+class Vdp {
   vram = new Uint8Array(0x10000)
   cram = new Uint16Array(64)
   vsram = new Uint16Array(40)
@@ -148,10 +147,15 @@ function makeGame(L: Layout) {
   let exited = 0
   let setupD1 = -1
   let readJoy = 0
+  // Called as each press is read, the screen as it is before it.
+  let atJoy: (() => void) | undefined
   const cpu = new M68k(rom, {
     [SETUP]: (c) => void (setupD1 = c.d[1] & 0xffff),
     [EXIT]: () => void exited++,
-    [JOY]: (c) => void (c.d[1] = presses.shift() ?? 0x80),
+    [JOY]: (c) => {
+      atJoy?.()
+      c.d[1] = presses.shift() ?? 0x80
+    },
     [WAIT]: () => {},
     [READJOY95]: () => void readJoy++,
   })
@@ -199,7 +203,7 @@ function makeGame(L: Layout) {
     call(SHOTMAP_TOUCH, { a2: OBJS + n * 128 })
     w(cpu.a[7], 4, 0)
   }
-  return { cpu, vdp, presses, w, player, call, shoot, touch, log, exited: () => exited, setupD1: () => setupD1, readJoy: () => readJoy }
+  return { cpu, vdp, presses, w, player, call, shoot, touch, log, exited: () => exited, setupD1: () => setupD1, readJoy: () => readJoy, eachJoy: (see: () => void) => void (atJoy = see) }
 }
 
 describe.each(LAYOUTS)('the shot map in $name', (L) => {
@@ -363,8 +367,8 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
   })
 
   it('gives the period being played its view once it has a shot (a pause during play)', () => {
-    // The title after Right `rights` times, in period `gsp` with shots taken in `shots` (gsp each).
-    const title = (gsp: number, shots: number[], rights: number) => {
+    // The title at first and after each of five presses of Right, in period `gsp` with shots taken in `shots` (gsp each).
+    const views = (gsp: number, shots: number[]) => {
       const g = makeGame(L)
       g.player(4, 20, 200)
       for (const period of shots) {
@@ -372,15 +376,19 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
         g.shoot(4)
       }
       g.w(GSP, 2, gsp)
-      g.presses.push(...Array(rights).fill(0x08), 0x10)
-      g.call(SHOTMAP_MENU)
       const fontFirst = L.game.firstTile + pictureTiles(rinkPicture()).tiles.length
-      return Array.from({ length: 11 }, (_, i) => {
-        const at = 0xb000 + (1 * 64 + 27 + i) * 2
-        return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
-      }).join('').trim()
+      const titles: string[] = []
+      g.eachJoy(() => {
+        const title = Array.from({ length: 11 }, (_, i) => {
+          const at = 0xb000 + (1 * 64 + 27 + i) * 2
+          return FONT_CHARACTERS[(((g.vdp.vram[at] << 8) | g.vdp.vram[at + 1]) & 0x7ff) - fontFirst] ?? '?'
+        })
+        titles.push(title.join('').trim())
+      })
+      g.presses.push(...Array(5).fill(0x08), 0x10)
+      g.call(SHOTMAP_MENU)
+      return titles
     }
-    const views = (gsp: number, shots: number[]) => [0, 1, 2, 3, 4, 5].map((rights) => title(gsp, shots, rights))
     const [all, first, second, third, overtime] = ['ALL PERIODS', '1ST PERIOD', '2ND PERIOD', '3RD PERIOD', 'OVERTIME']
     // In the 1st period: no shot yet, then one.
     expect(views(0, [])).toEqual([all, all, all, all, all, all])
@@ -398,6 +406,9 @@ describe.each(LAYOUTS)('the shot map in $name', (L) => {
 // In the game's ROM: the hooks, the menu and the QR code's item with it.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
+const local: { league30Rom?: string; otherRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
+const leagueNames = [...(local.league30Rom ? [local.league30Rom] : []), ...(local.otherRoms ?? [])].filter((name) => existsSync(path(name)))
 const SSLIST = 0x131cc
 // The offsets where two ROMs differ (10 at most), but for the checksum and the ROM's end in the header, and room the
 // ROM grew by that is blank again.
@@ -586,35 +597,25 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
     for (let at = 0xffdef4; at < end; at += 2) expect(g.cpu.read(at, 2)).toBe(at & 0xffff)
   })
 
-  it("goes into the league ROMs that have the game's code, and says why not where they do not", () => {
-    const dir = fileURLToPath(new URL('../../', import.meta.url))
-    let tried = 0
-    for (const name of readdirSync(dir).filter((n) => n.endsWith('.bin'))) {
-      let project
-      try {
-        project = open(name)
-      } catch {
-        continue
-      }
-      if (project.game.platform === 'snes' || !hacksSupported(project.game) || detectHacks(project.bytes).unknown.includes('shotMap')) continue
-      tried++
-      try {
-        const on = applyHacks(project, { ...detectHacks(project.bytes).choices, shotMap: true })
-        expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
-        expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
-        for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
-        expect(shotMapOutdated(on.bytes), name).toBe(false)
-      } catch (e) {
-        if (!(e instanceof HackError)) throw e
-        expect(e.message, name).toMatch(/shot map|no room/)
-      }
+  it.skipIf(leagueNames.length === 0)('goes into every league ROM named in local.json but the EVO builds, whose code is their own', () => {
+    for (const name of leagueNames) {
+      const project = open(name)
+      expect(hacksSupported(project.game), name).toBe(!name.includes('EVO'))
+      if (name.includes('EVO')) continue
+      const before = detectHacks(project.bytes)
+      expect(before.unknown, name).not.toContain('shotMap')
+      const on = applyHacks(project, { ...before.choices, shotMap: true })
+      expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
+      expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
+      for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
+      expect(shotMapOutdated(on.bytes), name).toBe(false)
     }
-    expect(tried).toBeGreaterThan(0)
   })
 })
 
 // NHL '95: the pause menu's STATS tab, as the game's own SetStatsMenuItems ($7E748) leaves it, run on the test CPU.
-const NHL95_ROMS = ['NHL_95.bin', 'W18.bin', 'W18p.bin'].filter((name) => existsSync(path(`NHL95/${name}`)))
+// (W18p.bin's code is W18.bin's.)
+const NHL95_ROMS = ['NHL_95.bin', 'W18.bin'].filter((name) => existsSync(path(`NHL95/${name}`)))
 const SET_STATS95 = 0x7e748
 // The STATS tab's items for a game kind: 0 regular, 1 playoffs (sflags10 bit 0), 2 season (GameFlags bit 3); at gsp.
 function statsItems95(rom: Uint8Array, kind: number, gsp: number): string[] {

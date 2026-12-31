@@ -81,81 +81,46 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('counting stick deflections as s
   })
 })
 
-// The computer centre's defence fix, in the league ROMs: the same code at the same place in each.
+// Five of them in the league ROMs, EVO included, all in at once: the same code at the same place in each, but where said.
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { league30Rom?: string; otherRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const leagues = [local.league30Rom, ...(local.otherRoms ?? [])].filter(
-  (name): name is string => !!name && !/EVO/.test(name) && existsSync(path(name)),
-)
-describe.skipIf(leagues.length === 0)("the computer centres' defence fix in league ROMs", () => {
-  it.each(leagues)('goes in and comes out of %s at $D27A', (name) => {
+const leagues = [local.league30Rom, ...(local.otherRoms ?? [])].filter((name): name is string => !!name && existsSync(path(name)))
+describe.skipIf(leagues.length === 0)("the centres' defence, goalie turn, referees, bottom net's stick and aim in league ROMs", () => {
+  it.each(leagues)('go in and come out of %s', (name) => {
     const before = new Uint8Array(readFileSync(path(name)))
-    expect(hex(before, 0xd270, 16)).toBe('7280b47cffa86d000008d278b75ee241')
-    expect(detectHacks(before).choices.centreDefenceFix).toBe(false)
-    // Other hacks are read and written back as they are, which in some league ROMs moves bytes elsewhere, so
-    // only this place is compared.
-    const choices = detectHacks(before).choices
-    const after = hackRom(before, { ...choices, centreDefenceFix: true })
-    expect(hex(after, 0xd270, 16)).toBe('7280b47cffa86d000008d2424e71e241')
-    expect(detectHacks(after).choices).toEqual({ ...detectHacks(hackRom(before, choices)).choices, centreDefenceFix: true })
-    expect(hex(hackRom(after, { ...choices, centreDefenceFix: false }), 0xd270, 16)).toBe('7280b47cffa86d000008d278b75ee241')
-  })
-})
-
-// The goalie turning fix, in the league ROMs, EVO included: the same bytes at the same place in each.
-const allLeagues = [local.league30Rom, ...(local.otherRoms ?? [])].filter((name): name is string => !!name && existsSync(path(name)))
-describe.skipIf(allLeagues.length === 0)('the goalie turning fix in league ROMs', () => {
-  it.each(allLeagues)('goes in and comes out of %s at $DB86', (name) => {
-    const before = new Uint8Array(readFileSync(path(name)))
+    const { choices } = detectHacks(before)
+    const evo = name.includes('EVO')
+    expect(choices).toMatchObject({ goalieTurnFix: false, referees: 'original', goalieBladeFix: false, shotScatterFix: false })
+    if (!evo) expect(choices.centreDefenceFix).toBe(false)
+    if (!evo) expect(hex(before, 0xd270, 16)).toBe('7280b47cffa86d000008d278b75ee241')
     // btst #pfjoycon,pflags(a3) / bne.w .add / btst d1,#$42 / beq.w .add, once in the ROM
     expect(Buffer.from(before).indexOf(Buffer.from('033c004267000022', 'hex'))).toBe(0xdb86)
     expect(Buffer.from(before).indexOf(Buffer.from('033c004267000022', 'hex'), 0xdb87)).toBe(-1)
     expect(hex(before, 0xdb7c, 16)).toBe('082b000300626600002a033c00426700')
-    expect(detectHacks(before).choices.goalieTurnFix).toBe(false)
-    const choices = detectHacks(before).choices
-    const after = hackRom(before, { ...choices, goalieTurnFix: true })
-    expect(hex(after, 0xdb86, 8)).toBe('033c004467000022')
-    expect(detectHacks(after).choices).toEqual({ ...detectHacks(hackRom(before, choices)).choices, goalieTurnFix: true })
-    expect(hex(hackRom(after, { ...choices, goalieTurnFix: false }), 0xdb86, 8)).toBe('033c004267000022')
-  })
-})
-
-// The referee setting in the league ROMs: EVO v0.4 has its own goalie interference code, so only checkagr changes there.
-describe.skipIf(allLeagues.length === 0)('the referee setting in league ROMs', () => {
-  it.each(allLeagues)('goes in and comes out of %s', (name) => {
-    const before = new Uint8Array(readFileSync(path(name)))
-    const choices = detectHacks(before).choices
-    expect(choices.referees).toBe('original')
+    // EVO v0.4 has its own goalie interference code, so only checkagr changes there.
     expect(hex(before, 0x13e26, 14)).toBe('303c0028902b0073e208c0fc000d')
     const own = hex(before, 0x13c9c, 16) === '303c0028902b00736100d3e0b07c0004'
-    const after = hackRom(before, { ...choices, referees: 'veryStrict' })
+    // EVO keeps HotList at $1F9400, found through GetHot.
+    const hotList = Buffer.from(before).readUInt32BE(0x106f6)
+    expect(hex(before, 0xc48a, 10)).toBe('4a6f00046a000004e248')
+
+    const wanted = { goalieTurnFix: true, referees: 'veryStrict' as const, goalieBladeFix: true, shotScatterFix: true, ...(evo ? {} : { centreDefenceFix: true }) }
+    const after = hackRom(before, { ...choices, ...wanted })
+    if (!evo) expect(hex(after, 0xd270, 16)).toBe('7280b47cffa86d000008d2424e71e241')
+    expect(hex(after, 0xdb86, 8)).toBe('033c004467000022')
     expect(hex(after, 0x13e32, 2)).toBe('0006')
     expect(hex(after, 0x13caa, 2)).toBe(own ? '000a' : hex(before, 0x13caa, 2))
-    expect(detectHacks(after).choices).toEqual({ ...detectHacks(hackRom(before, choices)).choices, referees: 'veryStrict' })
-    const back = hackRom(after, { ...choices, referees: 'original' })
-    expect(hex(back, 0x13e26, 14)).toBe('303c0028902b0073e208c0fc000d')
-    expect(hex(back, 0x13c9c, 16)).toBe(hex(before, 0x13c9c, 16))
-  })
-})
-
-// The bottom goalie's stick fix and the shot aim fix in the league ROMs: EVO keeps HotList at $1F9400, found
-// through GetHot.
-describe.skipIf(allLeagues.length === 0)("the bottom net's stick and aim fixes in league ROMs", () => {
-  it.each(allLeagues)('go in and come out of %s', (name) => {
-    const before = new Uint8Array(readFileSync(path(name)))
-    const choices = detectHacks(before).choices
-    expect(choices.goalieBladeFix).toBe(false)
-    expect(choices.shotScatterFix).toBe(false)
-    const hotList = Buffer.from(before).readUInt32BE(0x106f6)
-    const after = hackRom(before, { ...choices, goalieBladeFix: true, shotScatterFix: true })
     expect(hex(after, hotList + 2 * 407, 12)).toBe('01fa04fbfcff0bfc03fd01fb')
     expect(hex(after, hotList + 2 * 428, 6)).toBe('f9f9f9f8f802')
     expect(hex(after, 0xc48a, 10)).toBe('4a6f00046a0000044e71')
-    expect(detectHacks(after).choices).toEqual({ ...detectHacks(hackRom(before, choices)).choices, goalieBladeFix: true, shotScatterFix: true })
-    const back = hackRom(after, { ...choices, goalieBladeFix: false, shotScatterFix: false })
-    expect(hex(back, hotList + 2 * 407, 12)).toBe(hex(before, hotList + 2 * 407, 12))
-    expect(hex(back, hotList + 2 * 428, 6)).toBe(hex(before, hotList + 2 * 428, 6))
-    expect(hex(back, 0xc48a, 10)).toBe('4a6f00046a000004e248')
+    expect(detectHacks(after).choices).toEqual({ ...detectHacks(hackRom(before, choices)).choices, ...wanted })
+
+    // Other hacks are read and written back as they are, which in some league ROMs moves bytes elsewhere, so only
+    // these places are compared.
+    const back = hackRom(after, choices)
+    for (const [at, length] of [[0xd270, 16], [0xdb86, 8], [0x13e26, 14], [0x13c9c, 16], [hotList + 2 * 407, 12], [hotList + 2 * 428, 6], [0xc48a, 10]]) {
+      expect(hex(back, at, length), at.toString(16)).toBe(hex(before, at, length))
+    }
   })
 })
 

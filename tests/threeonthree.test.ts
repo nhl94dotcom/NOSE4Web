@@ -111,11 +111,12 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('3 on 3 overtime', () => {
       const state = detectHacks(rom.bytes)
       expect(state.unknown).not.toContain('threeOnThree')
       expect(state.choices.threeOnThree).toBe('off')
+      const clean = buildRom(applyHacks(rom, state.choices))
       for (const choice of ['season', 'all'] as const) {
         const on = openRom(buildRom(applyHacks(rom, { ...state.choices, threeOnThree: choice })))
         expect(detectHacks(on.bytes).choices).toEqual({ ...state.choices, threeOnThree: choice })
         const off = applyHacks(on, { ...detectHacks(on.bytes).choices, threeOnThree: 'off' })
-        expect(Buffer.compare(buildRom(off), buildRom(applyHacks(rom, state.choices)))).toBe(0)
+        expect(Buffer.compare(buildRom(off), clean)).toBe(0)
       }
     })
   })

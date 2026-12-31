@@ -402,11 +402,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))("NHL 94's other music", () => {
     expect(made.events[made.events.length - 1].status).toBe(0xff)
     // As loud as it was: the game's own velocities are left alone.
     expect(made.quieter).toBe(false)
-    // The notes as written: the bass and the lead (patches 13 and 14, which sound an octave down) are written an
-    // octave up in the stream, as the game has them, after an octave down in the MIDI file.
-    const written = (events: typeof song.events, channel: number) => events.filter((e) => e.status === (0x90 | channel) && e.data[1] > 0).map((e) => e.data[0])
     // Every part's notes come back as the game has them written, at their times, on their own channels (a few
-    // dropped by the five voices).
+    // dropped by the five voices). The bass and the lead (patches 13 and 14, which sound an octave down) are written
+    // an octave up in the stream, after an octave down in the MIDI file.
     const at = (events: typeof song.events) => new Set(events.filter((e) => (e.status & 0xf0) === 0x90 && e.data[1] > 0 && (e.status & 15) < 4).map((e) => `${e.status & 15}:${e.frame}:${e.data[0]}`))
     const original = at(song.events)
     const back = [...at(made.events)]

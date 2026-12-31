@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_END_AT } from '../src/core/fight'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, fightLimitCode, fightLimitEntries, fightLimitOutdated, hackRom, HACK_RANGES, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, fightLimitCode, fightLimitEntries, fightLimitOutdated, hackRom, HACK_RANGES } from '../src/core/hacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -13,12 +12,8 @@ const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path
 const CLEAR_AT = 0x77d2
 
 describe('fight limit, in NHL 94', () => {
-  it('is off to start with, 0 to 5 fights, in the Fighting group after one fight a game', () => {
-    expect(NO_HACKS.fightLimit).toBe(0)
+  it('is 0 to 5 fights', () => {
     expect(HACK_RANGES.fightLimit).toEqual([0, 5])
-    expect(HACK_TITLES.fightLimit).toBe('Fight limit')
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'fighting')!.hacks
-    expect(hacks.indexOf('fightLimit')).toBe(hacks.indexOf('fightOnce') + 1)
   })
 })
 

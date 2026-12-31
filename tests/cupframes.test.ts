@@ -66,8 +66,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the cup in the game', () => {
     expect(kept.length).toBe(81 * TILE)
     const changedAt: number[] = []
     for (let i = 0; i < project.bytes.length; i++) if (project.bytes[i] !== made.project.bytes[i]) changedAt.push(i)
-    const inTiles = changedAt.filter((i) => i >= tileAt(2134) && i < tileAt(2216))
-    expect(inTiles.length).toBeGreaterThan(0)
+    const isTile = (i: number) => i >= tileAt(2134) && i < tileAt(2216)
+    expect(changedAt.filter(isTile).length).toBeGreaterThan(0)
+    expect(changedAt.filter((i) => !isTile(i) && i < 0xffac0)).toEqual([])
     expect(changedAt.filter((i) => i >= tileAt(2209) && i < tileAt(2210))).toEqual([])
     // A second import keeps the same room.
     const again = withCupFramesImage(made.project, pictureToImage(readCupFrames(project, 0)!.picture, frames.palette), frames.picture.width, frames.picture.height, frames.palette)

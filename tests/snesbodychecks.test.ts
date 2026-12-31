@@ -41,7 +41,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES bodycheck statistics', () 
     expect(text(shown.bytes, 0xe0c16, 12)).toBe('[  Checks   ')
 
     // The counts can't come out while they are shown.
-    expect(() => applySnesHacks(shown, { bodychecks: false })).toThrow()
+    expect(() => applySnesHacks(shown, { bodychecks: false })).toThrow(/needs the bodycheck counts/)
     const off = applySnesHacks(shown, { bodychecks: false, bodychecksShown: false })
     expect(Buffer.compare(buildRom(off), buildRom(retail()))).toBe(0)
   })

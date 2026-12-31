@@ -67,9 +67,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the face-off freeze fix', () =>
     }
   })
 
-  it('goes into league ROMs', () => {
-    for (const name of ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin']) {
-      if (!existsSync(path(name))) continue
+  const leagues = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin'].filter((name) => existsSync(path(name)))
+  it.skipIf(leagues.length === 0)('goes into league ROMs', () => {
+    for (const name of leagues) {
       const league = open(name)
       const before = detectHacks(league.bytes)
       expect([name, before.choices.faceoffFreezeFix, before.unknown.includes('faceoffFreezeFix')]).toEqual([name, false, false])

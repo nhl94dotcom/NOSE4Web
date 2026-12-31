@@ -68,9 +68,14 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES picture files', () => {
     expect(byName.replaced).toEqual([expect.stringContaining('Team logo')])
     expect(look(byName.project, 1, 'logo')).toEqual(look(result.project, 1, 'logo'))
     expect(look(byName.project, 4, 'logo')).toEqual(look(project, 4, 'logo'))
+    // Both come back from a project file.
+    const saved = saveProjectFile(result.project, project, 'test')
+    const fromFile = openProjectFile(open('NHL94.smc'), saved)
+    expect(fromFile.notes).toEqual([])
+    expect(fromFile.project.snesPictures).toEqual(result.project.snesPictures)
     // A project file whose teams are in another order, opened matching by name: the logo goes with its team (the
     // review of 2026-12-22: it stayed at the file's number).
-    const file = JSON.parse(saveProjectFile(result.project, project, 'test')) as Record<string, unknown> & {
+    const file = JSON.parse(saved) as Record<string, unknown> & {
       teams: unknown[]
       snesPictures: { logos: Record<string, unknown>; centreIce: Record<string, unknown> }
       rom?: unknown

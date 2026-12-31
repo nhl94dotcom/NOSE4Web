@@ -52,9 +52,6 @@ describe.skipIf(!hasRom)('game settings', () => {
     const odd = original.slice()
     odd[0x12900] = 0x4e
     expect(sites(buildRom({ ...fights(4), bytes: odd }))).toEqual(sites(odd))
-    // moveq #-$26,d1 / add.b d0,d1 / subq.b #3,d1 / bcc: the bit is set for Fighting and Fighting * alone.
-    const paired = Array.from({ length: 30 }, (_, i) => (i + 1) * 2).filter((penalty) => ((penalty + 0xda) & 0xff) < 3)
-    expect(paired).toEqual([0x26, 0x28])
   })
 
   it('reads the clock, menu, rules and playoff draws', () => {

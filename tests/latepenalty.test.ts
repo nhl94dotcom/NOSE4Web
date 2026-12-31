@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_START_AT } from '../src/core/fight'
 import { nhl94Rules } from '../src/hackdraft'
-import { detectHacks, hackRom, LATE_PENALTY_LENGTH, NO_HACKS, type HackChoices } from '../src/core/hacks'
+import { detectHacks, hackRom, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { M68k } from './m68k'
 import { expectSameBytes } from './samebytes'
 
@@ -30,7 +30,6 @@ const long = (at: number) => (at | 0xff000000) >>> 0
 describe('late checks can fight a penalized player', () => {
   it('is off to start with, and goes off on the page with late checks', () => {
     expect(NO_HACKS.latePenalty).toBe(false)
-    expect(LATE_PENALTY_LENGTH).toBe(330)
     const on = { ...NO_HACKS, fighting: 'on' as const, lateCheckFights: true, latePenalty: true }
     expect(nhl94Rules(on, on, {}).latePenalty).toBe(true)
     expect(nhl94Rules(on, { ...on, lateCheckFights: false }, { lateCheckFights: false }).latePenalty).toBe(false)

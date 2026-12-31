@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { applyHacks, detectHacks, HACK_TITLES, NO_HACKS, playerStatsPageCodes } from '../src/core/hacks'
+import { applyHacks, detectHacks, NO_HACKS, playerStatsPageCodes } from '../src/core/hacks'
 import { nhl94Rules } from '../src/hackdraft'
 import { openRom } from '../src/core/rom'
 import { M68k } from './m68k'
@@ -21,11 +20,7 @@ const VISITORS = HOME + 0x364
 const pageText = (b: Uint8Array) => Buffer.from(b.subarray(u32(b, PAGE_SITES[0] + 2), u32(b, PAGE_SITES[0] + 2) + 0x400)).toString('latin1')
 
 describe('Fights page, in NHL 94', () => {
-  it('is off to start with, in the Statistics group after the box-score QR code options, and goes off with fighting', () => {
-    expect(NO_HACKS.fightsPage).toBe(false)
-    expect(HACK_TITLES.fightsPage).toBe('Fights in Player Stats')
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'statistics')!.hacks
-    expect(hacks.indexOf('fightsPage')).toBe(hacks.indexOf('boxScoreQrAfter') + 1)
+  it('goes off on the page with fighting', () => {
     const on = { ...NO_HACKS, fighting: 'on' as const, fightsPage: true }
     expect(nhl94Rules(on, { ...on, fighting: 'none' }, { fighting: 'none' }).fightsPage).toBe(false)
   })

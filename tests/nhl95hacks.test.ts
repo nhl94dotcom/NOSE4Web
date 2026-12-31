@@ -14,17 +14,21 @@ import { FIGHT95_AT, FIGHT95_BLOCK } from '../src/core/nhl95fightdata'
 import { claimSpace95, NHL95_FIGHT_ROOM } from '../src/core/space'
 import { expectSameBytes } from './samebytes'
 
-// NHL '95 (USA) at ../NHL95/NHL_95.bin, and any NHL '95 league ROMs named in local.json's nhl95Roms.
+// NHL '95 (USA) at ../NHL95/NHL_95.bin, and any NHL '95 league ROMs named in local.json's nhl95Roms but W18p.bin, whose
+// code at these places is W18.bin's. Every option at once is in nhl95alltogether.test.ts and nhl95settings.test.ts.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[]; league30Rom?: string } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const RETAIL = 'NHL95/NHL_95.bin'
-const names = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const names = [RETAIL, ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const PASS_AT = 0x7c5b8
-// The on-or-off options (the others are settings with values of their own).
-// The ratings switch of the goalie let-through counts only with a chance, so it is set with one.
-const SWITCHES = NHL95_HACKS.filter((hack) => typeof NO_NHL95_HACKS[hack] === 'boolean' && hack !== 'goalieLetThroughRatings')
+// The offsets where two ROMs of one size differ.
+const changedPlaces = (a: Uint8Array, b: Uint8Array) => {
+  const out: number[] = []
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) out.push(i)
+  return out
+}
 
 describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
   it.each(names)('puts the pass direction fix into %s and takes it out again', (name) => {
@@ -143,7 +147,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(detectNhl95Hacks(buildRom(all)).choices).toMatchObject({ secondAssist: true, oneTimerAssist: true, regainAssist: true })
   })
 
-  it.each(names)("puts the rocket pass fix into %s with NHL '95's slow flat pass kept, alone and with the rest", (name) => {
+  it.each(names)("puts the rocket pass fix into %s with NHL '95's slow flat pass kept", (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes).choices
     const read32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0
@@ -168,12 +172,6 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
       'c4fc000f',
     ])
     expectSameBytes(applyNhl95Hacks(on, { rocketFix: false }).bytes, rom.bytes)
-    // With every other NHL '95 hack, in and out.
-    // Every hack on, but only one way of settling a tie (they exclude each other).
-    const allOn = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, hack !== 'seasonShootout' && hack !== 'seasonShootoutNow' && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
-    const every = applyNhl95Hacks(rom, allOn)
-    expect(detectNhl95Hacks(buildRom(every)).choices).toEqual(allOn)
-    expectSameBytes(applyNhl95Hacks(every, { ...base }).bytes, rom.bytes)
   })
 
   it.each(names)("puts NHL 94's Aggression, comeback bonus and open-net fixes into %s, each a change in place", (name) => {
@@ -288,11 +286,6 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     const swapped = applyNhl95Hacks(after, { seasonShootout: false, seasonShootoutNow: true })
     expect(detectNhl95Hacks(swapped.bytes).choices).toEqual({ ...base, seasonShootoutNow: true })
     expectSameBytes(applyNhl95Hacks(swapped, { seasonShootoutNow: false }).bytes, rom.bytes)
-    // With every other NHL '95 hack, through a rebuild.
-    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
-    const all = applyNhl95Hacks(rom, { ...every, seasonShootout: true })
-    expect(detectNhl95Hacks(buildRom(all)).choices).toEqual({ ...every, seasonShootout: true })
-    expectSameBytes(applyNhl95Hacks(all, { ...base }).bytes, rom.bytes)
   })
 
   it.each(names)("plays %s's shootouts to the NHL's rule: NHL 94's code with NHL '95's four addresses", (name) => {
@@ -381,11 +374,6 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expectSameBytes(applyNhl95Hacks(arcade, { fightingArcade: false }).bytes, on.bytes)
     expect(() => applyNhl95Hacks(on, { fightingOff: true, fightingArcade: true })).toThrow(Nhl95HackError)
     expect(() => applyNhl95Hacks(rom, { fightingArcade: true })).toThrow(Nhl95HackError)
-    // With every other NHL '95 hack, their code placed after its own, through a rebuild.
-    const every = { ...base, ...Object.fromEntries(SWITCHES.map((hack) => [hack, !hack.startsWith('season') && hack !== 'threeOnThreeAll' && !hack.startsWith('fourOnFour') && hack !== 'fightingArcade'])) } as typeof NO_NHL95_HACKS
-    const all = applyNhl95Hacks(rom, every)
-    expect(detectNhl95Hacks(buildRom(all)).choices).toEqual(every)
-    expectSameBytes(applyNhl95Hacks(all, { ...base }).bytes, rom.bytes)
     // Not where its place holds something else.
     const taken = rom.bytes.slice()
     taken[0x1e0800] = 0
@@ -563,7 +551,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(hex(rom.bytes, 0x80e0a, 16)).toBe('7282b47cffaa6d000008d278b376e241')
     expect(base.centreDefenceFix).toBe(false)
     const on = applyNhl95Hacks(rom, { centreDefenceFix: true })
-    expect([...on.bytes.keys()].filter((i) => on.bytes[i] !== rom.bytes[i])).toEqual([0x80e15, 0x80e16, 0x80e17])
+    expect(changedPlaces(on.bytes, rom.bytes)).toEqual([0x80e15, 0x80e16, 0x80e17])
     expect(hex(on.bytes, 0x80e14, 4)).toBe('d2424e71') // add.w d2,d1 / nop
     expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...base, centreDefenceFix: true })
     expectSameBytes(applyNhl95Hacks(on, { centreDefenceFix: false }).bytes, rom.bytes)
@@ -579,7 +567,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(Buffer.from(rom.bytes).indexOf(Buffer.from('033c004267000022', 'hex'), 0x80445)).toBe(-1)
     expect(base.goalieTurnFix).toBe(false)
     const on = applyNhl95Hacks(rom, { goalieTurnFix: true })
-    expect([...on.bytes.keys()].filter((i) => on.bytes[i] !== rom.bytes[i])).toEqual([0x80447])
+    expect(changedPlaces(on.bytes, rom.bytes)).toEqual([0x80447])
     expect(hex(on.bytes, 0x80444, 4)).toBe('033c0044') // btst d1,#$44
     expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...base, goalieTurnFix: true })
     expectSameBytes(applyNhl95Hacks(on, { goalieTurnFix: false }).bytes, rom.bytes)
@@ -593,7 +581,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(hex(rom.bytes, 0xac02, 20)).toBe('b27140004c9f00026700000c0828000500626600')
     expect(base.lockedChangeFix).toBe(false)
     const on = applyNhl95Hacks(rom, { lockedChangeFix: true })
-    expect([...on.bytes.keys()].filter((i) => on.bytes[i] !== rom.bytes[i])).toEqual([0xac0a, 0xac0b, 0xac0c, 0xac0d])
+    expect(changedPlaces(on.bytes, rom.bytes)).toEqual([0xac0a, 0xac0b, 0xac0c, 0xac0d])
     expect(hex(on.bytes, 0xac0a, 4)).toBe('4e714e71')
     expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...base, lockedChangeFix: true })
     expectSameBytes(applyNhl95Hacks(on, { lockedChangeFix: false }).bytes, rom.bytes)
@@ -610,10 +598,10 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(base.stickReachFix).toBe(false)
     expect(base.bodyBlockFix).toBe(false)
     const stick = applyNhl95Hacks(rom, { stickReachFix: true })
-    expect([...stick.bytes.keys()].filter((i) => stick.bytes[i] !== rom.bytes[i])).toEqual([0x7b6a2, 0x7b6a3, 0x7b6a4, 0x7b6a5])
+    expect(changedPlaces(stick.bytes, rom.bytes)).toEqual([0x7b6a2, 0x7b6a3, 0x7b6a4, 0x7b6a5])
     expect(hex(stick.bytes, 0x7b6a2, 6)).toBe('72003238dc76') // moveq #0,d1 / move.w (ChkStickSqP).w,d1
     const body = applyNhl95Hacks(rom, { bodyBlockFix: true })
-    expect([...body.bytes.keys()].filter((i) => body.bytes[i] !== rom.bytes[i])).toEqual([0x7b6f6, 0x7b6f7, 0x7b705])
+    expect(changedPlaces(body.bytes, rom.bytes)).toEqual([0x7b6f6, 0x7b6f7, 0x7b705])
     expect(hex(body.bytes, 0x7b6f6, 4)).toBe('b278dc70') // cmp.w (NegChkBodyP).w,d1
     expect(hex(body.bytes, 0x7b704, 4)).toBe('b078dc74') // cmp.w (ChkBodySqP).w,d0
     const both = applyNhl95Hacks(rom, { stickReachFix: true, bodyBlockFix: true })
@@ -631,7 +619,7 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
     expect(Buffer.from(rom.bytes).indexOf(Buffer.from('4a6f00046a000004e248', 'hex'), 0x84d39)).toBe(-1)
     expect(base.shotScatterFix).toBe(false)
     const on = applyNhl95Hacks(rom, { shotScatterFix: true })
-    expect([...on.bytes.keys()].filter((i) => on.bytes[i] !== rom.bytes[i])).toEqual([0x84d40, 0x84d41])
+    expect(changedPlaces(on.bytes, rom.bytes)).toEqual([0x84d40, 0x84d41])
     expect(hex(on.bytes, 0x84d40, 2)).toBe('4e71') // nop
     expect(detectNhl95Hacks(on.bytes).choices).toEqual({ ...base, shotScatterFix: true })
     expectSameBytes(applyNhl95Hacks(on, { shotScatterFix: false }).bytes, rom.bytes)
@@ -678,54 +666,6 @@ describe.skipIf(names.length === 0)("NHL '95 hacks", () => {
       // The bytes as the others put in without it make them.
       expectSameBytes(without.bytes, applyNhl95Hacks(rom, { ...fixes, [fix]: false }).bytes, fix)
     }
-    expectSameBytes(applyNhl95Hacks(on, { ...base }).bytes, rom.bytes)
-  })
-
-  it.each(names)('puts every NHL 95 option into %s together, each read back, and takes them all out', (name) => {
-    const rom = open(name)
-    const base = detectNhl95Hacks(rom.bytes).choices
-    const left = ['fightingOff', 'fightingArcade', 'seasonOvertime', 'seasonShootout', 'threeOnThree', 'fourOnFour', 'fourOnFourAll']
-    // Every switch on but the few that exclude another, and every setting away from the original game's.
-    const all = {
-      ...Object.fromEntries(SWITCHES.map((hack) => [hack, !left.includes(hack)])),
-      threeStars: 'linesOff',
-      bodychecks: 'on',
-      penaltySeconds: 40,
-      fightSeconds: 90,
-      bCheckPenaltiesOff: 'asPenaltiesOn',
-      injuries: 'longFall',
-      referees: 'strict',
-      fourthPeriodOvertime: 300,
-      energyDrain: 20,
-      energyRecovery: 15,
-      burstEnergy: 50,
-      hitEnergy: 204,
-      holdEnergy: 102,
-      injuryBonus: 10,
-      injuryCap: 50,
-      goalieHold: 0,
-      diveHold: 60,
-      goalieWidth: 30,
-      goalieOut: 200,
-      goalieLine: 150,
-      goalieDelay: 20,
-      goalieLetThrough: 4,
-      goalieLetThroughRatings: true,
-      speedBurst: 24,
-      turnRate: 120,
-      puckFriction: 6,
-      baseWeight: 144,
-      hotColdRange: 4,
-      instigator: 'always',
-      lineBoxSeconds: 5,
-      lineNames: 'L 1|L2|Chk|PP1|PP2|PK1|PK2|Def',
-    } as Partial<typeof NO_NHL95_HACKS>
-    // Every option is in the list: a new one fails here until it is added.
-    expect(Object.keys(all).sort()).toEqual([...NHL95_HACKS].sort())
-    for (const hack of NHL95_HACKS) if (!SWITCHES.includes(hack)) expect(all[hack], hack).not.toBe(NO_NHL95_HACKS[hack])
-    const on = applyNhl95Hacks(rom, all)
-    expect(detectNhl95Hacks(on.bytes)).toEqual({ choices: { ...base, ...all }, unknown: [] })
-    expect(detectNhl95Hacks(buildRom(on))).toEqual({ choices: { ...base, ...all }, unknown: [] })
     expectSameBytes(applyNhl95Hacks(on, { ...base }).bytes, rom.bytes)
   })
 

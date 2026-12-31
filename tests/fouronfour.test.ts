@@ -119,7 +119,9 @@ describe('4 on 4 overtime', () => {
 
   it.each(here(['nhl94.bin', local.league30Rom, ...(local.otherRoms ?? [])]))('%s: goes in, over 3 on 3 too, and comes out', (name) => {
     const rom = open(name)
-    if (!hacksSupported(rom.game)) return
+    // Only the EVO builds, whose code is their own, take no hacks.
+    expect(hacksSupported(rom.game)).toBe(!name.includes('EVO'))
+    if (name.includes('EVO')) return
     const { choices } = detectHacks(rom.bytes)
     const clean = buildRom(applyHacks(rom, choices))
     const three = applyHacks(rom, { ...choices, threeOnThree: 'all' })
@@ -153,7 +155,8 @@ describe('4 on 4 overtime', () => {
         expectSameBytes(applyHacks(on, { ...NO_HACKS, skatersFix, threeOnThree }).bytes, applyHacks(rom, { ...NO_HACKS, skatersFix, threeOnThree }).bytes)
         // A ROM made before: as another choice in, and put right by any change.
         const before = on.bytes.slice()
-        for (let at = 0; at + 8 <= before.length; at += 2) if (hex(before, at, 8) === counted) before.set(Buffer.from(plain, 'hex'), at)
+        const bytes = Buffer.from(before.buffer, before.byteOffset, before.length)
+        for (let at = bytes.indexOf(counted, 0, 'hex'); at >= 0; at = bytes.indexOf(counted, at + 1, 'hex')) if (at % 2 === 0) before.set(Buffer.from(plain, 'hex'), at)
         expect(detectHacks(before)).toEqual({ choices: all, unknown: [] })
         expectSameBytes(applyHacks({ ...on, bytes: before }, all).bytes, on.bytes)
       }
@@ -196,7 +199,7 @@ describe('4 on 4 overtime', () => {
       const all = Buffer.from(on.bytes).toString('hex')
       const bases = all.match(/a00400a5(..)0303d001c884(..)a5\1/g) ?? []
       expect(bases).toHaveLength(2)
-      const d1 = bases[0].slice(-6, -4)
+      const d1 = bases[0]!.slice(-6, -4)
       expect(all.match(new RegExp(`a900001865${d1}8d..[17]7a90600eaeaeac90300`, 'g'))).toHaveLength(4)
       expect(Buffer.from(three.bytes).toString('hex')).not.toMatch(/0303d001c884/)
     }

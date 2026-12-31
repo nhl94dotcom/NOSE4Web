@@ -1,9 +1,10 @@
 // Checks the last commit before it is pushed, in two fresh checkouts of it:
 //
 // 1. As GitHub's deploy does: no ROMs beside it (so the tests that need one
-//    skip, as they do there), then lint, every unit test, the browser tests and
-//    the build. A test that reads a ROM while its file is collected, rather
-//    than when it runs, fails here as it does on GitHub.
+//    skip, as they do there), then lint, every unit test and the browser tests,
+//    which start with the build (playwright.config.ts) and fail if it does. A
+//    test that reads a ROM while its file is collected, rather than when it
+//    runs, fails here as it does on GitHub.
 // 2. With this computer's ROMs: the unit and browser tests again, now with the
 //    ROMs in the folder above this one and the ROMs tests/local.json names, so
 //    that the tests GitHub has to skip run too. Skipped where there are none,
@@ -29,8 +30,7 @@ const run = (command, args, cwd) => execFileSync(command, args, { cwd, stdio: 'i
 
 const lint = ['lint', ['npm', ['run', 'lint']]]
 const unit = ['unit tests', ['npx', ['vitest', 'run', '--maxWorkers=1']]]
-const browser = ['browser tests', ['npx', ['playwright', 'test', '--workers=1']]]
-const build = ['build', ['npm', ['run', 'build']]]
+const browser = ['build and browser tests', ['npx', ['playwright', 'test', '--workers=1']]]
 
 // Runs `steps` in a fresh checkout of HEAD at `checkout`, inside the folder `where`, which is removed after.
 // Returns the name of the step that failed, or null.
@@ -71,7 +71,7 @@ function inCheckout(where, checkout, label, steps, prepare = () => {}) {
 }
 
 const clean = mkdtempSync(join(tmpdir(), 'nose4web-verify-'))
-const cleanFailed = inCheckout(clean, join(clean, 'nose-web'), 'clean checkout, no ROMs', [lint, unit, browser, build])
+const cleanFailed = inCheckout(clean, join(clean, 'nose-web'), 'clean checkout, no ROMs', [lint, unit, browser])
 if (cleanFailed) {
   console.error(`\nThe ${cleanFailed} failed in a clean checkout: GitHub's deploy would fail too.`)
   process.exit(1)

@@ -129,7 +129,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('head bleeding', () => {
 const leagueRoms = [local.league30Rom, ...(local.otherRoms ?? [])].filter((name): name is string => !!name && /\.bin$/i.test(name) && existsSync(path(name)))
 
 describe.skipIf(leagueRoms.length === 0)('head bleeding in league ROMs', () => {
-  it('adds and takes out cleanly wherever it can be added', { timeout: 300000 }, () => {
+  it('adds and takes out cleanly wherever it can be added', () => {
     for (const name of leagueRoms) {
       const project = open(name)
       // Not offered only in the EVO builds, whose code is their own.

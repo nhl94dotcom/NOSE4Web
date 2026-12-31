@@ -280,14 +280,27 @@ describe.skipIf(!hasRom)('importing a team from another ROM', () => {
 
   it('says which pictures did not fit and still brings the rest', () => {
     const project = setup()
-    const other = setup()
-    // Montreal's menu banner over Boston's needs tiles the packed ROM may not have;
-    // whatever happens, each picture is reported once and the ROM still builds.
-    const result = importTeam(project, other, MONTREAL, BOSTON, { names: false, roster: false, colours: false, pictures: true })
-    for (const name of ['Centre ice logo', 'Menu logo', 'Menu banner colours', 'Menu banner', 'In-game banner']) {
-      expect(result.notes.filter((note) => /^(brought in.|left alone:)/.test(note.slice(name.length + 1)) && note.startsWith(name))).toHaveLength(1)
+    // Montreal's menu logo drawn in noise: every square of it different, more than the packed ROM has room for.
+    const plain = setup()
+    const logo = menuLogo(plain, MONTREAL)
+    let seed = 3
+    const noisy = {
+      ...logo,
+      pixels: logo.pixels.map(() => {
+        seed = (seed * 1103515245 + 12345) >>> 0
+        return 5 + ((seed >>> 16) % 4)
+      }),
     }
-    expect(() => buildRom(result.project)).not.toThrow()
+    const other = { ...plain, graphics: { ...plain.graphics, menuLogos: { [MONTREAL]: noisy } } }
+    const result = importTeam(project, other, MONTREAL, BOSTON, { names: false, roster: false, colours: false, pictures: true })
+    // The logo is left alone, and why; the other pictures are brought in, and the ROM still builds.
+    expect(result.notes.filter((note) => note.startsWith('Menu logo '))).toEqual([expect.stringMatching(/^Menu logo left alone: The menu logos share a space of their own in this ROM, and with this change they need \d+ bytes more than it holds\./)])
+    for (const name of ['Centre ice logo', 'Menu banner colours', 'Menu banner', 'In-game banner']) expect(result.notes).toContain(`${name} brought in.`)
+    expect(result.notes).toHaveLength(5)
+    const built = openRom(buildRom(result.project))
+    expect(menuLogo(built, BOSTON)).toEqual(menuLogo(project, BOSTON))
+    expect(rinkLogo(built, BOSTON)).toEqual(rinkLogo(project, MONTREAL))
+    // With more room, all of them.
     const roomy = importTeam(expandPictureSpace(project), other, MONTREAL, BOSTON, { names: false, roster: false, colours: false, pictures: true })
     expect(roomy.notes.every((note) => note.endsWith('brought in.'))).toBe(true)
     expect(banner(openRom(buildRom(roomy.project)), 'menu', BOSTON)).toEqual(banner(project, 'menu', MONTREAL))

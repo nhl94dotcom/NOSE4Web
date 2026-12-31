@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, hackRom, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { detectHacks, hackRom } from '../src/core/hacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -10,15 +9,6 @@ const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.sub
 const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
 const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path(name)))
 const NOPWR = 0xf7ca
-
-describe("computer's most rested line, in NHL 94", () => {
-  it('is off to start with, in the lines group after Line changes Off plays Sc1', () => {
-    expect(NO_HACKS.restedLines).toBe(false)
-    expect(HACK_TITLES.restedLines).toBe("Computer's most rested line")
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'lines')!.hacks
-    expect(hacks.indexOf('restedLines')).toBe(hacks.indexOf('offPlaysSc1') + 1)
-  })
-})
 
 describe.skipIf(roms.length === 0)("computer's most rested line, in NHL 94 ROMs", () => {
   it.each(roms)('%s: takes the freshest of lines 0 to 2 at even strength, and comes out again', (name) => {

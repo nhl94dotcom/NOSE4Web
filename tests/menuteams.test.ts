@@ -172,7 +172,7 @@ describe.skipIf(!existsSync(GENESIS))('teams in the menu, Genesis', () => {
     expect(settingsPartChanged(ten.settings, project.settings, 'menu')).toBe(true)
     expect(resetSettingsPart(ten.settings, project.settings, 'menu').menuTeams).toEqual({ offered: 28 })
 
-    expect(openProjectFile(open(GENESIS), saveProjectFile(ten, project)).project.settings.menuTeams).toEqual({ offered: 10, otherScores: true })
+    expect(openProjectFile(open(GENESIS), saveProjectFile(ten, project, 'Work')).project.settings.menuTeams).toEqual({ offered: 10, otherScores: true })
 
     const menu = CSV_TABLES.find((table) => table.id === 'menu')!
     const csv = formatCsv(menu.rows(ten))

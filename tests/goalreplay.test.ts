@@ -11,6 +11,7 @@ import { M68k } from './m68k'
 // on the test CPU with the game's routines played by the test.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const LEAGUES = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin', 'GDL_Season4.bin'].filter((name) => existsSync(path(name)))
 const MARK_AT = 0x1481e
 const PLAY_AT = 0x123bc
 
@@ -280,15 +281,15 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the automatic goal replay', () 
     expect(play(all.bytes, { records: 300 })).toMatchObject({ rewound: 220, played: 300, regsKept: true })
   })
 
-  it('goes into league ROMs', () => {
-    for (const name of ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin', 'GDL_Season4.bin']) {
-      if (!existsSync(path(name))) continue
+  it.skipIf(LEAGUES.length === 0)('goes into league ROMs, and comes out', () => {
+    for (const name of LEAGUES) {
       const league = open(name)
       const before = detectHacks(league.bytes)
       expect([name, before.choices.goalReplay, before.unknown.includes('goalReplay')]).toEqual([name, false, false])
       const on = applyHacks(league, { ...before.choices, goalReplay: true })
       expect(detectHacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, goalReplay: true } })
       expect(play(on.bytes, { records: 300 })).toMatchObject({ rewound: 220, played: 300, regsKept: true })
+      expect(Buffer.compare(buildRom(applyHacks(on, before.choices)), buildRom(applyHacks(league, before.choices)))).toBe(0)
     }
   })
 })

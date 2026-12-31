@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { detectHacks, hackRom, HACK_TITLES, NO_FLIP_CODE, NO_HACKS, noFlipsOutdated } from '../src/core/hacks'
+import { detectHacks, hackRom, NO_FLIP_CODE, noFlipsOutdated } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks, nhl95NoFlipsOutdated, NO_FLIP_CODE95 } from '../src/core/nhl95hacks'
 import { openRom } from '../src/core/rom'
 import { Genesis } from './cpus'
@@ -15,14 +14,6 @@ const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.sub
 const roms = ['nhl94.bin', 'CDL_Season_12.bin'].filter((name) => existsSync(path(name)))
 const SETPASSMODE = 0xbc06
 const DOPASS_FLIP = 0xbc7e
-
-describe('no flip passes, in NHL 94', () => {
-  it('is off to start with, in Skating and the puck', () => {
-    expect(NO_HACKS.noFlips).toBe(false)
-    expect(HACK_TITLES.noFlips).toBe('No flip passes')
-    expect(GENESIS_HACK_GROUPS.find((group) => group.id === 'skating')!.hacks).toContain('noFlips')
-  })
-})
 
 describe.skipIf(roms.length === 0)('no flip passes, in NHL 94 ROMs', () => {
   it.each(roms)('%s: goes in and comes out again, with hold A for line changes too', (name) => {

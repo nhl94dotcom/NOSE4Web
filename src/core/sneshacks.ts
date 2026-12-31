@@ -7844,7 +7844,7 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
   // brings up the injury box 4 seconds later both go; the player lies down, the call stays, and they play on. A
   // long fall instead: the jsl becomes jmp .25, the ordinary fall's end (no injury, box or penalty), and
   // SPAinjury1's two lists, which fall and lie for ever, a back fall that gets up after LONG_FALL ticks lying.
-  injuries: (rom, source, amount) => {
+  injuries: (rom, _source, amount) => {
     const never = only(rom, '10..ad....' + '..' + '..b9....30..f0')
     const period = only(rom, 'a90700' + '22......c90000' + '....' + 'a9fcff')
     const call = only(rom, '9d....' + '........' + 'a90400' + '......' + 'a91600')
@@ -7865,23 +7865,23 @@ const RELOCATED: Partial<Record<SnesHack, Relocate>> = {
     const now = rom[sites.never] === 0x80 ? 1 : penaltyIn ? 2 : longIn ? 5 : periodNow
     if (now < 0 || (!longIn && !penaltyIn && rom[sites.call] !== 0x22)) return null
     const choice = amount ?? (now === 0 ? 1 : now)
-    // The original bytes: this ROM's where it has them, else the ROM's as opened, at the same places.
-    const opened = source && source.length === rom.length ? source : null
-    const fromOpened = (site: number, length: number, ok: (bytes: Uint8Array) => boolean) => {
-      const bytes = opened?.slice(site, site + length)
-      return bytes && ok(bytes) ? bytes : null
-    }
-    const callOriginal = rom[sites.call] === 0x22 ? at(sites.call, 4) : fromOpened(sites.call, 4, (b) => b[0] === 0x22)
-    const countOriginal = rom[sites.count] === 0x8d ? at(sites.count, 3) : fromOpened(sites.count, 3, (b) => b[0] === 0x8d)
-    const branch = rom[sites.period] === 0xd0 || rom[sites.period] === 0x80 ? rom[sites.period + 1] : (fromOpened(sites.period, 2, (b) => b[0] === 0xd0)?.[1] ?? null)
-    if (branch === null && choice !== 4) return null
-    // A choice that needs the call or the count as they were, with them nowhere to be had: not offered.
-    if ((callOriginal === null && choice !== 2 && choice !== 5) || (countOriginal === null && choice !== 2)) return null
+    // The original bytes, from code no choice changes, so that a ROM saved with any choice can take another:
+    // setInjuryType starts $73 before its lda #7, just after dec InjCntDown / bne +3 / jmp .. / rtl, in every build.
+    const routine = period - 0x73
+    const counter = routine - 9
+    if (counter < 0 || rom[counter] !== 0xce || !same(rom, counter + 3, hexBytes('D0034C')) || rom[routine - 1] !== 0x6b) return null
+    const callOriginal = bytesOf('22', word(loRomAddress(routine)), loRomBank(routine, 0x80))
+    const countOriginal = bytesOf('8D', rom.slice(counter + 1, counter + 3))
+    // Where the ROM has them, they must be these.
+    if (rom[sites.call] === 0x22 && !same(rom, sites.call, callOriginal)) return null
+    if (rom[sites.count] === 0x8d && !same(rom, sites.count, countOriginal)) return null
+    const branch = 0x0f
+    if (periodNow !== 4 && rom[sites.period + 1] !== branch) return null
     return [
       { at: sites.never, original: Uint8Array.of(0xd0), hacked: Uint8Array.of(choice === 1 ? 0x80 : 0xd0), amount: choice },
-      { at: sites.period, original: branch === null ? null : Uint8Array.of(0xd0, branch), hacked: choice === 3 ? Uint8Array.of(0x80, branch!) : choice === 4 ? hexBytes('EAEA') : Uint8Array.of(0xd0, branch!) },
-      { at: sites.call, original: callOriginal, hacked: choice === 2 ? hexBytes('EAEAEAEA') : choice === 5 ? jump : callOriginal! },
-      { at: sites.count, original: countOriginal, hacked: choice === 2 ? hexBytes('EAEAEA') : countOriginal! },
+      { at: sites.period, original: Uint8Array.of(0xd0, branch), hacked: choice === 3 ? Uint8Array.of(0x80, branch) : choice === 4 ? hexBytes('EAEA') : Uint8Array.of(0xd0, branch) },
+      { at: sites.call, original: callOriginal, hacked: choice === 2 ? hexBytes('EAEAEAEA') : choice === 5 ? jump : callOriginal },
+      { at: sites.count, original: countOriginal, hacked: choice === 2 ? hexBytes('EAEAEA') : countOriginal },
       ...lists.map((list, i) => ({ at: list, original: hexBytes(SNES_FALL_LISTS[i].original), hacked: hexBytes(choice === 5 ? SNES_FALL_LISTS[i].longFall : SNES_FALL_LISTS[i].original) })),
     ]
   },

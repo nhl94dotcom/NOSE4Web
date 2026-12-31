@@ -8,6 +8,7 @@
 
 import { BOX_GAME_CODE, boxBytesFor, TAG, type BoxExtras, type BoxSection, type BoxSpec } from './boxscore'
 import { alnumCapacity, blockCount, dataCodewords, eccPerBlock, GF_EXP, GF_LOG, maskBit, qrLayout, rawDataModules, rsGenerator } from './qr'
+import { findCodeAll } from './snes'
 
 export const QR_VERSION = 21
 export const QR_ECL = 'M' as const
@@ -384,15 +385,7 @@ const long = (rom: Uint8Array, at: number) => rom[at] | (rom[at + 1] << 8) | (ro
 const snesOffset = (address: number) => ((address >> 16) & 0x7f) * 0x8000 + ((address & 0xffff) - 0x8000)
 const snesAddress = (offset: number) => ((0x80 | Math.floor(offset / 0x8000)) << 16) | (0x8000 + (offset % 0x8000))
 
-function findAll(rom: Uint8Array, pattern: string): number[] {
-  const bytes = pattern.replace(/\s/g, '').match(/../g)!.map((p) => (p === '..' ? -1 : parseInt(p, 16)))
-  const out: number[] = []
-  for (let at = 0; at + bytes.length <= rom.length; at++) {
-    if (rom[at] !== bytes[0]) continue
-    if (bytes.every((b, i) => b < 0 || rom[at + i] === b)) out.push(at)
-  }
-  return out
-}
+const findAll = (rom: Uint8Array, pattern: string) => findCodeAll(rom, pattern.replace(/\s/g, '')).map((match) => match.at)
 
 // ReadPads, getpzjoy, ProcessInputWithRepeat, then lda d3 / bit #$1000 / beq / jmp PlayerStatsScreen_exit, bit #$0800
 // (up), #$0400 (down), then lda d1 / bit #$0200 (left). Before it, jsl ScreenOn. forceblack from ExitStatsScreen

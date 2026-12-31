@@ -129,7 +129,7 @@ const skatersOnSc1 = (project: RomProject) => {
   return SKATER_LINE_SLOTS.filter((slot) => !emptyLineSlots(project.teams)[sc1]?.[slot]).length
 }
 describe.skipIf(genesisNames.length === 0)('on a ROM with fewer skaters', () => {
-  it('each ROM with fewer skaters: the best take the open positions, and the hand never decides who plays', (context) => {
+  it('each ROM with fewer skaters: the hand never decides who plays', (context) => {
     if (fewer().length === 0) return context.skip()
     fewer().forEach((project, n) => {
       const empty = emptyLineSlots(project.teams)

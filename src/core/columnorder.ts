@@ -37,10 +37,6 @@ export function defaultOrder(labels: string[], names: string[]): number[] {
   return [...found, ...labels.map((_, i) => i).filter((i) => !found.includes(i))]
 }
 
-// The league's names that a game has no column for.
-export const missingNames = (labels: string[], names: string[]): string[] =>
-  names.filter((_, i) => findNames(labels, names)[i] < 0)
-
 // A saved order, if it is one: every place from 0 to count - 1, each once.
 export function validOrder(saved: unknown, count: number): number[] | null {
   if (!Array.isArray(saved) || saved.length !== count) return null

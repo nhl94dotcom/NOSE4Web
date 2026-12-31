@@ -51,7 +51,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: time on ice in Player Sta
     const both = applySnesHacks(rom, { bodychecks: true, bodychecksShown: true, timeOnIce: true, timeOnIceShown: true })
     const state = detectSnesHacks(both.bytes)
     expect([state.choices.bodychecksShown, state.choices.timeOnIceShown]).toEqual([true, true])
-    expect(() => applySnesHacks(rom, { timeOnIceShown: true })).toThrow()
+    expect(() => applySnesHacks(rom, { timeOnIceShown: true })).toThrow(/needs the time on ice/)
   })
 
   names.forEach((name) => {
@@ -59,6 +59,8 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: time on ice in Player Sta
       const rom = open(name)
       const state = detectSnesHacks(rom.bytes)
       if (state.notOffered?.timeOnIceShown) {
+        // Only the 2 MB builds have their own.
+        expect(rom.bytes.length).toBeGreaterThanOrEqual(0x200000)
         expect(state.unknown).not.toContain('timeOnIceShown')
         // Not offered: asking for it is refused, with why.
         expect(() => applySnesHacks(rom, { timeOnIce: true, timeOnIceShown: true })).toThrow(state.notOffered.timeOnIceShown)

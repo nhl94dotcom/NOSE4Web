@@ -24,7 +24,8 @@ describe.skipIf(!existsSync(GENESIS))("chaos's fighting patch", () => {
     const fighting = applyHacks(opened, { ...NO_HACKS, fighting: 'on' })
     expect(fighting.bytes.length).toBe(0x300000)
     expect(detectHacks(fighting.bytes).choices.fighting).toBe('on')
-    // chaos's bytes at each place, but for the five menu pointers the editor points at the menu it makes.
+    // chaos's bytes at each place, but for the five menu pointers the editor points at the menu it makes: four in the
+    // game's own code, and the choices' in the patch's ($209638, a long, of which only the low word at $20963A differs).
     const pointers = [0xf807c, 0xf7bba, 0xf79ac, 0xf79ba]
     for (const change of FIGHT_CHANGES) {
       const patched = decode(change.patched)
@@ -32,7 +33,11 @@ describe.skipIf(!existsSync(GENESIS))("chaos's fighting patch", () => {
         if (!pointers.some((p) => change.at + i >= p && change.at + i < p + 4)) expect(fighting.bytes[change.at + i]).toBe(byte)
       })
     }
-    for (const block of FIGHT_BLOCKS) expect(fighting.bytes[block.at]).toBe(decode(block.bytes)[0])
+    // The patch's own code, whole: but for that pointer, only the nine words naming where the Fighting choice is kept
+    // differ (the next test).
+    const words = [0x2001e0, 0x2002c6, 0x200442, 0x2004b8, 0x200806, 0x200af2, 0x2095e2, 0x209602, 0x209626, 0x20963a]
+    const differ = FIGHT_BLOCKS.flatMap((block) => [...decode(block.bytes)].flatMap((byte, i) => (fighting.bytes[block.at + i] === byte ? [] : [block.at + i])))
+    expect(differ).toEqual(words.flatMap((at) => [at, at + 1]))
     // The menu's starting choice: 0 Off, 1 On, 2 Arcade, in loadDefFight.
     for (const [choice, value] of [['off', 0], ['on', 1], ['arcade', 2]] as const) {
       const rom = applyHacks(opened, { ...NO_HACKS, fighting: choice }).bytes

@@ -1,8 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GENESIS_HACK_GROUPS } from '../src/core/hackgroups'
-import { applyHacks, detectHacks, EVEN_UP_CODE, evenUpCode, HACK_TITLES, NO_HACKS } from '../src/core/hacks'
+import { applyHacks, detectHacks, EVEN_UP_CODE, evenUpCode } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { findCodeAll, loRomOffset } from '../src/core/snes'
@@ -45,13 +44,6 @@ function range(log: [number, number][], visitor: boolean, d0: number, joypad = f
 }
 
 describe('Even-up calls, in NHL 94', () => {
-  it('is off to start with, after referee strictness in the Rules group', () => {
-    expect(NO_HACKS.evenUpCalls).toBe(false)
-    expect(HACK_TITLES.evenUpCalls).toBe('Even-up calls')
-    const hacks = GENESIS_HACK_GROUPS.find((group) => group.id === 'rules')!.hacks
-    expect(hacks.indexOf('evenUpCalls')).toBe(hacks.indexOf('referees') + 1)
-  })
-
   it('leaves the range alone with fewer than two calls in a row', () => {
     expect(range([], false, 130)).toBe(130)
     expect(range([[900, 0x12]], false, 130)).toBe(130)
@@ -126,7 +118,8 @@ describe('Even-up calls, in NHL 94', () => {
   })
 })
 
-const NHL95_ROMS = ['NHL95/NHL_95.bin', 'NHL95/W18.bin', 'NHL95/W18p.bin'].filter((name) => existsSync(path(name)))
+// W18p.bin, the playoffs', has W18.bin's code.
+const NHL95_ROMS = ['NHL95/NHL_95.bin', 'NHL95/W18.bin'].filter((name) => existsSync(path(name)))
 describe.skipIf(NHL95_ROMS.length === 0)("Even-up calls, in NHL '95", () => {
   it.each(NHL95_ROMS)('goes in after the referee multiplier and comes out again, in %s', (name) => {
     const rom = openRom(new Uint8Array(readFileSync(path(name))))
@@ -143,7 +136,7 @@ describe.skipIf(NHL95_ROMS.length === 0)("Even-up calls, in NHL '95", () => {
   })
 })
 
-const SNES_ROMS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc'].filter((name) =>
+const SNES_ROMS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc'].filter((name) =>
   existsSync(path(name)),
 )
 describe.skipIf(SNES_ROMS.length === 0)('Even-up calls, on the SNES', () => {
@@ -161,7 +154,7 @@ describe.skipIf(SNES_ROMS.length === 0)('Even-up calls, on the SNES', () => {
       expect(Buffer.compare(again.bytes, on.bytes)).toBe(0)
       const off = applySnesHacks(on, { evenUpCalls: false, referees: false }, false, { referees: 2 })
       expect(detectSnesHacks(off.bytes).choices.evenUpCalls).toBe(false)
-      if (referees === undefined) expect(Buffer.compare(off.bytes, rom.bytes)).toBe(0)
+      expect(Buffer.compare(off.bytes, rom.bytes)).toBe(0)
     }
   })
 

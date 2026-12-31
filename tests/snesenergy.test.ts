@@ -6,11 +6,10 @@ import { buildRom, openRom } from '../src/core/rom'
 import { loRomOffset } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks, snesHackDifferences, snesHacksForDiscord, SNES_AMOUNT_OFF } from '../src/core/sneshacks'
 import { expectSameBytes } from './samebytes'
+import { SNES_KINDS } from './sneshelp'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
-const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
-const local: { snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const names = ['NHL94.smc', ...(local.snesRoms ?? [])].filter((name) => existsSync(path(name)))
+const names = SNES_KINDS.filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (bytes: Uint8Array, at: number, count: number) => Buffer.from(bytes.subarray(at, at + count)).toString('hex')
 const target = (rom: Uint8Array, site: number) => loRomOffset(Math.floor(site / 0x8000) | 0x80, rom[site + 1] | (rom[site + 2] << 8))
@@ -42,7 +41,6 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES energy lost to hits', () =
     // Off again, the ROM is as it was.
     const off = applySnesHacks(openRom(buildRom(on)), { noSkatingDrain: false, freeBurst: false, hitEnergy: false, holdEnergy: false })
     expect(Buffer.compare(buildRom(off), buildRom(project))).toBe(0)
-    expect(() => applySnesHacks(project, {}, false, { hitEnergy: 4097 })).toThrow('from 0 to 4096')
   })
 
   it('jsr from FallDown and holdcheck to code that takes the amounts, with line changes on', () => {

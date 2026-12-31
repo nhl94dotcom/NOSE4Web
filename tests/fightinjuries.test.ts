@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { FIGHT_INJURY_AT } from '../src/core/fight'
 import { detectHacks, hackRom, type FightInjuries } from '../src/core/hacks'
+import { M68k } from './m68k'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -50,13 +51,40 @@ describe.skipIf(roms.length === 0)('fight injuries, in NHL 94', () => {
     expect(detectHacks(changed).unknown).toContain('fightInjuries')
   })
 
-  // The code's sums: a byte compared as signed, so the result is held to 127.
+  // The ROM's code run from the roll to its branch, with every number the game's randomd0 ($11086) can give for the
+  // range it is asked for: hurt where it goes on after the bgt.w, not where the branch (to .fall) is taken. The byte is
+  // compared as signed, so the code holds the roll to 127: without that, a quarter's rolls from 128 would hurt.
   it('hurts half and a quarter as many, whatever the Checking', () => {
-    const hurt = (range: number, shift: number, checking: number) => Array.from({ length: range << shift }, (_, roll) => Math.min(roll, 127)).filter((roll) => roll <= checking).length / (range << shift)
-    for (const range of [60, 45])
-      for (let checking = 0; checking <= 30; checking++) {
-        expect(hurt(range, 1, checking)).toBeCloseTo((checking + 1) / range / 2)
-        expect(hurt(range, 2, checking)).toBeCloseTo((checking + 1) / range / 4)
+    const before = new Uint8Array(readFileSync(path(roms[0])))
+    const { choices } = detectHacks(before)
+    const PLAYER = 0xffb04a
+    for (const [fightInjuries, times] of [['patch', 1], ['half', 2], ['quarter', 4]] as const) {
+      const rom = hackRom(before, { ...choices, fighting: 'on', fightInjuries })
+      let [roll, asked, hurt] = [0, 0, false]
+      const cpu = new M68k(rom, {
+        0x11086: (c) => {
+          asked = c.d[0] & 0xffff
+          c.d[0] = roll
+        },
+        [FIGHT_INJURY_AT + 14]: () => void (hurt = true),
+        // bgt.w's distance, $34, is from the word after its opcode.
+        [FIGHT_INJURY_AT + 12 + 0x34]: () => void (hurt = false),
+      })
+      for (const range of [60, 45]) {
+        for (const checking of [0, 5, 15, 30]) {
+          let count = 0
+          for (roll = 0; roll < range * times; roll++) {
+            cpu.a[7] = 0xfffff0
+            cpu.a[0] = PLAYER
+            cpu.write(PLAYER + 0x75, 1, checking)
+            cpu.d[0] = range
+            cpu.call(FIGHT_INJURY_AT)
+            expect(asked).toBe(range * times)
+            if (hurt) count++
+          }
+          expect([fightInjuries, range, checking, count]).toEqual([fightInjuries, range, checking, checking + 1])
+        }
       }
+    }
   })
 })

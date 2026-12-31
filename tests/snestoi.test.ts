@@ -35,8 +35,10 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: time on ice for each play
       const rom = open(name)
       const state = detectSnesHacks(rom.bytes)
       if (state.notOffered?.timeOnIce) {
+        // Only the 2 MB builds count their own.
+        expect(rom.bytes.length).toBeGreaterThanOrEqual(0x200000)
         expect(state.notOffered.timeOnIce).toMatch(/time on ice itself/)
-        expect(() => applySnesHacks(rom, { timeOnIce: true })).toThrow()
+        expect(() => applySnesHacks(rom, { timeOnIce: true })).toThrow(/time on ice itself/)
         return
       }
       expect(state.unknown).not.toContain('timeOnIce')

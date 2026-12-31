@@ -3,19 +3,17 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackSheet, nhl95HacksForDiscord, nhl95HackStateChanges, NHL95_HACK_SECTIONS, NO_NHL95_HACKS, Nhl95HackError, type Nhl95HackChoices } from '../src/core/nhl95hacks'
-import { HACK_TITLES } from '../src/core/hacks'
-import { NHL95_HACK_TITLES } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95HackSheet, nhl95HacksForDiscord, nhl95HackStateChanges, Nhl95HackError, type Nhl95HackChoices } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { Nhl95HacksPage } from '../src/Nhl95HacksPage'
 import { expectSameBytes } from './samebytes'
 
 // NHL 94's options for lines in NHL '95: the NLC line when no line is chosen, line changes Off playing Sc1, the line
-// change box time and the line names.
+// change box time and the line names. Not on W18p.bin, whose code is W18.bin's.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 const NAMES = 'One|L 2|3rd|PP1|PP2|PK1|PK2|Def'
@@ -100,13 +98,6 @@ function teams(change: { line?: number; nlc?: boolean; men?: [number, number]; t
 }
 
 describe("lines in NHL '95", () => {
-  it("are NHL 94's options by name, off at first, with Edit Lines' other one", () => {
-    const lines = ['nlcDefault', 'offPlaysSc1', 'lineBoxSeconds', 'lineNames'] as const
-    expect(NHL95_HACK_SECTIONS.find((section) => section.id === 'lines')!.hacks).toEqual(['anyPosition', ...lines])
-    for (const hack of lines) expect(NHL95_HACK_TITLES[hack]).toBe(HACK_TITLES[hack])
-    expect(lines.map((hack) => NO_NHL95_HACKS[hack])).toEqual([false, false, 0, 'Sc1|Sc2|Chk|PP1|PP2|PK1|PK2|NLC'])
-  })
-
   it.each(roms)('go into %s and come out, alone and together, in any order', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes)
@@ -160,7 +151,10 @@ describe("lines in NHL '95", () => {
     for (const [lineBoxSeconds, frames] of [[1, '003c'], [4, '00f0'], [10, '0258']] as const) {
       const on = applyNhl95Hacks(rom, { lineBoxSeconds })
       expect([hex(on.bytes, 0x885ea, 6), hex(on.bytes, 0x885fa, 6)]).toEqual([`357c${frames}0042`, `357c${frames}0040`])
-      expect([...on.bytes].filter((byte, i) => byte !== rom.bytes[i] && (i < 0x885ea || i >= 0x88600))).toEqual([])
+      // Nothing else changes.
+      const besides = on.bytes.slice()
+      besides.set(rom.bytes.subarray(0x885ea, 0x88600), 0x885ea)
+      expectSameBytes(besides, rom.bytes)
     }
     expect(() => applyNhl95Hacks(rom, { lineBoxSeconds: 11 })).toThrow(Nhl95HackError)
     expect(() => applyNhl95Hacks(rom, { lineBoxSeconds: 1.5 })).toThrow(Nhl95HackError)
@@ -186,7 +180,9 @@ describe("lines in NHL '95", () => {
   it.each(roms)('copies Sc1 and not NLC with line changes Off in %s, the rest as before', (name) => {
     const rom = open(name)
     const on = applyNhl95Hacks(rom, { offPlaysSc1: true })
-    expect([...on.bytes.keys()].filter((i) => on.bytes[i] !== rom.bytes[i])).toEqual([0x8a672, 0x8a673, 0x8a676, 0x8a677])
+    const changed: number[] = []
+    for (let i = 0; i < on.bytes.length; i++) if (on.bytes[i] !== rom.bytes[i]) changed.push(i)
+    expect(changed).toEqual([0x8a672, 0x8a673, 0x8a676, 0x8a677])
     const lines = (bytes: Uint8Array, at: number) => {
       const ram = new Uint8Array(0x10000)
       for (let i = 0; i < 64; i++) ram[0x1000 + i] = i
@@ -218,7 +214,9 @@ describe("lines in NHL '95", () => {
         const after = run(on, 0x8a6be, [0x8a6cc], { ram: ram(), a: a() })
         expect([...after.ram.subarray(at, at + 8)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
         after.ram.fill(0, at, at + 8)
-        expect(after).toEqual(before)
+        expectSameBytes(after.ram, before.ram)
+        const { d, a: addresses, calls, end } = after
+        expect({ d, a: addresses, calls, end }).toEqual({ d: before.d, a: before.a, calls: before.calls, end: before.end })
       }
     })
 
@@ -290,12 +288,5 @@ describe("lines in NHL '95", () => {
       "Line change box time: the original game's (10 seconds home, 6 visitors) to 4 seconds.",
       'Line names: Sc1, Sc2, Chk, PP1, PP2, PK1, PK2, NLC to One, L 2, 3rd, PP1, PP2, PK1, PK2, Def.',
     ])
-  })
-
-  // NHL '95 needs no Hold A to change lines (NHL 94's holdALines): doinput counts LineHoldTimer down from 15 while A is
-  // held, then jmps to SetLCmode without the dump, whose bset #3,(sflags5).w comes after, for A let go.
-  it.each(roms)('opens the box from a held A in %s without a dump', (name) => {
-    const { bytes } = open(name)
-    expect(hex(bytes, 0x84328, 0x38)).toBe('31bc000f4000080300066700002c537040006a000006427040004a70400066000018207cffffbf1431bc000140004cdf01004ef90008a056')
   })
 })

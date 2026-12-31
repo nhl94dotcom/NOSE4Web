@@ -301,11 +301,16 @@ describe.skipIf(!hasLeague)('picture files in the 30-team league ROM', () => {
     expect(banner(reopened, 'menu', 17)).toEqual(banner(project, 'menu', 17))
   })
 
-  it('letters a banner for each team once the banners have room', () => {
+  it('letters a banner for one team once the banners have room, the others keeping theirs', () => {
     const project = expandPictureSpace(open())
     const made = letterBanner(project, 'visitor', 3, 'Away Team')
     expect([...new Set(made.pixels)].sort()).toEqual([1, 2, 5, 6])
     const game = letterBanner(project, 'game', 3, 'Away Team')
     expect(new Set(game.pixels).size).toBeGreaterThanOrEqual(4)
+    const reopened = openRom(buildRom({ ...project, graphics: { ...project.graphics, visitorBanners: { 3: made }, gameBanners: { 3: game } } }))
+    for (const [kind, lettered] of [['visitor', made], ['game', game]] as const) {
+      expect(banner(reopened, kind, 3), kind).toEqual(lettered)
+      expect(banner(reopened, kind, 4), kind).toEqual(banner(project, kind, 4))
+    }
   })
 })

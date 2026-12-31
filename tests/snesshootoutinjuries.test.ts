@@ -2,9 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
-import { applySnesHacks, detectSnesHacks, SNES_HACKS } from '../src/core/sneshacks'
-import { expectSameBytes } from './samebytes'
-import { isSa1, isSa1File, otherSnesHacks, snesHackBase } from './sneshelp'
+import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
+import { isSa1, isSa1File } from './sneshelp'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
@@ -42,23 +41,6 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: the injured sit out the s
     expect(Buffer.from(on).toString('hex')).not.toContain('bf4ee7')
     expect(detectSnesHacks(on).choices.shootoutInjuries).toBe(true)
     expect(Buffer.compare(buildRom(applySnesHacks(openRom(buildRom({ ...rom, bytes: on })), { shootoutInjuries: false })), buildRom(rom))).toBe(0)
-  })
-
-  it('goes with every other SNES hack, in and out', { timeout: 120_000 }, () => {
-    const rom = open('NHL94.smc')
-    const hacks = otherSnesHacks(rom, ['shootoutInjuries'])
-    // Every other hack but the posts fix, the SA-1 puck friction, timing and goalie fixes and the ROM bot, not offered on
-    // the 1 MB game. Less the box-score QR code and its after-the-game setting too (otherSnesHacks).
-    expect(hacks.length).toBe(SNES_HACKS.length - 8)
-    for (const hack of hacks) {
-      const base = snesHackBase(rom, hack)
-      const both = applySnesHacks(base, { shootoutInjuries: true })
-      const read = detectSnesHacks(both.bytes)
-      expect(read.unknown, hack).toEqual(detectSnesHacks(base.bytes).unknown)
-      expect(read.choices, hack).toEqual({ ...detectSnesHacks(base.bytes).choices, shootoutInjuries: true })
-      expect(read.choices[hack], hack).toBe(true)
-      expectSameBytes(buildRom(applySnesHacks(both, { shootoutInjuries: false })), buildRom(base), hack)
-    }
   })
 
   // The SA-1 builds (by their header): the lists at +$6000, the saved state in bank $40.

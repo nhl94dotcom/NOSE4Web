@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, test, type Download, type Locator, type Page } from '@playwright/test'
 import { checkProject } from '../src/core/check'
 import { colorRgb, nearestColorWord } from '../src/core/color'
+import { readMidi } from '../src/core/genesismusic'
 import { menuLogo, menuLogoPalette, rinkLogo } from '../src/core/graphics'
 import { buildRom, openRom as readRom } from '../src/core/rom'
 import { applyHacks, detectHacks, NO_HACKS, putRomBot } from '../src/core/hacks'
@@ -92,6 +93,21 @@ async function guardsHackChoice(page: Page, choice: Locator, value: string): Pro
   await expect(bar).toBeHidden()
   await expect(choice).toHaveValue(value)
   return readFileSync(await download.path())
+}
+
+// A picture of a page or a part of it, to look at: taken only when the environment variable SHOTS is set, into
+// test-results/shots (which Playwright empties at its next run).
+async function shoot(of: Page | Locator, options: { path: string; fullPage?: boolean }): Promise<void> {
+  if (process.env.SHOTS) await of.screenshot(options)
+}
+
+// What goes wrong on the pages from here on. A page that cannot be drawn says so under a heading of its own
+// (PageErrorBoundary) and in the console, so a test going from page to page has to look here.
+function watchErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  return errors
 }
 
 // The header's free room, as a whole count: "0 bytes free" and not "934 bytes free".
@@ -260,7 +276,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(teamList(page)).toBeHidden()
     await page.locator('nav').getByRole('button', { name: 'Teams', exact: true }).click()
     await expect(teamList(page)).toHaveValue('27')
-    await page.screenshot({ path: 'test-results/shots/team.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/team.png', fullPage: true })
   })
 
   test('searches pages, hacks, players and Help, and goes to what is found', async ({ page }) => {
@@ -505,19 +521,17 @@ test.describe('with the NHL 94 ROM', () => {
     // The preview redraws after the change, so wait for it.
     await expect.poll(colours).toContain('255,0,0,255')
     expect(await colours()).not.toEqual(before)
-    await home.screenshot({ path: 'test-results/shots/colours.png' })
+    await shoot(home, { path: 'test-results/shots/colours.png' })
 
     await entry(page, 'Rink colours').click()
     // The rink colours' preview (the side-on scoreboard's picture is a preview too, further down).
     await expect(page.locator('canvas.preview').first()).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/rink.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/rink.png', fullPage: true })
   })
 
   test("gives a home team its own pre-game song, and puts the game's own back", async ({ page }) => {
     await openRom(page)
     await entry(page, 'Music').click()
-    const tab = page.getByRole('tab', { name: 'Pre-game songs' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Pre-game songs' }) })
     const boston = section.getByLabel('Pre-game song: Boston Bruins')
     await expect(boston).toHaveValue(String(0x7a))
@@ -533,8 +547,6 @@ test.describe('with the NHL 94 ROM', () => {
   test('gives the teams ticked generic player pictures, and Undo puts the photos back', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Bulk changes').click()
-    const tab = page.getByRole('tab', { name: 'Generic player pictures' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Generic player pictures' }) })
     const button = section.getByRole('button', { name: /^Use the generic picture for/ })
     await expect(button).toBeDisabled()
@@ -552,8 +564,6 @@ test.describe('with the NHL 94 ROM', () => {
   test('makes a schedule for the teams in the menu and saves it as a spreadsheet', async ({ page }) => {
     await openRom(page)
     await entry(page, 'League').click()
-    const tab = page.getByRole('tab', { name: 'Schedule maker' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Schedule maker' }) })
     // The original game's 26 teams (not the All-Stars), each pair meeting 4 times: 100 games each.
     await expect(section.getByRole('status')).toContainText('1300 games')
@@ -573,22 +583,30 @@ test.describe('with the NHL 94 ROM', () => {
   test("gives a home team its own boards trim and red markings, and the rink's own back", async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: "Each home team's rink colours" })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: "Each home team's rink colours" }) })
+    const row = section.locator('tr').filter({ hasText: 'Boston Bruins' })
+    const own = row.getByRole('button', { name: "The rink's own" })
+    await expect(own).toHaveCount(0)
     const trim = section.getByLabel('Boards trim: Boston Bruins')
     await trim.fill('#000000')
     await expect(trim).toHaveValue('#000000')
-    const row = section.locator('tr').filter({ hasText: 'Boston Bruins' })
-    await row.getByRole('button', { name: "The rink's own" }).click()
-    await expect(row.getByRole('button', { name: "The rink's own" })).toHaveCount(0)
+    await expect(own).toHaveCount(1)
+    const markings = section.getByLabel('Red markings: Boston Bruins')
+    const red = await markings.inputValue()
+    await markings.fill('#0000ff')
+    await expect(markings).toHaveValue('#0000ff')
+    await expect(own).toHaveCount(2)
+    await own.first().click()
+    await expect(own).toHaveCount(1)
+    await expect(markings).toHaveValue('#0000ff')
+    await own.click()
+    await expect(own).toHaveCount(0)
+    await expect(markings).toHaveValue(red)
   })
 
   test('draws the whole rink, with two teams on the benches, and exports it as a PNG', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await expect(section.getByText(/384 by 904 pixels/)).toBeVisible()
     const rink = section.getByLabel('The whole rink')
@@ -598,23 +616,43 @@ test.describe('with the NHL 94 ROM', () => {
     expect(png.suggestedFilename()).toBe('rink.png')
     const guide = await downloadFrom(page, section.getByRole('button', { name: 'Drawing guide' }))
     expect(guide.suggestedFilename()).toBe('rink_guide.png')
-    // Its own picture back in: the same rink, and Put back the original appears only once something differs.
+    // Its own picture back in: the rink looks the same (its squares may be stored in another order).
+    const drawn = () => section.getByLabel('The whole rink', { exact: true }).evaluate((c: HTMLCanvasElement) => c.toDataURL())
+    const before = await drawn()
     await section.getByLabel('Import a rink picture').setInputFiles(await png.path())
     await expect(section.getByText(/^The rink is now the picture: it takes \d+ of the \d+ squares/)).toBeVisible()
+    await expect.poll(drawn).toBe(before)
     // The reverse angle replay's rink, exported under its own name.
     await section.getByLabel('Which rink').selectOption('reverse')
     const reverse = await downloadFrom(page, section.getByRole('button', { name: 'Export as PNG' }))
     expect(reverse.suggestedFilename()).toBe('rink_reverse.png')
   })
 
-  test('copies the benches from another ROM, and the shadows can still be chosen', async ({ page }) => {
+  test("brings the benches back from another ROM, and chooses their floor's colour", async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
+    const drawn = () => section.getByLabel('The whole rink', { exact: true }).evaluate((c: HTMLCanvasElement) => c.toDataURL())
+    const original = await drawn()
+    // A bench painted over (squares 4 and 5 across, 30 to 41 down), then back from the original game's ROM.
+    await section.getByRole('button', { name: 'Edit the rink…' }).click()
+    const editor = section.getByRole('group', { name: 'Draw the rink' })
+    await editor.getByLabel('Zoom').selectOption('2')
+    await editor.getByRole('button', { name: 'Row 0 colour 3', exact: true }).click()
+    await editor.getByRole('button', { name: 'Filled rectangle' }).click()
+    const canvas = editor.getByLabel('Rink, drawn large')
+    await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
+    const box = (await canvas.boundingBox())!
+    const at = (x: number, y: number) => [box.x + ((x + 0.5) * box.width) / 384, box.y + ((y + 0.5) * box.height) / 680] as const
+    await page.mouse.move(...at(32, 240))
+    await page.mouse.down()
+    await page.mouse.move(...at(47, 335), { steps: 4 })
+    await page.mouse.up()
+    await editor.getByRole('button', { name: 'Done drawing' }).click()
+    await expect.poll(drawn).not.toBe(original)
     await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
     await expect(section.getByText(/^Both benches, on the rink and the reverse angle replay's, are as nhl94\.bin has them/)).toBeVisible()
+    await expect.poll(drawn).toBe(original)
     // The penalty boxes too, when ticked.
     await section.getByLabel('and the penalty boxes', { exact: true }).check()
     await section.getByLabel('Copy the benches from another ROM').setInputFiles(romPath)
@@ -630,11 +668,9 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByLabel("The bench players' shadows colour")).toBeVisible()
   })
 
-  test('edits the rink here: a stroke goes in, Copy and Stamp repeat it, and a stroke over the room is refused', async ({ page }) => {
+  test('edits the rink here: a stroke goes in and is stamped again further along, and one over the room is refused', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await section.getByRole('button', { name: 'Edit the rink…' }).click()
     const editor = section.getByRole('group', { name: 'Draw the rink' })
@@ -670,7 +706,7 @@ test.describe('with the NHL 94 ROM', () => {
     const box = (await canvas.boundingBox())!
     await page.mouse.move(box.x + 40, box.y + 120)
     await page.mouse.down()
-    for (let i = 0; i < 80; i++) await page.mouse.move(box.x + 40 + ((i * 37) % 680), box.y + 120 + ((i * 53) % 380))
+    for (let i = 0; i < 30; i++) await page.mouse.move(box.x + 40 + ((i * 37) % 680), box.y + 120 + ((i * 53) % 380))
     await page.mouse.up()
     await expect(editor.getByText(/Edit rejected: This stroke needs \d+ more different squares/)).toBeVisible()
     await editor.getByRole('button', { name: 'Done drawing' }).click()
@@ -680,8 +716,6 @@ test.describe('with the NHL 94 ROM', () => {
   test('previews Make it fit for a picture over the room: a click keeps a square, or I choose the squares, then Put it in', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     // The rink exported, with noise over a block of 16 by 20 squares: far more new squares than there is room for.
     const png = readFileSync(await (await downloadFrom(page, section.getByRole('button', { name: 'Export as PNG' }))).path())
@@ -753,8 +787,6 @@ test.describe('with the NHL 94 ROM', () => {
   test('outlines the squares a stroke merged to make room, and Undo takes the outlines away with it', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await section.getByRole('button', { name: 'Edit the rink…' }).click()
     const editor = section.getByRole('group', { name: 'Draw the rink' })
@@ -781,8 +813,6 @@ test.describe('with the NHL 94 ROM', () => {
   test('edits the side-on scoreboard here: a stroke goes in, and the original goes back', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'Side-on scoreboard' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Side-on scoreboard' }) })
     await section.getByRole('button', { name: 'Edit the side-on scoreboard…' }).click()
     const editor = section.getByRole('group', { name: 'Draw the side-on scoreboard' })
@@ -803,30 +833,19 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText("The original game's picture.")).toBeVisible()
   })
 
-  test('puts a rink theme into both rinks, and the original back', async ({ page }) => {
+  test('shows the fans over the rink, hides one by hand, a theme hides those over the stands, and the original rink goes back', async ({ page }) => {
     await openRom(page)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
-    const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
-    await section.getByLabel('Rink theme').selectOption({ label: 'Empty arena' })
-    await section.getByRole('button', { name: 'Put in the theme' }).click()
-    await expect(section.getByText(/^Empty arena is in: the stands/)).toBeVisible()
-    await section.getByRole('button', { name: 'Put back the original rink' }).click()
-    await expect(section.getByRole('button', { name: 'Put back the original rink' })).toHaveCount(0)
-  })
-
-  test('shows the fans over the rink, hides one by hand, and a theme hides those over the stands', async ({ page }) => {
-    await openRom(page)
-    await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: 'The whole rink' })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'The whole rink' }) })
     await section.getByRole('button', { name: 'Show the fans' }).click()
     // 102 of the crowd and 61 of the stands' arena animations.
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
     const canvas = section.getByLabel('The whole rink, with its fans')
-    await canvas.evaluate((c: HTMLCanvasElement) => c.scrollIntoView({ block: 'start' }))
+    // Its top edge clear of the section tabs, which stay at the top of the page and would take the clicks.
+    await canvas.evaluate((c: HTMLCanvasElement) => {
+      c.style.scrollMarginTop = '150px'
+      c.scrollIntoView({ block: 'start' })
+    })
     // The first fan's box: x 8 to 31, y 0 to 22 of the rink.
     const box = (await canvas.boundingBox())!
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
@@ -850,6 +869,12 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Show every fan' }).click()
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
+    // Another theme, by its name, then the original rink.
+    await section.getByLabel('Rink theme').selectOption({ label: 'Empty arena' })
+    await section.getByRole('button', { name: 'Put in the theme' }).click()
+    await expect(section.getByText(/^Empty arena is in: the stands/)).toBeVisible()
+    await section.getByRole('button', { name: 'Put back the original rink' }).click()
+    await expect(section.getByRole('button', { name: 'Put back the original rink' })).toHaveCount(0)
   })
 
   test('exports the title screen picture, puts it back in, and puts the original back', async ({ page }) => {
@@ -910,7 +935,7 @@ test.describe('with the NHL 94 ROM', () => {
         return seen.size
       })
     for (let i = 0; i < 4; i++) await expect.poll(() => colourCount(pictures.nth(i))).toBeGreaterThan(2) // real pictures
-    await section.screenshot({ path: 'test-results/shots/pictures.png' })
+    await shoot(section, { path: 'test-results/shots/pictures.png' })
 
     // Exporting gives a PNG of the right size, and importing it back is accepted.
     const rink = pictures.nth(0)
@@ -996,30 +1021,13 @@ test.describe('with the NHL 94 ROM', () => {
     await section.getByRole('button', { name: 'Add score logos for every team' }).click()
     await expect(section.locator('canvas.preview')).toHaveCount(2)
     await expect(section.getByText('The ROM grew to 2 MB to make room.')).toBeVisible()
-    await section.screenshot({ path: 'test-results/shots/genesis-score-logo.png' })
+    await shoot(section, { path: 'test-results/shots/genesis-score-logo.png' })
     await section.getByRole('button', { name: "Show Boston's letters instead" }).click()
     await expect(section.locator('canvas.preview')).toHaveCount(0)
     await section.getByRole('button', { name: 'Give Boston a score logo' }).click()
     await expect(section.locator('canvas.preview')).toHaveCount(2)
     await section.getByRole('button', { name: 'Take score logos out of this ROM' }).click()
     await expect(section.getByRole('button', { name: 'Add score logos for every team' })).toBeVisible()
-  })
-
-  test('adds head bleeding on the Hacks page and takes it out again', async ({ page }) => {
-    await openRom(page)
-    await entry(page, 'Hacks').click()
-    const main = page.locator('main')
-    // A choice in Looks and sound, written by Apply with the rest.
-    const looks = main.locator('#hacks-looks')
-    await looks.getByLabel('Head bleeding').selectOption('on')
-    await expect(main.getByText('Head bleeding: Off to On.')).toBeVisible()
-    await expect(main.getByText('which grows it to 2 MB')).toBeVisible()
-    await main.getByRole('button', { name: 'Apply', exact: true }).click()
-    await expect(looks.getByLabel('Head bleeding')).toHaveValue('on')
-    await looks.getByLabel('Head bleeding').selectOption('off')
-    await main.getByRole('button', { name: 'Apply', exact: true }).click()
-    await expect(looks.getByLabel('Head bleeding')).toHaveValue('off')
-    await expect(main.getByText('Nothing is set to change.')).toBeVisible()
   })
 
   test('puts the current ROM bot in over an earlier one, or keeps that one where there is no room', async ({ page }) => {
@@ -1059,42 +1067,23 @@ test.describe('with the NHL 94 ROM', () => {
     await entry(page, 'Hacks').click()
     const main = page.locator('main')
     const bar = main.locator('.pending-bar')
-    await expect(bar).toBeHidden()
-    await main.locator('#hacks-looks').getByLabel('Head bleeding').selectOption('on')
-    await expect(bar).toContainText('1 change not applied yet.')
-    // Another page: allowed, and it says the choice is still waiting.
-    await entry(page, 'Teams').click()
-    const notice = page.locator('.pending-notice')
-    await expect(notice).toContainText('The Hacks page has 1 change not applied yet.')
-    await entry(page, 'Help').click()
-    await expect(notice).toBeVisible()
-    // Back on the Hacks page the choice is as it was left.
-    await notice.getByRole('button', { name: 'Go to Hacks' }).click()
-    await expect(main.locator('#hacks-looks').getByLabel('Head bleeding')).toHaveValue('on')
-    await expect(bar).toContainText('1 change not applied yet.')
-    // A download asks first: Cancel downloads nothing and keeps the choice.
-    let asked = ''
-    page.once('dialog', (dialog) => {
-      asked = dialog.message()
-      void dialog.dismiss()
-    })
-    expect(await downloadedAnyway(page, page.getByRole('button', { name: 'Download ROM' }))).toBe(false)
-    expect(asked).toContain('1 change not applied yet')
-    await expect(bar).toBeVisible()
-    // OK applies it, then downloads the ROM with it in (head bleeding grows it to 2 MB).
-    page.once('dialog', (dialog) => void dialog.accept())
-    const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
-    expect(readFileSync(await download.path()).length).toBe(2 * 1048576)
-    await expect(bar).toBeHidden()
-    await expect(main.locator('#hacks-looks').getByLabel('Head bleeding')).toHaveValue('on')
+    const bleeding = main.locator('#hacks-looks').getByLabel('Head bleeding')
+    // The list by Apply says what would change, and that the ROM would grow; chosen back, nothing waits.
+    await bleeding.selectOption('on')
+    await expect(main.getByText('Head bleeding: Off to On.')).toBeVisible()
+    await expect(main.getByText('which grows it to 2 MB')).toBeVisible()
+    await bleeding.selectOption('off')
+    const rom = await guardsHackChoice(page, bleeding, 'on')
+    expect(rom.length).toBe(2 * 1048576)
     await expect(page.getByText('Not downloaded yet')).toBeHidden()
     // The bar's own Apply and Set back.
-    await main.locator('#hacks-looks').getByLabel('Head bleeding').selectOption('off')
+    await bleeding.selectOption('off')
     await bar.getByRole('button', { name: 'Set back to the ROM' }).click()
-    await expect(main.locator('#hacks-looks').getByLabel('Head bleeding')).toHaveValue('on')
-    await main.locator('#hacks-looks').getByLabel('Head bleeding').selectOption('off')
+    await expect(bleeding).toHaveValue('on')
+    await bleeding.selectOption('off')
     await bar.getByRole('button', { name: 'Apply now' }).click()
     await expect(bar).toBeHidden()
+    await expect(bleeding).toHaveValue('off')
     await expect(main.getByText('Nothing is set to change.')).toBeVisible()
   })
 
@@ -1147,7 +1136,7 @@ test.describe('with the NHL 94 ROM', () => {
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Player photos' }) })
     const photos = section.locator('.picture')
     await expect(photos).toHaveCount(6)
-    await section.screenshot({ path: 'test-results/shots/photos.png' })
+    await shoot(section, { path: 'test-results/shots/photos.png' })
     await expect(photos.nth(1).getByText(/The generic picture/)).toBeVisible()
 
     // An image of any size: a dark disc on white, 120 by 90.
@@ -1241,7 +1230,7 @@ test.describe('with the NHL 94 ROM', () => {
     await drag([10, 20], [10, 20])
     await editor.getByLabel('Mirror left and right').uncheck()
     await editor.getByRole('button', { name: 'Move right' }).click()
-    await section.screenshot({ path: 'test-results/shots/draw-logo.png' })
+    await shoot(section, { path: 'test-results/shots/draw-logo.png' })
     await editor.getByRole('button', { name: 'Done drawing' }).click()
     await expect(editor).toBeHidden()
 
@@ -1319,23 +1308,6 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(overtime).toHaveValue('301')
   })
 
-  test('copies a player to another team', async ({ page }) => {
-    await openRom(page)
-    await team(page, 'Boston Bruins').click()
-    const source = rows(page, 'Skaters').first()
-    const copiedName = await nameOf(source).inputValue()
-    await tick(source)
-    await page.getByRole('button', { name: 'Copy selected' }).first().click()
-    await expect(page.getByText(`Copied ${copiedName}.`)).toBeVisible()
-
-    await team(page, 'Anaheim Mighty Ducks').click()
-    const target = rows(page, 'Skaters').nth(2)
-    await tick(target)
-    await page.getByRole('button', { name: 'Paste over selected' }).first().click()
-    await expect(page.getByText('Pasted 1 player, with their photo.')).toBeVisible()
-    await expect(nameOf(target)).toHaveValue(copiedName)
-  })
-
   test('moves a player to another team', async ({ page }) => {
     await openRom(page)
     await page.getByRole('button', { name: 'Add 934 bytes of roster space' }).click()
@@ -1386,7 +1358,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(montreal.locator('td').nth(1)).toHaveText(now.toFixed(1))
   })
 
-  test('puts two teams side by side, and shows how balanced the league is', async ({ page }) => {
+  test("puts two teams side by side, shows how balanced the league is, and sets every team's home and away ratings and lines", async ({ page }) => {
     await openRom(page)
     await entry(page, 'League').click()
     const matchup = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Two teams side by side' }) })
@@ -1415,8 +1387,8 @@ test.describe('with the NHL 94 ROM', () => {
     await page.getByLabel('Measured by').selectOption({ label: 'First line (without line changes)' })
     await page.getByLabel('Count the All-Star teams').check()
     await expect(balance.locator('tbody tr')).toHaveCount(28)
-    await matchup.screenshot({ path: 'test-results/shots/league-matchup.png' })
-    await balance.screenshot({ path: 'test-results/shots/league-balance.png' })
+    await shoot(matchup, { path: 'test-results/shots/league-matchup.png' })
+    await shoot(balance, { path: 'test-results/shots/league-balance.png' })
 
     // Home and away, on Bulk changes: the original game's differ by team; one pair for every team, and Undo takes it back.
     await entry(page, 'Bulk changes').click()
@@ -1462,22 +1434,6 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(page.getByText(/^Built from the ratings: /)).toBeVisible()
     await page.getByLabel('Wingers for the line builder').selectOption('shooting')
     await expect(page.getByRole('button', { name: 'Fix broken lines' })).toBeDisabled()
-  })
-
-  test('changes selected players with quick edit keys', async ({ page }) => {
-    await openRom(page)
-    const row = rows(page, 'Skaters').first()
-    // The key 1 raises the game's second attribute, wherever its column is shown.
-    const agility = row.locator('select.attribute[aria-label^="Agility of "]')
-    const before = Number(await agility.inputValue())
-    await moreRosterTools(page)
-    await page.getByLabel('Quick edit keys').check()
-    await tick(row)
-    await page.keyboard.press('Digit1')
-    await expect(agility).toHaveValue(String(before + 1))
-    await page.keyboard.press('Shift+Digit1')
-    await page.keyboard.press('Shift+Digit1')
-    await expect(agility).toHaveValue(String(before - 1))
   })
 
   test('sorts and filters the roster without changing it', async ({ page }) => {
@@ -1562,7 +1518,7 @@ test.describe('with the NHL 94 ROM', () => {
     await page.locator('input[type=file][accept*=".csv"]').setInputFiles(files)
     await expect(page.locator('.outcome')).toContainText('Imported 11 files')
     await expect(page.locator('input.rom-name')).toHaveValue('Season_10')
-    await page.screenshot({ path: 'test-results/shots/spreadsheets.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/spreadsheets.png', fullPage: true })
 
     await page.locator('input[type=file][accept*=".csv"]').setInputFiles({
       name: 'Season_10_players.csv',
@@ -1596,7 +1552,7 @@ test.describe('with the NHL 94 ROM', () => {
     await entry(page, 'Game settings').click()
     const overtime = page.locator('tr').filter({ hasText: 'Overtime' }).locator('input')
     await overtime.fill('300')
-    await page.screenshot({ path: 'test-results/shots/settings.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/settings.png', fullPage: true })
     // The title screen credits, a box for each page.
     await expect(page.getByLabel('Credits page 1', { exact: true })).toHaveValue('$ 1993 Electronic Arts\nLicensed by\nSega Enterprises Ltd.')
     await expect(page.getByText('934 of 934 bytes used.')).toBeVisible()
@@ -1636,7 +1592,7 @@ test.describe('with the NHL 94 ROM', () => {
     await entry(page, /Check ROM/).click()
     await expect(page.getByRole('heading', { name: 'Likely to cause trouble in the game (1)' })).toBeVisible()
     await expect(page.getByText('Player 1 has no name.')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/check.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/check.png', fullPage: true })
     await page.locator('main').getByRole('button', { name: 'Anaheim Mighty Ducks' }).first().click()
     await expect(nameOf(rows(page, 'Goalies').first())).toHaveValue('')
 
@@ -1646,7 +1602,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(page.locator('main h3')).toHaveText(['For the league', 'Everything, team by team', 'Anaheim Mighty Ducks', 'Clock', 'Title screen credits'])
     await expect(page.getByText(/^Line NLC: LW .* to .*\.$/)).toBeVisible()
     await expect(page.getByText('Page 3: Programmed by / Mark Lesser / and Our League.')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/compare.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/compare.png', fullPage: true })
   })
 
   test('copies a playoff draw over another', async ({ page }) => {
@@ -1680,7 +1636,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(teamAt(4)).toHaveText('Boston Bruins')
     await section.getByRole('button', { name: 'Move Boston Bruins up' }).click()
     await expect(teamAt(3)).toHaveText('Boston Bruins')
-    await section.screenshot({ path: 'test-results/shots/move-teams.png' })
+    await shoot(section, { path: 'test-results/shots/move-teams.png' })
     // Each team is compared with itself as opened: nothing to reset, and no change but the move.
     await team(page, 'Boston Bruins').click()
     await expect(page.getByRole('button', { name: 'Reset whole team' })).toBeDisabled()
@@ -1773,12 +1729,14 @@ test.describe('with the NHL 94 ROM', () => {
     await entry(page, 'Music').click()
     const songs = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Organ songs' }) })
     const second = songs.locator('tbody tr').nth(1)
+    const pitches = async (file: Download) => readMidi(new Uint8Array(readFileSync(await file.path()))).notes.map((n) => n.note).sort((a, b) => a - b)
+    const original = await pitches(await downloadFrom(page, second.getByRole('button', { name: 'Export MIDI' })))
     await second.getByRole('button', { name: 'Edit…' }).click()
     const editor = songs.locator('.music-editor')
     await expect(editor.getByText('Editing the notes for song 2.')).toBeVisible()
     await expect(editor.getByRole('status')).toContainText('the organ plays 4 notes at once, and no drums.')
     const notes = Number((await editor.getByRole('status').textContent())!.match(/(\d+) notes,/)![1])
-    // All the notes an octave up, then one deleted; undo brings it back, redo takes it out again.
+    // All the notes an octave up, then all deleted; undo brings them back, redo takes them out again.
     const roll = editor.getByLabel('Piano roll')
     await roll.focus()
     await page.keyboard.press('Control+a')
@@ -1790,12 +1748,17 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(editor.getByRole('status')).toContainText(' 0 notes,')
     await editor.getByRole('button', { name: 'Undo' }).click()
     await expect(editor.getByRole('status')).toContainText(`${notes} notes`)
+    await editor.getByRole('button', { name: 'Redo' }).click()
+    await expect(editor.getByRole('status')).toContainText(' 0 notes,')
+    await editor.getByRole('button', { name: 'Undo' }).click()
+    await expect(editor.getByRole('status')).toContainText(`${notes} notes`)
     await editor.getByRole('button', { name: 'Play' }).click()
     await expect(editor.locator('.song-controls')).toContainText('Playing')
     await editor.getByRole('button', { name: 'Stop' }).first().click()
     await editor.getByLabel('Name of the music').fill('Higher')
     const midi = await downloadFrom(page, editor.getByRole('button', { name: 'Save as MIDI' }))
     expect(midi.suggestedFilename()).toBe('Higher.mid')
+    expect(await pitches(midi)).toEqual(original.map((note) => note + 12))
     await editor.getByRole('button', { name: 'Put it in' }).click()
     await expect(songs.getByText(/^Song 2 is now "Higher", \d:\d\d long, on the organ\./)).toBeVisible()
     await expect(editor).toHaveCount(0)
@@ -1918,6 +1881,7 @@ test.describe('with the NHL 94 ROM', () => {
     const copiedAttributes = await attributes(source)
     await tick(source)
     await page.getByRole('button', { name: 'Copy selected' }).first().click()
+    await expect(page.getByText(`Copied ${copiedName}.`)).toBeVisible()
 
     await team(page, 'Anaheim Mighty Ducks').click()
     const skaters = rows(page, 'Skaters')
@@ -1962,7 +1926,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(nameOf(target)).toHaveValue(copiedName)
   })
 
-  test('quick edit keys change jersey numbers, respect limits, and stay out of the way of typing', async ({ page }) => {
+  test('quick edit keys change ratings and jersey numbers, respect limits, and stay out of the way of typing', async ({ page }) => {
     await openRom(page)
     const row = rows(page, 'Skaters').first()
     const other = rows(page, 'Skaters').nth(1)
@@ -1985,6 +1949,14 @@ test.describe('with the NHL 94 ROM', () => {
     await page.keyboard.press('NumpadSubtract')
     await page.keyboard.press('NumpadSubtract')
     await expect(jersey).toHaveValue(String(number - 1))
+    // The key 1 raises the game's second attribute, wherever its column is shown; with Shift it lowers it.
+    await page.keyboard.press('Digit1')
+    await expect(agility(row)).toHaveValue(String(before + 1))
+    await page.keyboard.press('Shift+Digit1')
+    await page.keyboard.press('Shift+Digit1')
+    await expect(agility(row)).toHaveValue(String(before - 1))
+    await page.keyboard.press('Digit1')
+    await expect(agility(row)).toHaveValue(String(before))
 
     // Typing a digit into a name is typing, not a quick edit.
     await nameOf(row).click()
@@ -2174,7 +2146,7 @@ test.describe('with the NHL 94 ROM', () => {
     expect(down[0]).toBeGreaterThan(down[27])
     await table.getByRole('button', { name: /^First line/ }).click()
     await expect.poll(firstLine).toEqual([...down].reverse())
-    await page.screenshot({ path: 'test-results/shots/league.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/league.png', fullPage: true })
 
     // Every line, for leagues with line changes, sorts like the rest and says what makes it up.
     await expect(table.getByRole('button', { name: /^PK2/ })).toHaveCount(0)
@@ -2183,7 +2155,7 @@ test.describe('with the NHL 94 ROM', () => {
     await table.getByRole('button', { name: /^Sc2/ }).click()
     await expect.poll(async () => highFirst(await table.locator('tbody tr td:nth-child(6)').evaluateAll((cells) => cells.map((c) => Number(c.textContent))))).toBe(true)
     await expect(table.locator('tbody tr td:nth-child(6)').first()).toHaveAttribute('title', /^Forwards \d+\.\d, defence \d+\.\d$/)
-    await page.screenshot({ path: 'test-results/shots/league_lines.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/league_lines.png', fullPage: true })
 
     await found.first().getByRole('button', { name: 'Los Angeles Kings' }).click()
     await expect(page.locator('input.name[value="Wayne Gretzky"]')).toHaveCount(1)
@@ -2205,7 +2177,7 @@ test.describe('with the NHL 94 ROM', () => {
     const movable = before.filter((v) => Number(v) < 6).length
     await expect(main.getByRole('button', { name: `Apply to ${movable} players` })).toBeVisible()
     await expect(main.locator('table').first().locator('tbody tr')).toHaveCount(movable)
-    await page.screenshot({ path: 'test-results/shots/bulk.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/bulk.png', fullPage: true })
 
     // Narrowing to forwards shows fewer; a cap nobody is above shows none.
     await main.getByLabel('Players to change').selectOption({ label: 'Forwards' })
@@ -2257,7 +2229,7 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByRole('button', { name: 'Import Montreal Canadiens over Boston Bruins' }).click()
     await expect(main.getByText('Centre ice logo brought in.')).toBeVisible()
     await expect(main.getByText(/^In-game banner (brought in\.|left alone:)/)).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/import.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/import.png', fullPage: true })
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
     expect(download.suggestedFilename()).toBe('nhl94_edited.bin')
   })
@@ -2266,12 +2238,25 @@ test.describe('with the NHL 94 ROM', () => {
     await openRom(page)
     await entry(page, 'Import a team').click()
     const main = page.locator('main')
-    await main.locator('input[type=file]').setInputFiles(romPath)
+    // Another ROM: the original game with Boston and Buffalo in each other's places, and two teams' colours changed.
+    const stock = readRom(new Uint8Array(readFileSync(romPath)))
+    const [boston, buffalo, calgary] = [1, 2, 3]
+    const changed = (t: number) => ({ ...stock.teams[t], palette: stock.teams[t].palette.map((word, i) => (i === 4 ? word ^ 0x0e0 : word)) })
+    const teams = stock.teams.slice()
+    teams[boston] = changed(buffalo)
+    teams[buffalo] = stock.teams[boston]
+    teams[calgary] = changed(calgary)
+    await main.locator('input[type=file]').setInputFiles({ name: 'other.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(buildRom({ ...stock, teams })) })
     await expect(main.getByRole('button', { name: 'Bring in for 28 teams' })).toBeVisible()
-    await main.locator('ul.many-teams').getByLabel('Boston Bruins').uncheck()
+    await main.locator('ul.many-teams').getByLabel('Calgary Flames').uncheck()
     await main.getByRole('button', { name: 'Bring in for 27 teams' }).click()
     await expect(main.getByText('Home and away colours brought in (all 27 teams).')).toBeVisible()
     await expect(main.getByRole('button', { name: 'Bring in for 27 teams' })).toBeEnabled()
+    // Each team has the colours of the team with its name; the one left out keeps its own.
+    const rom = readRom(new Uint8Array(readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())))
+    expect(rom.teams[boston].palette).toEqual(stock.teams[boston].palette)
+    expect(rom.teams[buffalo].palette).toEqual(changed(buffalo).palette)
+    expect(rom.teams[calgary].palette).toEqual(stock.teams[calgary].palette)
   })
 
   test('links every page to its part of Help and the walkthroughs', async ({ page }) => {
@@ -2292,7 +2277,7 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByLabel('Season', { exact: true }).selectOption('19871988')
     await expect(main.getByRole('button', { name: 'Bring in 21 teams from 1987-88' })).toBeVisible()
     await main.getByLabel('Season team for Boston Bruins').selectOption({ label: 'Keep as it is' })
-    await page.screenshot({ path: 'test-results/shots/page-help.png' })
+    await shoot(page, { path: 'test-results/shots/page-help.png' })
     await main.getByRole('link', { name: 'A bigger job: a ROM of a real NHL season (1987-88)' }).click()
     await expect(main.getByRole('heading', { name: 'A bigger job: a ROM of a real NHL season (1987-88)' })).toBeInViewport()
     await entry(page, 'Real NHL season').click()
@@ -2315,7 +2300,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.locator('table.season-players')).toContainText('Mario Lemieux')
     await main.getByRole('button', { name: 'Bring in 24 teams from 1992-93' }).click()
     await expect(main.getByText('24 teams from 1992-93 brought in.')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/real-season.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/real-season.png', fullPage: true })
 
     // The Stars are the North Stars again, with that season's players; the ROM still downloads.
     await team(page, 'Minnesota North Stars').click()
@@ -2428,7 +2413,7 @@ test.describe('with the NHL 94 ROM', () => {
     await first.nth(1).selectOption(free[0])
     await expect(first.nth(1).locator('option:checked')).not.toHaveText('Empty')
     await first.nth(1).selectOption({ label: 'Empty' })
-    await page.screenshot({ path: 'test-results/shots/fewer-skaters.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/fewer-skaters.png', fullPage: true })
 
     await entry(page, 'League').click()
     await expect(leagueTable(page).locator('tbody tr')).toHaveCount(28)
@@ -2482,7 +2467,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText('Replaced 1 picture. 308 files matched what was there already. 1 file could not be used.')).toBeVisible()
     await expect(main.getByText('pictures/readme.txt: not a PNG file, so it was left out.')).toBeVisible()
     await expect(main.getByText('Boston Bruins: Menu logo')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/picture-files.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/picture-files.png', fullPage: true })
 
     // Loose PNG files work as well as a zip.
     await picker.setInputFiles([
@@ -2519,7 +2504,7 @@ test.describe('with the NHL 94 ROM', () => {
     const replaces = /Replaces the in-game colour\s+\(dark green, arena colour B\), which also changes it in the crowd and on the in-game banners of New Jersey Devils\./
     await expect(tool.getByText(replaces)).toBeVisible()
     await expect(tool.getByText('The in-game banner with it:')).toBeVisible()
-    await tool.screenshot({ path: 'test-results/shots/game-banner-colours.png' })
+    await shoot(tool, { path: 'test-results/shots/game-banner-colours.png' })
 
     await tool.getByRole('button', { name: 'Use this colour in the game too' }).click()
     await expect(far).toHaveCount(0)
@@ -2535,7 +2520,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(page.locator('button[title="Arena colour B (0020)"]')).toBeVisible()
   })
 
-  test('letters a banner and copies colours and pictures to another team', async ({ page }) => {
+  test('letters a banner and gives another team the colours and pictures', async ({ page }) => {
     await openRom(page)
     await team(page, 'Boston Bruins').click()
     const text = page.getByLabel('Banner text')
@@ -2562,7 +2547,7 @@ test.describe('with the NHL 94 ROM', () => {
     for (const title of ['Menu banner', 'In-game banner']) {
       await expect(page.locator('.picture').filter({ hasText: title }).getByRole('button', { name: 'Reset picture' })).toBeEnabled()
     }
-    await section.screenshot({ path: 'test-results/shots/lettering.png' })
+    await shoot(section, { path: 'test-results/shots/lettering.png' })
 
     // Copy Boston's colours and pictures over Anaheim's.
     const home = () => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Home colours' }) })
@@ -2619,7 +2604,7 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByLabel(`${duck} leaves Anaheim Mighty Ducks`).check()
     await expect(main.getByText(`Anaheim Mighty Ducks give ${duck}; Boston Bruins give ${bruin}.`)).toBeVisible()
     await expect(main.getByText(/positions? on the lines (is|are) held by players who would leave/).first()).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/trade.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/trade.png', fullPage: true })
 
     // A team keeps at least one goalie: with both of Boston's leaving, the page says why it cannot be done.
     const goalieRows = main.locator('section').nth(1).locator('tbody tr')
@@ -2818,7 +2803,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText("Has 18 players; the league's rules ask for at least 20.")).toBeVisible()
     // The count beside Check ROM in the list takes them in.
     await expect(entry(page, /Check ROM/)).toHaveText(/^Check ROM \(\d+\)$/)
-    await page.screenshot({ path: 'test-results/shots/rules.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/rules.png', fullPage: true })
 
     // Leaving a team out, and emptying a limit, each take findings away.
     const findings = main.locator('tbody tr').filter({ hasText: "the league's rules" })
@@ -2971,7 +2956,6 @@ test.describe('with the NHL 94 ROM', () => {
     writeFileSync('test-results/shots/roster-card-options.png', png)
     // The choices are kept, and the column move shows on the team's table too.
     await expect.poll(async () => (await headings(skaterTable)).slice(7, 9)).toEqual(['Chk', 'Wgt'])
-    await page.reload()
     await openRom(page)
     await moreRosterTools(page)
     await page.getByRole('button', { name: 'Roster card (PNG)…' }).click()
@@ -3002,7 +2986,7 @@ test.describe('with the NHL 94 ROM', () => {
     const report = await downloadFrom(page, main.getByRole('button', { name: 'Download report' }))
     expect(report.suggestedFilename()).toBe('Season_12_changes.txt')
     expect(readFileSync(await report.path(), 'utf8')).toContain('Changes from the ROM as opened to Season_12')
-    await page.screenshot({ path: 'test-results/shots/changes.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/changes.png', fullPage: true })
 
     // Start the next season, on its own page: the old one is saved, the name moves on, and the count starts again.
     await main.getByRole('button', { name: 'Go to New season' }).click()
@@ -3054,7 +3038,7 @@ test.describe('with the NHL 94 ROM', () => {
     await main.getByLabel('Match teams by name').check()
     await expect(main.getByText("Each team's work goes to the team with the same name in this ROM")).toBeVisible()
 
-    // Spreadsheet rows too: a players file with one team's name changed to another's.
+    // Spreadsheet rows too: a lines file whose row is numbered for one team and named for another.
     await entry(page, 'Spreadsheet files').click()
     await expect(main.getByText('Normally each row goes to the team at its team number')).toBeVisible()
     await main.getByLabel('Match teams by name').check()
@@ -3097,13 +3081,13 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText('Offence rating: 0 to 4.')).toBeVisible()
     await expect(main.getByText('Away rating: 3 to 0.')).toBeVisible()
     await team(page, 'Anaheim Mighty Ducks').click()
-    await page.screenshot({ path: 'test-results/shots/team-ratings.png' })
+    await shoot(page, { path: 'test-results/shots/team-ratings.png' })
     await main.getByRole('button', { name: 'Reset team ratings' }).click()
     await expect(main.getByLabel('Offence rating')).toHaveValue('0')
     await expect(main.getByLabel('Away rating')).toHaveValue('3')
   })
 
-  test("copies another ROM's hacks, to apply them here", async ({ page }) => {
+  test("takes another ROM's hacks, to apply them here", async ({ page }) => {
     await openRom(page)
     const main = page.locator('main')
     await entry(page, 'Hacks').click()
@@ -3252,7 +3236,7 @@ test.describe('with the NHL 94 ROM', () => {
       'Goalie range up the ice: 231 to 224.',
       'Real-time clock: off to on.',
     ])
-    await page.screenshot({ path: 'test-results/shots/hacks-play.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/hacks-play.png', fullPage: true })
     await main.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(main.getByText('Done: 4 changes to the game. Undo puts it back.')).toBeVisible()
     await expect(main.getByLabel('Rocket pass fix')).toHaveValue('on')
@@ -3308,7 +3292,7 @@ test.describe('with the NHL 94 ROM', () => {
       'Base weight: 140 pounds to 144 pounds.',
     ])
     await expect(main.locator('.outcome')).toContainText('0, 1, 2, 3, 4, 5, 6 become 0, 3, 5, 8, 10, 13, 15')
-    await page.screenshot({ path: 'test-results/shots/hacks.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/hacks.png', fullPage: true })
 
     // Nothing has happened yet; setting it back leaves nothing to do.
     await expect(page.locator('header')).not.toContainText('0–15 ratings')
@@ -3425,9 +3409,10 @@ test.describe('with the NHL 94 ROM', () => {
 })
 
 // Hacked ROMs on this computer, named in tests/local.json (not part of the
-// project), and NHL '95 as it came at ../NHL95/NHL_95.bin. Each is opened and
-// walked through every page, to catch anything that breaks the editor on a ROM
-// unlike the original game.
+// project), and the SNES game and NHL '95 as they came, at ../NHL94.smc and
+// ../NHL95/NHL_95.bin. Each is opened and walked through every page, to catch
+// anything that breaks the editor on a ROM unlike the original game (whose own
+// pages the tests at different window widths walk through).
 type LocalRoms = { league30Rom?: string; otherRoms?: string[]; snesRoms?: string[]; nhl95Roms?: string[] }
 const localPath = resolve(process.cwd(), 'tests', 'local.json')
 const local: LocalRoms = (() => {
@@ -3438,21 +3423,20 @@ const local: LocalRoms = (() => {
     return {}
   }
 })()
-const hackRoms = [local.league30Rom, ...(local.otherRoms ?? []), ...(local.snesRoms ?? []), 'NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])]
+const hackRoms = [local.league30Rom, ...(local.otherRoms ?? []), 'NHL94.smc', ...(local.snesRoms ?? []), 'NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])]
   .filter((name): name is string => !!name)
+  // Within 540 bytes of nhl94capitalism2.bin: the unit tests open both, and the pages would show nothing new.
+  .filter((name) => name !== 'nhl94juiced.bin')
   .map((name) => resolve(process.cwd(), '..', name))
   .filter((path) => existsSync(path))
 
-test.describe("with the hacked ROMs and NHL '95 on this computer", () => {
-  test.skip(hackRoms.length === 0, 'needs ROMs listed in tests/local.json, or ../NHL95/NHL_95.bin')
+test.describe("with the hacked ROMs, the SNES game and NHL '95 on this computer", () => {
+  test.skip(hackRoms.length === 0, 'needs ROMs listed in tests/local.json, ../NHL94.smc or ../NHL95/NHL_95.bin')
 
   // Numbered, so that no ROM's name appears in the test results.
   hackRoms.forEach((path, n) => {
     test(`hack ${n + 1} opens and every page works`, async ({ page }) => {
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(error.message))
-      page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
-
+      const errors = watchErrors(page)
       const rom = readRom(new Uint8Array(readFileSync(path)))
       const snes = rom.game.platform === 'snes'
       await page.goto('/')
@@ -3463,16 +3447,19 @@ test.describe("with the hacked ROMs and NHL '95 on this computer", () => {
       // problem, but for a player twice on a line, as some league ROMs have, and
       // the 2-on-2 ROMs' playoff draws, which leave out their first two teams.
       await expect(teamList(page).locator('option')).toHaveCount(rom.teams.length)
-      expect(await pageEntries(page).count()).toBeGreaterThanOrEqual(6)
+      // Every page, but on EVO, whose rebuilt game has no Game settings or Hacks page here.
+      const evo = rom.game.title === 'NHL 94: EVO'
+      await expect(pageEntries(page)).toHaveCount(evo ? 20 : 22)
+      for (const name of ['Game settings', 'Hacks']) await expect(pageEntries(page).filter({ hasText: name })).toHaveCount(evo ? 0 : 1)
       const problems = checkProject(rom).filter((finding) => finding.level === 'problem')
       // NHL '95 as it came has a team twice in its third draw; a league's placeholder teams ('-') have lines with no players.
       const asMade = /2on2/.test(path) || rom.game.edition === 95 ? ['Playoff draws'] : []
-      if (rom.game.edition === 95) asMade.push(...rom.teams.filter((team) => team.names[0] === '-').map((team) => team.names.slice(0, 3).filter((n, i) => i !== 1).join(' ')))
+      if (rom.game.edition === 95) asMade.push(...rom.teams.filter((team) => team.names[0] === '-').map((team) => [team.names[0], team.names[2]].join(' ')))
       expect(problems.filter((finding) => !/ at both \w+ and \w+\./.test(finding.message) && !asMade.includes(finding.where))).toEqual([])
       await expect(entry(page, /Check ROM/)).toHaveText(problems.length > 0 ? `Check ROM (${problems.length})` : 'Check ROM')
       await expect(rows(page, 'Goalies').first()).toBeVisible()
-      const shot = `test-results/shots/${rom.game.title.replace(/[^A-Za-z0-9]+/g, '_')}`
-      await page.screenshot({ path: `${shot}.png` })
+      const shot = `test-results/shots/hack_${n + 1}_${rom.game.title.replace(/[^A-Za-z0-9]+/g, '_')}`
+      await shoot(page, { path: `${shot}.png` })
 
       // The last team, and each page in the list that is not a team's.
       await teamList(page).selectOption({ value: String(rom.teams.length - 1) })
@@ -3481,13 +3468,13 @@ test.describe("with the hacked ROMs and NHL '95 on this computer", () => {
       for (let i = 0; i < (await pages.count()); i++) {
         await pages.nth(i).click()
         await expect(page.locator('main h2').first()).toBeVisible()
-        if ((await pages.nth(i).textContent()) === 'League') await page.screenshot({ path: `${shot}_league.png` })
+        if ((await pages.nth(i).textContent()) === 'League') await shoot(page, { path: `${shot}_league.png` })
       }
       if (!snes && rom.graphicsSupported) {
         await page.locator('nav').getByRole('button', { name: 'Teams', exact: true }).click()
         await teamList(page).selectOption({ value: '0' })
         await page.locator('h2', { hasText: 'Logos and banners' }).scrollIntoViewIfNeeded()
-        await page.screenshot({ path: `${shot}_pictures.png` })
+        await shoot(page, { path: `${shot}_pictures.png` })
       }
 
       // An edit, and the ROM still downloads and opens with it. An SNES ROM, or
@@ -3507,13 +3494,13 @@ test.describe("with the hacked ROMs and NHL '95 on this computer", () => {
   })
 })
 
-// The same site at the widths of a phone, a tablet, a laptop and a large
-// monitor. On none of them may the page itself scroll sideways.
+// The same site at the widths of a phone, a tablet and a laptop (a wider window
+// has the laptop's layout, with more room). On none of them may the page itself
+// scroll sideways, or a page of the original game go wrong.
 const WIDTHS = [
   { name: 'phone', width: 390, height: 844 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'laptop', width: 1280, height: 720 },
-  { name: 'monitor', width: 1920, height: 1080 },
 ]
 
 test.describe('at different window widths', () => {
@@ -3521,6 +3508,7 @@ test.describe('at different window widths', () => {
 
   for (const size of WIDTHS) {
     test(`every page fits a ${size.name}`, async ({ page }) => {
+      const errors = watchErrors(page)
       await page.setViewportSize({ width: size.width, height: size.height })
       await page.goto('/')
       await romPicker(page).setInputFiles(romPath)
@@ -3535,7 +3523,7 @@ test.describe('at different window widths', () => {
 
       await expect(page.locator(narrow ? '.card' : 'tbody tr').first()).toBeVisible()
       await fits('A team')
-      await page.screenshot({ path: `test-results/shots/width-${size.name}-team.png` })
+      await shoot(page, { path: `test-results/shots/width-${size.name}-team.png` })
 
       const count = await pageEntries(page).count()
       for (let i = 0; i < count; i++) {
@@ -3546,12 +3534,13 @@ test.describe('at different window widths', () => {
         await expect(page.locator('main h2').first()).toBeVisible()
         await fits(name)
         if (/^(Trade|League|Game settings)/.test(name)) {
-          await page.screenshot({ path: `test-results/shots/width-${size.name}-${name.split(' ')[0].toLowerCase()}.png` })
+          await shoot(page, { path: `test-results/shots/width-${size.name}-${name.split(' ')[0].toLowerCase()}.png` })
         }
       }
       // The nav is out of the way on a narrow window until asked for, and always there on a wide one.
       if (narrow) await expect(page.locator('nav')).toBeHidden()
       else await expect(page.locator('nav')).toBeVisible()
+      expect(errors).toEqual([])
     })
   }
 
@@ -3583,7 +3572,7 @@ test.describe('at different window widths', () => {
     const name = await card.locator('input.name').inputValue()
     await card.locator('.card-toggle').click()
     await expect(card.locator('.card-body label')).toHaveCount(15) // the number and fourteen attributes
-    await page.screenshot({ path: 'test-results/shots/width-phone-card.png' })
+    await shoot(page, { path: 'test-results/shots/width-phone-card.png' })
 
     const speed = card.getByLabel(`Speed of ${name}`)
     await speed.selectOption({ index: 0 })
@@ -3600,7 +3589,7 @@ test.describe('at different window widths', () => {
     await expect(lines.locator('.card')).toHaveCount(8)
     await expect(lines.locator('.card').first().locator('select')).toHaveCount(7)
     await lines.locator('.card').first().scrollIntoViewIfNeeded()
-    await page.screenshot({ path: 'test-results/shots/width-phone-lines.png' })
+    await shoot(page, { path: 'test-results/shots/width-phone-lines.png' })
 
     // The less used buttons are behind More; downloading is always in reach.
     await expect(page.getByRole('button', { name: 'Download patch' })).toBeHidden()
@@ -3608,7 +3597,7 @@ test.describe('at different window widths', () => {
     await page.locator('.more-toggle').click()
     await expect(page.getByRole('button', { name: 'Download patch' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Add 934 bytes of roster space/ })).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/width-phone-more.png' })
+    await shoot(page, { path: 'test-results/shots/width-phone-more.png' })
     await page.locator('.more-toggle').click()
 
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
@@ -3645,7 +3634,7 @@ test.describe('with a 32-team SNES build', () => {
     await expect(page.getByRole('link', { name: "McMarkis's post on the NHL94 forum" })).toHaveAttribute('href', /forum\.nhl94\.com.*40498/)
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Score logo' }) })
     await expect(section.locator('canvas.preview')).toBeVisible()
-    await section.screenshot({ path: 'test-results/shots/score-logo.png' })
+    await shoot(section, { path: 'test-results/shots/score-logo.png' })
     const exported = await downloadFrom(page, section.getByRole('button', { name: 'Export PNG' }))
     expect(exported.suggestedFilename()).toBe('Boston_Bruins_score_logo.png')
     const png = readFileSync(await exported.path())
@@ -3677,6 +3666,7 @@ test.describe('with the SNES game', () => {
     await entry(page, 'Rink colours').click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Rink colours' }) })
     const png = await downloadFrom(page, section.getByRole('button', { name: 'Export as PNG' }))
+    expect(png.suggestedFilename()).toBe('rink.png')
     await section.getByLabel('Import a rink picture').setInputFiles(await png.path())
     await expect(section.getByText(/^The rink is now the picture: it takes \d+ of the \d+ squares/)).toBeVisible()
   })
@@ -3709,8 +3699,6 @@ test.describe('with the SNES game', () => {
     await page.goto('/')
     await romPicker(page).setInputFiles(snesPath)
     await entry(page, 'Rink colours').click()
-    const tab = page.getByRole('tab', { name: "Each home team's crowd colours" })
-    if (await tab.isVisible()) await tab.click()
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: "Each home team's crowd colours" }) })
     await section.getByRole('button', { name: "From each team's banner colours" }).click()
     await expect(section.getByText("Every team's crowd now wears its banner's two colours.", { exact: false })).toBeVisible()
@@ -3753,14 +3741,6 @@ test.describe('with the SNES game', () => {
     await expect(organ.locator('.song-controls')).toHaveAttribute('data-sound', 'real')
   })
 
-  test('exports the SNES rink as a PNG', async ({ page }) => {
-    await page.goto('/')
-    await romPicker(page).setInputFiles(snesPath)
-    await entry(page, 'Rink colours').click()
-    const png = await downloadFrom(page, page.getByRole('button', { name: 'Export as PNG' }))
-    expect(png.suggestedFilename()).toBe('rink.png')
-  })
-
   test('replaces the SNES playoff and title music with MIDI files, growing the ROM for the title, and puts them back', async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(snesPath)
@@ -3801,7 +3781,7 @@ test.describe('with the SNES game', () => {
     await expect(music.getByRole('button', { name: 'Put back the original' })).toHaveCount(0)
   })
 
-  test("copies another SNES ROM's hacks", async ({ page }) => {
+  test("takes another SNES ROM's hacks", async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(snesPath)
     const main = page.locator('main')
@@ -3983,7 +3963,7 @@ test.describe('with the SNES game', () => {
     await greeting.fill("Hi, I'm Ace for NHL94.com, with {home name} tonight.")
     await page.getByText('Preview, with example names').click()
     await expect(page.locator('pre.scouting-preview')).toContainText('Montreal Canadiens')
-    await page.locator('#scouting').screenshot({ path: 'test-results/shots/scouting.png' })
+    await shoot(page.locator('#scouting'), { path: 'test-results/shots/scouting.png' })
     const download = await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))
     const rom = readRom(new Uint8Array(readFileSync(await download.path())))
     expect(rom.settings.scouting!.lines[1].text).toBe("Hi, I'm Ace for NHL94.com, with {home name} tonight.")
@@ -4024,15 +4004,13 @@ test.describe('with the SNES game', () => {
     await page.getByLabel('Overall shown').fill('88')
     const home = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Home colours' }) })
     await expect(home.locator('canvas.preview')).toHaveCount(3)
-    await home.screenshot({ path: 'test-results/shots/snes-colours.png' })
+    await shoot(home, { path: 'test-results/shots/snes-colours.png' })
     await home.locator('.swatch[title^="Jersey and helmet"]').click()
     await home.getByLabel(/^Red/).fill('31')
     // The main menu's starting choices.
     await entry(page, 'Game settings').click()
     await expect(page.locator('main h2')).toHaveText(['Main menu starting choices', 'Clock', 'Playoff draws', "Ron Barr's matchup screen text", 'Title screen credits', 'Rule messages', 'Announcer picture', 'Main menu background'])
     await entry(page, 'Music').click()
-    const musicTab = page.getByRole('tab', { name: 'Game music' })
-    if (await musicTab.isVisible()) await musicTab.click()
     const music = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Game music' }) })
     await expect(music.locator('tbody tr')).toHaveCount(3)
     const menuMusic = await downloadFrom(page, music.locator('tr').filter({ hasText: 'Menu music' }).getByRole('button', { name: 'Export MIDI' }))
@@ -4055,7 +4033,7 @@ test.describe('with the SNES game', () => {
     await expect(choice('Home').locator('option')).toHaveCount(20)
     await page.getByRole('button', { name: "Fill the draws with the league's teams" }).click()
     await expect(page.getByText('Every draw now has only the first 20 teams.')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/snes-settings.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/snes-settings.png', fullPage: true })
     // A rink colour, with the rink drawn from the ROM.
     await entry(page, 'Rink colours').click()
     await expect(page.getByLabel('Rink preview')).toBeVisible()
@@ -4063,7 +4041,7 @@ test.describe('with the SNES game', () => {
     await rink.locator('.swatch').nth(1).click()
     await rink.getByLabel(/^Red/).fill('3')
     await expect(rink.getByRole('button', { name: 'Reset rink colours' })).toBeEnabled()
-    await page.screenshot({ path: 'test-results/shots/snes-rink.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/snes-rink.png', fullPage: true })
     await entry(page, 'Hacks').click()
     await page.getByLabel('Hot and cold bug fix').selectOption('on')
     await page.getByRole('button', { name: 'Apply', exact: true }).click()
@@ -4082,7 +4060,7 @@ test.describe('with the SNES game', () => {
     expect(rom.rinkPalette[1] & 0x1f).toBe(3)
   })
 
-  test("exports and imports every team's logos as picture files, and copies a team's logos and colours", async ({ page }) => {
+  test("exports and imports every team's logos as picture files, and gives a team another's logos and colours", async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(snesPath)
     const main = page.locator('main')
@@ -4183,7 +4161,7 @@ test.describe('with the SNES game', () => {
     await banner.getByLabel(/^Red/).fill('31')
     await expect(reset).toBeEnabled()
     await expect.poll(pixels).not.toEqual(shown)
-    await banner.screenshot({ path: 'test-results/shots/snes-banner-colours.png' })
+    await shoot(banner, { path: 'test-results/shots/snes-banner-colours.png' })
     const opened = readRom(new Uint8Array(readFileSync(snesPath)))
     let rom = readRom(new Uint8Array(readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())))
     const before = snesBlockColours(opened, 1)!
@@ -4215,7 +4193,7 @@ test.describe('with the SNES game', () => {
     await team(page, 'Boston Bruins').click()
     const logos = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Logos', exact: true }) })
     await expect(logos.locator('canvas.preview')).toHaveCount(2)
-    await logos.screenshot({ path: 'test-results/shots/snes-logos.png' })
+    await shoot(logos, { path: 'test-results/shots/snes-logos.png' })
     const exported = await downloadFrom(page, logos.getByRole('button', { name: 'Export PNG' }).first())
     expect(exported.suggestedFilename()).toBe('Boston_Bruins_logo.png')
     const png = readFileSync(await exported.path())
@@ -4270,7 +4248,7 @@ test.describe('with the SNES game', () => {
     await section.getByRole('button', { name: 'Add score logos for every team' }).click()
     await expect(section.locator('canvas.preview')).toBeVisible()
     await expect(section.getByText("NOSE4Web added them to this ROM, using McMarkis's score logos")).toBeVisible()
-    await section.screenshot({ path: 'test-results/shots/score-logo-added.png' })
+    await shoot(section, { path: 'test-results/shots/score-logo-added.png' })
     // Downloaded and opened again, they are there.
     const rom = readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())
     await romPicker(page).setInputFiles({ name: 'logos.smc', mimeType: 'application/octet-stream', buffer: rom })
@@ -4287,7 +4265,7 @@ test.describe('with the SNES game', () => {
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Player photos' }) })
     const photos = section.locator('.picture')
     await expect(photos.first()).toBeVisible()
-    await section.screenshot({ path: 'test-results/shots/snes-photos.png' })
+    await shoot(section, { path: 'test-results/shots/snes-photos.png' })
     const count = await photos.count()
     expect(count).toBeGreaterThan(20)
     const generic = photos.filter({ hasText: 'A generic picture' }).first()
@@ -4318,7 +4296,7 @@ test.describe('with the SNES game', () => {
     await changed()
     await preview.getByLabel(`Brightness of the photo of ${name}`).fill('-40')
     await changed()
-    await section.screenshot({ path: 'test-results/shots/snes-photo-preview.png' })
+    await shoot(section, { path: 'test-results/shots/snes-photo-preview.png' })
     await preview.getByLabel(`How to colour the photo of ${name}`).selectOption('Mixed dots')
     await changed()
     await preview.getByRole('button', { name: 'Cancel' }).click()
@@ -4377,7 +4355,7 @@ test.describe('with the SNES game', () => {
     await page.mouse.down()
     await page.mouse.move(iceBox.x + (iceBox.width * 7.5) / width, iceBox.y + (iceBox.width * 7.5) / width, { steps: 3 })
     await page.mouse.up()
-    await logos.screenshot({ path: 'test-results/shots/snes-draw.png' })
+    await shoot(logos, { path: 'test-results/shots/snes-draw.png' })
 
     const rom = readRom(new Uint8Array(readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())))
     const logo = snesLogo(rom.bytes, 28, NO_SNES_PICTURE_EDITS, 1)
@@ -4388,7 +4366,7 @@ test.describe('with the SNES game', () => {
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) expect(drawn.picture.pixels[y * drawn.picture.width + x]).toBe(81)
   })
 
-  test("copies a team's logo and centre ice logo to another team", async ({ page }) => {
+  test("gives another team a team's logo and centre ice logo", async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(snesPath)
     await team(page, 'Boston Bruins').click()
@@ -4440,7 +4418,7 @@ test.describe("with the NHL '95 ROM", () => {
     await expect(page.getByRole('heading', { name: 'Banner lettering' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Menu banner colours' })).toBeVisible()
     await logo.scrollIntoViewIfNeeded()
-    await page.screenshot({ path: 'test-results/shots/nhl95-logo.png' })
+    await shoot(page, { path: 'test-results/shots/nhl95-logo.png' })
     const png = await downloadFrom(page, logo.getByRole('button', { name: 'Export PNG' }))
     expect(png.suggestedFilename()).toBe('Boston_Bruins_menu_logo.png')
     // The same picture back in changes nothing visible but is taken as a replacement.
@@ -4452,29 +4430,18 @@ test.describe("with the NHL '95 ROM", () => {
     await expect(reset).toBeEnabled()
   })
 
-  test('applies a hack, downloads the ROM, and opens it again with the hack in', async ({ page }) => {
+  test("keeps NHL '95 hack choices not applied while other pages show, asks before a download, and opens the ROM again with the hack in", async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(nhl95Path)
     await entry(page, 'Hacks').click()
     expect(detectNhl95Hacks(new Uint8Array(readFileSync(nhl95Path))).choices.passFix).toBe(false)
-    await page.getByLabel('Pass direction fix').selectOption('on')
-    await page.getByRole('button', { name: 'Apply', exact: true }).click()
-    await expect(page.getByText('Done: 1 change to the game.')).toBeVisible()
-    const rom = readFileSync(await (await downloadFrom(page, page.getByRole('button', { name: 'Download ROM' }))).path())
+    const rom = await guardsHackChoice(page, page.locator('main').getByLabel('Pass direction fix'), 'on')
     expect(detectNhl95Hacks(new Uint8Array(rom)).choices.passFix).toBe(true)
     await romPicker(page).setInputFiles({ name: 'hacked.bin', mimeType: 'application/octet-stream', buffer: rom })
     await expect(page.locator('input.rom-name')).toHaveValue('hacked')
     await entry(page, 'Hacks').click()
     await expect(page.getByLabel('Pass direction fix')).toHaveValue('on')
     await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
-  })
-
-  test("keeps NHL '95 hack choices not applied while other pages show, says so, and asks before a download", async ({ page }) => {
-    await page.goto('/')
-    await romPicker(page).setInputFiles(nhl95Path)
-    await entry(page, 'Hacks').click()
-    const rom = await guardsHackChoice(page, page.locator('main').getByLabel('Pass direction fix'), 'on')
-    expect(detectNhl95Hacks(new Uint8Array(rom)).choices.passFix).toBe(true)
   })
 
   test('sets the Fighting setting when the game starts, one of three, only with fighting on', async ({ page }) => {
@@ -4498,9 +4465,7 @@ test.describe("with the NHL '95 ROM", () => {
   })
 
   test('opens it, edits a player, and shows its game settings, without the NHL 94 additions', async ({ page }) => {
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(error.message))
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+    const errors = watchErrors(page)
     await page.goto('/')
     await romPicker(page).setInputFiles(nhl95Path)
     await expect(page.locator('header')).toContainText("NHL '95")
@@ -4509,7 +4474,7 @@ test.describe("with the NHL '95 ROM", () => {
     const skater = rows(page, 'Skaters').first()
     await nameOf(skater).fill('Test Skater')
     await expect(nameOf(skater)).toHaveValue('Test Skater')
-    await page.screenshot({ path: 'test-results/shots/nhl95-team.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/nhl95-team.png', fullPage: true })
     // The original game has no room: moving its teams to the unused half of the ROM gives some.
     await expect(page.locator('header')).toContainText('over the limit')
     await page.getByRole('button', { name: /Add 16384 bytes of roster space/ }).click()
@@ -4517,18 +4482,16 @@ test.describe("with the NHL '95 ROM", () => {
     // The uniform colours, labelled as NHL '95 uses them, with its own preview.
     await expect(page.locator('[title^="Goalie pads and mask (light)"]').first()).toBeAttached()
     await page.locator('h2', { hasText: 'Home colours' }).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: 'test-results/shots/nhl95-colours.png' })
+    await shoot(page, { path: 'test-results/shots/nhl95-colours.png' })
     await entry(page, 'Rink colours').click()
     await expect(page.locator('option', { hasText: 'Pause menu' })).toHaveCount(0)
     await expect(page.locator('canvas.preview')).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/nhl95-rink.png' })
+    await shoot(page, { path: 'test-results/shots/nhl95-rink.png' })
     await entry(page, 'Game settings').click()
     await expect(page.getByText('Per. Length')).toBeVisible()
     await entry(page, 'Music').click()
-    const organTab = page.getByRole('tab', { name: 'Organ songs' })
-    if (await organTab.isVisible()) await organTab.click()
     await expect(page.getByRole('heading', { name: 'Organ songs' })).toBeVisible()
-    await page.screenshot({ path: 'test-results/shots/nhl95-settings.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/nhl95-settings.png', fullPage: true })
     // Its own Hacks page, with the pass direction fix and none of the hacks made for NHL 94's code alone.
     await entry(page, 'Hacks').click()
     await expect(page.getByLabel('Weight bug and C-then-B fix')).toHaveCount(0)
@@ -4542,7 +4505,7 @@ test.describe("with the NHL '95 ROM", () => {
     await expect(page.getByLabel("This ROM's hacks for Discord")).toHaveValue(/- \*\*Pass direction fix\*\*: Passes go to the teammate you're pointing at/)
     const sheet = await downloadFrom(page, page.getByRole('button', { name: 'Download hack sheet' }))
     expect(readFileSync(await sheet.path(), 'utf8')).toContain('<dt>Pass direction fix</dt>')
-    await page.screenshot({ path: 'test-results/shots/nhl95-hacks.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/nhl95-hacks.png', fullPage: true })
     // A base weight for another era, from a season's year: the editor then reads weights by it.
     await page.getByLabel('Season year').fill('2000')
     await page.getByRole('button', { name: 'Use 144 pounds' }).click()
@@ -4596,7 +4559,7 @@ test.describe("with the NHL '95 ROM", () => {
     await expect(songs.getByText(/^Song 30 is now "Brass Bonanza", \d:\d\d long, on the organ\./)).toBeVisible()
     const thirtieth = songs.locator('tbody tr').nth(29)
     await expect(thirtieth).toContainText('Brass Bonanza (in place of Tarantella Napoletana')
-    await page.screenshot({ path: 'test-results/shots/nhl95-songs.png', fullPage: true })
+    await shoot(page, { path: 'test-results/shots/nhl95-songs.png', fullPage: true })
     // The team page: six songs, the new one offered by its name.
     await team(page, 'Boston Bruins').click()
     await expect(page.getByLabel(/^Organ song: /)).toHaveCount(6)

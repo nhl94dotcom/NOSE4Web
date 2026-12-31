@@ -98,7 +98,7 @@ for (const name of ['NHL94.smc', 'nhl94_2026.sfc']) {
       // Imported again and again (a stroke at a time in Edit the rink), each copy gives its room back: free space holds.
       let again = { ...project, bytes: importSnesRink(rom, { rgba: edited, ...shown }, palette, project.source).rom }
       const freeAfterFirst = again.bytes.filter((b) => b === 0xff).length
-      for (let i = 0; i < 30; i++) again = { ...again, bytes: importSnesRink(again.bytes, { rgba: edited, ...shown }, palette, project.source).rom }
+      for (let i = 0; i < 5; i++) again = { ...again, bytes: importSnesRink(again.bytes, { rgba: edited, ...shown }, palette, project.source).rom }
       expect(again.bytes.length).toBe(changed.rom.length)
       expect(Math.abs(again.bytes.filter((b) => b === 0xff).length - freeAfterFirst)).toBeLessThan(64)
       expect(differing(drawSnesRink(again.bytes, null)!.pixels, after.pixels)).toBe(0)

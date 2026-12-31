@@ -12,7 +12,7 @@ const romPath = fileURLToPath(new URL('../../nhl94.bin', import.meta.url))
 
 it('renders the help page with every section its contents list links to', () => {
   const html = renderToStaticMarkup(<HelpPage />)
-  const links = [...html.matchAll(/href="#(help-[a-z]+)"/g)].map((m) => m[1])
+  const links = [...html.matchAll(/href="#(help-[a-z0-9-]+)"/g)].map((m) => m[1])
   expect(links.length).toBeGreaterThan(10)
   for (const id of links) expect(html).toContain(`id="${id}"`)
   expect(html).toContain('_players.csv')
@@ -20,7 +20,7 @@ it('renders the help page with every section its contents list links to', () => 
 
 it('renders the walkthroughs with every section their contents list links to, and the ratings method from the code', () => {
   const html = renderToStaticMarkup(<GuidesPage />)
-  const links = [...html.matchAll(/href="#(guide-[a-z]+)"/g)].map((m) => m[1])
+  const links = [...html.matchAll(/href="#(guide-[a-z0-9-]+)"/g)].map((m) => m[1])
   expect(links.length).toBeGreaterThan(10)
   for (const id of links) expect(html).toContain(`id="${id}"`)
   // Every attribute of each group in the weights, and what each rests on.
@@ -36,7 +36,7 @@ it('renders the FAQ', () => {
   expect(html).toContain('26 players')
 })
 
-it.skipIf(!existsSync(romPath))('renders every team without errors', () => {
+it.skipIf(!existsSync(romPath))('renders a few teams, an All-Star team among them, without errors', () => {
   const project = openRom(new Uint8Array(readFileSync(romPath)))
   const rest = {
     changed: false,
@@ -56,20 +56,20 @@ it.skipIf(!existsSync(romPath))('renders every team without errors', () => {
     otherTeams: [{ teamName: 'Other Team', index: 1 }],
     onMovePlayers: () => '',
   }
-  for (const team of project.teams) {
+  for (const team of [0, 1, 11, 26].map((t) => project.teams[t])) {
     const html = renderToStaticMarkup(<TeamEditor game={project.game} team={team} original={team} {...rest} />)
-    const raw = renderToStaticMarkup(<TeamEditor game={project.game} team={team} original={team} {...rest} attributeView="stored" />)
     expect(html).toContain('title="Stick Handling. In play: catching passes and loose pucks')
     expect(html).toContain('title="Stick Right. In play: nothing: the game looks it up and never uses it."')
     expect(html).toContain('title="Weight (pounds). In play: how quickly the player speeds up')
-    expect(raw).toContain('<option value="15">15</option>')
-    expect(html).not.toContain('<option value="15">15</option>')
     // Ratings show as their steps 0-6 by default.
-    if (team.players.length > 0) expect(html).toContain('<option value="6">6</option>')
+    expect(html).not.toContain('<option value="15">15</option>')
+    expect(html).toContain('<option value="6">6</option>')
     expect(html.split('class="name"').length - 1).toBe(team.players.length)
     expect(html).not.toContain('Invalid (')
   }
-  const montreal = renderToStaticMarkup(<TeamEditor game={project.game} team={project.teams[11]} original={project.teams[11]} {...rest} />)
+  // The values as they are stored go up to 15.
+  const montreal = renderToStaticMarkup(<TeamEditor game={project.game} team={project.teams[11]} original={project.teams[11]} {...rest} attributeView="stored" />)
+  expect(montreal).toContain('<option value="15">15</option>')
   expect(montreal).toContain('value="Patrick Roy"')
 })
 

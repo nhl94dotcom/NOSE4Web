@@ -3,14 +3,14 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS, practiceOutdated } from '../src/core/hacks'
 import { genesisMenuList } from '../src/core/boxqr'
-import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
+import { PRACTICE_CODE, PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_END, PRACTICE_FLAG, PRACTICE_MAGIC, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from '../src/core/practice68k'
 import { buildRom, openRom } from '../src/core/rom'
-import { ALL_HACKS } from './allhacks'
 import { M68k } from './m68k'
 
 // The practice mode (NHL 94 Genesis, docs/asm/practice68k.asm): a sixth Play Mode, an endless shootout.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const LEAGUES = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin', 'GDL_Season4.bin', '2on2_update.bin'].filter((name) => existsSync(path(name)))
 const START_AT = 0xf847a
 const PAUSE_AT = 0x7d2e
 const PRINT_AT = 0xf7bf4
@@ -72,7 +72,7 @@ function countGoals(rom: Uint8Array, state: { practice: boolean; shootout: boole
 
 // ChangeOption on the Play Mode line from mode `from` by d2, to its .2 (WrapOption and the rest after it are the
 // game's): the three options it saves and puts back.
-function changeMode(rom: Uint8Array, run: M68k, from: number, d2: number): void {
+function changeMode(run: M68k, from: number, d2: number): void {
   run.write(OPTPLAYMODE, 2, from)
   run.d[7] = 0
   run.d[2] = d2 & 0xffffffff
@@ -228,23 +228,23 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
     }
     const options = () => [OPTUSERREC, OPTPEN, OPTLINE].map((at) => run.read(at, 2))
     // 3 -> 4 -> 5 -> 0 (wrap): saved going in, kept between them, put back coming out.
-    changeMode(on.bytes, run, 3, 1)
+    changeMode(run, 3, 1)
     forced()
-    changeMode(on.bytes, run, 4, 1)
+    changeMode(run, 4, 1)
     forced()
-    changeMode(on.bytes, run, 5, 1)
+    changeMode(run, 5, 1)
     expect(options()).toEqual([0, 2, 2])
     // 0 -> 5 (wrap down) -> 4 -> 3.
     run.write(OPTPEN, 2, 1)
-    changeMode(on.bytes, run, 0, -1)
+    changeMode(run, 0, -1)
     forced()
-    changeMode(on.bytes, run, 5, -1)
+    changeMode(run, 5, -1)
     forced()
-    changeMode(on.bytes, run, 4, -1)
+    changeMode(run, 4, -1)
     expect(options()).toEqual([0, 1, 2])
     // Among the game modes nothing is saved or put back.
     forced()
-    changeMode(on.bytes, run, 1, 1)
+    changeMode(run, 1, 1)
     expect(options()).toEqual([1, 0, 1])
   })
 
@@ -281,20 +281,15 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the practice mode', () => {
     let out = false
     const vdp: number[] = []
     const run = cpu(on.bytes, { [EXIT_TO_OPENING]: () => void (out = true) })
-    run.io = (at, size, value) => void (at === 0xc00004 && vdp.push(value))
+    run.io = (at, _size, value) => void (at === 0xc00004 && vdp.push(value))
     run.write(0xffc2ec, 2, 0x0110)
     run.write(PRACTICE_FLAG, 2, PRACTICE_MAGIC)
     run.call(base + PRACTICE_END)
     expect([out, vdp, run.read(0xffc2ec, 2), run.read(PRACTICE_FLAG, 2)]).toEqual([true, [0x9100, 0x9200], 0x0010, 0])
-    expect(PRACTICE_MODE).toBe(16)
   })
 
-  it('goes in with every other hack, and into league ROMs', () => {
-    const { rom } = both()
-    const all = applyHacks(rom, ALL_HACKS)
-    expect(detectHacks(all.bytes).choices.practiceMode).toBe(true)
-    for (const name of ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin', 'GDL_Season4.bin', '2on2_update.bin']) {
-      if (!existsSync(path(name))) continue
+  it.skipIf(LEAGUES.length === 0)('goes into league ROMs, and comes out', () => {
+    for (const name of LEAGUES) {
       const league = open(name)
       const before = detectHacks(league.bytes)
       expect([name, before.choices.practiceMode, before.unknown.includes('practiceMode')]).toEqual([name, false, false])

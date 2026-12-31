@@ -9,7 +9,7 @@ import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { applyHacks, boxScoreQrOutdated, detectHacks } from '../src/core/hacks'
 import { applyNhl95Hacks, detectNhl95Hacks, nhl95BoxScoreQrOutdated } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
-import { encodeQr, readQrPicture } from '../src/core/qr'
+import { dataBits, encodeQr, readQrPicture } from '../src/core/qr'
 import { M68k } from './m68k'
 
 // The box-score QR code's 68000 code, run in the small interpreter over a made-up game's RAM: the screen it draws,
@@ -22,10 +22,8 @@ describe('the render table', () => {
     const code = encodeQr(text, 21, 'M', 0)
     const table = renderTable()
     expect(table.length).toBe(QR_TILES * 64)
-    // Rebuild the modules from the table and the interleaved codewords run back into the ROM's buffer order.
-    const modules = new Uint8Array(101 * 101)
+    // encodeQr's codewords put into the buffer where the table reads them, from the modules: every non-fixed entry's bit.
     const data = new Uint8Array(1156)
-    // encodeQr's codewords in the buffer's order, from the modules themselves: every non-fixed entry's bit.
     let n = 0
     for (let u = 0; u < QR_TILES; u++) {
       for (let row = 0; row < 4; row++) {
@@ -40,20 +38,18 @@ describe('the render table', () => {
             }
             if (e >= 0x8000) {
               expect(code.modules[y * 101 + x]).toBe(e === RENDER_FIXED_BLACK ? 1 : 0)
-              modules[y * 101 + x] = e & 1
               continue
             }
             const bit = code.modules[y * 101 + x] ^ (e & 0x4000 ? 1 : 0)
             const at = (e & 0x3fff) >> 3
             if (bit) data[at] |= 1 << (e & 7)
-            modules[y * 101 + x] = code.modules[y * 101 + x]
           }
         }
       }
     }
-    expect([...modules]).toEqual([...code.modules])
-    // The data codewords read back block by block: alphanumeric mode, 14 characters.
-    expect(data[0] >> 4).toBe(2)
+    // The data codewords come first, block by block: the text's own.
+    const want = dataBits(text, 21, 'M')
+    expect([...data.subarray(0, want.length)]).toEqual([...want])
   })
 })
 
@@ -628,7 +624,8 @@ function installed(bytes: Uint8Array, extras: BoxExtras, site: GenesisQrSite = N
   return { ...game, at, checksum: (bytes[0x18e] << 8) | bytes[0x18f] }
 }
 
-const NHL95_ROMS = ['NHL95/NHL_95.bin', 'NHL95/W18.bin', 'NHL95/W18p.bin'].filter((name) => existsSync(path(name)))
+// (W18p.bin's code is W18.bin's.)
+const NHL95_ROMS = ['NHL95/NHL_95.bin', 'NHL95/W18.bin'].filter((name) => existsSync(path(name)))
 describe.skipIf(NHL95_ROMS.length === 0)('in NHL 95', () => {
   it.each(NHL95_ROMS)('%s: goes in at the Player Stats loop, draws the box score and comes out again', (name) => {
     const rom = openRom(new Uint8Array(readFileSync(path(name))))

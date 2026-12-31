@@ -3,24 +3,19 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
-import { loRomOffset } from '../src/core/snes'
+import { findCodeAll, loRomOffset } from '../src/core/snes'
 import { expectSameBytes } from './samebytes'
 
 // Timeouts rest both teams (2026-12-08): TimeoutMenu's jsl reenergizeteam (the calling team, a2) becomes a jsl to code
 // that calls it for the home team, then the visitors, and puts a2 back.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
-const BUILDS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey_20261203.smc'].filter(
+const BUILDS = ['NHL94.smc', 'NHL94_Classic.smc', 'SDL16.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey_20261203.smc'].filter(
   (name) => existsSync(path(name)),
 )
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
-const findAll = (rom: Uint8Array, pattern: string) => {
-  const parts = pattern.match(/../g)!.map((p) => (p === '..' ? -1 : parseInt(p, 16)))
-  const found: number[] = []
-  for (let i = 0; i + parts.length <= rom.length; i++) if (parts.every((p, j) => p < 0 || rom[i + j] === p)) found.push(i)
-  return found
-}
+const findAll = (rom: Uint8Array, pattern: string) => findCodeAll(rom, pattern).map((match) => match.at)
 
 describe.skipIf(BUILDS.length === 0)('SNES: timeouts rest both teams', () => {
   it.each(BUILDS)('%s', (name) => {

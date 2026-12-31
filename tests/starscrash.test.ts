@@ -9,6 +9,7 @@ import { M68k } from './m68k'
 // scores above 0.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const LEAGUES = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'IDL5_v02.bin'].filter((name) => existsSync(path(name)))
 const TAKE = 0x185e0
 const SCORES = 0xffcf36
 const TEAMS = 0xffc6ce
@@ -73,15 +74,15 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stars of the Game crash fix
     expect(stars(rom.bytes, one).slice(0, 2)).toEqual([1, 40])
   })
 
-  it('goes into league ROMs with their own star scores', () => {
-    for (const name of ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'IDL5_v02.bin']) {
-      if (!existsSync(path(name))) continue
+  it.skipIf(LEAGUES.length === 0)('goes into league ROMs with their own star scores, and comes out', () => {
+    for (const name of LEAGUES) {
       const league = open(name)
       const before = detectHacks(league.bytes)
       expect([name, before.choices.starsCrashFix, before.unknown.includes('starsCrashFix')]).toEqual([name, false, false])
       const fixed = applyHacks(league, { ...before.choices, starsCrashFix: true })
       expect(detectHacks(fixed.bytes)).toEqual({ ...before, choices: { ...before.choices, starsCrashFix: true } })
       expect(stars(fixed.bytes, tied)).toEqual([0, 1, 2])
+      expect(Buffer.compare(buildRom(applyHacks(fixed, before.choices)), buildRom(applyHacks(league, before.choices)))).toBe(0)
     }
   })
 })

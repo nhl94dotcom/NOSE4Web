@@ -3,18 +3,18 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
 import { loRomOffset, splitSnesFile } from '../src/core/snes'
-import { applySnesHacks, detectSnesHacks, FIGHT_HOOKERS, SnesHackError, snesHackDifferences, snesHackShown, withSnesHackChoice } from '../src/core/sneshacks'
-import { otherSnesHacks, snesHackBase } from './sneshelp'
+import { applySnesHacks, detectSnesHacks, SnesHackError, snesHackDifferences, snesHackShown, withSnesHackChoice } from '../src/core/sneshacks'
 
 // The 60 fps timing fixes for the SA-1 builds: at timestep 1 the game's once-a-step counts and rolls go back to the
-// original game's rate a second.
+// original game's rate a second. With every other hack: snestogether.test.ts.
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
+// (Not nhl94_2026.sfc: it has the places of nhl94snes_SA1.sfc; snes.test.ts puts the fixes in and out of it.)
 const ROMS = [
   'NHL94.smc', 'NHL94_Classic.smc', 'nhl94snes_2026.sfc', 'SDL16.smc',
-  'nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc',
+  'nhl94snes_SA1.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc',
 ].filter((name) => existsSync(path(name)))
-const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc']
+const SA1 = ['nhl94snes_SA1.sfc','SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc']
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
@@ -370,30 +370,6 @@ describe.skipIf(ROMS.length === 0)('the SNES 60 fps timing fixes (SA-1)', () => 
     expect(snesHackShown('puckFrictionFix', detectSnesHacks(reopen(on).bytes).choices)).toBe(false)
     expect(snesHackShown('puckFrictionFix', { ...detectSnesHacks(reopen(on).bytes).choices, sixtyFpsFixes: false })).toBe(true)
   })
-
-  it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('go with every other SNES hack, in and out, either way round, in %s', (name) => {
-    const rom = open(name)
-    const hacks = otherSnesHacks(rom, ['sixtyFpsFixes'])
-    for (const hack of hacks) {
-      // The fights' options go with fighting on, and NOSE4Web's fights cannot go into the SA-1 builds (they have theirs).
-      if (FIGHT_HOOKERS.includes(hack)) continue
-      const base = snesHackBase(rom, hack)
-      const baseState = detectSnesHacks(base.bytes)
-      // The fixes after the other.
-      const both = applySnesHacks(base, ON)
-      const read = detectSnesHacks(reopen(both).bytes)
-      expect(read.unknown, hack).toEqual(baseState.unknown)
-      expect(read.choices, hack).toEqual({ ...baseState.choices, ...ON })
-      expect(same(applySnesHacks(reopen(both), { sixtyFpsFixes: false, puckFrictionFix: baseState.choices.puckFrictionFix }), base), hack).toBe(0)
-      // The other after the fixes, with what it needs, as the Hacks page turns it on.
-      const fixes = reopen(applySnesHacks(rom, ON))
-      const other = applySnesHacks(fixes, withSnesHackChoice(detectSnesHacks(fixes.bytes).choices, hack, true))
-      const otherState = detectSnesHacks(reopen(other).bytes)
-      expect(otherState.choices[hack], hack).toBe(true)
-      expect(otherState.choices.sixtyFpsFixes, hack).toBe(true)
-      expect(otherState.unknown, hack).toEqual(baseState.unknown)
-    }
-  }, 600_000)
 
   it.each(SA1.filter((name) => ROMS.includes(name)).slice(0, 1))('keep the skating energy options working, in %s', (name) => {
     const rom = open(name)

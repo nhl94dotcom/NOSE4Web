@@ -123,7 +123,21 @@ export function searchingOften<T>(rom: Uint8Array, run: () => T): T {
   }
 }
 
-// Every place the code is, in ROM order.
+// How many of each byte a ROM has, counted in every 61st place and kept for its next search. It only says which byte of
+// a pattern to look for first, so a sample taken before the ROM was changed in place affects the speed, never what is
+// found.
+const samples = new WeakMap<Uint8Array, Uint32Array>()
+function sampleOf(rom: Uint8Array): Uint32Array {
+  let counts = samples.get(rom)
+  if (!counts) {
+    counts = new Uint32Array(256)
+    for (let i = 0; i < rom.length; i += 61) counts[rom[i]]++
+    samples.set(rom, counts)
+  }
+  return counts
+}
+
+// Every place the code is, in ROM order. None for a pattern with no fixed byte.
 export function findCodeAll(rom: Uint8Array, pattern: string): { at: number; groups: number[] }[] {
   // Each byte of the pattern, null where it varies, and where each group starts and how long it is.
   const bytes: (number | null)[] = []
@@ -158,8 +172,13 @@ export function findCodeAll(rom: Uint8Array, pattern: string): { at: number; gro
       return matches
     }
   }
-  // Only where the pattern's first fixed byte is, which the browser finds quickly.
-  const key = bytes.findIndex((byte) => byte !== null)
+  // Only where the fixed byte the ROM has fewest of is, by its sample: the browser finds each quickly.
+  const counts = sampleOf(rom)
+  let key = -1
+  bytes.forEach((byte, i) => {
+    if (byte !== null && (key < 0 || counts[byte] < counts[bytes[key]!])) key = i
+  })
+  if (key < 0) return matches
   const last = rom.length - bytes.length
   for (let found = rom.indexOf(bytes[key]!, key); found >= 0 && found - key <= last; found = rom.indexOf(bytes[key]!, found + 1)) {
     const at = found - key

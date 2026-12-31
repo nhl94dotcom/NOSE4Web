@@ -165,7 +165,6 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('Genesis player photos', () => {
     const layout = photoLayout(league.bytes, league.teams.length)!
     expect(layout.lists.every((list) => list.entries.length === 26)).toBe(true)
     expect(teamPhotos(league, 0).some((photo) => !photo.generic)).toBe(true)
-    // Room for 26 in each list where it is: a 27th moves it.
     const picture = drawn(() => 3)
     const replaced = withPhoto(league, 0, 0, picture)
     expect(same(teamPhotos(replaced, 0)[0].picture, picture)).toBe(true)

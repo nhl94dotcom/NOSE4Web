@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildRom, openRom } from '../src/core/rom'
-import { applySnesHacks, detectSnesHacks, SNES_HACKS } from '../src/core/sneshacks'
+import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
 import { expectSameBytes } from './samebytes'
-import { isSa1, isSa1File, otherSnesHacks, snesHackBase } from './sneshelp'
+import { isSa1, isSa1File } from './sneshelp'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
@@ -127,25 +127,6 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES 3 on 3 overtime', () => {
       expectSameBytes(applySnesHacks(earlier, { threeOnThree: true }).bytes, old)
       expectSameBytes(applySnesHacks(earlier, {}, false, { threeOnThree: 3 - amount }).bytes, applySnesHacks(rom, {}, false, { threeOnThree: 3 - amount }).bytes)
       expectSameBytes(applySnesHacks(earlier, {}, false, { threeOnThree: 0 }).bytes, rom.bytes)
-    }
-  })
-
-  it('goes with every other SNES hack, in and out', { timeout: 120_000 }, () => {
-    const rom = open('NHL94.smc')
-    // The return fix goes in with it (snesrelease.test.ts).
-    const hacks = otherSnesHacks(rom, ['threeOnThree', 'releaseFix'])
-    // Every other hack but the posts fix, the SA-1 puck friction, timing and goalie fixes and the ROM bot, not offered on
-    // the 1 MB game. Less the box-score QR code and its after-the-game setting too (otherSnesHacks).
-    expect(hacks.length).toBe(SNES_HACKS.length - 9)
-    for (const hack of hacks) {
-      const base = snesHackBase(rom, hack)
-      const both = applySnesHacks(base, {}, false, { threeOnThree: 2 })
-      const read = detectSnesHacks(both.bytes)
-      expect(read.unknown, hack).toEqual(detectSnesHacks(base.bytes).unknown)
-      expect(read.choices, hack).toEqual({ ...detectSnesHacks(base.bytes).choices, threeOnThree: true, releaseFix: true })
-      expect(read.choices[hack], hack).toBe(true)
-      expect(read.amounts?.threeOnThree, hack).toBe(2)
-      expectSameBytes(buildRom(applySnesHacks(both, { releaseFix: false }, false, { threeOnThree: 0 })), buildRom(base), hack)
     }
   })
 

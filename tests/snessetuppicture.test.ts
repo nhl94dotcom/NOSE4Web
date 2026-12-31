@@ -14,7 +14,7 @@ import {
   withSnesSetupPictureBytes,
 } from '../src/core/snessetuppicture'
 
-// The SNES Game Setup screen's background picture (snessetuppicture.ts), on retail and the 32-team SA-1 builds.
+// The SNES Game Setup screen's background picture (snessetuppicture.ts), on retail and the 32-team and 28-team SA-1 builds.
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 // The cells the logo boxes and team name blocks always cover, which a new picture leaves to MenuBack.

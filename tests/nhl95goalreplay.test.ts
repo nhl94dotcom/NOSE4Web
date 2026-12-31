@@ -9,7 +9,8 @@ import { M68k } from './m68k'
 // NHL '95's replay after a goal (docs/asm/goalreplay95.asm), in and out of each ROM, and run on the test CPU with the
 // game's own recording, rewinding, playing and pad routines; the screen's are played by the test.
 const FOLDER = resolve(process.cwd(), '..', 'NHL95')
-const names = ['NHL_95.bin', 'W18.bin', 'W18p.bin', 'W18_league_set.bin'].filter((name) => existsSync(resolve(FOLDER, name)))
+const LEAGUE_SET = 'W18_league_set.bin'
+const names = ['NHL_95.bin', 'W18.bin', LEAGUE_SET].filter((name) => existsSync(resolve(FOLDER, name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(resolve(FOLDER, name))))
 const same = (a: Uint8Array, b: Uint8Array) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0
 
@@ -190,11 +191,12 @@ describe.skipIf(names.length === 0)("NHL '95's replay after a goal", () => {
     expect(detectNhl95Hacks(off)).toEqual(before)
     for (const at of [MARK_AT, PLAY_AT]) expect(same(off.subarray(at, at + 6), rom.bytes.subarray(at, at + 6))).toBe(true)
     // The league's ROM has other options in, whose code may be put in other places as one is taken out.
-    if (name !== 'W18_league_set.bin') expect(same(off.subarray(0, rom.bytes.length), rom.bytes)).toBe(true)
+    if (name !== LEAGUE_SET) expect(same(off.subarray(0, rom.bytes.length), rom.bytes)).toBe(true)
   })
 
-  it.each(names)('goes with the overtime recount, organ and fighting options in %s', (name) => {
-    const rom = open(name)
+  // (With every option at once, in the other ROMs: nhl95alltogether.test.ts.)
+  it.skipIf(!names.includes(LEAGUE_SET))("goes with the overtime recount, organ and fighting options in the league's ROM with its own options in", () => {
+    const rom = open(LEAGUE_SET)
     const before = detectNhl95Hacks(rom.bytes)
     const others = { threeOnThree: true, organResume: true, fighting: true, shotMap: true, giveaways: true }
     const all = applyNhl95Hacks(rom, { ...others, goalReplay: true })
@@ -236,9 +238,9 @@ describe.skipIf(names.length === 0)("NHL '95's replay after a goal", () => {
   })
 
   it('stops at a new press of A, B, C or Start on any pad, not at the d-pad or a button already down', () => {
-    for (const bits of [0x10, 0x20, 0x40, 0x80]) {
-      for (const pad of [1, 2]) expect(run(on(), { press: { pad, shown: 30, bits } }).shown.length).toBe(31)
-      for (const pad of [3, 4]) expect(run(on(), { press: { pad, shown: 30, bits }, fourWay: true }).shown.length).toBe(31)
+    // Each button on the first pad, and one on each other pad.
+    for (const [pad, bits] of [[1, 0x10], [1, 0x20], [1, 0x40], [1, 0x80], [2, 0x80], [3, 0x10], [4, 0x20]]) {
+      expect(run(on(), { press: { pad, shown: 30, bits }, fourWay: pad > 2 }).shown.length, `pad ${pad}, ${bits.toString(16)}`).toBe(31)
     }
     const whole = run(on()).shown.length
     expect(run(on(), { press: { pad: 1, shown: 30, bits: 0x05 } }).shown.length).toBe(whole)

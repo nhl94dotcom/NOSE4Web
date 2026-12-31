@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS, type HackChoices } from '../src/core/hacks'
 import { PLAYOFF_PAGE_CODES, PO_OVER, PO_SCREEN } from '../src/core/playofftotals'
-import { buildRom, openRom } from '../src/core/rom'
+import { openRom } from '../src/core/rom'
 import { nhl94Rules } from '../src/hackdraft'
-import { ALL_HACKS } from './allhacks'
 import { M68k, type Size } from './m68k'
+import { expectSameBytes } from './samebytes'
 
 // The playoff totals (NHL 94 Genesis): whole playoffs played over made-up games, with the ROM's own routines for the
 // original totals and the save memory, run in the small 68000 interpreter.
@@ -378,20 +378,15 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('playoff totals, in the NHL 94 R
   it('goes in with any mix of the pages, and comes out again', () => {
     const rom = open()
     for (const { gv, blk, fgt, toi } of PLAYOFF_PAGE_CODES) {
-      const choices: HackChoices = { ...NO_HACKS, giveaways: gv, blockedShots: blk, timeOnIce: toi, fighting: 'on', fightsPage: fgt }
+      const choices: HackChoices = { ...NO_HACKS, giveaways: gv, blockedShots: blk, timeOnIce: toi, fighting: fgt ? 'on' : 'none', fightsPage: fgt }
       const off = applyHacks(rom, choices).bytes
-      const on = applyHacks(openRom(buildRom({ ...rom, bytes: off })), { ...choices, playoffTotals: true }).bytes
+      const on = applyHacks({ ...rom, bytes: off }, { ...choices, playoffTotals: true }).bytes
       expect(detectHacks(on)).toEqual({ choices: { ...choices, playoffTotals: true }, unknown: [] })
-      const again = applyHacks(openRom(on), choices).bytes
+      const again = applyHacks({ ...rom, bytes: on }, choices).bytes
       expect(detectHacks(again)).toEqual({ choices, unknown: [] })
-      for (const place of [PO_OVER, PO_SCREEN]) expect(Buffer.compare(again.subarray(place.at, place.at + place.original.length), place.original)).toBe(0)
+      // The ROM as it was, though it may have grown.
+      expectSameBytes(again.subarray(0, off.length), off)
+      expect(again.subarray(off.length).every((byte) => byte === 0xff)).toBe(true)
     }
   }, 120_000)
-
-  it('goes with every other hack', () => {
-    const on = applyHacks(open(), ALL_HACKS).bytes
-    const { choices, unknown } = detectHacks(on)
-    expect(unknown).toEqual([])
-    expect(choices.playoffTotals).toBe(true)
-  })
 })

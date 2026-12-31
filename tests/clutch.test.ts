@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
-import { goesInAndOutOfLeagueRoms } from './leaguehacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -60,7 +59,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('clutch time (Genesis)', () => {
   })
 })
 
-goesInAndOutOfLeagueRoms('clutch time (Genesis)', { clutchTime: true })
+// The Genesis league ROMs: hacks.test.ts, with other small hacks.
 
 describe.skipIf(!existsSync(path('NHL94.smc')))('clutch time (SNES)', () => {
   it("setplayer's .8 ends in a jml to the clutch code, and Gameloop's tick calls the pass", () => {

@@ -1,17 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, LATE_CHECK_CODE95, nhl95LateCheckFightsOutdated,NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, NO_NHL95_HACKS, Nhl95HackError, type Instigator95 } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, LATE_CHECK_CODE95, nhl95LateCheckFightsOutdated, Nhl95HackError, type Instigator95 } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { nhl95Rules } from '../src/hackdraft'
 import { expectSameBytes } from './samebytes'
 
 // Late checks start fights in NHL '95, and the instigator's choices by the clock, with the fighting patch. The code runs
-// in a small interpreter, where the hooks in the ROM send it.
+// in a small interpreter, where the hooks in the ROM send it. Not on W18p.bin, whose code is W18.bin's.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const roms = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 
 // ------------------------------------------------------------------ 68000
@@ -227,12 +227,8 @@ function stoppage(rom: Uint8Array) {
 }
 
 describe("late checks start fights in NHL '95", () => {
-  it('is a fighting option after one fight a game, off without fighting', () => {
-    expect(NO_NHL95_HACKS.lateCheckFights).toBe(false)
-    expect(NHL95_HACK_TITLES.lateCheckFights).toBe('Late checks start fights')
-    expect(NHL95_HACK_SECTIONS.find((section) => section.id === 'fighting')!.hacks.slice(-3)).toEqual(['fightOnce', 'lateCheckFights', 'instigator'])
+  it('is off without fighting', () => {
     expect(nhl95Rules({ fighting: false })).toMatchObject({ lateCheckFights: false })
-    expect(LATE_CHECK_CODE95.length).toBe(0x178)
   })
 
   it.each(roms)('goes in with fighting and comes out of %s, with the other fighting options', (name) => {

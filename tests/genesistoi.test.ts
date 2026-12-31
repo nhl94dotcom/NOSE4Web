@@ -6,6 +6,7 @@ import { buildRom, openRom } from '../src/core/rom'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
+const LEAGUES = ['CDL_Season_12.bin', 'RGDL_S01_FINAL.bin', 'NHL94 3vs3 [Spring 2006 GENS].bin'].filter((name) => existsSync(path(name)))
 const hex = (b: Uint8Array, at: number, n: number) => Buffer.from(b.subarray(at, at + n)).toString('hex')
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1]
 const target = (b: Uint8Array, at: number) => (u16(b, at + 2) << 16) | u16(b, at + 4)
@@ -65,5 +66,16 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('time on ice in Player Stats (Ge
     expect(detectHacks(both.bytes).choices).toEqual({ ...NO_HACKS, bodychecks: 'on', timeOnIce: true })
     expect(Buffer.from(both.bytes.subarray(0x993f, 0x9942)).toString('latin1')).toBe('Chk')
     expect(Buffer.compare(buildRom(applyHacks(both, NO_HACKS)), buildRom(rom))).toBe(0)
+  })
+
+  it.skipIf(LEAGUES.length === 0)('goes into league ROMs, and comes out', () => {
+    for (const name of LEAGUES) {
+      const league = open(name)
+      const before = detectHacks(league.bytes)
+      expect([name, before.choices.timeOnIce, before.unknown.includes('timeOnIce')]).toEqual([name, false, false])
+      const on = applyHacks(league, { ...before.choices, timeOnIce: true })
+      expect(detectHacks(on.bytes)).toEqual({ ...before, choices: { ...before.choices, timeOnIce: true } })
+      expect(Buffer.compare(buildRom(applyHacks(on, before.choices)), buildRom(applyHacks(league, before.choices)))).toBe(0)
+    }
   })
 })

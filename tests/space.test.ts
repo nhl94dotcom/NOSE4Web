@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { claimSpace, releaseSpace, shrinkSpace } from '../src/core/space'
+import { expectSameBytes } from './samebytes'
 
 // A small ROM: data, NOSE's end mark, then unused room.
 function marked(): Uint8Array {
@@ -20,7 +21,7 @@ describe('giving room back', () => {
     const before = marked()
     const a = add(before, 0x100, 0xaa)
     releaseSpace(a.rom, [a.part])
-    expect(a.rom).toEqual(before)
+    expectSameBytes(a.rom, before)
   })
 
   it('marks room freed before something whose data starts with $FF, and takes it back once that is freed too', () => {
@@ -31,7 +32,7 @@ describe('giving room back', () => {
     b.rom[b.part.start] = b.rom[b.part.start + 1] = 0xff
     releaseSpace(b.rom, [a.part])
     releaseSpace(b.rom, [b.part])
-    expect(b.rom).toEqual(before)
+    expectSameBytes(b.rom, before)
   })
 
   it('marks room freed between two things, and takes it back with what follows', () => {
@@ -46,7 +47,7 @@ describe('giving room back', () => {
     expect(rom.subarray(a.part.start, a.part.end - 12).every((v) => v === 0xff)).toBe(true)
     // Then b out too: all of it is given back.
     releaseSpace(rom, [b.part])
-    expect(rom).toEqual(before)
+    expectSameBytes(rom, before)
   })
 
   it('takes back several parts freed at once, whatever their order', () => {
@@ -55,7 +56,7 @@ describe('giving room back', () => {
     const b = add(a.rom, 0x40, 0xbb)
     const c = add(b.rom, 0x40, 0xcc)
     releaseSpace(c.rom, [c.part, a.part, b.part])
-    expect(c.rom).toEqual(before)
+    expectSameBytes(c.rom, before)
   })
 
   it('leaves the end mark alone where something follows it, and room it did not give', () => {
@@ -82,7 +83,7 @@ describe('giving room back', () => {
     const b = add(a.rom, 0x80, 0xbb)
     releaseSpace(b.rom, [a.part])
     releaseSpace(b.rom, [b.part])
-    expect(b.rom).toEqual(before)
+    expectSameBytes(b.rom, before)
   })
 })
 

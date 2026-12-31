@@ -118,8 +118,9 @@ describe.skipIf(BUILDS.length === 0)('the SNES ROM bot in the SA-1 builds', () =
       expect(detectSnesHacks(earlier.bytes)).toEqual({ ...plain, vaultVersions: [...plain.vaultVersions!, 'romBot'], choices: { ...plain.choices, romBot: true }, amounts: { ...plain.amounts, romBot: level } })
       // The page's button, and any other Apply; and off.
       const now = buildRom(applySnesHacks(rom, {}, false, { romBot: level }))
-      expectSameBytes(buildRom(applySnesHacks(earlier, { romBot: true }, true)), now)
-      expectSameBytes(buildRom(applySnesHacks(earlier, {})), now)
+      const replaced = applySnesHacks(earlier, { romBot: true }, true)
+      expectSameBytes(buildRom(replaced), now)
+      expectSameBytes(applySnesHacks(earlier, {}).bytes, replaced.bytes)
       expect(detectSnesHacks(now).vaultVersions).toEqual(plain.vaultVersions)
       expectSameBytes(buildRom(applySnesHacks(earlier, { romBot: false })), buildRom(rom))
     }
@@ -162,24 +163,19 @@ describe.skipIf(BUILDS.length === 0)('the SNES ROM bot in the SA-1 builds', () =
   it.each(BUILDS.filter(([label]) => ['World Cup', '2026-12', 'classic'].includes(label)))('%s: goes with every other hack, whichever goes in first', { timeout: 180_000 }, (label, name) => {
     const rom = open(name)
     const start = detectSnesHacks(rom.bytes)
-    // As many of the others as this ROM takes together, those with an amount at one that is not the original's.
-    let all = rom
-    const refused: SnesHack[] = []
-    for (const hack of SNES_HACKS) {
-      if (hack === 'romBot' || start.choices[hack] || start.unknown.includes(hack) || start.notOffered?.[hack]) continue
-      const now = detectSnesHacks(all.bytes)
-      if (now.choices[hack]) continue
-      const isAmount = (SNES_AMOUNTS as SnesHack[]).includes(hack)
-      try {
-        all = applySnesHacks(all, withSnesHackChoice(now.choices, hack, true), false, isAmount ? { [hack]: AMOUNTS[hack as SnesAmount] } : {})
-      } catch (e) {
-        if (!(e instanceof SnesHackError)) throw e
-        refused.push(hack)
-      }
-    }
-    // The QR code needs 26 KB in one bank, which the classic ROM does not have with or without the bot.
-    expect(refused).toEqual(label === 'classic' ? ['boxScoreQr', 'boxScoreQrAfter'] : [])
+    // All the others this ROM takes together, those with an amount at one that is not the original's: the later of each
+    // pair that cannot both be on, as withSnesHackChoice has it. The QR code needs 26 KB in one bank, which the classic
+    // ROM does not have with or without the bot.
+    const noRoom: SnesHack[] = label === 'classic' ? ['boxScoreQr', 'boxScoreQrAfter'] : []
+    if (noRoom.length > 0) expect(() => applySnesHacks(rom, { boxScoreQr: true })).toThrow(SnesHackError)
+    const others = SNES_HACKS.filter((hack) => hack !== 'romBot' && !start.choices[hack] && !start.unknown.includes(hack) && !start.notOffered?.[hack] && !noRoom.includes(hack))
+    const wanted = others.reduce((choices, hack) => withSnesHackChoice(choices, hack, true), start.choices)
+    const all = applySnesHacks(rom, wanted, false, Object.fromEntries(SNES_AMOUNTS.filter((hack) => wanted[hack] && !start.choices[hack]).map((hack) => [hack, AMOUNTS[hack]])))
     const state = detectSnesHacks(all.bytes)
+    expect(state.choices).toEqual(wanted)
+    expect(state.unknown).toEqual(start.unknown)
+    // Only the earlier of a pair is left out.
+    expect(['hotColdFix', 'seasonOvertime', 'barrPick', 'giveawaysShown']).toEqual(expect.arrayContaining(others.filter((hack) => !state.choices[hack])))
     const after = applySnesHacks(all, {}, false, { romBot: 2 })
     const both = detectSnesHacks(after.bytes)
     expect(both).toEqual({ ...state, choices: { ...state.choices, romBot: true }, amounts: { ...state.amounts, romBot: 2 } })

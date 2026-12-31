@@ -104,13 +104,14 @@ for (const name of ['NHL94.smc', ...(local.snesRoms ?? [])]) {
       expect(generic.every((photo) => photo.shared >= 8)).toBe(true)
     })
 
-    it("names the other places that show a player's own photo too", ({ skip }) => {
+    it("names the other places that show a player's own photo too", () => {
       const project = open()
-      // A team with an own photo another place shows too (an All Stars team's). The original game has them; a build
-      // without the All Stars teams may have none.
+      // A team with an own photo another place shows too (an All Stars team's). Every ROM here has them but the 32-team
+      // LoROM build.
       const team = project.teams.findIndex((_, t) => snesTeamPhotos(project, t).some((photo) => !photo.generic && photo.shared > 0))
       if (name === 'NHL94.smc') expect(team).toBe(1)
-      if (team < 0) return skip()
+      if (name === 'nhl94snes_2026.sfc') return expect(team).toBe(-1)
+      expect(team).toBeGreaterThanOrEqual(0)
       const photos = snesTeamPhotos(project, team)
       const shared = photos.filter((photo) => !photo.generic && photo.shared > 0)
       expect(shared.length).toBeGreaterThan(0)

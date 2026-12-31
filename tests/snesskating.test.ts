@@ -175,30 +175,25 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('skating and the puck, retail NH
 })
 
 describe.skipIf(snesNames.length === 0)('skating and the puck, every SNES ROM', () => {
-  const AMOUNTS: [SnesAmount, number, number][] = [
-    ['speedBurst', 24, 50],
-    ['turnRate', 150, 60],
-    ['puckFriction', 8, 11],
-  ]
+  const AMOUNTS: SnesAmount[] = ['speedBurst', 'turnRate', 'puckFriction']
   snesNames.forEach((name) => {
-    it(`${name}: each goes in, changes and comes out`, () => {
+    it(`${name}: all go in together, with choppy ice and free bursts, change and come out`, () => {
       const rom = open(name)
       const state = detectSnesHacks(rom.bytes)
-      for (const [hack, first, second] of AMOUNTS) {
+      for (const hack of AMOUNTS) {
         expect(state.unknown).not.toContain(hack)
         expect(state.choices[hack]).toBe(false)
         expect(state.amounts![hack]).toBe(SNES_AMOUNT_OFF[hack])
-        const on = reopen(applySnesHacks(rom, {}, false, { [hack]: first }))
-        expect(detectSnesHacks(on.bytes).amounts![hack]).toBe(first)
-        const changed = reopen(applySnesHacks(on, {}, false, { [hack]: second }))
-        expect(detectSnesHacks(changed.bytes).amounts![hack]).toBe(second)
-        expect(same(applySnesHacks(changed, {}, false, { [hack]: SNES_AMOUNT_OFF[hack] }), rom)).toBe(0)
       }
-      // All three together, with choppy ice and free bursts.
-      const all = reopen(applySnesHacks(rom, { choppyIce: true, freeBurst: true }, false, { speedBurst: 40, turnRate: 180, puckFriction: 12 }))
-      expect(detectSnesHacks(all.bytes).amounts).toMatchObject({ speedBurst: 40, turnRate: 180, puckFriction: 12 })
-      expect(detectSnesHacks(all.bytes).unknown).toEqual(state.unknown)
-      expect(same(applySnesHacks(all, { choppyIce: false, freeBurst: false }, false, { speedBurst: 0, turnRate: SNES_AMOUNT_OFF.turnRate, puckFriction: 9 }), rom)).toBe(0)
+      const first = { speedBurst: 24, turnRate: 150, puckFriction: 8 }
+      const second = { speedBurst: 50, turnRate: 60, puckFriction: 11 }
+      const on = reopen(applySnesHacks(rom, { choppyIce: true, freeBurst: true }, false, first))
+      const read = detectSnesHacks(on.bytes)
+      expect(read.amounts).toMatchObject(first)
+      expect(read.unknown).toEqual(state.unknown)
+      const changed = reopen(applySnesHacks(on, {}, false, second))
+      expect(detectSnesHacks(changed.bytes).amounts).toMatchObject(second)
+      expect(same(applySnesHacks(changed, { choppyIce: false, freeBurst: false }, false, { speedBurst: 0, turnRate: SNES_AMOUNT_OFF.turnRate, puckFriction: 9 }), rom)).toBe(0)
     })
   })
 })

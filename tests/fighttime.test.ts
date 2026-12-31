@@ -5,7 +5,6 @@ import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { findSnesPairing } from '../src/core/snesfightpairing'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
-import { goesInAndOutOfLeagueRoms } from './leaguehacks'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
@@ -32,7 +31,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('fighting penalty time (Genesis)
   })
 })
 
-goesInAndOutOfLeagueRoms('fighting penalty time (Genesis)', { fightSeconds: 150 })
+// The Genesis league ROMs: hacks.test.ts, with other small hacks.
 
 describe.skipIf(!existsSync(path('NHL94.smc')))('fighting penalty time (SNES)', () => {
   it("InProgress's .6 calls code that gives the fighting penalties the set time", () => {

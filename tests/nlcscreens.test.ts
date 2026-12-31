@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NLC_ROSTER_LAST_CODE, NO_HACKS, type HackChoices } from '../src/core/hacks'
-import { openRom } from '../src/core/rom'
+import { buildRom, openRom } from '../src/core/rom'
 import { M68k } from './m68k'
 
 // NLC in Edit Lines and in Team Roster (77's request, 2026-12-29), over the game's own two screens.
@@ -360,5 +360,9 @@ describe.skipIf(!existsSync(path('2on2_update.bin')))('NLC screens with fewer sk
     }
     expect(seen[3].cursor).toBe(56 + first)
     expect(rosterPage(cpu, HOME, 4).rows).toEqual(teamLine(cpu, HOME, 0).slice(first, first + count))
+    // Out again: the ROM as its own hacks put in afresh make it.
+    const before = open('2on2_update.bin')
+    const own = detectHacks(before.bytes).choices
+    expect(Buffer.compare(buildRom(applyHacks({ ...before, bytes: rom }, own)), buildRom(applyHacks(before, own)))).toBe(0)
   })
 })

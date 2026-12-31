@@ -1,16 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyNhl95Hacks, detectNhl95Hacks, NHL95_HACK_SECTIONS, NHL95_HACK_TITLES, nhl95BlockedShotsOutdated, nhl95HackSheet, nhl95PlayerStatsPageCodes, NO_NHL95_HACKS, Nhl95HackError } from '../src/core/nhl95hacks'
+import { applyNhl95Hacks, detectNhl95Hacks, nhl95BlockedShotsOutdated, nhl95HackSheet, nhl95PlayerStatsPageCodes, Nhl95HackError } from '../src/core/nhl95hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 
 // Blocked shots in NHL '95: NHL 94's counts with NHL '95's addresses, with Skaters block the puck on (without it pucks
-// pass through skaters). NHL '95 (USA) at ../NHL95/NHL_95.bin, and the league ROMs named in local.json's nhl95Roms.
+// pass through skaters). NHL '95 (USA) at ../NHL95/NHL_95.bin, and the league ROMs named in local.json's nhl95Roms
+// but W18p.bin, whose code is W18.bin's.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { nhl95Roms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
-const names = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => existsSync(path(name)))
+const names = ['NHL95/NHL_95.bin', ...(local.nhl95Roms ?? [])].filter((name) => !name.endsWith('W18p.bin') && existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const hex = (rom: Uint8Array, at: number, length: number) => Buffer.from(rom.subarray(at, at + length)).toString('hex')
 const target = (rom: Uint8Array, at: number) => Buffer.from(rom.buffer, rom.byteOffset).readUInt32BE(at + 2)
@@ -29,16 +30,6 @@ const CODE =
   'ef4941f8ac62d0c114280062122a0062b3020802000667324241122a00660c410020642641f8eb04082a0006' +
   '006267080641002041f8ee6a525041f8ea900c3000ff10006704523010004cdf0106082a000300644e75' +
   '48e7808041f8ea90700f429851c8fffc4278eb044278ee6a4cdf01014ef900083d3e'
-
-describe("blocked shots in NHL '95", () => {
-  it('is a statistics option, off in the original game', () => {
-    expect(NO_NHL95_HACKS.blockedShots).toBe(false)
-    expect(NHL95_HACK_TITLES.blockedShots).toBe('Blocked shots')
-    const stats = NHL95_HACK_SECTIONS.find((s) => s.id === 'statistics')!.hacks
-    expect(stats.indexOf('blockedShots')).toBe(stats.indexOf('giveaways') + 1)
-    expect(CODE.length / 2).toBe(0xce)
-  })
-})
 
 describe.skipIf(names.length === 0)("blocked shots in each NHL '95 ROM", () => {
   it.each(names)('%s: counts at puckbody, with a Game Stats row without giveaways, and comes out', (name) => {

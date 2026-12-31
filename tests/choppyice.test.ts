@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { applyHacks, detectHacks, NO_HACKS } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { applySnesHacks, detectSnesHacks } from '../src/core/sneshacks'
-import { goesInAndOutOfLeagueRoms } from './leaguehacks'
 import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
@@ -36,7 +35,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('choppy ice (Genesis)', () => {
   })
 })
 
-goesInAndOutOfLeagueRoms('choppy ice (Genesis)', { choppyIce: true })
+// The Genesis league ROMs: hacks.test.ts, with other small hacks.
 
 describe.skipIf(!existsSync(path('NHL94.smc')))('choppy ice (SNES)', () => {
   it("updateplayers' .1xx calls code that adds to the puck's friction as the period goes on", () => {

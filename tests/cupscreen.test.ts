@@ -62,6 +62,9 @@ const makeBackground = (project: RomProject, rgba: Uint8ClampedArray) => {
   const { palette, room } = readCupBackground(project)!
   return cupBackgroundFromImage(rgba, 320, 224, palette, room)
 }
+// The busy picture made for the original game, once, as it is slow to make.
+let busyKept: ReturnType<typeof makeBackground> | undefined
+const busyMade = () => (busyKept ??= makeBackground(open(), busy()))
 const withSimple = (project: RomProject) => withCupBackground(project, makeBackground(project, simple))
 const withTrophy = (project: RomProject) => withCup(project, cupFromImage(trophy, 64, 144))
 const differing = (a: Uint8Array, b: Uint8Array, end = a.length) => Array.from({ length: end }, (_, i) => i).filter((i) => a[i] !== b[i])
@@ -149,7 +152,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stanley Cup screen', () => 
 
   it('has room for 661 squares: the most alike are merged, and more are refused', () => {
     const project = open()
-    const made = makeBackground(project, busy())
+    const made = busyMade()
     expect(made.distinct).toBe(1120)
     expect(made.tiles.length).toBeLessThanOrEqual(661)
     expect(made.tiles.length).toBeGreaterThan(600)
@@ -178,9 +181,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stanley Cup screen', () => 
     expect(u16(project.bytes, banners)).toBe(501)
     bigger.bytes.set([660 >> 8, 660 & 0xff], banners)
     expect(cupBackgroundRoom(bigger)).toBe(502)
-    expect(() => withCupBackground(bigger, { ...makeBackground(project, busy()) })).toThrow('room for 502')
+    expect(() => withCupBackground(bigger, busyMade())).toThrow('room for 502')
     // With a background of the league's own, the banners may have what it leaves.
-    const full = withCupBackground(project, makeBackground(project, busy()))
+    const full = withCupBackground(project, busyMade())
     const tiles = readCupBackground(full)!.tiles
     expect(gameBannerMost(full.bytes, full.game)).toBe(501 + 661 - tiles)
   })
@@ -251,14 +254,14 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stanley Cup screen', () => 
     const plain = drawn(320, 224, () => [0, 146, 0])
     const free = (p: RomProject) => p.bytes.filter((b) => b === 0xff).length
     // A big background, a small one in its place, a big one again: the same room each time.
-    const big = withCupBackground(project, makeBackground(project, busy()))
+    const big = withCupBackground(project, busyMade())
     const small = withCupBackground(big, makeBackground(big, plain))
     const again = withCupBackground(small, makeBackground(small, busy()))
     const at = u32(big.bytes, BACKGROUND)
     expect([small, again].map((p) => u32(p.bytes, BACKGROUND))).toEqual([at, at])
     expect(Buffer.compare(again.bytes, big.bytes)).toBe(0)
     // A small one first and then a bigger one: the small one's room is taken back first.
-    const grown = withCupBackground(withCupBackground(project, makeBackground(project, plain)), makeBackground(project, busy()))
+    const grown = withCupBackground(withCupBackground(project, makeBackground(project, plain)), busyMade())
     expect(Buffer.compare(grown.bytes, big.bytes)).toBe(0)
     for (const next of [small, again, grown]) {
       const back = withOriginalCupBackground(next)
@@ -277,7 +280,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stanley Cup screen', () => 
     const project = open()
     const edited = withTrophy(withSimple(project))
     const text = saveProjectFile(edited, project, 'test')
-    for (const target of [open(), { ...open(), bytes: withCupBackground(project, makeBackground(project, busy())).bytes }]) {
+    for (const target of [open(), { ...open(), bytes: withCupBackground(project, busyMade()).bytes }]) {
       const reopened = openProjectFile(target, text).project
       expect(readCupBackground(reopened)!.original).toBe(false)
       expect(sameShown(readCupBackground(reopened)!, readCupBackground(edited)!)).toBe(true)
@@ -335,7 +338,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the Stanley Cup screen', () => 
     const room = cupBackgroundRoom(edited)!
     expect(room).toBeLessThan(661)
     expect(room).toBe(cupBackgroundRoom(openRom(buildRom(edited))))
-    const full = withCupBackground(project, { ...makeBackground(project, busy()), tiles: Array.from({ length: 661 }, () => new Uint8Array(32)) })
+    const full = withCupBackground(project, { ...busyMade(), tiles: Array.from({ length: 661 }, () => new Uint8Array(32)) })
     expect(() => buildRom(noisy(full))).toThrow('as many as the playoff tree has room for')
   })
 })

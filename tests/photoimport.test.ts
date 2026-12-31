@@ -68,7 +68,9 @@ describe.skipIf(!existsSync(path('nhl94.bin')) || !local.league30Rom || !existsS
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('importing a Genesis team without its roster', () => {
   it('leaves photos alone without the roster', () => {
-    const result = importTeam(open('nhl94.bin'), open('nhl94.bin'), 0, 1, { ...parts, roster: false })
+    const project = open('nhl94.bin')
+    const result = importTeam(project, open('nhl94.bin'), 0, 1, { ...parts, roster: false })
+    expect(teamPhotos(result.project, 1)).toEqual(teamPhotos(project, 1))
     expect(result.notes).toContain('Player photos were left alone: they come only with the roster, since each is for a place on it.')
   })
 })

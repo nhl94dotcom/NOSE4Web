@@ -359,7 +359,7 @@ function checkGoals(without: (team: Team) => number, withIt: (team: Team) => num
 // ------------------------------------------------------------------ the box
 const skaters = (serving: number) => 6 - Math.min(2, serving)
 function box(inBox: InBox): Team {
-  const words = Array.from({ length: 26 }, (_, i) => ([0, 2, 3, 5].includes(i) ? 0xffff : 0xfffe))
+  const words = Array.from({ length: 26 }, (_, i): number => ([0, 2, 3, 5].includes(i) ? 0xffff : 0xfffe))
   for (const [player, word] of inBox) words[player] = word
   return { words, list: inBox.map(([player]) => player), tmap: skaters(inBox.filter(([, word]) => !(word & 0x4000)).length), released: [] }
 }
@@ -437,9 +437,9 @@ describe('fights 4 on 4: a skater comes out only where the team is owed one', ()
     for (const side of [0, 1] as const) checkGoals((team) => snesGoal(fights, side, team), (team) => snesGoal(on, side, team))
   })
 
-  it.skipIf(!has('NHL94.bin'))('NHL 94 Genesis, with a hurt fighter too', () => {
-    const fights = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on' }))
-    const on = buildRom(applyHacks(open('NHL94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }))
+  it.skipIf(!has('nhl94.bin'))('NHL 94 Genesis, with a hurt fighter too', () => {
+    const fights = buildRom(applyHacks(open('nhl94.bin'), { ...NO_HACKS, fighting: 'on' }))
+    const on = buildRom(applyHacks(open('nhl94.bin'), { ...NO_HACKS, fighting: 'on', fightsFour: true }))
     const start = find(on, '41ea009a327cbfa4')
     const at = { list: 0x9a, words: 0x66, release: 0x129d2, setPlList: 0x15832, sfx: 0x11132 }
     checkGame(genesisTick(fights, start, at), genesisTick(on, start, at), true)

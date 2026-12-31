@@ -336,7 +336,7 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: giveaways and takeaways',
   })
 
   names.forEach((name) => {
-    it(`${name}: goes in and comes out, with every other hack it can take`, () => {
+    it(`${name}: goes in and comes out, alone and with the pages`, () => {
       const rom = open(name)
       const state = detectSnesHacks(rom.bytes)
       expect(state.unknown).not.toContain('giveaways')
@@ -393,8 +393,16 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES: giveaways and takeaways',
         expect(Buffer.compare(buildRom(applySnesHacks(earlier, { giveaways: true }, true)), buildRom(applySnesHacks(rom, { giveaways: true })))).toBe(0)
         expect(Buffer.compare(buildRom(applySnesHacks(earlier, { giveaways: false })), buildRom(rom))).toBe(0)
       }
-      // With all the others the ROM can take that go together.
-      const others = othersFor(state)
+    })
+  })
+
+  // With the others, on one ROM of each kind (the rest have the code in the same places as one of these).
+  names.filter((name) => ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc'].includes(name)).forEach((name) => {
+    it(`${name}: goes in and comes out with every other hack it can take`, () => {
+      const rom = open(name)
+      const sites = newSites(rom.bytes)
+      // All the others the ROM can take that go together.
+      const others = othersFor(detectSnesHacks(rom.bytes))
       const all = applySnesHacks(rom, others)
       expect(detectSnesHacks(all.bytes).choices.giveaways).toBe(false)
       const both = applySnesHacks(openRom(buildRom(all)), { giveaways: true, giveawaysShown: true, giveawayPages: true })

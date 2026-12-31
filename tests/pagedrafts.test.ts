@@ -58,7 +58,7 @@ describe('work kept on Bulk changes, Trade and Import a team', () => {
     expect(left.page).toBe('importTeam')
     expect(left.text).toMatch(/^Import a team has .+ from other\.bin chosen to replace .+, but not imported\.$/)
     expect(workLeft(project, { ...NO_PAGE_WORK, importTeam: { ...importTeam, dirty: false } })).toEqual([])
-    const none = Object.fromEntries(Object.keys(ALL_PARTS).map((k) => [k, false])) as typeof ALL_PARTS
+    const none = { names: false, roster: false, colours: false, pictures: false, photos: false }
     expect(workLeft(project, { ...NO_PAGE_WORK, importTeam: { ...importTeam, parts: none } })).toEqual([])
   })
 })

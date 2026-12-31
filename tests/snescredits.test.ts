@@ -12,8 +12,7 @@ const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.met
 const localPath = fileURLToPath(new URL('./local.json', import.meta.url))
 const local: { snesRoms?: string[] } = existsSync(localPath) ? JSON.parse(readFileSync(localPath, 'utf8')) : {}
 const names = ['NHL94.smc', ...(local.snesRoms ?? [])].filter((name) => existsSync(path(name)))
-const file = (name: string) => new Uint8Array(readFileSync(path(name)))
-const open = (name: string) => openRom(file(name))
+const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const withPages = (project: RomProject, pages: string[][]): RomProject => ({
   ...project,
   settings: { ...project.settings, credits: { ...project.settings.credits!, pages } },
@@ -51,17 +50,19 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES title screen credits', () 
     const credits = project.settings.credits!
     const pages = [['NOSE4WEB LEAGUE', 'COMMISSIONER', 'SEASON 12'], ...credits.pages.slice(1, 5), ['THANKS TO', 'MATCH VIEWER', 'MCMARKIS']]
     const bytes = buildRom(withPages(project, pages))
-    const original = file(name)
     const again = openRom(bytes)
     expect(again.settings.credits).toEqual({ ...credits, pages })
-    // Only bytes in the room and the four pointers changed; the copyright lines are as they were.
+    // Only bytes in the room and the two loads' table addresses changed; the copyright lines are as they were.
     const room = parseSnesCredits(project.bytes)!
     expect(room.room).toBe(credits.room)
-    const copyright = Buffer.from(original).indexOf('@ 1993 ELECTRONIC ARTS')
+    const copyright = Buffer.from(project.bytes).indexOf('@ 1993 ELECTRONIC ARTS')
     expect(copyright).toBeGreaterThan(0)
-    const changed = differing(bytes, original)
+    const changed = differing(again.bytes, project.bytes)
     expect(changed.length).toBeGreaterThan(0)
+    expect(changed.length).toBeLessThanOrEqual(credits.room + 4)
     expect(changed.filter((i) => i >= copyright && i < copyright + 44)).toEqual([])
+    // In the original game, where the room is known: $80:E30C to $80:E6C0, and the loads of the names' and titles' tables.
+    if (name === 'NHL94.smc') expect(changed.filter((i) => i < 0x630c || i >= 0x66c1)).toEqual([0xeba67, 0xeba68, 0xebafb, 0xebafc])
     // And back to the original credits, which then fit exactly as before.
     expect(openRom(buildRom(withPages(again, credits.pages))).settings.credits!.pages).toEqual(credits.pages)
   })

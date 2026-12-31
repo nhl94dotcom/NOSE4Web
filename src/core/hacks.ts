@@ -3550,8 +3550,6 @@ const LATE_PENALTY_HOOKS = [
   { at: 0x12376, original: bytes('303C 000C 6100 E2E6'), entry: 0x126, pad: ' 4E71' },
 ]
 const latePenaltyHooked = (at: number) => LATE_PENALTY_HOOKS.map((site) => bytes(`4EB9 ${hex8(at + site.entry)}${site.pad}`))
-// For the tests.
-export const LATE_PENALTY_LENGTH = LATE_PENALTY_CODE.length
 // Where LATE_PENALTY_CODE's address is in the late check code (.start's jsr).
 const LATE_BITS_AT = 0x124
 // Where the late check code is, from the check's hook, if it is there, its mask (either version) and, with

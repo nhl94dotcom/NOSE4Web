@@ -87,7 +87,7 @@ describe('SNES fight momentum', () => {
     const state = detectSnesHacks(openRom(buildRom(on)).bytes)
     expect(state.choices.fighting && state.choices.fightMomentum).toBe(true)
     expect(state.unknown).toEqual([])
-    // The fights' bonus changed, or the fights out: momentum comes out with them, the ROM as before.
+    // The fights' bonus changed: momentum stays. The fights cannot come out alone, as it needs them; both out, the ROM as before.
     const bonus = applySnesHacks(on, { fighting: true }, false, { fighting: 4 })
     expect(detectSnesHacks(bonus.bytes).choices.fightMomentum).toBe(true)
     expect(detectSnesHacks(bonus.bytes).amounts?.fighting).toBe(4)
@@ -97,7 +97,9 @@ describe('SNES fight momentum', () => {
     expect(Buffer.compare(buildRom(applySnesHacks(on, { fightMomentum: false })), buildRom(fights))).toBe(0)
   })
 
-  it.skipIf(names.length === 0).each(names)('%s: goes in with every other hack it can take, and comes out', (name) => {
+  // One ROM of each kind, and one with a copier header (SDL16); the rest have the code in the same places as one of these.
+  const KINDS = names.filter((name) => ['NHL94.smc', 'nhl94snes_2026.sfc', 'nhl94_2026.sfc', 'SDL16.smc'].includes(name))
+  it.skipIf(KINDS.length === 0).each(KINDS)('%s: goes in with every other hack it can take, and comes out', (name) => {
     const rom = open(name)
     const before = detectSnesHacks(rom.bytes)
     expect(before.unknown).not.toContain('fightMomentum')

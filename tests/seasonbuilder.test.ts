@@ -20,6 +20,7 @@ import {
   type Season,
   type SeasonGoalie,
   type SeasonSkater,
+  type SeasonTeam,
 } from '../src/core/seasonbuilder'
 import { projectTeamRatings } from '../src/core/ppfix'
 import { goalieCount, teamDisplayName } from '../src/core/team'
@@ -38,13 +39,14 @@ const goalie = (last: string, gp: number, ga: number, sa: number): SeasonGoalie 
 
 // Two small teams: a star and a grinder among them, and a skater traded from one to the other.
 function smallSeason(): Season {
-  const team = (code: string, n: number) => ({
+  const team = (code: string, n: number): SeasonTeam => ({
     code,
     location: `Place ${code}`,
     name: `Team${code}`,
     franchise: null,
     record: [40, 30, 10, 0, 300 - n * 20, 250 + n * 20],
     special: null,
+    conference: n === 0 ? 'East' : 'West',
     skaters: [
       ...Array.from({ length: 14 }, (_, i) => skater(`F${code}`, `Forward${i}`, i % 3 === 0 ? 'C' : i % 3 === 1 ? 'L' : 'R', 80 - i, 30 - i * 2, 40 - i * 2)),
       ...Array.from({ length: 8 }, (_, i) => skater(`D${code}`, `Defence${i}`, 'D', 78 - i, 8 - i, 30 - i * 3, 60)),
@@ -182,8 +184,9 @@ describe('a real season', () => {
     expect(sj.players[1].player.name).toBe('Jeff Hackett')
   })
 
-  it('is offered for games with the original attributes', () => {
+  it('is offered for games with the original attributes, and not where the overall is an estimate', () => {
     expect(seasonBuilderSupported(NHL94)).toBe(true)
+    expect(seasonBuilderSupported({ ...NHL94, overallIsEstimate: true })).toBe(false)
   })
 })
 

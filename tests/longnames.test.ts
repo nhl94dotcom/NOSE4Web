@@ -15,6 +15,7 @@ import {
 } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { M68k } from './m68k'
+import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const HAVE = existsSync(path('nhl94.bin'))
@@ -165,7 +166,9 @@ describe.skipIf(!HAVE)('Long names fit', () => {
       const wanted = { ...none, longNames: true, paintedDots: true }
       const on = applyHacks(rom, wanted)
       expect(detectHacks(on.bytes).choices).toEqual(wanted)
-      expect(detectHacks(applyHacks(on, none).bytes).choices).toEqual(none)
+      const off = applyHacks(on, none)
+      expect(detectHacks(off.bytes).choices).toEqual(none)
+      expectSameBytes(buildRom(off), buildRom(applyHacks(rom, none)))
     },
   )
 })

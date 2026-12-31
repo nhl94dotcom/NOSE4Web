@@ -6,7 +6,7 @@ import { loRomOffset } from '../src/core/snes'
 import { applySnesHacks, detectSnesHacks, SnesHackError, withRecommendedSnesFixes, type SnesHack } from '../src/core/sneshacks'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
-const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', 'nhl94snes_SA1_2026-12.sfc'].filter((name) => existsSync(path(name)))
+const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', 'nhl94snes_SA1_2026-12.sfc'].filter((name) => existsSync(path(name)))
 const OTHERS = ['NHL94.smc', 'nhl94snes_2026.sfc'].filter((name) => existsSync(path(name)))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
@@ -43,7 +43,8 @@ describe.skipIf(!SA1.length)('the computer goalie save fix (SA-1)', () => {
     expect(same(applySnesHacks(reopen(on), { sa1GoalieFix: false }), rom)).toBe(0)
   })
 
-  it.each(SA1.filter((name) => !name.includes('2026-12')))('goes with the SA-1 timing fixes, either way round, in %s', (name) => {
+  // On a league's ROM with many hacks in already; snessixtyfps.test.ts has the two together on nhl94snes_SA1.sfc.
+  it.each(SA1.filter((name) => name === '1996 World Cup of Hockey.smc'))('goes with the SA-1 timing fixes, either way round, in %s', (name) => {
     const rom = open(name)
     const timing = { sixtyFpsFixes: true, puckFrictionFix: true }
     const a = applySnesHacks(reopen(applySnesHacks(rom, timing)), { sa1GoalieFix: true })

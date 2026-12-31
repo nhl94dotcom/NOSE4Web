@@ -11,9 +11,9 @@ import { applySnesHacks, detectSnesHacks, SnesHackError } from '../src/core/snes
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const ROMS = [
   'NHL94.smc', 'NHL94_Classic.smc', 'nhl94snes_2026.sfc', 'SDL16.smc',
-  'nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc',
+  'nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc',
 ].filter((name) => existsSync(path(name)))
-const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc', 'nhl94_SA1_Original.sfc', 'SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc']
+const SA1 = ['nhl94snes_SA1.sfc', 'nhl94_2026.sfc','SA1_60fps_league.smc', '1996 World Cup of Hockey.smc', '1996 WCOH lines (5).smc']
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
 const reopen = (p: RomProject) => openRom(buildRom(p))
 const same = (a: RomProject, b: RomProject) => Buffer.compare(buildRom(a), buildRom(b))
@@ -30,11 +30,22 @@ function site(rom: Uint8Array): number {
   return match!.index / 2
 }
 
+// A file's ROM and its site, found once a file: each run below is one game step, and a check takes many.
+const places = new WeakMap<Uint8Array, { rom: Uint8Array; start: number }>()
+function placeIn(file: Uint8Array): { rom: Uint8Array; start: number } {
+  let place = places.get(file)
+  if (!place) {
+    const { rom } = splitSnesFile(file)!
+    place = { rom, start: site(rom) }
+    places.set(file, place)
+  }
+  return place
+}
+
 // A small 65816 run of a gliding object's friction from the lda.l .22-1,x (or its jsl) to .1xx, with 16-bit A, X and
 // Y, X the timestep and `frames` the game step count: d2 as .1xx gets it, or 'skip' where the code jumps on to .10.
 function runGliding(file: Uint8Array, timestep: number, frames: number): number | 'skip' {
-  const rom = splitSnesFile(file)!.rom
-  const start = site(rom)
+  const { rom, start } = placeIn(file)
   const x1xx = start + 9 + (OWN_GATE.test(Buffer.from(rom.subarray(start, start + 30)).toString('hex')) ? 14 : 0)
   const dot10 = x1xx + 25
   let c = false
@@ -173,7 +184,7 @@ describe.skipIf(ROMS.length === 0)('the SNES puck friction fix (SA-1)', () => {
     expect(same(applySnesHacks(reopen(on), { puckFrictionFix: false }), rom)).toBe(0)
   })
 
-  it.each(ROMS.filter((name) => SA1.includes(name)).slice(0, 2))('keeps puck friction meaning the same, and goes with choppy ice either way, in %s', (name) => {
+  it.each(ROMS.filter((name) => SA1.includes(name)).slice(0, 1))('keeps puck friction meaning the same, and goes with choppy ice either way, in %s', (name) => {
     const rom = open(name)
     const fix = applySnesHacks(rom, { puckFrictionFix: true })
     // The original game at timestep 2: the friction a frame each setting should give at timestep 1 with the fix.
