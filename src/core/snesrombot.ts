@@ -21,7 +21,7 @@ export const SNES_ROM_BOT_CREDIT =
   "The SNES ROM bot is by NHL94 Match Viewer, built on the NHL '94 SNES disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94SNES) and on the SA-1 build of the game by McMarkis (Mhopkinsinc), with permission. Disassembly support: chaos, StaticEck, McMarkis and Drezz. Special thanks to smozoma and kingraph."
 
 // The option's amount: 0 off, then the levels from the easiest; and each one's byte in the code.
-export const SNES_ROM_BOT_TEXTS = Object.values(ROM_BOT_TEXTS)
+export const SNES_ROM_BOT_TEXTS = (['off', 'easy', 'medium', 'hard', 'expert'] as const).map((level) => ROM_BOT_TEXTS[level])
 export const SNES_ROM_BOT_EXPERT = 4
 const LEVEL_BYTES = [-1, 2, 3, 4, 0]
 export const SNES_ROM_BOT_SWITCH_AT = 9

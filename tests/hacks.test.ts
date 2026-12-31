@@ -247,6 +247,7 @@ describe.skipIf(!hasRom)('hacks from smozROM', () => {
     boxScoreQrAfter: { boxScoreQr: true },
     playoffTotals: { giveaways: true },
     goalieLetThroughRatings: { goalieLetThrough: 5 },
+    romBotLine: { romBot: 'medium' },
   }
 
   it('makes every hack on its own, or with what it needs, reads it back and takes it out', () => {
