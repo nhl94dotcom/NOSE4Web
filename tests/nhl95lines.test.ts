@@ -97,7 +97,7 @@ function teams(change: { line?: number; nlc?: boolean; men?: [number, number]; t
   return { ram, a: [0, 0, long(team), 0, 0, 0, 0, 0] }
 }
 
-describe("lines in NHL '95", () => {
+describe.skipIf(roms.length === 0)("lines in NHL '95", () => {
   it.each(roms)('go into %s and come out, alone and together, in any order', (name) => {
     const rom = open(name)
     const base = detectNhl95Hacks(rom.bytes)
