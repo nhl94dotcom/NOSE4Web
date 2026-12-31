@@ -2443,8 +2443,8 @@ export function HelpPage() {
         </li>
         <li>
           <b>Banners:</b> with <b>Use that season's team names</b>, NHL 94 for the Genesis gets banners with the new
-          city for a team in another city's place. On NHL '95, change them on the team's page; on the SNES,
-          type the city in the <b>Banner name</b> box there.
+          city for a team in another city's place, and so does the SNES game where the ROM has room for the name. On
+          NHL '95, change them on the team's page.
         </li>
         <li>
           <b>Player photos:</b> they stay in their places on the roster, so many end up on the wrong players. Import new
@@ -2856,7 +2856,10 @@ export function HelpPage() {
         hack's altered game code exactly as it is, so what a hack does differently keeps working.
       </p>
       <p>
-        slapshot67's 34-team ROMs of NHL 94 open too, with the Hacks page. Use the 3 MB version (v1.1) if you want
+        <a href="https://forum.nhl94.com/index.php?/topic/39316-nhl-94-34-team-by-slapshot67/" target="_blank" rel="noopener noreferrer">
+          slapshot67's 34-team ROMs
+        </a>{' '}
+        of NHL 94 open too, with the Hacks page. Use the 3 MB version (v1.1) if you want
         fighting or the ROM bot: the 2 MB version (v1.0) has no room for either, and little for anything else. In both,
         the computer pulls its goalie late in the game only when exactly one goal behind; the <b>Computer goalie pull
         fix</b> changes that to one or two behind. Tested in the game by the NHL94 Match Viewer project.
@@ -3192,8 +3195,7 @@ export function HelpPage() {
         </li>
       </ul>
       <p>
-        SNES editing is new and has been checked against fewer ROMs than Genesis editing, so keep a copy of the file
-        you opened, and try the ROM in an emulator before your league plays it.
+        Keep a copy of the file you opened, and try the edited ROM in an emulator before your league plays it.
       </p>
 
       <h3 id="help-nhl95">NHL '95</h3>

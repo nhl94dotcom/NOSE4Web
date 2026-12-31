@@ -2990,7 +2990,7 @@ test.describe('with the NHL 94 ROM', () => {
 
     // Start the next season, on its own page: the old one is saved, the name moves on, and the count starts again.
     await main.getByRole('button', { name: 'Go to New season' }).click()
-    await expect(page.getByRole('heading', { name: 'Start a new season' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'New season', exact: true })).toBeVisible()
     await expect(main.getByLabel('Name for the new season')).toHaveValue('Season_13')
     const saved = await downloadFrom(page, main.getByRole('button', { name: 'Start Season_13' }))
     expect(saved.suggestedFilename()).toBe('Season_12_project.json')

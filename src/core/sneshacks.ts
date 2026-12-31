@@ -8813,6 +8813,7 @@ const BLK_CHAINED: SnesHack[] = ['giveawayPages', 'timeOnIceShown']
 const placedSite = (site: Site): Placed => ({ at: loRomOffset(site.at >> 16, site.at & 0xffff), original: hexBytes(site.original), hacked: hexBytes(site.hacked) })
 
 export class SnesHackError extends Error {}
+class SnesNoRoomError extends SnesHackError {}
 
 // The ROM with the hacks wanted put in or taken out. Hacks the ROM holds
 // something else for are left as they are; asking to change one is an error.
@@ -8844,8 +8845,35 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   return { ...done, bytes: bytes as typeof done.bytes }
 }
 
-// All of them but the ROM bot, which is not in `project`'s ROM.
+// All of them but the ROM bot, which is not in `project`'s ROM. After many hacks taken out and put in one at a time, the
+// free room can be in pieces too small for one more (roomInBank leaves 8 bytes before each piece of code, so a hack's
+// own old room is too small for it). Then the hacks the ROM has come out together, and all go in again from the start.
+// Where that cannot be done either, the refusal stands.
+let repacking = false
 function applyOtherSnesHacks(project: RomProject, wanted: Partial<SnesHackChoices>, updateVault: boolean, amounts: Partial<Record<SnesAmount, number>>): RomProject {
+  try {
+    return placeSnesHacks(project, wanted, updateVault, amounts)
+  } catch (refusal) {
+    if (!(refusal instanceof SnesNoRoomError) || repacking) throw refusal
+    const { choices, unknown, vaultVersions = [], amounts: had } = detectSnesHacks(project.bytes)
+    // A hack in another version than NOSE4Web's stays as it is.
+    const movable = SNES_HACKS.filter((hack) => hack !== 'romBot' && choices[hack] && !unknown.includes(hack) && !vaultVersions.includes(hack))
+    if (movable.length === 0) throw refusal
+    const every = (on: boolean) => Object.fromEntries(movable.map((hack) => [hack, on])) as Partial<SnesHackChoices>
+    const kept = Object.fromEntries(movable.filter(isAmount).filter((hack) => wanted[hack] !== false).map((hack) => [hack, had![hack]]))
+    repacking = true
+    try {
+      const out = placeSnesHacks(project, every(false), false, {})
+      return placeSnesHacks(out, { ...every(true), ...wanted }, updateVault, { ...kept, ...amounts })
+    } catch {
+      throw refusal
+    } finally {
+      repacking = false
+    }
+  }
+}
+
+function placeSnesHacks(project: RomProject, wanted: Partial<SnesHackChoices>, updateVault: boolean, amounts: Partial<Record<SnesAmount, number>>): RomProject {
   const { choices, unknown, vaultVersions = [], amounts: had, notOffered = {} } = detectSnesHacks(project.bytes)
   for (const [hack, why] of Object.entries(notOffered) as [SnesHack, string][]) if (wanted[hack]) throw new SnesHackError(why)
   // An amount is the hack on, or off at SNES_AMOUNT_OFF (0, or 60 for penalty time).
@@ -8970,7 +8998,7 @@ function applyOtherSnesHacks(project: RomProject, wanted: Partial<SnesHackChoice
       for (const place of placesOf(rom, hack, source) ?? []) if (place.original) rom.set(place.original, place.at)
     }
     const places = placesOf(rom, hack, source, undefined, amount ?? (isAmount(hack) && reAmount ? had?.[hack] : undefined))
-    if (!places) throw new SnesHackError(`${SNES_HACK_TITLES[hack]} cannot be changed: this ROM has no room for it.`)
+    if (!places) throw new SnesNoRoomError(`${SNES_HACK_TITLES[hack]} cannot be changed: this ROM has no room for it.`)
     for (const place of places) {
       const bytes = want ? place.hacked : place.original
       if (!bytes) throw new SnesHackError(`${SNES_HACK_TITLES[hack]} cannot be taken out: this ROM had it when it was opened, so the code it replaced is not known.`)

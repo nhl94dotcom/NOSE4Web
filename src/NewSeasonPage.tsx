@@ -34,7 +34,7 @@ export function NewSeasonPage({ project, opened, name, onChange, onNameChange }:
 
   return (
     <main className="team help">
-      <h2>Start a new season</h2>
+      <h2>New season</h2>
       <PageHelp help={['newseason']} guides={['newseason']} />
       <p className="note">
         Marks the teams as they stand now as the season's starting point. From then on the Changes page can list what

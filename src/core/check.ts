@@ -229,7 +229,7 @@ export function checkProject(project: RomProject): Finding[] {
       ]
       if (why.length) findings.push({ level: 'note', where: labels[i], message: `Its Location, "${city}", ${why.join('; it also ')}.` })
     })
-    const room = snesPlaceNameRoom(project.bytes, teams.map((team) => team.placeName!), project.layout.overflow)
+    const room = snesPlaceNameRoom(project.bytes, teams.map((team) => team.placeName!), project.layout)
     if (room && room.used > room.room) {
       findings.push({
         level: 'problem',

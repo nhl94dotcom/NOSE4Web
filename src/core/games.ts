@@ -238,6 +238,7 @@ export const NHL94_34_TEAMS: GameConfig = {
   productCode: 'GM T-50656 -34',
   title: 'NHL 94 (34 teams)',
   teamCount: 34,
+  credit: { rom: 'NHL 94 34 Team', author: 'slapshot67', url: 'https://forum.nhl94.com/index.php?/topic/39316-nhl-94-34-team-by-slapshot67/' },
   notice:
     'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup, ' +
     'or turn on User Records for every team on the Hacks page: without it, games by the last six teams can overwrite ' +
@@ -319,8 +320,7 @@ export const NHL94_SNES: GameConfig = {
   stripColorOrder: [12, 11, 13, 6, 8, 9, 10, 3, 4, 5, 2, 1, 7, 14, 15, 0],
   notice:
     "This ROM is NHL 94 for the SNES. The editor can change its rosters, lines, team names, team ratings, " +
-    "colours and logos, the rink's colours and the game settings, and put in the hacks on the Hacks page. SNES " +
-    'editing is new, so keep a copy of the file you opened.',
+    "colours and logos, the rink's colours and the game settings, and put in the hacks on the Hacks page.",
   playoffDrawPointerOffsets: [],
   playoffDrawCount: 0,
   playerAttributeKinds: NHL94.playerAttributeKinds.map((kind) => (kind === 'rating' ? 'snesRating' : kind)),
@@ -349,7 +349,7 @@ export function snesGame(table: { offset: number; count: number }, codeInPlace: 
       : `This ROM is NHL 94 for the SNES, rebuilt with ${table.count} teams and the game's code in new places. ` +
         "The editor can change its rosters, lines, team names, team ratings, colours and logos, the rink's " +
         'colours and the game settings, and put in the hacks on the Hacks page, found where this ROM has the code ' +
-        'they change. SNES editing is new, so keep a copy of the file you opened.',
+        'they change.',
     // ROMs rebuilt with the game's code in new places are McMarkis's builds:
     // their 32-team ROM (2 MB and SA-1), their 28-team one with the original
     // game's rosters (SA-1), and the same with other teams.

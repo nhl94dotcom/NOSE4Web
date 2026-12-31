@@ -99,7 +99,7 @@ export function importTeam(project: RomProject, other: RomProject, from: number,
     notes.push('Names brought in.')
     // A longer banner name may not fit the room the banner names share.
     if (team.placeName !== undefined && project.teams.every((t) => t.placeName !== undefined)) {
-      const room = snesPlaceNameRoom(project.bytes, project.teams.map((t, i) => (i === to ? team.placeName! : t.placeName!)), project.layout.overflow)
+      const room = snesPlaceNameRoom(project.bytes, project.teams.map((t, i) => (i === to ? team.placeName! : t.placeName!)), project.layout)
       if (room && room.used > room.room) {
         notes.push(`Its banner name, ${team.placeName}, needs ${room.used - room.room} bytes more than the banner names have room for, so the banners keep the old one until some are shortened (Banner name, on the team pages).`)
       }

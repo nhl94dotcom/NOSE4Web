@@ -10,6 +10,7 @@ import { snesBlockColours, withSnesBlockColours } from '../src/core/snesblockcol
 import { snesPlaceNameRoom } from '../src/core/snesplacenames'
 import { SNES_BLOCK_LETTERS, snesBlockPicture } from '../src/core/snesblockpicture'
 import { centreIceInOwnColours, NO_SNES_PICTURE_EDITS, snesCentreIce, snesCentreIceFromImage, withSnesCentreIceColours } from '../src/core/snespictures'
+import { expectSameBytes } from './samebytes'
 
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const open = (name: string) => openRom(new Uint8Array(readFileSync(path(name))))
@@ -32,9 +33,32 @@ describe.skipIf(!existsSync(path('NHL94.smc')))('SNES banner names', () => {
     expect(longer.teams[0].placeName).toBe('Anaheim')
     expect(longer.teams.slice(1).map((team) => team.placeName)).toEqual(project.teams.slice(1).map((team) => team.placeName))
     // Too long for their room, whose bank's unused room is the rosters' to grow into: not written, and Check ROM says so.
-    const long = { ...project, teams: project.teams.map((team) => ({ ...team, placeName: 'A very long place name' })) }
+    const long = { ...project, teams: project.teams.map((team, t) => ({ ...team, placeName: `A very long place ${t}` })) }
     expect(checkProject(long).some((finding) => finding.where === 'Banner names' && finding.level === 'problem')).toBe(true)
     expect(openRom(buildRom(long)).teams[0].placeName).toBe('Anaheim')
+  })
+
+  it('shares one copy between teams of the same name where the names are too long otherwise', () => {
+    const project = open('NHL94.smc')
+    const dallas = project.teams.findIndex((team) => team.placeName === 'Dallas')
+    const want = project.teams.map((team, t) => (t === dallas ? 'Minnesota' : team.placeName!))
+    expect(want.filter((name) => name === 'New York')).toHaveLength(2)
+    const saved = openRom(buildRom({ ...project, teams: project.teams.map((team, t) => ({ ...team, placeName: want[t] })) }))
+    expect(saved.teams.map((team) => team.placeName)).toEqual(want)
+    // And each gets its own again when they fit.
+    const back = openRom(buildRom({ ...saved, teams: saved.teams.map((team, t) => ({ ...team, placeName: project.teams[t].placeName })) }))
+    expectSameBytes(back.bytes, openRom(buildRom(project)).bytes)
+  })
+
+  it("never go into the teams' room, where the next save would write over them", () => {
+    const project = open('NHL94.smc')
+    // Rosters that have grown into the room at the end of the bank leave a run of unused bytes in the teams' main room.
+    const grown = openRom(buildRom({ ...project, teams: project.teams.map((team) => ({ ...team, players: team.players.map((p) => ({ ...p, name: `${p.name}X` })) })) }))
+    const names = grown.teams.map((team) => team.placeName!)
+    expect(names).toEqual(project.teams.map((team) => team.placeName))
+    const long = { ...grown, teams: grown.teams.map((team, t) => (t < 8 ? { ...team, placeName: `${team.placeName}abcde` } : team)) }
+    expect(checkProject(long).some((finding) => finding.where === 'Banner names' && finding.level === 'problem')).toBe(true)
+    expect(openRom(buildRom(long)).teams.map((team) => team.placeName)).toEqual(names)
   })
 })
 

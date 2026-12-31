@@ -508,8 +508,8 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   ),
   boxScoreQrAfter: () => (
     <>
-      With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. A on
-      controller 1 goes on to the menu. Not in Shootout mode or Practice Mode.
+      With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. A, B,
+      C or Start goes on to the menu. Not in Shootout mode or Practice Mode.
     </>
   ),
   shotMap: () => (

@@ -57,7 +57,7 @@ export function SnesBannerColoursEditor({ project, original, team, onChange }: P
       const withName = nameToo && name !== undefined && project.teams[team].placeName !== undefined
       if (withName) next = { ...next, teams: next.teams.map((t, i) => (i === team ? { ...t, placeName: name } : t)) }
       // The banner names share a table with little room; a longer one may not fit until others are shortened.
-      const room = withName ? snesPlaceNameRoom(next.bytes, next.teams.map((t) => t.placeName ?? ''), next.layout.overflow) : null
+      const room = withName ? snesPlaceNameRoom(next.bytes, next.teams.map((t) => t.placeName ?? ''), next.layout) : null
       const short = room && room.used > room.room ? room.used - room.room : 0
       onChange(next)
       setCopied(

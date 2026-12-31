@@ -47,12 +47,16 @@ describe('a season’s teams in another city’s place', () => {
     expect(() => buildRom(result.project)).not.toThrow()
   })
 
-  it.skipIf(!existsSync(path('NHL94.smc')))('are named in the notes on the SNES, whose banners NOSE4Web does not letter', () => {
-    const { result } = bring('NHL94.smc')
+  it.skipIf(!existsSync(path('NHL94.smc')))('get their city as the banner name on the SNES, and only they', () => {
+    const { rom, result, slot } = bring('NHL94.smc')
+    expect(rom.teams[slot].placeName).toBe('Dallas')
+    const reopened = openRom(buildRom(result.project))
+    expect(reopened.teams.map((t) => t.placeName)).toEqual(rom.teams.map((t, i) => (i === slot ? 'Minnesota' : t.placeName)))
     expect(result.notes).toContain(
       "The ROM's old player photos stay in their roster places, so many are now on the wrong players: import new ones on each team's page.",
     )
-    expect(result.notes).toContain("Still with another city's banners (change them on each team's page): Minnesota North Stars.")
+    expect(result.notes).toContain("Banners lettered with their city, as they had another city's: Minnesota North Stars.")
+    expect(result.notes.some((n) => n.startsWith("Still with another city's"))).toBe(false)
     expect(result.notes).toContain("Still with another team's logo (import your own on each team's page): Minnesota North Stars.")
   })
 })

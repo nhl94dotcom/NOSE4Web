@@ -64,10 +64,24 @@ export function readSnesPlaceNames(rom: Uint8Array, teamCount: number): string[]
 // without moving them again.
 const SPARE = 32
 
-// Room the names must leave alone: the team data's overflow, the unused room
-// at the end of the teams' bank that rosters grow into (in the original game
-// the same bank as the names, and nearly all its unused room).
-export type Avoid = { start: number; end: number } | undefined
+// Room the names must leave alone: the teams' (TeamLayout), in the original
+// game in the same bank as the names. Its overflow is the unused room at the
+// end of the bank that rosters grow into (nearly all the bank's unused room);
+// its main part can have a run of unused bytes too, the slack after the last
+// team there, which the next save writes over.
+export type Avoid = { start: number; end: number; overflow?: { start: number; end: number } } | undefined
+const isTeams = (at: number, teams: Avoid) =>
+  !!teams && ((at >= teams.start && at < teams.end) || (!!teams.overflow && at >= teams.overflow.start && at < teams.overflow.end))
+
+// The bytes the names take: one each, or, where that is more than `room`,
+// one for all the teams with the same name (the two New Yorks).
+const sizeOf = (names: string[]) => names.reduce((sum, name) => sum + name.length + 1, 0)
+const sharing = (names: string[], room: number) => sizeOf(names) > room
+const needed = (names: string[], room: number) => sizeOf(sharing(names, room) ? [...new Set(names)] : names)
+
+// The room the names have where they lie: none in the teams' room, where an
+// earlier version of the editor could put them.
+const ownRoom = (p: Places, avoid: Avoid) => (isTeams(p.start, avoid) ? 0 : p.end - p.start)
 
 // The longest run of unused bytes in the names' bank after their table, which
 // the names can be moved to: [start, end), a byte left unused at each side.
@@ -76,7 +90,7 @@ function freeRun(rom: Uint8Array, p: Places, teamCount: number, avoid: Avoid): {
   let best: { start: number; end: number } | null = null
   let start = -1
   for (let i = p.table + teamCount * 2; i <= bankStart + 0x8000; i++) {
-    if (i < bankStart + 0x8000 && i < rom.length && rom[i] === 0xff && !(avoid && i >= avoid.start && i < avoid.end)) {
+    if (i < bankStart + 0x8000 && i < rom.length && rom[i] === 0xff && !isTeams(i, avoid)) {
       if (start < 0) start = i
       continue
     }
@@ -92,7 +106,8 @@ export function snesPlaceNameRoom(rom: Uint8Array, names: string[], avoid?: Avoi
   const p = places(rom, names.length)
   if (!p) return null
   const free = freeRun(rom, p, names.length, avoid)
-  return { used: names.reduce((sum, name) => sum + name.length + 1, 0), room: Math.max(p.end - p.start, free ? free.end - free.start : 0) }
+  const room = Math.max(ownRoom(p, avoid), free ? free.end - free.start : 0)
+  return { used: needed(names, room), room }
 }
 
 // Writes the names, packed into their room. Where they have outgrown it, they
@@ -104,18 +119,31 @@ export function snesPlaceNameRoom(rom: Uint8Array, names: string[], avoid?: Avoi
 export function writeSnesPlaceNames(rom: Uint8Array, names: string[], avoid?: Avoid): boolean {
   let p = places(rom, names.length)
   if (!p) return false
-  const used = names.reduce((sum, name) => sum + name.length + 1, 0)
-  if (used > p.end - p.start) {
+  let room = ownRoom(p, avoid)
+  if (needed(names, room) > room) {
     const free = freeRun(rom, p, names.length, avoid)
-    if (!free || used > free.end - free.start) return false
+    room = free ? free.end - free.start : 0
+    const used = needed(names, room)
+    if (!free || used > room) return false
     rom.fill(0xff, p.start, p.end)
     p = { ...p, start: free.start, end: free.start + Math.min(used + SPARE, free.end - free.start) }
     found.delete(rom)
   }
   rom.fill(0, p.start, p.end)
   let at = p.start
+  const shared = sharing(names, p.end - p.start)
+  const written = new Map<string, number>()
+  // The last one written ends the room: the last name, or, sharing, the last that is not a copy.
+  const last = shared ? names.findLastIndex((name, i) => names.indexOf(name) === i) : names.length - 1
   names.forEach((name, i) => {
-    if (i === names.length - 1) at = p.end - (name.length + 1)
+    const copy = shared ? written.get(name) : undefined
+    if (copy !== undefined) {
+      rom[p.table + i * 2] = loRomAddress(copy) & 0xff
+      rom[p.table + i * 2 + 1] = loRomAddress(copy) >> 8
+      return
+    }
+    if (i === last) at = p.end - (name.length + 1)
+    written.set(name, at)
     rom[p.table + i * 2] = loRomAddress(at) & 0xff
     rom[p.table + i * 2 + 1] = loRomAddress(at) >> 8
     for (let k = 0; k < name.length; k++) rom[at + k] = name.charCodeAt(k) & 0x7f

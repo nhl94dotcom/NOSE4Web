@@ -673,8 +673,8 @@ export function GuidesPage() {
           NOSE4Web has no old logos to offer: bring your own pictures, or a ROM that has them (see the looks, above).
         </li>
         <li>
-          <b>Banners.</b> A team in another city's place gets banners with its own city on NHL 94 for the Genesis
-          only. On the SNES, type the city in the <b>Banner name</b> box on the team's page.
+          <b>Banners.</b> A team in another city's place gets banners with its own city on NHL 94, Genesis and SNES. On
+          NHL '95, change them on the team's page. The page lists any team whose banners still need changing.
         </li>
         <li>
           <b>Player photos.</b> The ROM's photos stay in their places on the roster, so they end up on the wrong
