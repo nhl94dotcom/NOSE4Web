@@ -19,6 +19,7 @@ import { teamDisplayName } from './core/team'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
+import { PageHelp } from './PageHelp'
 import { PixelEditor } from './PixelEditor'
 
 interface Props {
@@ -72,6 +73,7 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
   return (
     <section>
       <h2>Score logo</h2>
+      <PageHelp help={['genesis-score-logos']} />
       {!added ? (
         <>
           <p className="note">

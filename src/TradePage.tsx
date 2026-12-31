@@ -10,6 +10,7 @@ import { forwardsNowDefence, MAX_FORWARDS } from './core/roster'
 import { overfullTeams, teamLabels, teamSpace } from './core/team'
 import { FREE_AGENTS, linePositionsLost, trade, tradeSummary, type TradeSide } from './core/trade'
 import { ColumnOrderButton } from './ColumnOrder'
+import { PageHelp } from './PageHelp'
 import { keptSides, liveSides, tradeKept, type TradeKept } from './pagedrafts'
 import { useAttributeOrder } from './useColumnOrder'
 
@@ -128,6 +129,7 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
   return (
     <main className="team help">
       <h2>Trade</h2>
+      <PageHelp help={['trade']} guides={['moves']} />
       <p className="note">
         Choose two sides, select the players each gives up, and see what the trade would do before making it. Either
         side can give nothing, which makes it a straight move. Skaters keep their role as forward or defenceman, but a

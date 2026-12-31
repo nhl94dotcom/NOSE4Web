@@ -18,6 +18,7 @@ import { teamDisplayName } from './core/team'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
+import { PageHelp } from './PageHelp'
 import { PixelEditor } from './PixelEditor'
 
 interface Props {
@@ -67,6 +68,7 @@ export function SnesScoreLogoEditor({ project, team, onChange }: Props) {
   return (
     <section>
       <h2>Score logo</h2>
+      <PageHelp help={['snes']} />
       <p className="note">
         This ROM shows a small logo for each team in the score box during play, where the original game prints the team's three letters. It is{' '}
         {SCORE_LOGO.width} by {SCORE_LOGO.height} pixels, the logo in the top {SCORE_LOGO_ROWS} rows, on the box's black with a ring, in {OWN.length} colours of
@@ -186,6 +188,7 @@ export function AddScoreLogos({ project, onChange }: { project: RomProject; onCh
   return (
     <section>
       <h2>Score logo</h2>
+      <PageHelp help={['snes']} />
       <p className="note">
         The original game prints each team's three letters in the score box during play. McMarkis's 32-team build shows a small logo instead, and
         NOSE4Web can add them to this ROM, with their permission: every team gets a score logo made from its team logo, which you can then import or draw

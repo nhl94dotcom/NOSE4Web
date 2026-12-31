@@ -3,6 +3,7 @@ import type { Finding } from './core/check'
 import { hasLeagueRules, NO_LEAGUE_RULES, type LeagueRules, type RuleLimit } from './core/leaguerules'
 import type { RomProject } from './core/rom'
 import { teamLabels } from './core/team'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
@@ -57,6 +58,7 @@ export function CheckPage({ project, findings, onGoToTeam, onChange }: Props) {
   return (
     <main className="team help">
       <h2>Check ROM</h2>
+      <PageHelp help={['check', 'rules']} guides={['before']} />
       <p className="note">
         A look over everything in the editor for mistakes that are easy to make and hard to spot. It updates as you
         work. Only teams too large for the ROM stop a download.

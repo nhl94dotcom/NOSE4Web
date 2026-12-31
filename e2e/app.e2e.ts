@@ -2274,6 +2274,32 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByRole('button', { name: 'Bring in for 27 teams' })).toBeEnabled()
   })
 
+  test('links every page to its part of Help and the walkthroughs', async ({ page }) => {
+    await openRom(page)
+    const main = page.locator('main')
+    // Each page but Help, the walkthroughs, the FAQ and the Features list.
+    const names = (await pageEntries(page).allTextContents()).filter((name) => !['Help', 'Walkthroughs', 'FAQ', 'Features list'].includes(name))
+    expect(names).toHaveLength(18)
+    for (const name of names) {
+      await page.locator('nav').getByRole('button', { name, exact: true }).click()
+      const link = main.locator('.page-help a').first()
+      const id = await link.getAttribute('href')
+      await link.click()
+      await expect(main.locator(id!), name).toBeInViewport()
+    }
+    // What was chosen on Real NHL season is still there after reading its walkthrough.
+    await entry(page, 'Real NHL season').click()
+    await main.getByLabel('Season', { exact: true }).selectOption('19871988')
+    await expect(main.getByRole('button', { name: 'Bring in 21 teams from 1987-88' })).toBeVisible()
+    await main.getByLabel('Season team for Boston Bruins').selectOption({ label: 'Keep as it is' })
+    await page.screenshot({ path: 'test-results/shots/page-help.png' })
+    await main.getByRole('link', { name: 'A bigger job: a ROM of a real NHL season (1987-88)' }).click()
+    await expect(main.getByRole('heading', { name: 'A bigger job: a ROM of a real NHL season (1987-88)' })).toBeInViewport()
+    await entry(page, 'Real NHL season').click()
+    await expect(main.getByLabel('Season', { exact: true })).toHaveValue('19871988')
+    await expect(main.getByRole('button', { name: 'Bring in 20 teams from 1987-88' })).toBeVisible()
+  })
+
   test('fills the teams from a real NHL season', async ({ page }) => {
     await openRom(page)
     // Dallas's goalie as the ROM has them, to see each Undo put them back.

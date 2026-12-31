@@ -1,3 +1,4 @@
+import { GUIDE_TITLES } from './contents'
 import { NHL94 } from './core/games'
 import { MAX_ROSTER } from './core/roster'
 import { LEAD_WEIGHT, TOP_SCORE, WEIGHTS } from './core/seasonbuilder'
@@ -7,27 +8,6 @@ import { LEAD_WEIGHT, TOP_SCORE, WEIGHTS } from './core/seasonbuilder'
 // order, to get a job done. The questions are on their own page (FaqPage.tsx). The labels quoted are the pages' own:
 // keep them in step when a page changes. The ratings method is read from seasonbuilder.ts's own tables, so it stays
 // in step with the code.
-
-const CONTENTS: [string, string][] = [
-  ['first', 'Your first edit, start to finish'],
-  ['copy', "Copy one player's ratings onto another"],
-  ['moves', 'Move, trade and release players'],
-  ['rookie', 'Add a new player from scratch'],
-  ['lines', 'Lines'],
-  ['hacks', 'Bug fixes and game options (Hacks)'],
-  ['looks', 'Team names, colours and logos'],
-  ['boards', 'Ads on the boards'],
-  ['music', 'Change a song or the game music'],
-  ['size', 'A league with fewer teams than the ROM'],
-  ['before', 'Before a season starts: check and compare'],
-  ['give', 'Give the ROM to your league'],
-  ['newseason', 'From one league season to the next'],
-  ['save', 'Saving work, and picking it up later'],
-  ['sheets', 'Rosters in a spreadsheet'],
-  ['season', 'A bigger job: a ROM of a real NHL season (1987-88)'],
-  ['ratings', 'How Real NHL season rates players'],
-  ['value', 'What the league value counts'],
-]
 
 // What each stat in the ratings tables is.
 const STATS: Record<string, string> = {
@@ -144,7 +124,7 @@ export function GuidesPage() {
         Questions and answers are on the FAQ page.
       </p>
       <ul className="contents">
-        {CONTENTS.map(([id, title]) => (
+        {Object.entries(GUIDE_TITLES).map(([id, title]) => (
           <li key={id}>
             <a href={`#guide-${id}`}>{title}</a>
           </li>
@@ -709,8 +689,10 @@ export function GuidesPage() {
           team's page.
         </li>
         <li>
-          <b>Teams that did not exist yet.</b> The five later teams keep their original players and stay in the ROM,
-          even when they are out of the menu.
+          <b>Removing the ROM's other teams.</b> The NHL had 21 teams in 1987-88, and the original game has 26. The
+          other five (Anaheim, Florida, Ottawa, San Jose and Tampa Bay) did not exist yet, so no 1987-88 team takes
+          their place, and they still have the original game's players. <b>Offer only these teams in the menu</b>{' '}
+          hides them, so nobody can pick them and no new playoff draw has them, but it does not delete them.
         </li>
         <li>
           <b>Other rules, music and screens.</b> Only the rules for tied games follow the season. Penalties and other

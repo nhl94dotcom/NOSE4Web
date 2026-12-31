@@ -45,6 +45,13 @@ header .space {
   font-size: 0.85rem;
 }
 
+/* The links to Help and the walkthroughs: side by side where they fit. */
+.page-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
 .body {
   display: flex;
   flex: 1;

@@ -18,6 +18,7 @@ import { goalieCount, teamDisplayName } from './core/team'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
+import { PageHelp } from './PageHelp'
 import { PixelEditor } from './PixelEditor'
 
 interface Props {
@@ -94,6 +95,7 @@ export function PhotosEditor({ project, team, onChange }: Props) {
   return (
     <section>
       <h2>Player photos</h2>
+      <PageHelp help={['photos']} />
       <p className="note">
         The team setup screen shows the first {shown} of these players' cards in turn, so a team keeps at least {shown}. The matchup screens
         show the photo of any player listed here, and a generic picture for everyone else. A photo is {PHOTO_SIZE} by {PHOTO_SIZE} pixels in eight shades

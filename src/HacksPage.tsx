@@ -85,6 +85,7 @@ import { titlePicturePalette } from './core/titlepicture'
 import { emptyLineSlots } from './core/lines'
 import type { RomProject } from './core/rom'
 import { CopyHacksButton } from './CopyHacksButton'
+import { PageHelp } from './PageHelp'
 import { NumberBox } from './NumberBox'
 import { HackShortcuts } from './HackShortcuts'
 import { HacksIntro, OvertimeLengthLink, RECOMMENDED_TITLE } from './HacksIntro'
@@ -340,6 +341,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
   return (
     <main className="team help">
       <h2>Hacks</h2>
+      <PageHelp help={['hacks']} guides={['hacks']} />
       <HacksIntro recommended>
       <p className="note">
         Changes to the game itself: bug fixes, extra statistics, finer ratings, rules, and how it plays. They come

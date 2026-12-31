@@ -3,6 +3,7 @@ import { ALL_PARTS, importTeam, importTeams, teamsByName, type ImportParts } fro
 import { openRom, type RomProject } from './core/rom'
 import { teamLabels } from './core/team'
 import type { ImportKept } from './pagedrafts'
+import { PageHelp } from './PageHelp'
 
 // `snes` is the label for the SNES game, where it differs.
 const PARTS: { key: keyof ImportParts; label: string; snes?: string }[] = [
@@ -202,6 +203,7 @@ export function ImportTeamPage({ project, onChange, kept: left, onKeep }: Props)
   return (
     <main className="team help">
       <h2>Import a team</h2>
+      <PageHelp help={['importteam']} guides={['looks']} />
       <p className="note">
         Brings one team in from another ROM, replacing a team here: a team an owner edited in their own copy, say,
         or one from last season. The other ROM is only read. Everything else in the editor stays as it is, and Undo

@@ -9,6 +9,7 @@ import { splitSnesFile } from './core/snes'
 import { SNES_RANDOM_SONG, SNES_SONG_SLOTS, snesSongChoices, snesSongName } from './core/snessongs'
 import { genesisSongs, RANDOM_SONG, SONG_SLOTS, songName, teamSongsRoom, withRoomForTeamSongs } from './core/teamsongs'
 import type { Team } from './core/team'
+import { PageHelp } from './PageHelp'
 import { ResetButton } from './ResetButton'
 import { snesMusicSound } from './snesplayer'
 
@@ -58,6 +59,7 @@ export function TeamSongsSection({ project, team, original, onChange }: Props) {
   return (
     <section data-tab="Songs">
       <h2>Organ songs</h2>
+      <PageHelp help={['music']} guides={['music']} />
       <p>
         <ResetButton
           what="organ songs"
@@ -134,6 +136,7 @@ export function SnesTeamSongsSection({ project, team, original, onChange }: Prop
   return (
     <section data-tab="Songs">
       <h2>Organ songs</h2>
+      <PageHelp help={['music']} guides={['music']} />
       <p>
         <ResetButton
           what="organ songs"

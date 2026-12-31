@@ -36,6 +36,7 @@ import { goalieCount, type Player, type Team } from './core/team'
 import { ratingUse } from './core/ratinguse'
 import { setTeamRating, TEAM_RATINGS, teamRatingChoices, teamRatings, type TeamRating } from './core/teamratings'
 import { gridKeyDown, stepKey, typedValue } from './gridKeys'
+import { PageHelp } from './PageHelp'
 import { PaletteEditor, Preview } from './Palette'
 import { ResetButton } from './ResetButton'
 import { useNarrow } from './useNarrow'
@@ -684,6 +685,7 @@ export function TeamEditor(props: Props) {
       )}
       <section>
         <h2>Team</h2>
+        <PageHelp help={['teams', 'reset']} guides={['first', 'looks']} />
         <p>
           <ResetButton what="whole team" changed={props.changed} onReset={props.onResetAll} /> {reset('names', 'names')}{' '}
           <span className="note">
@@ -779,6 +781,7 @@ export function TeamEditor(props: Props) {
 
       {/* The Roster tab: how the tables show, the tables, then what to do with selected players; rarer tools below. */}
       <div data-tab="Roster">
+        <PageHelp help={['players', 'ratinguse', 'copy', 'make']} guides={['copy', 'moves', 'rookie']} />
         <p>
           <label>
             Show in order of{' '}
@@ -971,6 +974,7 @@ export function TeamEditor(props: Props) {
 
       <section>
         <h2>Lines</h2>
+        <PageHelp help={['lines']} guides={['lines']} />
         {game.lineLabels.includes('Sc1') && (
           <p className="note">
             NLC: the line used with line changes off. Sc1 and Sc2: scoring lines. Chk: checking line. PP: power play.
@@ -1087,6 +1091,7 @@ export function TeamEditor(props: Props) {
         return (
           <section key={label} data-tab="Colours">
             <h2>{label} colours</h2>
+            {strip === 0 && <PageHelp help={['colours']} guides={['looks']} />}
             <div className="strip">
               {game.platform === 'snes' ? (
                 (props.players ?? []).map((image, i) => <Preview key={i} template={image} palette={colors} scale={3} format={format} seeThrough />)

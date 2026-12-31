@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { reportIsEmpty } from './core/report'
 import type { RomProject } from './core/rom'
 import { changesSince } from './core/season'
+import { PageHelp } from './PageHelp'
 import { ReportView } from './ReportView'
 
 interface Props {
@@ -27,6 +28,7 @@ export function ChangesPage({ project, opened, name, onGoToNewSeason }: Props) {
   return (
     <main className="team help">
       <h2>Changes</h2>
+      <PageHelp help={['changes']} guides={['newseason', 'give']} />
       <p className="note">
         Everything you have changed, in plain words, kept up to date as you work. Use it to check your own work, or
         to tell the league what has been done. Logos and banners are listed since the ROM was opened, but not since the season began.

@@ -17,6 +17,7 @@ import { readWorkbook, writeWorkbook } from './core/workbook'
 import { download } from './download'
 import { attributeOrder } from './useColumnOrder'
 import { websiteRosterCsv, websiteRosterFileName, websiteRosterSupported } from './core/websiteroster'
+import { PageHelp } from './PageHelp'
 
 const MAX_PROBLEMS_SHOWN = 20
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -119,6 +120,7 @@ export function CsvPanel({ project, setName, onChange, onSetNameChange }: Props)
     <main className="team">
       <section>
         <h2>Spreadsheet files</h2>
+        <PageHelp help={['csv', 'byname']} guides={['sheets']} />
         <p className="note">
           Your teams, players, lines and settings, as tables you can edit in Excel or a similar program and import
           again. Pictures and free agents are not included: Picture files and Project file keep those. Use one Excel workbook or a set of CSV files; they hold the same tables. An import replaces what is

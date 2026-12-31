@@ -7,6 +7,7 @@ import { playerPhoto, playerPhotosSupported } from './core/playerphotos'
 import type { RomProject } from './core/rom'
 import { MAX_FORWARDS } from './core/roster'
 import { teamDisplayName, teamLabels } from './core/team'
+import { PageHelp } from './PageHelp'
 import { ScheduleSection } from './ScheduleSection'
 
 const COLUMNS: { key: SummaryColumn; label: string; title: string; decimals: number }[] = [
@@ -145,6 +146,7 @@ export function LeaguePage({ project, onGoToTeam, onMovePlayers }: Props) {
   return (
     <main className="team help">
       <h2>League</h2>
+      <PageHelp help={['league']} guides={['copy', 'moves', 'before', 'value']} />
       <p className="note">
         Compare the teams and find players. Nothing here changes the ROM except moving a player you found. To change
         every team at once, use Bulk changes.

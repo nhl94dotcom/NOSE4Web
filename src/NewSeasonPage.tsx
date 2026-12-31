@@ -3,6 +3,7 @@ import { saveProjectFile } from './core/projectfile'
 import type { RomProject } from './core/rom'
 import { nextSeasonName, startSeason } from './core/season'
 import { download } from './download'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
@@ -34,6 +35,7 @@ export function NewSeasonPage({ project, opened, name, onChange, onNameChange }:
   return (
     <main className="team help">
       <h2>Start a new season</h2>
+      <PageHelp help={['newseason']} guides={['newseason']} />
       <p className="note">
         Marks the teams as they stand now as the season's starting point. From then on the Changes page can list what
         has changed since, however many times you close the editor or download the ROM in between. The starting point

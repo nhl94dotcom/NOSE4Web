@@ -9,6 +9,7 @@ import { FEWEST_MENU_TEAMS, isRound2Draw, leagueDraws, menuTeamsOf, round2Draws 
 import { MAX_SECONDS, menuOptions, type FixedText, type Settings } from './core/settings'
 import { resetSettingsPart, settingsPartChanged } from './core/reset'
 import { TiedGamesLink } from './HacksIntro'
+import { PageHelp } from './PageHelp'
 import { ResetButton } from './ResetButton'
 import { NumberField } from './NumberField'
 
@@ -117,6 +118,7 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
   return (
     <main className="team">
       <p className="note">How the game plays and looks for everyone: menu choices, the clock, text on screen, pictures and music.</p>
+      <PageHelp help={['settings']} guides={['size']} />
       <section data-tab="Menu and clock">
         <h2>Main menu starting choices</h2>
         <p>

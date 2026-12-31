@@ -67,7 +67,8 @@ import { SnesRinkEditor } from './SnesRinkEditor'
 import { TeamEditor, type RosterSort } from './TeamEditor'
 import { TradePage } from './TradePage'
 import { applyHackDraft, changesText, draftLeft, itOrThem, type HackDraft } from './hackdraft'
-import { NO_PAGE_WORK, workLeft, type BulkKept, type ImportKept, type PageWork, type TradeKept } from './pagedrafts'
+import { NO_PAGE_WORK, workLeft, type BulkKept, type ImportKept, type PageWork, type SeasonKept, type TradeKept } from './pagedrafts'
+import { PageHelp } from './PageHelp'
 import { PendingNotice } from './PendingChanges'
 import './App.css'
 import { GoToPlace, showOnPage, type Place } from './places'
@@ -150,6 +151,8 @@ export default function App() {
   const [heldMusic, setHeldMusic] = useState<HeldMusic | null>(null)
   // Work set up on Bulk changes, Trade and Import a team, kept the same way (pagedrafts.ts).
   const [pageWork, setPageWork] = useState<PageWork>(NO_PAGE_WORK)
+  // What is chosen on Real NHL season, kept while other pages show (its Help and walkthrough, say). Nothing to remind of.
+  const [seasonKept, setSeasonKept] = useState<SeasonKept | null>(null)
   const keepBulk = useCallback((bulk: BulkKept) => setPageWork((work) => ({ ...work, bulk })), [])
   const keepTrade = useCallback((trade: TradeKept) => setPageWork((work) => ({ ...work, trade })), [])
   const keepImport = useCallback((importTeam: ImportKept | null) => setPageWork((work) => ({ ...work, importTeam })), [])
@@ -284,6 +287,7 @@ export default function App() {
     setHackDraft(null)
     setHeldMusic(null)
     setPageWork(NO_PAGE_WORK)
+    setSeasonKept(null)
     setSaved(hasUnsavedWork ? null : opened)
     setName(workName)
     setOpenedName(fileName)
@@ -533,6 +537,7 @@ export default function App() {
         return (
           <main className="team">
             <h2>Music</h2>
+            <PageHelp help={['music', 'midi']} guides={['music']} />
             <p className="note">
               The songs the organ can play, the game's other music, and on the Genesis the song each home team's matchup
               screen plays.
@@ -592,7 +597,7 @@ export default function App() {
       case NEW_SEASON:
         return <NewSeasonPage project={current} opened={asOpenedRaw} name={name || 'rom'} onChange={change} onNameChange={setName} />
       case REAL_SEASON:
-        return <RealSeasonPage project={current} onChange={change} />
+        return <RealSeasonPage project={current} onChange={change} kept={seasonKept} onKeep={setSeasonKept} />
       case PICTURES:
         return <PicturesPage project={current} setName={name || 'rom'} onChange={change} />
       case IMPORT_TEAM:

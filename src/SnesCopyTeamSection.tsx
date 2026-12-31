@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { importTeam } from './core/importteam'
 import type { RomProject } from './core/rom'
 import { teamDisplayName, teamLabels } from './core/team'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
@@ -30,6 +31,7 @@ export function SnesCopyTeamSection({ project, team, onChange }: Props) {
   return (
     <section>
       <h2>Copy to another team</h2>
+      <PageHelp help={['pictures', 'snes']} />
       <p>
         <label className="choice">
           <input type="checkbox" checked={copyColours} onChange={(e) => setCopyColours(e.target.checked)} /> Home and away

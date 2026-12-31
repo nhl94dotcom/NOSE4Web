@@ -8,6 +8,7 @@ import { importScreenSet, isScreenFile, screenImage, screenSet } from './core/sc
 import { createZip, isZip, readZip } from './core/zip'
 import { download } from './download'
 import { pictureToPng, readImage, rgbaToPng } from './images'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
@@ -112,6 +113,7 @@ export function PicturesPage({ project, setName, onChange }: Props) {
   return (
     <main className="team help">
       <h2>Picture files</h2>
+      <PageHelp help={['picturefiles', 'byname']} guides={['looks']} />
       <p className="note">
         Every team's {logos ? what : ''}
         {logos && anyPhotos(project) ? ', and ' : ''}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { changeReport, reportIsEmpty, type ChangeReport } from './core/report'
 import { openRom, type RomProject } from './core/rom'
+import { PageHelp } from './PageHelp'
 import { ReportView } from './ReportView'
 
 interface Result {
@@ -33,6 +34,7 @@ export function ComparePage({ project, name }: Props) {
   return (
     <main className="team help">
       <h2>Compare ROMs</h2>
+      <PageHelp help={['compare']} guides={['before']} />
       <p className="note">
         Choose another ROM to see how the one in the editor differs from it, for example last season's ROM against
         this season's. The other ROM is only read; the editor keeps what it has. To see what you have changed since

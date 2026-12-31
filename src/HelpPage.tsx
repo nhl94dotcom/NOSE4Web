@@ -1,3 +1,4 @@
+import { HELP_CONTENTS } from './contents'
 import { SUPPORTED_GAMES } from './core/games'
 import { LOGO_COLORS } from './core/graphics'
 import { MAX_ROSTER, MIN_ROSTER } from './core/roster'
@@ -8,28 +9,17 @@ import { MAX_SECONDS } from './core/settings'
 import { SPEED_UP_CREDIT } from './core/speedup'
 import { CSV_TABLES } from './core/tables'
 
-const SECTIONS: [string, [string, string][]][] = [
-  ['Getting started', [['start', 'Getting started'], ['narrow', 'On a phone or tablet'], ['space', 'Space in the ROM'], ['reset', 'Resetting changes'], ['download', 'Downloading your work'], ['trouble', 'If something goes wrong']]],
-  ['Teams', [['teams', 'Teams'], ['players', 'Players and goalies'], ['ratinguse', 'What the ratings do in play'], ['arrows', 'Moving with the keyboard'], ['copy', 'Copy and paste'], ['make', 'Making up attributes'], ['keys', 'Quick edit keys'], ['lines', 'Lines'], ['colours', 'Team colours'], ['pictures', 'Logos and banners'], ['genesis-score-logos', 'Score logos (Genesis)'], ['genesis-blood', 'Head bleeding (Genesis)'], ['photos', 'Player photos']]],
-  ['Game', [['settings', 'Game settings'], ['music', 'Music'], ['midi', 'Preparing a MIDI file for an organ song'], ['hacks', 'Hacks'], ['rink', 'Rink colours']]],
-  ['League administration', [['league', 'League'], ['trade', 'Trade and free agents'], ['bulk', 'Bulk changes'], ['importteam', 'Import a team'], ['realseason', 'Real NHL season'], ['newseason', 'New season'], ['byname', 'Matching teams by name']]],
-  ['Files', [['csv', 'Spreadsheet files'], ['picturefiles', 'Picture files'], ['project', 'Project file']]],
-  ['Review', [['check', 'Check ROM'], ['rules', "Your league's rules"], ['changes', 'Changes and seasons'], ['compare', 'Compare ROMs']]],
-  ['The games and ROMs', [['roms', 'Supported ROMs and limits'], ['snes', 'The SNES game'], ['nhl95', "NHL '95"]]],
-  ['Credit', [['credit', 'Credit']]],
-]
-
 export function HelpPage() {
   return (
     <main className="team help" data-no-tabs>
       <h2>How to use NOSE4Web</h2>
       {/* The contents, in the groups of the list of pages on the left. */}
       <div className="contents">
-        {SECTIONS.map(([group, sections]) => (
+        {HELP_CONTENTS.map(([group, sections]) => (
           <div key={group}>
             <b>{group}</b>
             <ul>
-              {sections.map(([id, title]) => (
+              {Object.entries(sections).map(([id, title]) => (
                 <li key={id}>
                   <a href={`#help-${id}`}>{title}</a>
                 </li>
@@ -48,9 +38,10 @@ export function HelpPage() {
           Pick a page from the list on the left. At its top are Help, Walkthroughs (common jobs step by step, such as
           making a ROM of a real NHL season) and the FAQ (short answers to common questions). The rest is in groups:{' '}
           <b>Game</b> (Teams, Game settings, Music, Hacks and Rink colours), <b>League administration</b> (the League
-          page, Trade, Bulk changes, Import a team, Real NHL season and New season), <b>Files</b> (spreadsheets, pictures
-          and project files) and <b>Review</b> (Check ROM, Changes, Compare ROMs and the Features list, everything the
-          editor can do in one list).
+          page, Trade, Bulk changes, Import a team, Real NHL season, New season and Box scores), <b>Files</b>{' '}
+          (spreadsheets, pictures and project files) and <b>Review</b> (Check ROM, Changes, Compare ROMs and the Features
+          list, everything the editor can do in one list). Links under each page's title, and on most tabs of a team's
+          page, go to its part of Help and to the walkthroughs that use it.
         </li>
         <li>
           Or type what you are looking for in <b>Search</b>, above the list: a page or a part of one, a hack, a team, a
@@ -2406,8 +2397,7 @@ export function HelpPage() {
           for and against, and from 1977-78 (the NHL has no figures before) the power play and penalty kill ratings
           follow that season's percentages, all using the values the ROM's teams already had. With the power play and
           penalty kill fix in the ROM or not, each goes where the game reads it. With <b>Use that season's team names</b>, the
-          place, initials and nickname come too; logos, colours and the arena stay. The ROM's player photos stay in their roster places too, so many end
-          up on the wrong players. To give the teams the logos and
+          place, initials and nickname come too; logos, colours and the arena stay. To give the teams the logos and
           colours of a ROM that has them, use <b>Every team at once</b> on the Import a team page.
         </li>
         <li>
@@ -2439,6 +2429,40 @@ export function HelpPage() {
         </li>
         <li>Undo takes it all back. The stats come from the NHL's public stats service.</li>
       </ul>
+      <p>
+        <b>What it does not do.</b> These stay as the ROM had them, for you to change if you want them to match the
+        season:
+      </p>
+      <ul>
+        <li>
+          <b>Logos and team colours:</b> NOSE4Web has no old logos to offer. Bring your own pictures, or a ROM that has
+          them (<b>Every team at once</b> on Import a team, for a ROM of the same console).
+        </li>
+        <li>
+          <b>Banners:</b> with <b>Use that season's team names</b>, NHL 94 for the Genesis gets banners with the new
+          city for a team in another city's place. On the SNES and NHL '95, change them on the team's page.
+        </li>
+        <li>
+          <b>Player photos:</b> they stay in their places on the roster, so many end up on the wrong players. Import new
+          ones on each team's page. On NHL 94 for the Genesis, <b>Generic player pictures</b> on Bulk changes can clear
+          the old ones all at once. (NHL '95 has no photos to change here.)
+        </li>
+        <li>
+          <b>Stadium names:</b> type the old arena in the <b>Stadium</b> box on each team's page.
+        </li>
+        <li>
+          <b>The lines the teams really played:</b> the new lines are built from the ratings.
+        </li>
+        <li>
+          <b>The ROM's other teams:</b> when the season had fewer teams than the ROM has, the teams left over are not
+          deleted, and they keep the players they had. <b>Offer only these teams in the menu</b> hides them from the
+          menu and from new playoff draws.
+        </li>
+        <li>
+          <b>Other rules, music and screens:</b> only the rules for tied games follow the season. Penalties and other
+          rules are on <b>Hacks</b>, the songs are on <b>Music</b>, and the title screen stays the game's own.
+        </li>
+      </ul>
 
       <h3 id="help-newseason">New season</h3>
       <p>
@@ -2464,6 +2488,27 @@ export function HelpPage() {
           It changes nothing in the ROM, and the starting point is not kept in it: it is kept in this browser and in a
           project file. To keep it on another computer, save a project file. Your league rules carry over. Starting
           another season replaces the starting point, and Undo takes it back.
+        </li>
+      </ul>
+
+      <h3 id="help-boxscores">Box scores</h3>
+      <p>
+        <b>Box scores</b> (under League administration) turns a game's box-score QR code back into its box score, to save
+        for the league's site. The code shows after a game on a ROM that has the <b>Box-score QR code</b> option, on the
+        Hacks page.
+      </p>
+      <ul>
+        <li>
+          <b>To see the code in the game:</b> press C on Player Stats (X on the SNES), or choose QR Code in the
+          end-of-game menu (on the STATS tab in NHL '95).
+        </li>
+        <li>
+          <b>To read it:</b> choose <b>Read a screenshot</b>, or paste the screenshot or the code's text. Where the
+          browser can, <b>Scan with the camera</b> reads it off a screen.
+        </li>
+        <li>
+          Open the ROM the game was played on first, to see the teams' and players' names. The box score saves as a
+          spreadsheet or as JSON.
         </li>
       </ul>
 

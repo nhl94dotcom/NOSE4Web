@@ -4,6 +4,7 @@ import { isWeight, WEIGHT_BASES, weightBase } from './core/attributes'
 import { bulkAttributes, bulkValues, previewBulk, type BulkAction, type BulkChange, type BulkGroup } from './core/bulk'
 import type { ImportParts } from './core/importteam'
 import type { RomProject } from './core/rom'
+import type { SeasonOptions } from './core/seasonbuilder'
 import { teamLabels } from './core/team'
 import { FREE_AGENTS, type TradeSide } from './core/trade'
 
@@ -42,6 +43,16 @@ export interface ImportKept {
   dirty: boolean
   // A team, or what to bring, chosen since the ROM was opened or the last import: work to remind of. A ROM only opened is not.
   chosen: boolean
+}
+
+// What is chosen on Real NHL season: not work to remind of, only kept.
+export interface SeasonKept {
+  // The season's file, such as 19871988.
+  chosen: string
+  options: SeasonOptions
+  // Where each team goes, and the ROM's teams it was chosen for: chosen afresh if those have changed.
+  placement: (number | null)[]
+  teams: string
 }
 
 export interface PageWork {

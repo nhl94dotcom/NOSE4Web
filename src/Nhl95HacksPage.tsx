@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { layOnNhl95, nhl95Rules, type HackDraft } from './hackdraft'
+import { PageHelp } from './PageHelp'
 import { PendingBar } from './PendingChanges'
 import { HackShortcuts } from './HackShortcuts'
 import { HacksIntro, OvertimeLengthLink } from './HacksIntro'
@@ -1049,6 +1050,7 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
   return (
     <main className="team help">
       <h2>Hacks</h2>
+      <PageHelp help={['hacks', 'nhl95']} guides={['hacks']} />
       <HacksIntro recommended={false}>
       <p className="note">
         Fixes, settings and new options for NHL '95, most of them from the NHL94 Match Viewer project. Many are NHL

@@ -3,6 +3,7 @@ import { SNES_COLORS } from './core/color'
 import { inPhotoColours, PHOTO_SIZE, squareImage, tonedPhoto } from './core/photos'
 import type { RomProject } from './core/rom'
 import { snesPhotoPalette, snesPhotoRgbs, snesTeamPhotos, withSnesPhoto, withSnesPhotoPalette, withSnesPhotosSwapped } from './core/snesphotos'
+import { PageHelp } from './PageHelp'
 import { PaletteEditor } from './Palette'
 import { ResetButton } from './ResetButton'
 import { goalieCount, teamDisplayName } from './core/team'
@@ -85,6 +86,7 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
   return (
     <section>
       <h2>Player photos</h2>
+      <PageHelp help={['photos']} />
       <p className="note">
         Each player's photo, on the player cards and the matchup screens. Photos follow their players when players are moved, traded or reordered here;
         Swap with puts right a ROM whose photos are on the wrong players. A photo is {PHOTO_SIZE} by {PHOTO_SIZE} pixels in the team's 15 photo colours, which all its photos share (see-through where the card shows

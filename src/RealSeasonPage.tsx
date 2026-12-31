@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { eraDraft, eraRules } from './core/erarules'
 import { offerOnly, offersOnly } from './core/seasonmenu'
 import { overallRating } from './core/rating'
@@ -18,11 +18,18 @@ import {
 } from './core/seasonbuilder'
 import { teamLabels } from './core/team'
 import { applyHackDraft } from './hackdraft'
+import type { SeasonKept } from './pagedrafts'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
   onChange: (project: RomProject) => void
+  // What was chosen here before another page was opened.
+  kept: SeasonKept | null
+  onKeep: (kept: SeasonKept) => void
 }
+
+const teamsOf = (project: RomProject) => project.teams.map((team) => team.names.join('|')).join('\n')
 
 // The season files sit beside the site (scripts/fetch-seasons.mjs).
 const load = (file: string) =>
@@ -31,13 +38,15 @@ const load = (file: string) =>
     return r.json()
   })
 
-export function RealSeasonPage({ project, onChange }: Props) {
+export function RealSeasonPage({ project, onChange, kept, onKeep }: Props) {
+  // As the page opened; null once put back.
+  const before = useRef(kept)
   const [seasons, setSeasons] = useState<string[]>([])
   const [franchises, setFranchises] = useState<Record<string, string[]>>({})
   const [chosen, setChosen] = useState('')
   const [season, setSeason] = useState<Season | null>(null)
   const [placement, setPlacement] = useState<(number | null)[]>([])
-  const [options, setOptions] = useState<SeasonOptions>(DEFAULT_SEASON_OPTIONS)
+  const [options, setOptions] = useState<SeasonOptions>(kept?.options ?? DEFAULT_SEASON_OPTIONS)
   const [shown, setShown] = useState(0)
   const [error, setError] = useState('')
   const [notes, setNotes] = useState<string[]>([])
@@ -53,7 +62,8 @@ export function RealSeasonPage({ project, onChange }: Props) {
         setSeasons(list)
         setFranchises(names)
         // The season the original game's ratings come from, to begin with.
-        setChosen(list.includes('19921993') ? '19921993' : list[list.length - 1])
+        const last = before.current?.chosen
+        setChosen(last && list.includes(last) ? last : list.includes('19921993') ? '19921993' : list[list.length - 1])
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [supported])
@@ -67,7 +77,9 @@ export function RealSeasonPage({ project, onChange }: Props) {
         if (!current) return
         const next = parseSeason(file)
         setSeason(next)
-        setPlacement(defaultPlacement(project, next, franchises))
+        const last = before.current
+        before.current = null
+        setPlacement(last && last.chosen === chosen && last.teams === teamsOf(project) ? last.placement : defaultPlacement(project, next, franchises))
         setShown(0)
         setNotes([])
         setRerateNotes([])
@@ -82,6 +94,13 @@ export function RealSeasonPage({ project, onChange }: Props) {
     // The placement starts afresh only for a new season, not each change to the ROM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen, franchises])
+
+  // Not while a newly chosen season loads, when the placement is still the last one's.
+  const loaded = season !== null && season.season === seasonLabel(chosen)
+  const teams = teamsOf(project)
+  useEffect(() => {
+    if (loaded) onKeep({ chosen, options, placement, teams })
+  }, [loaded, chosen, options, placement, teams, onKeep])
 
   // Rated with the options rateSeason reads (allStars only matters when the teams are brought in).
   const { goalies, forwards, defence, names: useNames, traded } = options
@@ -184,6 +203,7 @@ export function RealSeasonPage({ project, onChange }: Props) {
   return (
     <main className="team help">
       <h2>Real NHL season</h2>
+      <PageHelp help={['realseason']} guides={['season', 'ratings']} />
       <p className="note">
         Fills teams with the players of a real NHL season, 1967-68 on, rated from that season's stats: where each player
         stands among that season's players, given out in the same proportions as the original NHL 94's ratings, with no limit on top ratings. Each

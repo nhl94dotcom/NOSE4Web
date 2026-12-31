@@ -6,6 +6,7 @@ import { readQrPicture } from './core/qr'
 import type { RomProject } from './core/rom'
 import { teamDisplayName } from './core/team'
 import { download } from './download'
+import { PageHelp } from './PageHelp'
 
 // Reading a game's box-score QR code (the box-score page in the game's Player Stats, a NOSE4Web hack): from a
 // screenshot, the camera, or its text; shown, and saved as a spreadsheet or JSON for the league's site. With the
@@ -124,6 +125,8 @@ export function BoxScorePage({ project }: { project?: RomProject }) {
       if (file) void readPicture(file)
     }}>
       <h2>Box scores</h2>
+      {/* Not on the welcome screen, which has no other pages to go to. */}
+      {project && <PageHelp help={['boxscores']} />}
       <p className="note">
         Turns a game's box-score QR code back into its box score, to save for the league's site. The game shows the
         code after a game where the ROM has the Box-score QR code option (on the Hacks page): press C on Player Stats

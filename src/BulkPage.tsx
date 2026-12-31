@@ -7,6 +7,7 @@ import { genericPhotoChanges, photosSupported, withGenericPhotos } from './core/
 import { goalieCount, teamLabels } from './core/team'
 import { HomeAway, LineBuilder } from './EveryTeamSections'
 import { MoveTeamsSection } from './MoveTeamsSection'
+import { PageHelp } from './PageHelp'
 import { NumberField } from './NumberField'
 import { BULK_START, bulkSetup, people, type BulkForm, type BulkKept } from './pagedrafts'
 import { useAttributeOrder } from './useColumnOrder'
@@ -56,6 +57,7 @@ export function BulkPage({ project, onChange, kept, onKeep }: Props) {
   return (
     <main className="team help">
       <h2>Bulk changes</h2>
+      <PageHelp help={['bulk']} guides={['lines', 'size']} />
       <p className="note">
         Changes many players, or every team, at once. One Undo takes a change back.
       </p>

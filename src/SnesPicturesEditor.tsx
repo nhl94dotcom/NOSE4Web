@@ -26,6 +26,7 @@ import { teamDisplayName } from './core/team'
 import { download } from './download'
 import { PictureView } from './GraphicsEditor'
 import { pictureToPng, readImage } from './images'
+import { PageHelp } from './PageHelp'
 import { PixelEditor } from './PixelEditor'
 import { ResetButton } from './ResetButton'
 
@@ -191,6 +192,7 @@ export function SnesPicturesEditor({ project, team, onChange }: Props) {
   return (
     <section>
       <h2>Logos</h2>
+      <PageHelp help={['pictures', 'snes']} guides={['looks']} />
       <p className="note">
         Import a logo of any size, such as one from the web: it is shrunk to fit. Or export one, change it in any image
         editor, and import it again; at the same size ({LOGO_SIZE} by {LOGO_SIZE} for the team logo) every pixel stays as you

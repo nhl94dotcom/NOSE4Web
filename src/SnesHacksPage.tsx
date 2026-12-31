@@ -6,6 +6,7 @@ import { SNES_HACK_GROUPS } from './core/hackgroups'
 import { SNES_ROM_BOT_CREDIT, SNES_ROM_BOT_TEXTS, snesRomBotMarker } from './core/snesrombot'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { layOnSnes, snesAmountsFor, type HackDraft } from './hackdraft'
+import { PageHelp } from './PageHelp'
 import { PendingBar } from './PendingChanges'
 import type { RomProject } from './core/rom'
 import { CopyHacksButton } from './CopyHacksButton'
@@ -489,6 +490,7 @@ export function SnesHacksPage({ project, name, onChange, kept, onKeep }: Props) 
   return (
     <main className="team help">
       <h2>Hacks</h2>
+      <PageHelp help={['hacks', 'snes']} guides={['hacks']} />
       <HacksIntro recommended>
       <p className="note">
         Changes to the SNES game itself. They come from the community's patches for the game,{' '}

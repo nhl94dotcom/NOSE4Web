@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { openProjectFile, saveProjectFile } from './core/projectfile'
 import type { RomProject } from './core/rom'
 import { download } from './download'
+import { PageHelp } from './PageHelp'
 
 interface Props {
   project: RomProject
@@ -33,6 +34,7 @@ export function ProjectPage({ project, opened, name, onOpen }: Props) {
   return (
     <main className="team help" data-no-tabs>
       <h2>Project file</h2>
+      <PageHelp help={['project', 'byname']} guides={['save']} />
       <p className="note">
         A project file holds all your work without the ROM: every team, the colours, the game settings, the pictures
         you replaced, and your free agents. Use it to move your work to another computer, to keep a copy of a season

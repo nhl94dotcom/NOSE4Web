@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { hex } from './core/bytes'
+import { PageHelp } from './PageHelp'
 import { PaletteEditor, Preview } from './Palette'
 import { ResetButton } from './ResetButton'
 import { GenesisRinkPicture } from './GenesisRinkPicture'
@@ -49,6 +50,7 @@ export function RinkEditor({ palette, original, onChange, edition, project, open
     <main className="team">
       <section data-tab-always>
         <h2>Rink colours</h2>
+        <PageHelp help={['rink']} guides={['looks', 'boards']} />
         <p className="note">Every rink's colours; the home team's own colours, below, can change some of them.</p>
         <p>
           <select value={view} onChange={(e) => setView(e.target.value)}>

@@ -38,6 +38,7 @@ import { teamDisplayName, teamLabels } from './core/team'
 import { download } from './download'
 import { GameBannerColours } from './GameBannerColours'
 import { pictureToPng, readImage } from './images'
+import { PageHelp } from './PageHelp'
 import { PaletteEditor } from './Palette'
 import { PixelEditor } from './PixelEditor'
 import { ResetButton } from './ResetButton'
@@ -252,6 +253,7 @@ export function GraphicsEditor({ project, team, onChange, onShowRink }: Props) {
   return (
     <section>
       <h2>Logos and banners</h2>
+      <PageHelp help={['pictures']} guides={['looks']} />
       <p className="note">
         Import a logo of any size, such as one from the web: it is shrunk to fit. Or export a picture, change it in any
         image editor, and import it again; at the same size every pixel stays as you drew it. Colours are matched to the

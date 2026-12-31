@@ -7,6 +7,7 @@ import { pictureToImage, type Picture } from './core/graphics'
 import { drawSnesRink, importSnesRink, snesRinkFileColours, SnesRinkImportError, snesRinkImportable } from './core/snesrink'
 import { NO_SNES_PICTURE_EDITS, snesCentreIce, snesPicturesSupported } from './core/snespictures'
 import { teamDisplayName } from './core/team'
+import { PageHelp } from './PageHelp'
 import { PaletteEditor } from './Palette'
 import { ResetButton } from './ResetButton'
 import { pictureToPng, readImage } from './images'
@@ -122,6 +123,7 @@ export function SnesRinkEditor({ project, original, onChange, onProject }: Props
     <main className="team">
       <section data-tab-always>
         <h2>Rink colours</h2>
+        <PageHelp help={['rink', 'snes']} guides={['looks', 'boards']} />
         <p className="note">
           The rink is the same for every game; the home team's centre ice logo is put in its middle, and the players on
           the benches are drawn in the two teams' uniform colours. The game also uses some of these colours for other
