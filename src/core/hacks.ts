@@ -4230,7 +4230,7 @@ const injuredFightFix: Part<boolean> = {
   apply(work, value) {
     if (!value || !injuredFightFixOffered(work.rom)) return
     if (!is(work.rom, CLOCK_BTST_AT, INJURED_FIGHT_ORIGINAL)) {
-      throw new HackError("No stoppage fights with injured players needs the fighting tool's checkfight as it builds it, and this ROM has it changed.")
+      throw new HackError("No stoppage fights with injured players needs the fighting code as chaos's own fighting tool puts it in, and this ROM has it changed.")
     }
     const base = place(work, INJURED_FIGHT_CODE)
     work.rom.set(bytes(`4EB9 ${hex8(base)}`), CLOCK_BTST_AT)
@@ -6417,7 +6417,7 @@ const goalReplay: Part<boolean> = {
   apply(work, value) {
     if (!value) return
     if (!GOAL_REPLAY_HOOKS.every(([h]) => is(work.rom, h.at, h.original))) {
-      throw new HackError("This ROM's goal or face-off code is not the original game's, so the goal replay cannot be added.")
+      throw new HackError("This ROM's goal or faceoff code is not the original game's, so the goal replay cannot be added.")
     }
     const base = place(work, GOAL_REPLAY_CODE)
     for (const [h, entry] of GOAL_REPLAY_HOOKS) writeHook(work.rom, h, base + entry)
@@ -8705,7 +8705,7 @@ export function hackValueText<K extends keyof HackChoices>(key: K, choices: Hack
   if (key === 'fightLimit') return choices.fightLimit === 0 ? 'off' : `out for the game after ${choices.fightLimit} fight${choices.fightLimit === 1 ? '' : 's'}`
   if (key === 'fightMisconduct') return choices.fightMisconduct === 0 ? 'off' : `from a player's ${['1st', '2nd', '3rd', '4th', '5th'][choices.fightMisconduct - 1]} fight of a game`
   if (key === 'lineBoxSeconds')
-    return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} seconds`
+    return choices.lineBoxSeconds === 0 ? "the original game's (10 seconds home, 6 visitors)" : `${choices.lineBoxSeconds} second${choices.lineBoxSeconds === 1 ? '' : 's'}`
   if (key === 'creditColour') return `the title screen's colour ${choices.creditColour}`
   if (key === 'creditEdge') return choices.creditEdge === 0 ? 'none' : `the title screen's colour ${choices.creditEdge}`
   if (typeof value === 'number') return String(value)

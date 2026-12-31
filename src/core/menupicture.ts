@@ -363,7 +363,7 @@ export function menuPicturePalette(rom: Uint8Array): number[] | null {
 // The project with the background showing `made`: in the room of a picture of
 // the league's own already there if it fits, else in free room at the end.
 export function withMenuPicture(project: RomProject, made: MenuImage): RomProject {
-  if (made.tiles.length > MENU_PICTURE_TILES) throw new Error(`The picture has ${made.tiles.length} tiles; the screen has room for ${MENU_PICTURE_TILES}.`)
+  if (made.tiles.length > MENU_PICTURE_TILES) throw new Error(`The picture has ${made.tiles.length} different 8 by 8 squares; the screen has room for ${MENU_PICTURE_TILES}.`)
   return withMenuPictureBytes(project, imageBytes(made))
 }
 

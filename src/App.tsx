@@ -434,7 +434,7 @@ export default function App() {
     return (
       <main className="welcome">
         <h1>NOSE4Web</h1>
-        <p>An editor for NHL 94 and NHL '95 on the Sega Genesis, and NHL '94 on the SNES: rosters, lines, colours and game settings.</p>
+        <p>An editor for NHL 94 and NHL '95 on the Sega Genesis, and NHL 94 on the SNES: rosters, lines, colours and game settings.</p>
         <p>
           {picker} <button onClick={() => setWelcomeHelp('guides')}>Walkthroughs</button>{' '}
           <button onClick={() => setWelcomeHelp('faq')}>FAQ</button>{' '}
@@ -475,7 +475,7 @@ export default function App() {
         </p>
         <p className="note">
           Based on NOSE, the NHL Old Skool Editor for Windows by wboy, whose work mapping these games made this
-          possible. The hacks and game findings come from many in the NHL '94 community, credited in Help.
+          possible. The hacks and game findings come from many in the NHL 94 community, credited in Help.
         </p>
         <p className="note">
           Free software under the GNU General Public License, version 3 or later, with no warranty.{' '}

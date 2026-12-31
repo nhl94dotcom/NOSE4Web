@@ -91,7 +91,7 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
         <>
           <p className="note">
             {name}'s logo in the score box, {GENESIS_SCORE_LOGO.width} by {GENESIS_SCORE_LOGO.height} pixels, the logo in the top {GENESIS_SCORE_LOGO_ROWS}{' '}
-            rows: in its home colours at home and its away colours on the road, on black (colour {SCORE_BACKGROUND + 1} of the uniform, black in the
+            rows: in its home colours at home and its away colours on the road, on black (the uniform's third colour, black in the
             original game). Changing the uniform colours changes the logos with them. A team without one shows its letters.
           </p>
           <p>
@@ -173,8 +173,8 @@ export function GenesisScoreLogoEditor({ project, team, onChange }: Props) {
             <>
               <h3>Drawing the score logo</h3>
               <p className="note">
-                In the home colours; the away logo is made from it, each colour matched to the nearest of the away colours. Keep the bottom rows clear,
-                and the background colour {SCORE_BACKGROUND + 1}, black.
+                In the home colours; the away logo is made from it, each colour matched to the nearest of the away colours. Keep the background
+                and the bottom rows in Colour {SCORE_BACKGROUND}, the black.
               </p>
               <PixelEditor
                 key={team}

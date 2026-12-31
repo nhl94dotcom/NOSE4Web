@@ -63,7 +63,7 @@ export function AnnouncerSection({ project, onChange }: Props) {
         made = picture
       }
       const colours = made.colours > made.kept ? ` Its ${made.colours} colours were brought down to ${made.kept}.` : ''
-      report(`${file.name} is now the announcer's picture, in ${made.tiles.length} squares.${colours} Undo takes it back.`, false)
+      report(`${file.name} is now the announcer's picture.${colours} Undo takes it back.`, false)
     } catch (e) {
       report(e instanceof Error ? e.message : String(e), true)
     }
@@ -87,7 +87,7 @@ export function AnnouncerSection({ project, onChange }: Props) {
           that corner of the screen; where it is empty, the screen's own frame shows. A picture of yours can go in
           one of two places:{' '}
           <b>beside the box</b>, the {SNES_ANNOUNCER_AREAS.beside.width} by {SNES_ANNOUNCER_AREAS.beside.height} pixels at
-          the right that the scouting report's box does not cover, where it is filled and cropped to fit, so a tall
+          the right that the scouting report's box does not cover, where it is scaled to fill the space and cropped, so a tall
           picture (a person from the waist up) works best; or <b>Ron Barr's whole place</b>,{' '}
           {SNES_ANNOUNCER_AREAS.whole.width} by {SNES_ANNOUNCER_AREAS.whole.height} pixels, where it is fitted in whole
           in the bottom right, and the box and its text show over it as they do over Ron Barr. Room there is limited, so

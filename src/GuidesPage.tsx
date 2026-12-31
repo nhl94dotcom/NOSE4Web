@@ -145,8 +145,8 @@ export function GuidesPage() {
           takes this name. Leave it, and the download has the name of the ROM you opened with <i>_edited</i> added.
         </li>
         <li>
-          Pick a team under <b>Teams</b>. On its page, change a player's name, number or ratings in the table. Ratings
-          show as 0 to 6 at first. <b>Show attributes as</b> can show them instead as the ranges the game's own screens
+          Open <b>Teams</b> and choose a team from the list at the top of the page. On its <b>Roster</b> tab, change a
+          player's name, number or ratings in the table. Ratings show as 0 to 6 at first. <b>Show attributes as</b> can show them instead as the ranges the game's own screens
           show (25-29 to 99), or as the values stored in the ROM (0-15). This changes only how they show, not the
           ratings.
         </li>
@@ -202,8 +202,8 @@ export function GuidesPage() {
           took which place.
         </li>
         <li>
-          A team can have 15 forwards at most. A forward who goes to a team with 15 plays defence there; the editor asks
-          first.
+          A team can have 15 forwards at most. A forward who goes to a team with 15 plays defence there; the editor tells
+          you before it happens.
         </li>
       </ul>
 
@@ -272,7 +272,7 @@ export function GuidesPage() {
       <ul>
         <li>
           On a team's page: <b>Location</b>, <b>Initials</b>, <b>Name</b> and <b>Stadium</b>; the <b>Colours</b> for
-          home and away; and <b>Logos and banners</b>, to draw or to import a picture file. A logo can be any size, such
+          home and away; and <b>Logos and banners</b> (<b>Logos</b> on the SNES), to draw or to import a picture file. A logo can be any size, such
           as one from the web: it is shrunk to fit.
         </li>
         <li>
@@ -288,8 +288,8 @@ export function GuidesPage() {
           The rink: <b>Rink colours</b> changes the rink's colours and shows the whole rink as the game has it, the
           boards, benches, penalty boxes and crowd too (on the Genesis under <b>The whole rink</b>), and{' '}
           <b>Export as PNG</b> saves it. On every game, draw on the saved picture in a paint program, keeping
-          to its size and its colours, and <b>Import a PNG</b> puts it back; do the same for the reverse angle replays'
-          rink (<b>Rink</b>, above the picture). Repeat squares where you can: the rink has room for only so many
+          to its size and its colours, and <b>Import a PNG…</b> puts it back; on the Genesis, do the same for the reverse
+          angle replays' rink (<b>Rink</b>, above the picture). Repeat squares where you can: the rink has room for only so many
           different ones, and the page says if a picture needs more.
         </li>
         <li>
@@ -343,11 +343,11 @@ export function GuidesPage() {
           Save as PNG at the same size and click <b>Import a PNG…</b>. If it says the picture needs too many squares, it
           names where the new ones are: simplify those, or use <b>Make it fit</b> below it. It shows the squares it would
           swap for the closest ones the rink has, outlined in yellow: click one to keep it exact, or pick{' '}
-          <b>I'll choose the squares</b> and click repeats that may be merged (the dimmed squares free no room). Then{' '}
+          <b>I'll choose the squares</b> and click the ones that may be merged (the dimmed squares free no room). Then{' '}
           <b>Put it in</b>.
         </li>
         <li>
-          Do the same for the reverse angle replays' rink (<b>Rink</b>, above the picture), or its replays show the boards
+          Do the same for the reverse angle replays' rink (<b>Rink</b>, above the picture), or the replays show the boards
           without the ads. <b>Undo</b> or <b>Put back the original rink</b> takes it all back.
         </li>
       </ol>
@@ -363,7 +363,7 @@ export function GuidesPage() {
         On the SNES the rink's <b>Export as PNG</b>, <b>Import a PNG…</b> and <b>Edit the rink…</b> are at the top of
         Rink colours, with room for about 85 more squares (there is no Make it fit or drawing guide there); a picture of
         all 904 rows puts ads on the pause scoreboard's side view too, and <b>Edit the pause side view…</b> draws on
-        those rows here. On NHL 94, <b>Side-on scoreboard</b>, below the rink on Rink colours, has its own{' '}
+        those rows here. On NHL 94 for the Genesis, <b>Side-on scoreboard</b>, below the rink on Rink colours, has its own{' '}
         <b>Export as PNG</b>, <b>Import a PNG…</b> and <b>Edit the side-on scoreboard…</b> for the pause and
         intermission screen, with room for 454 squares.
       </p>
@@ -491,12 +491,12 @@ export function GuidesPage() {
       <h3 id="guide-give">Give the ROM to your league</h3>
       <ol>
         <li>
-          Open <b>Check ROM</b> and put right any problems. Then <b>Download ROM</b> and play a game on it yourself.
-        </li>
-        <li>
           Give it a <b>File name</b> that says which it is, such as <i>Season_12</i>, and a new one whenever you change
           it, such as <i>Season_12b</i>. Two people playing each other online need the very same ROM, and the name is
           how they can tell.
+        </li>
+        <li>
+          Open <b>Check ROM</b> and put right any problems. Then <b>Download ROM</b> and play a game on it yourself.
         </li>
         <li>
           Send the owners a patch: <b>Download patch</b> gives an .ips file with only your changes. Tell them which ROM
@@ -560,8 +560,8 @@ export function GuidesPage() {
           On <b>Spreadsheet files</b>, export the rosters as an Excel workbook or as CSV files.
         </li>
         <li>
-          Edit them in Excel, Google Sheets or LibreOffice, keeping the columns as they are. If a column is moved or
-          renamed, its values may not come back in.
+          Edit them in Excel, Google Sheets or LibreOffice, keeping the column headings as they are. The columns are read
+          by their headings, so a renamed one does not come back in.
         </li>
         <li>
           Import them back on the same page (<b>Import a workbook…</b> or <b>Import files…</b>), then open Check ROM.
@@ -592,7 +592,7 @@ export function GuidesPage() {
         <li>
           Choose how many <b>Goalies</b>, <b>Forwards</b> and <b>Defence</b> each team gets. 2, 15 and 8, as the
           original game has, are already set. If the rosters do not fit in the ROM, the skaters with the fewest games
-          are left out, and the list after says how many.
+          are left out, and the notes after you bring the teams in say how many.
         </li>
         <li>
           Leave <b>Use that season's team names</b> ticked: the Dallas Stars become the Minnesota North Stars, and the
@@ -612,8 +612,8 @@ export function GuidesPage() {
         </li>
         <li>
           Choose <b>Bring in 21 teams from 1987-88</b>. Each team gets the players with the most games for it, new
-          lines, and team ratings from its goals for and against and its power play and penalty kill. The list after
-          says what was done. This is the step that makes the season: without it, nothing changes.
+          lines, and team ratings from its goals for and against and its power play and penalty kill. The notes that
+          appear say what was done. This is the step that makes the season: without it, nothing changes.
         </li>
         <li>
           Under <b>That season's rules</b>, choose <b>Set the rules to 1987-88's</b>. In 1987-88 a tied game played an
@@ -645,10 +645,11 @@ export function GuidesPage() {
           in another city's place, as the Minnesota North Stars in the Dallas Stars', gets its banners lettered with
           its city on NHL 94 for the Genesis; the notes after bringing the season in name any team still showing another
           city's banners or another team's logo. For
-          all of 1987-88's looks at once, open a ROM that has them on <b>Import a team</b>, choose{' '}
-          <b>Every team at once</b>, tick <b>Home and away colours</b> and <b>Logos, banners and banner colours</b>,
+          all of 1987-88's looks at once, go to <b>Import a team</b>, choose a ROM that has them with{' '}
+          <b>Choose the other ROM…</b>, and under <b>Every team at once</b> tick the boxes for the colours and the logos
           and bring them in. Teams are matched by name, so the other ROM needs a team called Minnesota North Stars, and
-          so on. To do one team at a time, use its page: <b>Colours</b>, <b>Logos and banners</b>, and the{' '}
+          so on. To do one team at a time, use its page: <b>Colours</b>, <b>Logos and banners</b> (<b>Logos</b> on the
+          SNES), and the{' '}
           <b>Stadium</b> box for the arena. Skip it, and the teams wear the ROM's logos and colours: the North Stars
           play in the Dallas Stars' logo and colours.
         </li>
@@ -673,7 +674,7 @@ export function GuidesPage() {
         </li>
         <li>
           <b>Banners.</b> A team in another city's place gets banners with its own city on NHL 94 for the Genesis
-          only. On the SNES, change them on the team's page, under <b>Logos and banners</b>.
+          only. On the SNES, type the city in the <b>Banner name</b> box on the team's page.
         </li>
         <li>
           <b>Player photos.</b> The ROM's photos stay in their places on the roster, so they end up on the wrong
@@ -777,8 +778,9 @@ export function GuidesPage() {
           <b>The season's leader.</b> The player with the season's best number in a rating's main stat always gets the
           top rating for it: the assists leader for Pass Accuracy, the penalty minutes leader for Aggression. This is
           needed because a rank shows only the order, not by how much: Wayne Gretzky's 163 assists in 1985-86 would rank
-          just above the next player's, though Gretzky was far ahead. (A main stat here is one with a weight of{' '}
-          {LEAD_WEIGHT} or more in that recipe. Games played never counts, as many players tie for the most.)
+          just above the next player's, though Gretzky was far ahead. (The main stat is the one that raises the
+          rating most, and it needs a weight of {LEAD_WEIGHT} or more in that recipe; without one, no leader is picked
+          out. Games played never counts, as many players tie for the most.)
         </li>
         <li>
           <b>Defencemen's Offensive Awareness.</b> EA gave no defenceman more than 4 for it, so defencemen normally stop
@@ -886,12 +888,12 @@ export function GuidesPage() {
       </p>
       <ul>
         <li>
-          <b>Forwards</b>: Shot Power most, then Speed, Shot Accuracy, Stickhandling and Agility. Weight counts against,
+          <b>Forwards</b>: Shot Power most, then Speed, Shot Accuracy, Stick Handling and Agility. Weight counts against,
           more than any one rating counts for, so light shooters come out high and heavy stars lower than their Overall.
         </li>
         <li>
           <b>Defencemen</b>: Pass Accuracy, Checking, Agility and Speed most, then a little Shot Power and Shot
-          Accuracy, with Weight, Off. Awareness and Stickhandling a little against. A middleweight (Weight 7 to 9 in the
+          Accuracy, with Weight, Offensive Awareness and Stick Handling a little against. A middleweight (Weight 7 to 9 in the
           0–15 view) loses about 10 more points, since they are not really suited to either kind of check.
         </li>
         <li>
@@ -901,7 +903,7 @@ export function GuidesPage() {
         <li>Exactly how much Weight costs is not certain, but heavy stars come out lower either way.</li>
         <li>Defencemen are valued mainly on offence; how much they stop goals against is not measured yet.</li>
         <li>
-          Off. and Def. Awareness count for almost nothing. They make very little difference, and only to the skaters a
+          Offensive and Defensive Awareness count for almost nothing. They make very little difference, and only to the skaters a
           person is not controlling.
         </li>
       </ul>
@@ -912,11 +914,11 @@ export function GuidesPage() {
       </p>
       <ul>
         <li>
-          <b>Forwards</b>: Speed, Shot Power, Shot Accuracy, Agility and Stickhandling, almost equally, and a little for
+          <b>Forwards</b>: Speed, Shot Power, Shot Accuracy, Agility and Stick Handling, almost equally, and a little for
           Weight.
         </li>
         <li>
-          <b>Defencemen</b>: Stickhandling and Speed most, then Off. Awareness, Weight and Checking, with Pass Accuracy
+          <b>Defencemen</b>: Stick Handling and Speed most, then Offensive Awareness, Weight and Checking, with Pass Accuracy
           and a little Agility, Shot Power and Shot Accuracy against. A defenceman with Weight 7 or more in the 0–15
           view is worth about 15 points more than a lighter one.
         </li>

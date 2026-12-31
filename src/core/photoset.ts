@@ -71,7 +71,7 @@ export function importPhotoSet(
 ): PhotoSetResult {
   const result: PhotoSetResult = { project, replaced: [], unchanged: 0, problems: [] }
   if (!anyPhotos(project)) {
-    if (files.length > 0) result.problems.push(`${files.length} photo files were left out: this ROM keeps its player photos in a way the editor cannot read.`)
+    if (files.length > 0) result.problems.push(`${files.length === 1 ? '1 photo file was' : `${files.length} photo files were`} left out: this ROM keeps its player photos in a way the editor cannot read.`)
     return result
   }
   const teamNames = project.teams.map((team) => cleanName(teamDisplayName(team)).toLowerCase())

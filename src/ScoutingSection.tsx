@@ -99,7 +99,7 @@ export function ScoutingSection({ settings, original, onChange }: Props) {
           ))}
         </ul>
         <p className="note">
-          A line can't start with a stand-in in the game, so NOSE4Web puts a space before one there.
+          The game can't start a line with a stand-in, so NOSE4Web puts a space before it.
           {snes ? '' : ' The characters the game uses for stand-ins ( _ + $ [ ] < > | \\ @ # % = * ^ ; ) can only be stand-ins.'}
         </p>
       </details>

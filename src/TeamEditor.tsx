@@ -314,7 +314,7 @@ export function TeamEditor(props: Props) {
   // Each position offers only the players it is for: goalies in goal, defence
   // on defence, forwards up front and as the extra attacker (core/lines.ts). One
   // the ROM already has out of their role is kept, and shown as such.
-  const roleWord = { goalie: 'goalie', defence: 'defence', forward: 'forward' }
+  const roleWord = { goalie: 'goalie', defence: 'defenceman', forward: 'forward' }
   // On both systems the penalty-kill lines show four rows in the game's Edit
   // Lines; their RW place is hidden, but it is the skater a short-handed team
   // puts on when it pulls its goalie (SetPlList fills G, LD, RD, C, LW, RW,
@@ -330,7 +330,7 @@ export function TeamEditor(props: Props) {
     const title = repeated
       ? `${team.players[current - 1].name} is in two positions on this line. The game plays it a skater short: choose someone else for one of them.`
       : outOfRole
-        ? `${team.players[current - 1].name} is a ${roleWord[playerRole(team, current)]}, not a ${slotRole(slot) === 'defence' ? 'defenceman' : slotRole(slot)}. Only the ROM put them here; the list offers the ${slotRole(slot) === 'goalie' ? 'goalies' : slotRole(slot) === 'defence' ? 'defencemen' : 'forwards'}.`
+        ? `${team.players[current - 1].name} is a ${roleWord[playerRole(team, current)]}, not a ${slotRole(slot) === 'defence' ? 'defenceman' : slotRole(slot)}. The ROM already had them here; the list otherwise offers only ${slotRole(slot) === 'goalie' ? 'goalies' : slotRole(slot) === 'defence' ? 'defencemen' : 'forwards'}.`
         : hiddenRw(l, slot)
           ? "Not shown in the game's Edit Lines, which gives a penalty-kill line four rows: this is the skater who comes on when the team pulls its goalie while short-handed. The extra attacker (EA) comes on only at full strength."
           : undefined

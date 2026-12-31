@@ -117,11 +117,11 @@ export function pasteConversionNote(text: string, game: CopyKinds): string {
   )
   const changes = [
     ...(done.some((d) => d.weights) ? ['weights moved to the nearest here'] : []),
-    ...(done.some((d) => d.hands) ? ['shooting hands turned, as the two games keep them the other way round'] : []),
+    ...(done.some((d) => d.hands) ? ['shooting hands turned, as the two games keep them the other way round from each other'] : []),
     ...(done.some((d) => d.stickHandling) ? ['stick handling restated between 7 steps and 16'] : []),
   ]
   const stored = done.some((d) => d.unconverted.length > 0) ? ' Some attributes the two ROMs keep on different scales came across as stored: check them.' : ''
-  return (changes.length > 0 ? ` From the other game: ${changes.join(', ')}, so they play as they did.` : '') + stored
+  return (changes.length > 0 ? ` Changed to suit this ROM: ${changes.join(', ')}, so they play as they did.` : '') + stored
 }
 
 export function copiedPlayerCount(text: string): number {

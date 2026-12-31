@@ -214,7 +214,7 @@ export function LeaguePage({ project, onGoToTeam, onMovePlayers }: Props) {
                         const to = Number(e.target.value)
                         const full = p.role === 'F' && project.teams[to].forwards >= MAX_FORWARDS
                         const problem = onMovePlayers(p.team, [p.index], to)
-                        const place = full ? 'defenceman, as it has all the forwards it can' : p.role === 'G' ? 'goalie' : p.role === 'F' ? 'forward' : 'defenceman'
+                        const place = full ? 'defenceman, as it already has the most forwards a team can have' : p.role === 'G' ? 'goalie' : p.role === 'F' ? 'forward' : 'defenceman'
                         setMoved(
                           problem
                             ? { text: problem, failed: true }

@@ -59,8 +59,8 @@ export function SplashScreenSection({ project, opened, onChange }: Props) {
         Presents in the original game. A picture of your own takes the whole screen, 320 by 224 pixels: a picture of
         another size is fitted inside it, centred on black. The screen can show up to 60 colours, and only a few in
         any small area, so a very colourful picture is simplified to fit. wboy's 30-team ROMs already have a splash
-        screen of their own, which shows here. How long the screen stays is the intro screen wait on the Hacks
-        page.
+        screen of their own, which shows here. <b>Intro screen wait</b> on the Hacks page sets how long the
+        screen stays.
       </p>
       <PictureView picture={splash.picture} palette={splash.palette} scale={2} />
       <p>
@@ -99,7 +99,7 @@ export function SplashScreenSection({ project, opened, onChange }: Props) {
               ? 'A picture of your own.'
               : splash.ownColours
                 ? 'This ROM has a picture of its own.'
-                : "This ROM has a picture of its own, drawn in the original screen's colours, as wboy's ROMs have it: importing it again gives it its own."}
+                : "This ROM has a picture of its own, drawn in the original screen's colours, as wboy's ROMs have it. Export it and import it again to give it colours of its own."}
         </span>
       </p>
       {notice && <p className={failed ? 'error' : 'note'}>{notice}</p>}

@@ -249,7 +249,7 @@ export function checkProject(project: RomProject): Finding[] {
         where: labels[team],
         team,
         message:
-          "Its logo was laid out by an earlier NOSE4Web in a way that can show stray blocks of colour in the game, on it or elsewhere on the screen. Download the ROM from NOSE4Web and it is laid out again, looking the same.",
+          "Its logo was laid out by an earlier version of NOSE4Web in a way that can show stray blocks of colour in the game, on the logo or elsewhere on the screen. Download the ROM from NOSE4Web to fix it: the logo is laid out again and looks the same.",
       })
     }
   }
@@ -300,7 +300,7 @@ export function checkProject(project: RomProject): Finding[] {
       findings.push({
         level: 'note',
         where,
-        message: `The script has ${scouting.missing === 1 ? 'one line' : `${scouting.missing} lines`} fewer than the game expects, as if taken out by hand, so the lines after it show at the wrong times, and the game freezes when one team is much hotter than the other. "Put the missing line back" in Ron Barr's matchup screen text, on the Game settings page, fixes it.`,
+        message: `The script has ${scouting.missing === 1 ? 'one line' : `${scouting.missing} lines`} fewer than the game expects, as if taken out by hand, so the lines after it show at the wrong times, and the game freezes when one team is much hotter than the other. "Put the missing ${scouting.missing === 1 ? 'line' : 'lines'} back" in Ron Barr's matchup screen text, on the Game settings page, fixes it.`,
       })
     }
     const blank = scouting.lines.findIndex((line) => line.blank && line.text.trim())

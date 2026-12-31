@@ -3765,14 +3765,14 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   threeStars: (c) =>
     `The three stars are chosen by a fuller formula: goals, assists, shots and checks for skaters, and goals against, shots faced and shutouts for goalies, made for line changes ${c.threeStars === 'linesOn' ? 'on' : 'off'}.`,
   bodychecks: "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
-  timeOnIce: "Player Stats has a Time On Ice page (right past Penalty Minutes), sorted by each player's time on ice.",
+  timeOnIce: "Player Stats has a Time On Ice page (press right past Penalty Minutes), sorted by each player's time on ice.",
   giveaways: "Each player's giveaways and takeaways are counted and shown on Player Stats pages of their own, and Game Stats shows each team's as Give/Takeaways. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line.",
   blockedShots: (c) =>
     `Each skater's blocked shots (shots by the other team that hit their body) are counted and shown on a Player Stats page of their own${c.giveaways ? '' : ", and Game Stats shows each team's as Blocked Shots"}.`,
   boxScoreQr: "After the game, QR CODE on the menu's STATS tab, or C on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   shotMap: "SHOT MAP on the menu's STATS tab shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.",
   boxScoreQrAfter: 'The box-score QR code also comes up by itself at the end of the game, before the menu.',
-  intermissionReport: 'Between periods, the menu box first shows a few facts about the game.',
+  intermissionReport: 'Between periods and at the end of the game, the menu box first shows a few facts about the game.',
   fightMomentum: "The team whose player wins a fight gets +2 Agility and +2 Speed for its skaters for 90 seconds of play.",
   fightsFour: 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
@@ -3826,10 +3826,10 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
       ? 'A speed burst costs no energy.'
       : `A speed burst costs ${c.burstEnergy} energy (${Math.round((c.burstEnergy / 4096) * 100)}% of full), where the original costs ${N.burstEnergy}.`,
   hitEnergy: (c) =>
-    `With line changes on, a skater knocked down by a check or a poke check loses ${energyText(c.hitEnergy)} of their energy, so they slow and tire sooner; the original game takes none.`,
-  holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of their energy; the original game takes none.`,
+    `With line changes on, a skater knocked down by a check or a poke check loses ${energyText(c.hitEnergy)} of full energy, so they slow and tire sooner; the original game takes none.`,
+  holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of full energy; the original game takes none.`,
   injuryBonus: (c) =>
-    `Each knockdown a skater takes, the hit itself included, makes a hit that can injure that skater about ${chance(c.injuryBonus)} in 100 more likely to (at most about ${chance(c.injuryCap)} in 100 in all), and half of it wears off at each intermission; only the few hits that can injure in the original game are affected.`,
+    `Each knockdown a skater takes, the hit itself included, makes a hit that can injure them about ${chance(c.injuryBonus)} in 100 more likely to do so (at most about ${chance(c.injuryCap)} in 100 in all). Half of it wears off at each intermission. Only the few hits that can injure in the original game are affected.`,
   injuryCap: (c) => `The injury risk knockdowns add is at most about ${chance(c.injuryCap)} in 100 more on a hit that can injure.`,
   goalieHold: (c) =>
     c.goalieHold === 0
@@ -3857,7 +3857,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   turnRate: (c) => `Skaters ${more(c.turnRate, N.turnRate, 'stop and turn more sharply', 'take a longer, sliding stop')} when they reverse (${c.turnRate}, where the original has ${N.turnRate}).`,
   puckFriction: (c) => `The puck slows ${c.puckFriction < N.puckFriction ? 'faster' : 'more slowly'} on the ice than in the original game; skaters glide as before.`,
   choppyIce: 'The puck slows a little more as each period wears on, up to a quarter more by its end, and the ice is fresh again after each intermission.',
-  noFlips: 'No flip passes: A with the puck in your own end or the neutral zone does nothing. The computer still flips the puck out of its end.',
+  noFlips: 'No flip passes: A with the puck in your own end or the neutral zone does nothing (held, it still opens the line change box). The computer still flips the puck out of its end.',
   ppPkFix:
     "A team's power play and penalty kill ratings work as set: the original game mixes the two up, so teams meant to be weak at both had the best power play.",
   faceoffFix:
@@ -3868,7 +3868,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   shotScatterFix: 'Shots at the bottom net miss as often as shots at the top net.',
   stickReachFix: "A stick reaches the puck in a circle, as NHL 94 has it, and less far right after a pass, so there are fewer quick steals.",
   bodyBlockFix: "A puck that hits a skater's body bounces off them, as in NHL 94, so skaters block shots and passes.",
-  lockedChangeFix: 'B switches to another skater while yours is down, checking or bursting, as in NHL 94, where the press was lost.',
+  lockedChangeFix: "B switches to another skater while yours is down, checking or bursting, as in NHL 94; in the original NHL '95 the press is usually lost.",
   skatersFix: 'A team always has at least three skaters, however many of its players are in the box.',
   benchHopFix: 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
   stickShots: "A hard low shot knocked away by the goalie's stick counts as a shot on goal, as one they catch does.",
@@ -3916,7 +3916,7 @@ export const NHL95_HACK_TEXTS: Record<Nhl95Hack, string | ((choices: Nhl95HackCh
   rocketFix:
     "No more rocket passes: every pass goes at its normal speed, where the original game sends some up to twice as fast, or faster still. NHL '95's slow flat pass stays slow.",
   passFix:
-    "Passes go to the teammate you're pointing at, as in NHL 94. In the original NHL '95 a pass now and then goes straight across instead of to a teammate off at an angle on that side, or back to a teammate behind the passer. The soft pass is unchanged.",
+    "Passes go to the teammate you're pointing at, as in NHL 94. In the original NHL '95 a pass now and then goes straight across instead of to a teammate off at an angle on that side, or back to a teammate behind the passer. The flip pass (A) is unchanged.",
 }
 
 // Where each is shown: the page's sections, and the hack sheet's.

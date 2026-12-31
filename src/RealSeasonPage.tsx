@@ -205,8 +205,9 @@ export function RealSeasonPage({ project, onChange, kept, onKeep }: Props) {
       <h2>Real NHL season</h2>
       <PageHelp help={['realseason']} guides={['season', 'ratings']} />
       <p className="note">
-        Fills teams with the players of a real NHL season, 1967-68 on, rated from that season's stats: where each player
-        stands among that season's players, given out in the same proportions as the original NHL 94's ratings, with no limit on top ratings. Each
+        Fills teams with the players of a real NHL season, from 1967-68 on, rated by where each player's stats
+        stand among that season's players. The ratings are given out in the same proportions as the original NHL 94's,
+        except that a season with more standout players has more top ratings. Each
         team gets the players with the most games for it, newly built lines, Offence and Defence ratings by its goals
         for and against, and (from 1977-78) power play and penalty kill ratings by that season's percentages. Undo
         takes it all back.
@@ -343,8 +344,8 @@ export function RealSeasonPage({ project, onChange, kept, onKeep }: Props) {
             ratings that season gives them (weight and hands too). Everyone who played counts: a player with too few games
             for a roster is rated against those who made one. Players not in the season keep their ratings. A name the
             season has twice is matched by number as well; a first initial and last name (J. Giguere), or a last name
-            with letters left out (Feathrston), is matched where only one player fits. The list after shows each match
-            made that way, to check.
+            with letters left out (Feathrston), is matched where only one player fits. The notes that appear afterwards
+            show each match made that way, to check.
           </p>
           <p>
             <button disabled={!rerate || rerate.rerated === 0} onClick={rerateAll}>
@@ -371,7 +372,7 @@ export function RealSeasonPage({ project, onChange, kept, onKeep }: Props) {
                 {era.shootout
                   ? `a shootout after one overtime, the three-round shootout, and ${era.skaters} on ${era.skaters} overtime in the regular season.`
                   : `a tied game ends in a tie after one overtime, played ${era.skaters} on ${era.skaters}.`}{' '}
-                The playoffs play overtime until a goal, 5 on 5, as they did then. The overtime's length stays as Game
+                The playoffs play overtime until a goal, 5 on 5, as they always have. The overtime's length stays as Game
                 settings has it. Undo takes it back.
               </p>
               {eraPlan.skipped.length > 0 && (

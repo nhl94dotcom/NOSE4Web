@@ -154,7 +154,7 @@ test.describe('without a ROM', () => {
   test('explains when a file is not a ROM', async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles({ name: 'notes.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('hello') })
-    await expect(page.getByText("This file is not a Sega Genesis ROM or NHL '94 for the SNES.")).toBeVisible()
+    await expect(page.getByText('This file is not a Sega Genesis ROM or NHL 94 for the SNES.')).toBeVisible()
   })
 })
 
@@ -2137,7 +2137,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(found.first()).toContainText('Los Angeles Kings')
     page.once('dialog', (dialog) => void dialog.accept())
     await found.first().getByLabel('Move Wayne Gretzky to').selectOption({ label: 'Edmonton Oilers' })
-    await expect(page.getByText('Wayne Gretzky moved from Los Angeles Kings to Edmonton Oilers, after its last defenceman, as it has all the forwards it can. Undo takes it back.')).toBeVisible()
+    await expect(page.getByText('Wayne Gretzky moved from Los Angeles Kings to Edmonton Oilers, after its last defenceman, as it already has the most forwards a team can have. Undo takes it back.')).toBeVisible()
     await expect(found.first()).toContainText('Edmonton Oilers')
     await page.getByRole('button', { name: 'Undo' }).click()
     // Anaheim has room, so nothing is asked.
@@ -4017,7 +4017,7 @@ test.describe('with the SNES game', () => {
     await expect(teamList(page).locator('option')).toHaveCount(28)
   await expect(pageEntries(page)).toHaveCount(22)
     await expect(entry(page, 'Picture files')).toHaveCount(1)
-    await expect(page.getByText("This ROM is NHL '94 for the SNES.")).toBeVisible()
+    await expect(page.getByText('This ROM is NHL 94 for the SNES.')).toBeVisible()
 
     await team(page, 'Boston Bruins').click()
     await nameOf(rows(page, 'Skaters').first()).fill('Snes Edit')

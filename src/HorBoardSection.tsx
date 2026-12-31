@@ -78,11 +78,11 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
       <h2>Side-on scoreboard</h2>
       <p className="note">
         The rink seen from the side, behind the pause menu, the intermission and a penalty's side-on view: a place for a
-        league's logo or ads on the boards and glass (about rows 17 to 21 of the 28, 136 to 175 pixels down). The team
-        blocks, scores and clock cover rows 2 to 5, and the menu box, the intermission's scores and a penalty's name bar
-        cover their parts while they show. It is drawn in the rink's own colours (the Rink colours above), all of them
-        to use; a picture of your own, 256 by 224 pixels as <b>Export as PNG</b> saves it, has room for{' '}
-        {HOR_MOST_TILES} different 8 by 8 squares. <b>Edit the side-on scoreboard…</b> draws on it here, each stroke
+        league's logo or ads on the boards and glass (about 136 to 175 pixels from the top). The team blocks, scores and
+        clock cover the part about 16 to 47 pixels from the top, and the menu box, the intermission's scores and a
+        penalty's name bar cover their parts while they show. It is drawn in the rink's own colours (those under{' '}
+        <b>Ice</b> and <b>Arena</b>), and you can use all of them. A picture of your own has to be 256 by 224 pixels, as{' '}
+        <b>Export as PNG</b> saves it, and has room for {HOR_MOST_TILES} different 8 by 8 squares. <b>Edit the side-on scoreboard…</b> draws on it here, each stroke
         going in as you draw. Tested in the game by the NHL94 Match Viewer project.
       </p>
       {showFans && sideOn ? (
@@ -148,8 +148,8 @@ export function HorBoardSection({ project, opened, onChange }: Props) {
           </button>{' '}
           <span className="note">
             {showFans ? `${sideOn.length} groups of fans, ${sideOn.filter((f) => f.hidden).length} hidden (red crosses); an orange box is a group partly hidden. Click a box to hide or show that group. ` : ''}
-            The fans who move are drawn over the crowd by the game. Those over a crowd you change here are hidden as it
-            changes. Tested in the game by the NHL94 Match Viewer project.
+            The game draws the fans who move over the crowd. When you change the crowd here, the fans over the changed part
+            are hidden. Tested in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}

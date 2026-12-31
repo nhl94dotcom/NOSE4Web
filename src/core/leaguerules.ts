@@ -148,7 +148,7 @@ export function checkLeagueRules(project: RomProject): Finding[] {
       const worn = new Map<number, string[]>()
       for (const p of roster) worn.set(p.player.jersey, [...(worn.get(p.player.jersey) ?? []), p.player.name])
       for (const [jersey, names] of worn) {
-        if (names.length > 1) add(t, `${names.join(' and ')} both wear number ${number(jersey)}.`)
+        if (names.length > 1) add(t, `${names.join(' and ')} ${names.length === 2 ? 'both' : 'all'} wear number ${number(jersey)}.`)
       }
     }
   })

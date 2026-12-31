@@ -127,7 +127,7 @@ export function SnesRinkEditor({ project, original, onChange, onProject }: Props
         <p className="note">
           The rink is the same for every game; the home team's centre ice logo is put in its middle, and the players on
           the benches are drawn in the two teams' uniform colours. The game also uses some of these colours for other
-          graphics, so a change can show there too. <b>Each home team's crowd colours</b>, below, dresses the crowd by
+          graphics, so a change can show there too. <b>Each home team's crowd colours</b> dresses the crowd by
           home team.
         </p>
         <p>
@@ -178,20 +178,19 @@ export function SnesRinkEditor({ project, original, onChange, onProject }: Props
           )}
         </p>
         <p className="note">
-          <b>Export as PNG</b> saves the whole rink, the boards, benches, penalty boxes and crowd too (in the rink's own
-          colours, the first two teams on the benches, whoever is chosen above, and without a centre ice logo), to
-          look at or to draw on in a paint program. <b>Import a PNG</b> puts an edited one back: the same size (or only
-          its top 680 rows), each square of 8 by 8 pixels in the colours its square has now, matched to the nearest; a rink
-          square may take the rink's other colour row instead if its pixels fit it better (the crowd's skin colours are
-          only in that row). The
-          centre ice logo's place and the replay icon stay as they are. The crowd moves by the game redrawing its own
-          squares: a crowd square you draw over becomes a square of your own and stops moving (on the side view too), and
-          one you leave alone keeps moving. The rows below the
-          rink (from 680 pixels down) are the pause and intermission scoreboard's side view: with the whole picture, 904
-          rows, ads can go on its boards and glass too (its left 256 pixels show, from about 680 to 840 down). The rink has room for its own squares and about 85 more; a square that
+          <b>Export as PNG</b> saves the whole rink, the boards, benches, penalty boxes and crowd too, to
+          look at or to draw on in a paint program. It is saved in the rink's own colours, with the first two teams on the
+          benches, whichever teams are chosen above, and without a centre ice logo. <b>Import a PNG</b> puts an edited one
+          back. It has to be the same size (or only its top 680 rows). Each square of 8 by 8 pixels keeps to the row of
+          colours it has now, your colours matched to the nearest in it; a rink square may change between rows 0 and 1 if
+          its pixels fit the other better (only one of them has the crowd's skin colours). The
+          centre ice logo's place and the replay icon stay as they are. A crowd square you draw over stops moving (on the
+          side view too), and one you leave alone keeps moving. The rows below the
+          rink (from 680 pixels down) are the side view: the boards and stands seen from the side at a pause, an
+          intermission or a penalty. Import the whole picture, all 904 rows, to put ads on its boards and glass too (only
+          its left 256 pixels show, from about 680 to 840 down). The rink has room for its own squares and about 85 more; a square that
           repeats another, turned round or not, costs nothing. <b>Edit the rink…</b> draws on it here, a stroke at a
-          time, with the same rules, and <b>Edit the pause side view…</b> the side view's rows below it (the boards and stands
-          seen from the side at a pause, an intermission or a penalty). Tested in the game by
+          time, with the same rules, and <b>Edit the pause side view…</b> draws on the side view. Tested in the game by
           the NHL94 Match Viewer project.
         </p>
         {message && <p className={message.failed ? 'error' : 'note'}>{message.text}</p>}

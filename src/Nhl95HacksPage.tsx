@@ -214,7 +214,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       A computer centre defending outside their own zone is meant to stand between the puck and their net. In the original
       game, at one end of the rink they go the wrong way: they drop back as the puck goes up the ice and come out as it
-      nears their blue line. Each team has it every other period. With this on they cover the right spot at both ends.
+      nears their blue line. Teams change ends each period, so it happens to each team every other period. With this on they cover the right spot at both ends.
       In NHL '95 it only matters while the puck is loose: with a player on the puck the centre covers in another way,
       which is right at both ends. Found by chaos. {FROM_94}
     </p>
@@ -298,7 +298,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       After a goal the instant replay shows the last few seconds before it, once, then the game goes on to the faceoff.
       A, B, C or Start on any controller skips it. There is no replay after a penalty shot or shootout goal, or in
-      Practice. As in NHL 94. {TESTED}
+      Practice Mode. As in NHL 94. {TESTED}
     </p>
   ),
   runawayFix: (
@@ -344,7 +344,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       Brings back the fights EA drew for NHL '95 but left out: Vancecookcobxin's fighting patch, with a fix by the NHL94
       Match Viewer project. A hard check can start a fight between two players with Fighting ratings (in
-      Handed/Fighting), more often as a game gets rougher. To start one a player needs 71 or more (42 in Arcade Mode),
+      the H/F column on the team pages), more often as a game gets rougher. To start one a player needs 71 or more (42 in Arcade Mode),
       and their opponent 14 or more. They trade punches (C high, B low, A grab) until one goes down, and both get five
       minutes. Game Setup gets a Fighting setting: Off, On, or On - Arcade Mode, with more fights. The WN95HL's Season 18
       ROM rates no one for fighting, so give players ratings before anyone can fight. {TESTED}
@@ -379,7 +379,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
   comebackFix: (
     <p className="note">
       A team tied or behind in the third period is meant to get a small boost late on, but the original game has it the
-      wrong way round: the boost comes in the first half of the period and goes for the second. With the fix it comes in
+      wrong way round: the boost comes in the first half of the period and is gone in the second. With the fix it comes in
       the second half. Overtime is not affected: both teams have the boost all through it. {FROM_94}
     </p>
   ),
@@ -387,7 +387,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
     <p className="note">
       The game aims one-timers itself. When the goalie has wandered out of position it aims just under the crossbar, and
       from close in many go over or hit the bar. The fix aims at the middle of the net instead, as the game already does
-      with no goalie at all. Penalty shots and shootouts are unchanged. An option, not a recommended fix. {FROM_94}
+      with no goalie at all. Penalty shots and shootouts are unchanged. A matter of taste. {FROM_94}
     </p>
   ),
   blindRingFix: (
@@ -395,7 +395,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
       When a low loose puck comes near the goalie's stick, the original game leaves it to the stick alone, but the stick
       only stops a puck right at its blade. A puck in between touches nothing and slides on, which is how some five-hole
       goals go in; NHL '95's gap is bigger than NHL 94's. The fix lets the goalie's body play those pucks, stopping or
-      holding them as the goalie's ratings allow. An option, not a recommended fix. {FROM_94}
+      holding them as the goalie's ratings allow. A matter of taste. {FROM_94}
     </p>
   ),
   nhlShootout: (
@@ -408,7 +408,7 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
   seasonShootout: (
     <p className="note">
       A regular-season game still tied after its overtime goes to a shootout, played as in Shootout mode: five shooters a
-      side, then sudden death. The winners get one goal more in the score, so no game ends in a tie; the shootout itself
+      side (three with the NHL shootout on), then sudden death. The winners get one goal more in the score, so no game ends in a tie; the shootout itself
       counts in no statistics. Playoff games are unchanged. Only one of the three ways of settling a tie can be on.{' '}
       {TESTED}
     </p>
@@ -440,8 +440,8 @@ const MORE: Partial<Record<Nhl95Hack, ReactNode>> = {
       When you pass, the game looks for a teammate in the direction you're pointing. NHL '95 changed a small part of how
       it works that direction out, so now and then a pass goes straight across instead of to a teammate off at an angle,
       or back to a teammate behind the passer. The fix puts back NHL 94's way. Only the regular pass (B) changes, not
-      the soft pass (A). Computer players turn the same way, so they may move a little differently too. An option, not
-      a recommended fix: some leagues may prefer passing as NHL '95 has always done it. {TESTED}
+      the flip pass (A). Computer players turn the same way, so they may move a little differently too. A matter of
+      taste: some leagues may prefer passing as NHL '95 has always done it. {TESTED}
     </p>
   ),
 }
@@ -457,23 +457,23 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       skaters, and goals against, shots faced and shutouts for goalies. Choose it for how the ROM will mostly be played:
       skaters are given a little more with line changes on, when each plays less. It works without Bodycheck
       statistics. NOSE4Web's version before 26 November 2026 made a goalie first star nearly every game; this one
-      gives a shot faced the same weight as the SNES option. When a goal in the first overtime wins the game, its
+      counts each shot faced for less. When a goal in the first overtime wins the game, its
       scorer is first star, as in the original game.
     </>
   ),
   bodychecks: () => (
     <>
       Counts each player's checks while the clock runs and shows them in Player Stats as Chk, where penalty minutes were
-      (sorted as Checks For); players' penalty minutes are then not kept. It counts the checks a player gives; unlike
+      (the Penalty Minutes page becomes Checks For); players' penalty minutes are then not kept. It counts the checks a player gives; unlike
       NHL 94's version, the checks they take are not counted.
     </>
   ),
   timeOnIce: () => (
     <>
       The game counts each player's time on ice but never shows it. This adds a Time On Ice page to Player Stats: press
-      right past Penalty Minutes, and the players are sorted by their time on ice, each row showing goals, assists, points
-      and the time (m:ss, up to 99:59). Playoff stats are unchanged. With giveaways and takeaways on, it comes after their
-      two pages.
+      right past Penalty Minutes (or Checks For), and the players are sorted by their time on ice, each row showing goals,
+      assists, points and the time (m:ss, up to 99:59). Playoff stats are unchanged. The giveaways, takeaways and blocked
+      shots pages come before it when those are on.
     </>
   ),
   giveaways: () => (
@@ -503,14 +503,13 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       box score as a QR code. Scan it with a phone or take a screenshot, then open it on NOSE4Web's Box scores page. It
       holds the score, shots and goals by period, team stats, the scoring and penalty summaries and every player's
       stats, with giveaways, takeaways and blocked shots when those are on. Any button goes back. On a 1 MB ROM it
-      makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.
+      makes the ROM 2 MB.
     </>
   ),
   boxScoreQrAfter: () => (
     <>
       With the box-score QR code on: the QR code comes up by itself at the end of the game, before the menu. A on
-      controller 1 goes on to the menu. Not in Shootout mode or Practice Mode. Tested in the game by the NHL94 Match
-      Viewer project.
+      controller 1 goes on to the menu. Not in Shootout mode or Practice Mode.
     </>
   ),
   shotMap: () => (
@@ -523,16 +522,15 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       Left and Right step through the periods; in a pause, the period being played has its own view once it has a
       shot. A, B, C or Start goes back. A shot a teammate tips on the way, or a skater of the other team stops with
       their stick, stays a missed shot, and a shot off the post shows as a save, as the game counts it as a shot on
-      goal. With stick deflections counted as shots, those saves are saves on the map too. Nothing counts after the
-      whistle, in highlights or in a shootout. Each new game starts with an empty map. Tested in the game by the NHL94
-      Match Viewer project.
+      goal. With <b>Count stick deflections as shots</b> on, the saves it counts are saves on the map too. Nothing counts
+      after the whistle, in highlights or in a shootout. Each new game starts with an empty map.
     </>
   ),
   intermissionReport: () => (
     <>
       Between periods and at the end of the game, before the menu, the menu's box shows up to two pages of facts about
-      the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer
-      and shorthanded goals, passing and the score, the four that stand out most. The pages turn by themselves, after
+      the game. They are the four that stand out most, from scorers, a goalie who has stopped every shot, shots, the power
+      play, faceoffs, hits, breakaways, one-timer and short-handed goals, passing and the score. The pages turn by themselves, after
       about three seconds each. START goes straight to the menu; A, B or C turns the page. Not shown in a shootout or in
       Practice Mode.
     </>
@@ -569,7 +567,7 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With fighting on: what a fight leaves on the ice, however long its penalty is. Off: each fighter's team puts in a
       substitute and play stays 5 on 5. On: neither team does, so play is 4 on 4 until the two come out of the box, and
       a power-play goal lets out the player with the least time left, so it ends a minor before a fighter's longer
-      penalty. Needs Fighting. Tested in the game by the NHL94 Match Viewer project.
+      penalty. Needs Fighting.
     </>
   ),
   fightOnce: () => <>With fighting on: a player who has fought cannot fight again that game. A hard hit with that player stays a hit. Needs Fighting.</>,
@@ -578,8 +576,8 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The game
       allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting majors, and an
       instigator minor may be given as in any fight. Not after the final whistle, in overtime, shootouts or penalty shots,
-      and never with a goalie or a player already given a penalty. Since 2026-12-09, also never with an injured player or
-      one skating to the bench or the box. Needs Fighting. {TESTED}
+      and never with a goalie or a player already given a penalty. Since 9 December 2026, also never with an injured
+      player or one skating to the bench or the box. Needs Fighting.
     </>
   ),
   instigator: () => (
@@ -611,7 +609,7 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       A matter of taste: the referee evens things up. After two or more penalties in a row against one team, that team
       is called about a third less often and the other team about half again as often, until the other team gets a
       penalty. A minor and its misconduct count as one call, and a fight or matching penalties end the run. Goalie
-      interference is not changed. Works with Referees.
+      interference is not changed. Works with Referee strictness.
     </>
   ),
   bCheckPenaltiesOff: () => (
@@ -669,7 +667,7 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       99 minutes. Game Setup's Period Length offers three of the game's four lengths; this adds the fourth, in Season
       Setup too (set it and its menu text on the Game settings page; the original game's is 30 seconds). A regular-season
       game played at it gets this many seconds of overtime ({c.fourthPeriodOvertime === 0 ? 'now off' : `now ${clockTime(c.fourthPeriodOvertime)}`}; 5940
-      is 99 minutes); 0 is off. The other lengths keep their overtime, and exhibition and season playoffs are as before.
+      is 99 minutes); 0 is off. The other lengths keep their overtime, and playoff games, in a season or not, are as before.
     </>
   ),
   stamina: () => <>With line changes on, players on the ice do not tire, so lines need changing only when you want to.</>,
@@ -696,7 +694,10 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
     </>
   ),
   holdEnergy: () => (
-    <>The same for a skater caught by a hold or hook, once each time it catches them in play. Recommended in NHL 94: {RECOMMENDED_HOLD_ENERGY}, half a knockdown's.</>
+    <>
+      A skater caught by a hold or hook loses this much energy, out of 4096, once each time it catches them in play. 0 is
+      the original game. Only with line changes on. Recommended in NHL 94: {RECOMMENDED_HOLD_ENERGY}, half a knockdown's.
+    </>
   ),
   injuryBonus: () => (
     <>
@@ -740,15 +741,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   goalieLetThrough: () => (
     <>
       In the original game a goalie stops every shot that reaches their body. This lets the set share of those shots, in
-      percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick
+      per cent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off. Shots their stick
       stops are not affected. The same for every goalie, unless the next setting is on.
     </>
   ),
   goalieLetThroughRatings: () => (
     <>
-      With the setting above, makes its share an average: a goalie with high glove and stick ratings for where the puck
-      hits lets fewer through, a weak one more. NHL 94 also weighs the goalie's stance; NHL '95 has no stance odds to use.
-      Does nothing while the setting above is 0.
+      Makes the share set above an average: a goalie with high glove and stick ratings for where the puck hits lets fewer
+      through, a weak one more. NHL 94's version also weighs the goalie's stance; this one goes by the ratings alone. Does nothing while the setting above is 0.
     </>
   ),
   shotsOnAim: () => (
@@ -765,7 +765,7 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
       the original game.
     </>
   ),
-  goalieDelay: (_, stock) => <>How long a player holds B before they take control of their goalie; in sixtieths of a second: the original 17 is about a quarter of a second. The same for all four controllers. {stock}</>,
+  goalieDelay: (_, stock) => <>How long a player holds B before they take control of their goalie, in sixtieths of a second: the original 17 is about a quarter of a second. The same for all four controllers. {stock}</>,
   speedBurst: () => (
     <>
       The push the C button gives. 0 for the original game's, which is 32 for a fresh player and less for a tired one. Any
@@ -783,15 +783,14 @@ const SETTING_MORE: Partial<Record<Nhl95Hack, (c: Nhl95HackChoices, stock: strin
   choppyIce: () => (
     <>
       From a community idea: the ice wears as each period goes on, so the puck slows a little more, up to a quarter more by
-      the period's end, and is fresh again after each intermission. Only the puck. It goes with Puck friction above.
+      the period's end, and is fresh again after each intermission. Only the puck changes. It can be used with any Puck friction above.
     </>
   ),
   noFlips: () => (
     <>
       No flip passes for players. Letting go of A with the puck outside the attacking zone, which lifts it to a teammate,
       does nothing. In the attacking zone A still makes its fake shot, and A held still opens the line change box. The
-      computer still flips the puck out of its end, as in the original game. Tested in the game by the NHL94 Match
-      Viewer project.
+      computer still flips the puck out of its end, as in the original game.
     </>
   ),
   baseWeight: (c) => (
@@ -1053,9 +1052,10 @@ export function Nhl95HacksPage({ project, name, onChange, kept, onKeep }: Props)
       <PageHelp help={['hacks', 'nhl95']} guides={['hacks']} />
       <HacksIntro recommended={false}>
       <p className="note">
-        Fixes, settings and new options for NHL '95, most of them from the NHL94 Match Viewer project. Many are NHL
-        94's, brought over where NHL '95 works the same way; NHL 94's other hacks don't fit NHL '95 and are not offered
-        here. Each option shows what this ROM has now. Play a game on a hacked ROM before your league does.
+        Fixes, settings and new options for NHL '95. Most of the fixes are the NHL94 Match Viewer project's. Many of the
+        options are NHL 94's, brought over where NHL '95 works the same way; NHL 94's other hacks are not offered here.
+        The WN95HL, named in some of the notes, is a league that plays NHL '95 on its own 34-team ROMs. Each option shows
+        what this ROM has now. Play a game on a hacked ROM before your league does.
       </p>
       </HacksIntro>
       <HackShortcuts

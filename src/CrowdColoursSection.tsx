@@ -37,12 +37,12 @@ export function CrowdColoursSection({ project, onChange }: Props) {
     <section>
       <h2>Each home team's crowd colours</h2>
       <p className="note">
-        The crowd in the stands, in the home team's colours: two colours a team, each on its own shirts with a darker
-        shade of it beside, the faces and hair as they are.{' '}
+        The crowd in the stands can wear the home team's colours. Each team has two: the first for some of the shirts, the
+        second for others, each with a darker shade of it. Faces and hair stay as they are.{' '}
         {project.game.platform === 'snes'
-          ? 'On the SNES the free colours are the crowd’s blue and green shirts.'
-          : "On NHL '95 the rink's other colours are shared with the score box and the referee's box, so the crowd's are the ones each team can have; they show in the goal celebration and at the game's end too."}{' '}
-        A team left on <i>the crowd's own</i> keeps them. Tested in the game by the NHL94 Match Viewer project.
+          ? 'On the SNES these are the crowd’s blue and green shirts.'
+          : "On NHL '95 only the crowd's colours can be set by team, as the rink's others are shared with the score box and the referee's box. They show in the goal celebration and at the game's end too."}{' '}
+        A team left on <i>the crowd's own</i> has the game's usual shirts. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
         <button onClick={() => put(crowdColoursFromBanners(project), "Every team's crowd now wears its banner's two colours. Undo takes it back.")}>

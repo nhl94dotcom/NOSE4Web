@@ -167,7 +167,7 @@ export function importScreenSet(project: RomProject, images: (Image & { name: st
     }
     const shown = screen.read(next)
     if (!shown) {
-      problems.push(`${image.name}: this ROM has no ${screen.title.toLowerCase()} to put it in.`)
+      problems.push(`${image.name}: this ROM has no ${screen.title.toLowerCase().replace('stanley cup', 'Stanley Cup')} that can be changed.`)
       continue
     }
     if (samePicture(image, shown.picture, shown.palette, snes)) {

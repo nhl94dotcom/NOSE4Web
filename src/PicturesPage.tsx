@@ -118,7 +118,7 @@ export function PicturesPage({ project, setName, onChange }: Props) {
         Every team's {logos ? what : ''}
         {logos && anyPhotos(project) ? ', and ' : ''}
         {anyPhotos(project) ? "the players' own photos" : ''}
-        {screens.length > 0 ? `, and the whole screens a league makes its own (${screens.map((s) => s.title.toLowerCase()).join(', ')})` : ''} as PNG
+        {screens.length > 0 ? `, and the whole screens a league makes its own (${screens.map((s) => s.title.toLowerCase().replace('stanley cup', 'Stanley Cup')).join(', ')})` : ''} as PNG
         files in one zip, the way the spreadsheet files hold everything else: a league's whole look in one file. Use it
         to carry artwork to next season's ROM, to edit many pictures in one sitting, or to keep a copy.
       </p>
@@ -172,7 +172,7 @@ export function PicturesPage({ project, setName, onChange }: Props) {
           {snes ? '03_Buffalo_Sabres_centre_ice.png' : '03_Buffalo_Sabres_menu_logo.png'}: the number at
           the start is the team's place in the list, and the end says which picture. The team name in the middle is
           only for you. Files showing what the editor has already are skipped, so only pictures you changed are
-          replaced. A logo of another size is shrunk to fit; a banner or a screen must be its own size. A player photo, in the photos folder,
+          replaced. A bigger logo is shrunk to fit, and a smaller one is put in the middle. A banner must be its own size, or bigger in the same shape. A player photo, in the photos folder,
           goes to the player of its name on the team of its folder, wherever they are on the roster; it may be any
           size, as when imported on the team page. A Genesis player with no photo in the featured players is
           added to them. A screen, in the screens folder, goes in as on its own page (Game settings for the title screen,

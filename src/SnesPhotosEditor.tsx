@@ -89,13 +89,13 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
       <PageHelp help={['photos']} />
       <p className="note">
         Each player's photo, on the player cards and the matchup screens. Photos follow their players when players are moved, traded or reordered here;
-        Swap with puts right a ROM whose photos are on the wrong players. A photo is {PHOTO_SIZE} by {PHOTO_SIZE} pixels in the team's 15 photo colours, which all its photos share (see-through where the card shows
+        if a ROM has photos on the wrong players, <b>Swap with…</b> puts them right. A photo is {PHOTO_SIZE} by {PHOTO_SIZE} pixels in the team's 15 photo colours, which all its photos share (see-through where the card shows
         through). Import takes an image of any size, uses the square in its middle, and shows you how it will look before it goes in. A clear, evenly lit head and shoulders works best.
       </p>
       <h3>Uniform colours in the photos</h3>
       <p className="note">
-        The three colours the photos show the uniform in, separate from the home and away colours: change them along with
-        those, and every photo on the team, a player moved here too, shows the new ones.
+        The three colours the photos show the uniform in. They are separate from the home and away colours, so if you
+        change those, change these too. Every photo on the team uses them, including those of players moved here.
       </p>
       <PaletteEditor
         palette={palette.slice(UNIFORM)}
@@ -190,7 +190,7 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
                 </select>
               </p>
               {photo.generic ? (
-                <p className="note">A stand-in picture, shared by {photo.shared} other players with no photo of their own. Importing or drawing gives this player their own.</p>
+                <p className="note">A stand-in picture, shared by {photo.shared} other {photo.shared === 1 ? 'player' : 'players'} with no photo of their own. Importing or drawing gives this player their own.</p>
               ) : (
                 photo.shared > 0 && (
                   <p className="note">

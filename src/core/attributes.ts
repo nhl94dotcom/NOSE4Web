@@ -108,7 +108,7 @@ export function attributeNote(kind: AttributeKind): string {
     handedFighting: 'shooting hand, then fighting',
     gloveHand: 'left or right',
     handedFighting93: 'shooting hand, then fighting',
-    stickHandling95: 'NHL 95 keeps it in 16 steps',
+    stickHandling95: "NHL '95 keeps it in 16 steps",
     zero: 'not used by the game',
     value: 'the value stored, 0 to 15',
   }

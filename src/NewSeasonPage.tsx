@@ -54,7 +54,7 @@ export function NewSeasonPage({ project, opened, name, onChange, onNameChange }:
         </label>
         <label className="choice">
           <input type="checkbox" checked={clearFreeAgents} onChange={(e) => setClearFreeAgents(e.target.checked)} /> Let the{' '}
-          {project.freeAgents.length} free agents go
+          {project.freeAgents.length} free {project.freeAgents.length === 1 ? 'agent' : 'agents'} go
         </label>
       </p>
       <p>

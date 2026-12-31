@@ -363,7 +363,7 @@ export function withGreyFloor(rom: Uint8Array, colour: number | null, boxes?: bo
     writeU16(out, SETUPICE_HOOK.at + 6, OP_NOP)
   }
   if (!writeData(out, code, colour, withBoxes)) throw new Error('The benches’ floor could not be laid out on this rink.')
-  if (withBoxes && !(readU16(out, code + COLOUR_AT) & BOXES_BIT)) throw new Error('The penalty boxes’ floor does not fit with the benches’ in the room the floor has (12 sprites a rink).')
+  if (withBoxes && !(readU16(out, code + COLOUR_AT) & BOXES_BIT)) throw new Error('On this rink there is no room to draw the penalty boxes’ floor as well as the benches’.')
   return withCap(out, code, false)
 }
 

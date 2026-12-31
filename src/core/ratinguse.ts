@@ -45,7 +45,7 @@ export const GOALIE_RATING_USES: Record<string, string> = {
   StR: 'nothing: the game looks it up and never uses it',
   StL: 'nothing: the game looks it up and never uses it',
   GvR: 'nothing: the game looks it up and never uses it',
-  GvL: 'the reaching glove save, which takes 11 or more in play; in the original game this wraps round like Aggression, so a 3 allows it and a 4 does not',
+  GvL: 'whether the goalie can make the reaching glove save; in the original game this wraps round like Aggression, so a 3 can make it and a 4 cannot',
 }
 
 // Where the SNES game differs. It counts a rating as two and a half times its
@@ -62,7 +62,7 @@ export const SNES_SKATER_RATING_USES: Record<string, string> = {
   // 12 or more, a roll of 10-25 at least the impact, not with the clock stopped.
   StH: 'catching passes and loose pucks: the higher it is, the faster a puck the player can stop on their stick, up to about twice as fast at 6 as at 0, and the player a pass is aimed at gets a little more (shots get no help); stumbling rather than falling when hit, only at 5 or more (4 when hot or with bonuses), a chance that shrinks the harder the hit, and never after the whistle; and, after a steal, how long before either player can touch the puck again',
   Pas: 'how steady a pass\'s speed is, the speed of a pass to nobody, and how accurately the flip goes',
-  Agr: 'how often the player takes penalties; a bug in the SNES penalty roll makes a player you control at a working value of 12 (about a rating of 5) draw a penalty on every contact',
+  Agr: 'how often the player takes penalties; a bug in the SNES penalty roll makes a player you control whose Aggression counts as 12 in play (about a rating of 5) take a penalty on every contact',
 }
 
 export const SNES_GOALIE_RATING_USES: Record<string, string> = {

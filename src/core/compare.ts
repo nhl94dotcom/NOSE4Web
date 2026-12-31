@@ -187,7 +187,7 @@ function compareSettings(before: RomProject, after: RomProject): Difference[] {
     const lines = creditsNow.pages.flatMap((page, i) =>
       JSON.stringify(page) === JSON.stringify(creditsWas.pages[i]) ? [] : [`Page ${i + 1}: ${page.filter((line) => line.trim()).join(' / ') || '(blank)'}.`],
     )
-    if (creditsWas.pages.length > creditsNow.pages.length) lines.push(`${creditsWas.pages.length - creditsNow.pages.length} pages fewer, ${creditsNow.pages.length} in all.`)
+    if (creditsWas.pages.length > creditsNow.pages.length) lines.push(`${plural(creditsWas.pages.length - creditsNow.pages.length, 'page')} fewer, ${creditsNow.pages.length} in all.`)
     add('Title screen credits', lines)
   }
   const [scoutNow, scoutWas] = [now.scouting, old.scouting]

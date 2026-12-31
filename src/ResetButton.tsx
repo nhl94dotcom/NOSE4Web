@@ -13,8 +13,8 @@ export function ResetButton({ what, changed, onReset }: Props) {
       disabled={!changed}
       title={
         changed
-          ? `Puts the ${what} back to how they are in the ROM you opened. Undo brings your changes back.`
-          : `The ${what} are as they are in the ROM you opened.`
+          ? `Puts the ${what} back as in the ROM you opened. Undo brings your changes back.`
+          : `Nothing to reset: no change to the ${what} since the ROM was opened.`
       }
       onClick={onReset}
     >

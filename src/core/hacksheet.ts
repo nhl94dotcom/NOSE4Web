@@ -47,7 +47,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
     `Penalties last ${c.penaltySeconds < NO_HACKS.penaltySeconds ? 'less' : 'longer'} than they say: each penalty minute is ${c.penaltySeconds} seconds in the box, so ${penaltyLengths(c.penaltySeconds)}. The statistics still show the usual penalty minutes.`,
   shootoutInjuries: () => 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt: the next on the list shoots.',
   fightSeconds: (c) => `A fight keeps each fighter in the box ${clockTime(c.fightSeconds)}, whatever its minutes; the statistics still show its usual penalty minutes.`,
-  headBleeding: () => 'A player hurt for the game bleeds from the head while lying on the ice, as in NHLPA 93; only the look changes.',
+  headBleeding: () => 'A player hurt for the game bleeds from the head while lying on the ice, as in NHLPA \'93; only the look changes.',
   seasonTies: (c) =>
     c.seasonTies === 'shootoutNow'
       ? 'A regular-season game tied after period 3 goes straight to a shootout, with no overtime, the winners getting one goal more, so it never ends in a tie.'
@@ -55,7 +55,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       ? 'A regular-season game tied after overtime is settled by a shootout, the winners getting one goal more, so it never ends in a tie.'
       : 'A regular-season game tied after overtime plays more overtime until a goal, as the playoffs do, so it never ends in a tie.',
   fighting: (choices) =>
-    `Players can fight, as in NHLPA 93 (chaos's fighting patch): the main menu has a Fighting line, starting at ${choices.fighting === 'off' ? 'Off' : choices.fighting === 'arcade' ? 'On - Arcade Mode (more fights)' : 'On'}.`,
+    `Players can fight, as in NHLPA '93 (chaos's fighting patch): the main menu has a Fighting line, starting at ${choices.fighting === 'off' ? 'Off' : choices.fighting === 'arcade' ? 'On - Arcade Mode (more fights)' : 'On'}.`,
   repeatCheckFix: () =>
     'A player can knock down the same opponent again once they have got up, where in the original game the second check did nothing until some other check had landed.',
   openNetFix: () => 'A one-timer at an open net, with the goalie out of position, is aimed at the middle of the net, not just under the crossbar, where it often sailed over.',
@@ -65,7 +65,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   longNames: () => 'Long player names fit the penalty line and the goal box, shortened where needed, instead of running past the frame.',
   runawayFix: () => 'A skater no longer shoots off at up to twice top speed after a fall into the boards, a missed one-timer, or being switched to as a pass reaches them.',
   penaltyShotTableFix: () => 'A penalty shot is named and recorded for the foul that caused it.',
-  penaltyShotFixes: () => 'A penalty shot stopped by an outside whistle is not taken all over again, and the puck can no longer float through the net.',
+  penaltyShotFixes: () => 'A penalty shot stopped by an unusual whistle, such as the net being knocked off, is not taken all over again, and the puck can no longer float through the net.',
   snipingFix: () => 'With your own goalie off the ice (for a delayed penalty or a pull), your shots are no longer always dead on target, just as accurate as any other shot.',
   goaliePullFix: () => 'Late in the third period the computer pulls its goalie when one or two goals behind, not only when exactly two.',
   blindRingFix: () => "The goalie's body now stops flat pucks that used to slide through their legs.",
@@ -90,11 +90,11 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   skatersFix: () => 'A team always has at least three skaters, however many of its players are in the box.',
   benchHopFix: () => 'A penalty called while a player hops over the boards for a line change no longer freezes the game.',
   starsCrashFix: () => 'The Stars of the Game box no longer crashes the game after a tied game in which almost no one had a shot, a check or a point.',
-  faceoffFreezeFix: () => 'A face-off no longer freezes the game when the centre still has an animation left over from a one-timer.',
+  faceoffFreezeFix: () => 'A faceoff no longer freezes the game when the player taking it still has an animation left over from a one-timer.',
   matchupColourFix: () => "The scouting report's matchup pictures no longer flash in the last picture's colours or show half loaded.",
-  faceoffFadeFix: () => 'After a whistle, the face-off fades in once it is drawn and the camera has stopped, not while it is still loading.',
-  noSaveMemory: () => 'On a cartridge without working save memory, a playoff goes on from game to game until the console is turned off, Record Holders no longer crashes the game, and User Records stays Off.',
-  injuryBoxFix: () => "An open line change box no longer cuts off the end of the injury box: it closes first, and the line is picked at the face-off.",
+  faceoffFadeFix: () => 'After a whistle, the faceoff fades in once it is drawn and the camera has stopped, not while it is still loading.',
+  noSaveMemory: () => 'On a cartridge without working save memory, a playoff goes on from game to game until the console is turned off or reset, Record Holders no longer crashes the game, and User Records stays Off.',
+  injuryBoxFix: () => "An open line change box no longer cuts off the end of the injury box: it closes first, and the line is picked at the faceoff.",
   teamRecords: () => 'With User Records on, records are saved for every team, up to 34, not only the first 28.',
   stickShots: () => "A hard low shot the goalie's stick knocks away now counts as a shot on goal, as one the goalie catches already does.",
   bodychecks: () => "Each player's bodychecks are counted and shown in Player Stats as Chk, in place of penalty minutes.",
@@ -108,7 +108,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
     c.giveaways && !c.posts
       ? "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own."
       : "Each skater's blocked shots (the other team's shots their body stops) are counted and shown on a Player Stats page of their own, and Game Stats shows each team's as Blocked Shots.",
-  timeOnIce: () => 'Player Stats has a Time On Ice page (right past Penalty Minutes), sorted by each player\'s time on ice.',
+  timeOnIce: () => 'Player Stats has a Time On Ice page (press right past Penalty Minutes), sorted by each player\'s time on ice.',
   shotMap: () =>
     'Shot Map, in the pause menu, between periods and after the game, shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.',
   boxScoreQr: () =>
@@ -155,7 +155,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   fightsFour: () => 'Both teams play a skater short while their fighters are in the box, however long that is.',
   fightOnce: () => 'A player who has fought cannot fight again that game. A hard hit with that player stays a hit.',
   lateCheckFights: () => 'A player who checks the same opponent twice after the whistle, in one stoppage, starts a fight with them.',
-  latePenalty: () => 'Those late checks also start a fight with a player who has a penalty coming. The player skates to the box once and both penalties are called; someone from the bench serves the first one.',
+  latePenalty: () => 'Those late checks also start a fight with a player who has a penalty coming. That player skates to the box once and both penalties are called; someone from the bench serves the penalty they had coming.',
   instigator: (c) =>
     c.instigator === 'late'
       ? 'Some fights after the whistle give an instigator minor; fights in play never do.'
@@ -202,14 +202,14 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
       ? `Overtime is 4 on 4 (each line's LW, C, LD and RD)${c.threeOnThree === 'season4' ? ' in the regular season' : ', playoffs included'}; a penalty makes it 4 on 3.`
       : `Overtime is 3 on 3 (each line's LW, C and RD)${c.threeOnThree === 'season' ? ' in the regular season' : ', playoffs included'}; a power play adds a skater.`,
   hitEnergy: (c) =>
-    `With line changes on, a skater knocked down by a check or a poke check loses ${energyText(c.hitEnergy)} of their energy, so they slow and tire sooner; the original game takes none.`,
+    `With line changes on, a skater knocked down by a check or a poke check loses ${energyText(c.hitEnergy)} of full energy, so they slow and tire sooner; the original game takes none.`,
   injuryBonus: (c) =>
     `Each knockdown a skater takes, the hit itself included, makes an injury more likely (${c.injuryBonus} more chances in 160, up to ${c.injuryCap} in all), and half of it wears off at each intermission. Only the few hits that can injure in the original game are affected.`,
   injuryCap: (c) => `Knockdowns add at most ${c.injuryCap} chances in 160 to the injury risk of a hit that can injure.`,
-  holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of their energy; the original game takes none.`,
+  holdEnergy: (c) => `With line changes on, a skater caught by a hold or hook loses ${energyText(c.holdEnergy)} of full energy; the original game takes none.`,
   anyPosition: () => "The game's Edit Lines offers every skater for every position, and keeps such lines when they are saved; a player plays the position the line gives them.",
   lineNames: (c) => `The game names the lines ${c.lineNames.split('|').slice(0, 7).join(', ')}${c.nlcDefault ? ` and ${c.lineNames.split('|')[7]} (the NLC line)` : ''} in the line change box, the faceoff window and its Edit Lines.`,
-  holdALines: () => 'With line changes On, holding A with the puck opens the line change box and you keep the puck, as in NHLPA 93. A tap of A still dumps it.',
+  holdALines: () => 'With line changes On, holding A with the puck opens the line change box and you keep the puck, as in NHLPA \'93. A tap of A still dumps it.',
   offPlaysSc1: () =>'With line changes Off, the teams play their Sc1 line all game instead of NLC.',
   restedLines: () =>
     "With line changes on, the computer sends out its most rested line of Sc1, Sc2 and Chk at even strength, instead of mostly Sc1 and Sc2 or a copy of the other team's line.",
@@ -238,7 +238,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   creditEdge: (c) =>
     c.creditEdge === 0 ? "The title screen credits' letters have no edge." : `The title screen credits' letters are edged in the title screen's colour ${c.creditEdge} (the original game's is 1, white).`,
   noTitleLettering: () => 'The title screen has no “NHL Hockey 94” lettering, for a title picture with the league’s own.',
-  intermissionReport: () => 'Between periods, the ticker first shows a few facts about the game.',
+  intermissionReport: () => 'Between periods and at the end of the game, the ticker first shows a few facts about the game.',
   clockwiseSprites: () => "The players are drawn with Clockwise's touch-ups: stick tape, eye colour and other small details. NOSE4Web's own, in Clockwise's style, tape the sticks in frames Clockwise left untaped, in the faceoff close-up and in the fight frames, and colour three more eyes.",
   organResume: () => 'After a pause the organ carries on with its song from where it was, instead of staying quiet.',
   goalReplay: () => 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
@@ -270,7 +270,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   weightFix: (c) =>
     c.weightFix === 'simple'
       ? "An early, simpler version of smozoma's weight fix, which swaps the two players' weights round in a check."
-      : "smozoma's older weight fix: both players' checking ratings count in every check, and the lighter checker does better.",
+      : "smozoma's older weight fix: both players' checking ratings count in every check, and the computer's checkers do better the lighter they are.",
 }
 
 // The page's sections (core/hackgroups.ts), so a hack is in the same place on both.
@@ -278,7 +278,7 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
 // text depends on the setting, its own words; else the sheet's.
 const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   checkFix: 'Checks are judged fairly: a heavier checker does better, and switching away with C then B just before a hit no longer helps.',
-  weightFix: "An earlier fix of the same weight bug (smozoma's); the one above replaces it.",
+  weightFix: "An earlier fix for the weight bug, smozoma's. The Weight bug and C-then-B fix, under Fixes, replaces it.",
   penaltySeconds: 'How long each penalty minute keeps a player in the box, for leagues that play shorter periods.',
   fightSeconds: 'How long a fight keeps each fighter in the box.',
   fightLimit: 'How many fights, won, lost or drawn, put a player out for the rest of the game.',
@@ -354,15 +354,15 @@ const SNES: Record<SnesHack, string> = {
   nhlShootout: "Shootouts are three rounds, then sudden death, as in today's NHL, and end as soon as one team cannot catch up.",
   giveaways: "Each player's giveaways and takeaways are counted, for the stats pages below and for websites that read save states. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line.",
   giveawaysShown: "Game Stats shows each team's giveaways and takeaways as Give/Take.",
-  giveawayPages: "Player Stats has Giveaways and Takeaways pages (right past Penalties), sorted by each player's giveaways or takeaways, and the Goalies page shows each goalie's giveaways.",
+  giveawayPages: "Player Stats has Giveaways and Takeaways pages (press right past Penalties), sorted by each player's giveaways or takeaways, and the Goalies page shows each goalie's giveaways.",
   blockedShots: "Each skater's blocked shots (the other team's shots their body stops) are counted, for the stats pages below.",
   blockedShotsShown: "Game Stats shows each team's blocked shots as Blocked Shots.",
   boxScoreQr: "After the game, QR Code in the menu, or X on Player Stats, shows the box score as a QR code to read on NOSE4Web's Box scores page.",
   boxScoreQrAfter: 'The box-score QR code also comes up by itself after the three stars, before the end-of-game menu.',
   blockedShotPages: "Player Stats has a Blocks page (after Giveaways and Takeaways, before Time On Ice), sorted by each skater's blocked shots.",
   shotMap: 'Shot Map, in the pause menu, between periods and after the game, shows where every shot was taken: goals, saves, missed and blocked shots, for the whole game or one period.',
-  timeOnIceShown: 'Player Stats has a Time On Ice page (right past Penalties), sorted by each player\'s time on ice.',
-  postsFix: "A shot off the post counts in Game Stats' Posts for the shooter's team (McMarkis's 2 MB builds counted it for the wrong team).",
+  timeOnIceShown: 'Player Stats has a Time On Ice page (press right past Penalties), sorted by each player\'s time on ice.',
+  postsFix: "A shot off the post counts in Game Stats' Posts for the shooter's team (McMarkis's 2 MB and SA-1 builds usually count it for the wrong team).",
   timeOnIce: "Each player's time on ice is counted, as on the Genesis, for the Time On Ice page and for websites that read save states.",
   bodychecksShown: "Player Stats shows each player's bodychecks as Cf, in place of penalty minutes, and sorts that column by them.",
   defenceControl: 'Defence control is on for both teams from the start of every game.',
@@ -375,8 +375,8 @@ const SNES: Record<SnesHack, string> = {
   shootoutInjuries: 'In the shootout of a tied regular-season game, a skater injured for the game takes no attempt: the next on the list shoots.',
   lockedChangeFix: 'Pressing B while your skater is checking or bursting now switches to another skater, where the press was often lost.',
   openNetFix: "A computer player's shot at an open net, with the goalie out of position, is aimed at the middle of the net, not just under the crossbar.",
-  releaseFix: "A player leaving the penalty box when their team already has six on the ice, or the ROM's number of skaters, goes to the bench, where they could take the place of a net or be an extra skater.",
-  lockedDefenceFix: 'L and R take a defenceman even while your skater is checking, bursting, down or otherwise busy, where the press was lost.',
+  releaseFix: "A player leaving the penalty box when their team already has six on the ice, or the ROM's number of skaters, goes to the bench. In the original game they could take the place of a net or be an extra skater.",
+  lockedDefenceFix: 'L and R take a defenceman even while your skater is checking, bursting, down or otherwise busy; in the original game the press is lost.',
   shotFix: 'A shooter who gets the puck back during their wind-up, after it was knocked loose, now still shoots.',
   oneTimerFix: 'A one-timer whose pass comes late no longer leaves the player swinging with the puck and never shooting: they take the pass and can shoot it.',
   creaseIcing: 'A puck that crosses the goal line within the width of the crease is not icing, as on the Genesis.',
@@ -391,7 +391,7 @@ const SNES: Record<SnesHack, string> = {
   goalReplay: 'After a goal the instant replay shows the last few seconds once by itself. Any button skips it.',
   practiceMode: 'Game Setup has a Practice play mode: a shootout that never ends, with the home team shooting every time.',
   shootoutLinesFix: 'Leaving a shootout early no longer turns Line Changes off for the next game.',
-  intermissionReport: 'Between periods, the ticker first shows a few facts about the game.',
+  intermissionReport: 'Between periods and at the end of the game, the ticker first shows a few facts about the game.',
   realTime: 'The game clock counts real seconds, so a period lasts as long as it says.',
   noIcing: 'Icing is never called.',
   forwardsAndDefence: 'In Edit Lines, any skater can be put at any position: forwards on defence and defencemen up front.',
@@ -403,7 +403,7 @@ const SNES: Record<SnesHack, string> = {
   noSkatingDrain: 'With line changes on, skating costs no energy: players tire only from hits (if set) and speed bursts, and rest on the bench as usual.',
   freeBurst: 'A speed burst costs no energy.',
   seasonOvertime: 'A regular-season game tied after overtime plays more overtime until a goal, as the playoffs do, so it never ends in a tie.',
-  fighting: "Players can fight, as in NHLPA 93 (McMarkis's port): enough hard checks between two players with high fighting ratings can start one, and both get majors that offset, so neither team gets a power play.",
+  fighting: "Players can fight, as in NHLPA '93 (McMarkis's port): enough hard checks between two players with high fighting ratings can start one, and both get majors that offset, so neither team gets a power play.",
   injuries: 'How often hits injure, and how long an injury lasts, differ from the original game.',
   seasonShootout: 'A regular-season game still tied is settled by a shootout, the winners getting one goal more, so it never ends in a tie.',
   threeOnThree: "Overtime is played 3 on 3, as today's NHL does, or 4 on 4, as it did from 1999 to 2015.",
@@ -429,8 +429,8 @@ const SNES: Record<SnesHack, string> = {
   speedBurst: 'How much push a speed burst (A without the puck) gives.',
   turnRate: 'How sharply skaters stop and turn.',
   puckFriction: 'How quickly a sliding puck, and a skater gliding to take a pass, slows down.',
-  puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, where it slowed twice as fast. Only this part of the SA-1 timing fixes.',
-  sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, where it often stood still and made no save.",
+  puckFrictionFix: 'On the SA-1 builds, a sliding puck slows as in the original game, not twice as fast. Only this part of the SA-1 timing fixes.',
+  sa1GoalieFix: "On the SA-1 builds, the computer's goalie goes after pucks moving to the right, instead of often standing still and making no save.",
   penaltyFreezeFix: 'A goal scored at the same moment as a fight starts, or with penalties waiting on both teams, no longer freezes the game.',
   penShotLineFix: 'With line changes on, both teams can change lines at the faceoff after a penalty shot.',
   starsFullTeamFix: 'When the home team has 26 players, the visitors can be stars of the game too.',
@@ -478,7 +478,7 @@ export function snesHackSheet(rom: Uint8Array, name: string): HackSheet {
   // The energy hacks say how much: units and a share of full energy.
   const textOf = (hack: SnesHack) =>
     (hack === 'hitEnergy' || hack === 'holdEnergy') && amounts
-      ? SNES[hack].replace('some of their energy', `${energyText(amounts[hack])} of their energy`)
+      ? SNES[hack].replace('some of their energy', `${energyText(amounts[hack])} of full energy`)
       : hack === 'seasonShootout' && amounts
         ? `A regular-season game tied ${amounts.seasonShootout === 2 ? 'after period 3 goes straight to a shootout, with no overtime' : 'after overtime is settled by a shootout'}; the winners get one goal more, so it never ends in a tie.`
       : hack === 'threeOnThree' && amounts

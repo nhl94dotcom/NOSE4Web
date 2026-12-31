@@ -51,7 +51,7 @@ export function RinkEditor({ palette, original, onChange, edition, project, open
       <section data-tab-always>
         <h2>Rink colours</h2>
         <PageHelp help={['rink']} guides={['looks', 'boards']} />
-        <p className="note">Every rink's colours; the home team's own colours, below, can change some of them.</p>
+        <p className="note">Every rink's colours. <b>{edition === 95 ? "Each home team's crowd colours" : "Each home team's rink colours"}</b> can change some of them for one team's home games.</p>
         <p>
           <select value={view} onChange={(e) => setView(e.target.value)}>
             {views.map((v) => (

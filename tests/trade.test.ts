@@ -144,7 +144,7 @@ describe.skipIf(!hasRom)('trading players', () => {
     lineNames({ ...project, teams }, BOSTON).forEach((line, l) => expect(line[0]).toBe(before[l][0] === starter ? backup : before[l][0]))
     expect(goalieCount(openRom(buildRom({ ...project, teams })).teams[ANAHEIM])).toBe(goalieCount(m))
     // Not the last goalie, nor a fifth.
-    expect(() => transferPlayers(teams, BOSTON, [0], ANAHEIM)).toThrow('A team needs at least one goalie, so that many cannot leave.')
+    expect(() => transferPlayers(teams, BOSTON, [0], ANAHEIM)).toThrow('A team has to keep at least one goalie.')
     const four = transferPlayers(teams, MONTREAL, [0], ANAHEIM)
     expect(goalieCount(four[ANAHEIM])).toBe(4)
     expect(() => transferPlayers(four, 2, [0], ANAHEIM)).toThrow('The other team would have more than 4 goalies.')

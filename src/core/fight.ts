@@ -343,12 +343,12 @@ export function fightBlocked(rom: Uint8Array): string | null {
   const { changes, blocks } = patch()
   const switched = savesSwitched(rom)
   const differs = changes.filter((c) => !(switched && isSwitch(c)) && !same(rom, c.at, c.original))
-  if (differs.some((c) => c.at === 0x5de7c)) return 'Head bleeding is in this ROM, and it and the fighting patch both add animation frames; the two cannot be in one ROM yet.'
+  if (differs.some((c) => c.at === 0x5de7c)) return 'This ROM has its own changes to the player graphics, such as a head bleeding hack the editor does not recognise, where the fighting patch goes, so the patch cannot go in.'
   if (differs.length > 0) return "This ROM's code differs from the original game's where the fighting patch goes, so the patch would not fit it."
   const menu = ownMenu(rom)
   if (!menu) return "This ROM's main menu is not as the original game has it, so the fighting patch's menu could not be made from it."
   if (rom.length > FIGHT_ROM_SIZE) return 'This ROM is larger than 3 MB.'
-  if (!blocks.every((b) => (switched && isSwitch(b)) || unused(rom, b.at, b.bytes.length)) || !unused(rom, MENU_AT, menuRoom(menu))) return 'Something is already in this ROM where the fighting patch puts its code (at 2 MB).'
+  if (!blocks.every((b) => (switched && isSwitch(b)) || unused(rom, b.at, b.bytes.length)) || !unused(rom, MENU_AT, menuRoom(menu))) return 'Something is already in this ROM where the fighting patch puts its code.'
   return null
 }
 

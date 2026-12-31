@@ -13,6 +13,7 @@ import type { RomProject } from './core/rom'
 import { snesPhotosSupported } from './core/snesphotos'
 import { indexed, type Indexed, type Searchable } from './core/search'
 import { detectSnesHacks, SNES_HACK_TITLES, snesHackShown } from './core/sneshacks'
+import { websiteRosterSupported } from './core/websiteroster'
 import { FaqPage } from './FaqPage'
 import { GuidesPage } from './GuidesPage'
 import { HelpPage } from './HelpPage'
@@ -117,7 +118,8 @@ export const PAGE_SECTIONS: { page: string; words: string; sections: Section[]; 
   { page: 'Import a team', words: 'copy from another rom bring in every team at once all rosters whole league', sections: [] },
   { page: 'Real NHL season', words: 'historical year real rosters players ratings 1967 2024', sections: [] },
   { page: 'New season', words: 'start next season rollover name', sections: [] },
-  { page: 'Spreadsheet files', words: 'csv excel workbook export import table', sections: [['Excel workbook', 'xlsx'], ['CSV files', 'export import'], ['League website players file', 'website upload', not95]] },
+  { page: 'Box scores', words: 'qr code scan screenshot game stats result', sections: [] },
+  { page: 'Spreadsheet files', words: 'csv excel workbook export import table', sections: [['Excel workbook', 'xlsx'], ['CSV files', 'export import'], ['League website players file', 'website upload', (p) => websiteRosterSupported(p.game)]] },
   { page: 'Picture files', words: 'logos photos banners export import zip png every picture', sections: [] },
   { page: 'Project file', words: 'save work backup open continue', sections: [] },
   { page: 'Check ROM', words: "problems errors warnings league's rules limits validate", sections: [] },

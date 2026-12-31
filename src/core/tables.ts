@@ -958,7 +958,7 @@ function importTableRows(
     const source = sources.find((candidate) => candidate.table === table)
     if (!source) continue
     if (!tablesFor(project.game).includes(table)) {
-      throw new CsvImportError([`${source.name}: this ROM keeps its ${table.title.toLowerCase()} where the editor cannot change them.`])
+      throw new CsvImportError([`${source.name}: this ROM keeps its ${table.title.toLowerCase()} where the editor cannot reach.`])
     }
     try {
       const applied = table.apply(result.project, new Sheet(source.rows))

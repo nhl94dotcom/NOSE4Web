@@ -68,8 +68,9 @@ export function FaqPage() {
         <dt>I renamed a team and its banners still show the old city.</dt>
         <dd>
           On the Genesis the banners are pictures. On NHL 94, the note under the team's names has a button that puts the
-          new location on them. On NHL '95, change them under <b>Logos and banners</b>. The SNES game's banner follows the
-          location by itself. Logos are pictures on every game: import your own, of any size.
+          new location on them. On NHL '95, change them under <b>Logos and banners</b>. On the SNES the banner shows
+          the <b>Banner name</b> on the team's page, which follows the location as you type it; if it still has the old
+          city, type the new one there. Logos are pictures on every game: import your own, of any size.
         </dd>
 
         <dt>Why can't I add a player, or make a name longer?</dt>
@@ -94,7 +95,7 @@ export function FaqPage() {
           <b>Put in NOSE4Web's version</b>) updates it; nothing else changes, and Undo takes it back.
         </dd>
 
-        <dt>A hack is greyed out and says this ROM already has changes there.</dt>
+        <dt>A hack is greyed out and says this ROM has other changes there.</dt>
         <dd>
           Something other than the original game's code is where that hack goes, so NOSE4Web leaves it alone rather than
           risk breaking it: another tool's patch, or a build of the game it does not know yet. If you think the option
@@ -153,14 +154,15 @@ export function FaqPage() {
           Real NHL season puts each team where its franchise is in the ROM, so the 1987-88 Minnesota North Stars go where
           the original game has the Dallas Stars. On NHL 94 for the Genesis their banners are lettered with their city;
           the notes after bringing the season in name every team still showing another city's banner (always on the
-          SNES) or another team's logo. Change those on the team's page, under <b>Logos and banners</b>, or bring them
-          from another ROM with <b>Import a team</b>.
+          SNES) or another team's logo. Change those on the team's page, under <b>Logos and banners</b> (on
+          the SNES, <b>Logos</b>, and the <b>Banner name</b> box for the banner), or bring the pictures from another ROM
+          with <b>Import a team</b>.
         </dd>
 
         <dt>Can I change the music?</dt>
         <dd>
           Yes, on the <b>Music</b> page: the organ songs the teams play and the game's other music.{' '}
-          <b>Replace</b> puts a MIDI file of your own in; <b>Edit</b> opens a piece in the music editor, to change its
+          <b>Replace…</b> puts a MIDI file of your own in; <b>Edit…</b> opens a piece in the music editor, to change its
           notes on a piano roll first. Walkthroughs' <i>Change a song or the game music</i> takes you through it. On
           the Genesis (NHL 94 and NHL '95), <b>Goal sounds</b> on the Music page picks the sound of each home team's
           goals: the siren, the end of period horn, the crowd cheering or no siren, with one choice for visitors' goals.
@@ -205,9 +207,10 @@ export function FaqPage() {
         <dt>Can I put ads on the boards?</dt>
         <dd>
           Yes, on all three games: <b>Rink colours</b>, <b>Export as PNG</b>, then <b>Import a PNG…</b>, or draw them
-          here with <b>Edit the rink…</b>. The walkthrough <i>Ads on the boards</i> takes you through it. On NHL 94 the
-          side-on scoreboard (pause and intermission) can have ads too, and on the SNES the rows below the rink are its
-          pause scoreboard's. Both side views can be drawn here too: <b>Edit the side-on scoreboard…</b> (NHL 94) and{' '}
+          here with <b>Edit the rink…</b>. The walkthrough <i>Ads on the boards</i> takes you through it. On NHL 94 for the
+          Genesis the side-on scoreboard (pause and intermission) can have ads too, and on the SNES so can the pause
+          scoreboard's side view, in the rows below the rink. Both can be drawn here too:{' '}
+          <b>Edit the side-on scoreboard…</b> (Genesis) and{' '}
           <b>Edit the pause side view…</b> (SNES).
         </dd>
 
@@ -226,13 +229,13 @@ export function FaqPage() {
 
         <dt>Why does one team's bench look different (pink or brown)?</dt>
         <dd>
-          The shadows at the bench players' legs are drawn in each team's colour 2, and that team's differs. On NHL 94,
+          The shadows at the bench players' legs are drawn in each team's colour 2, and that team's differs. On NHL 94 for the Genesis,
           pick one colour for <b>The bench players' shadows</b> on Rink colours, and both benches match.
         </dd>
 
         <dt>Can the floor of the benches be grey instead of the ice's colour?</dt>
         <dd>
-          On NHL 94, yes: <b>The benches' floor</b> on Rink colours picks one of the rink's own colours for it, and the
+          On NHL 94 for the Genesis, yes: <b>The benches' floor</b> on Rink colours picks one of the rink's own colours for it, and the
           game draws it behind the seated players, in play and in replays. A picture with the floor painted in one of the
           rink's colours does the same when imported: the floor becomes <b>The benches' floor</b> and the players keep
           their team colours. Painting the floor in Edit the rink doesn't: those squares take the rink's colours.
@@ -241,19 +244,19 @@ export function FaqPage() {
         <dt>I painted over the benches and the players lost their team colours. How do I get them back?</dt>
         <dd>
           A bench square holds the floor and the seated players together, and paint in a colour the teams do not all
-          share moves the whole square to the rink's colours. On NHL 94, open Rink colours, The whole rink, and use{' '}
-          <b>Copy the benches from another ROM</b> with the original game's ROM (or your league's from before): both
+          share moves the whole square to the rink's colours. On NHL 94 for the Genesis, open Rink colours, The whole rink, and use{' '}
+          <b>Copy the benches from another ROM…</b> with the original game's ROM (or your league's from before): both
           benches, on both rinks, come back as that ROM has them, and the rest of your rink stays as it is. Importing the original game's picture does not work for an edited ROM, as the
           benches in a picture are in that ROM's team colours.
         </dd>
 
         <dt>I imported my rink picture and my penalty boxes or benches went back to the original game's.</dt>
         <dd>
-          A picture drawn on the original game's export has the original's benches and penalty boxes in it. On NHL 94,
-          leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
+          A picture drawn on the original game's export has the original's benches and penalty boxes in it. On NHL 94 for the
+          Genesis, leave <b>Keep this ROM's benches and penalty boxes</b> ticked (Rink colours, The whole rink) when you import:
           they then stay as your ROM has them. Benches or boxes you drew yourself in the picture (grey penalty boxes, say)
           still go in. A zip from <b>Export all pictures</b> imported on Picture files brings its
-          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches from another ROM</b>{' '}
+          benches and penalty boxes with it, as it carries a whole look to another ROM. To bring back ones already lost, use <b>Copy the benches from another ROM…</b>{' '}
           with <b>and the penalty boxes</b> ticked, and your league's ROM from before the import.
         </dd>
 
@@ -279,7 +282,7 @@ export function FaqPage() {
           out evenly and never has a team play twice in one game day. The ROM is not changed.
         </dd>
 
-        <dt>Does it work with 3-on-3, 2-on-2 and other league ROMs?</dt>
+        <dt>Does it work with 3 on 3, 2 on 2 and other league ROMs?</dt>
         <dd>
           Yes, for editing: most league ROMs built on the original games open like any other, including the SNES 2 on 2
           and pond hockey (3 on 3) ROMs. A ROM that leaves positions empty on every line keeps them empty when the

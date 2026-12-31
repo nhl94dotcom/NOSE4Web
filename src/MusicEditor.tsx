@@ -375,7 +375,7 @@ export function MusicEditor({ music: first, title, limit, doneLabel, preview, pr
     const from = stretch.from === '' ? 0 : Number(stretch.from)
     const to = stretch.to === '' ? music.end : Number(stretch.to)
     if (!(from >= 0 && to > from)) {
-      setNotice('Give the seconds to keep from and to, the second after the first.')
+      setNotice('Type where to keep from and to, in seconds. The end has to be later than the start.')
       setFailed(true)
       return
     }
@@ -477,7 +477,7 @@ export function MusicEditor({ music: first, title, limit, doneLabel, preview, pr
       <p className={over.length ? 'error' : 'note'} role="status">
         {over.length ? (
           <>
-            More notes at once than go in, in {over.length} {over.length === 1 ? 'place' : 'places'} (red), up to {Math.max(...over.map((o) => o.count))}
+            Too many notes at once in {over.length} {over.length === 1 ? 'place' : 'places'} (red), up to {Math.max(...over.map((o) => o.count))}
             {limit.perPart ? ' in a part' : ''}: {limit.text}. There some notes are left out or cut short when it goes in. The game's own music often has
             such places too. First at{' '}
             {over.slice(0, 5).map((o, i) => (
@@ -491,7 +491,7 @@ export function MusicEditor({ music: first, title, limit, doneLabel, preview, pr
             .
           </>
         ) : (
-          <>Never more notes at once than go in: {limit.text}.</>
+          <>Never too many notes at once: {limit.text}.</>
         )}{' '}
         {music.notes.length} notes, {clock(music.end)} long{music.loop > 0 ? `, playing again from ${clock(music.loop)} (the green line)` : ''}.
         {pickedNotes.length > 0 && (

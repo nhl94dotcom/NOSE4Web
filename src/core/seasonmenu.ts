@@ -18,7 +18,7 @@ export function offerOnly(project: RomProject, slots: number[]): SeasonMenu {
   if (!project.settings.menuTeams) return { reason: "This ROM's menu offers every team, and the editor cannot change how many." }
   const chosen = [...new Set(slots)].sort((a, b) => a - b)
   const slotsPerDraw = project.settings.playoffDraws[0]?.length ?? 0
-  if (chosen.length < slotsPerDraw) return { reason: `A playoff draw has ${slotsPerDraw} teams, and the season has ${chosen.length} here.` }
+  if (chosen.length < slotsPerDraw) return { reason: `A playoff draw needs ${slotsPerDraw} teams, and only ${chosen.length} of the season's teams are in this ROM.` }
   const stars = project.teams.flatMap((team, t) => (!chosen.includes(t) && isAllStarTeam(teamDisplayName(team)) ? [t] : []))
   const rest = project.teams.flatMap((_, t) => (chosen.includes(t) || stars.includes(t) ? [] : [t]))
   // Team n becomes the team that is team order[n] now.

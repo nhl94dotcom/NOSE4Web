@@ -179,8 +179,8 @@ export function TradePage({ project, startTeam, attributeView, onAttributeViewCh
               lost > 0 && (
                 <p key={side.team} className="note">
                   {labels[side.team]}: {lost === 1 ? '1 position' : `${lost} positions`} on the lines{' '}
-                  {lost === 1 ? 'is' : 'are'} held by players who would leave. The best spare player of the same kind takes
-                  each{filled && <>: {filled}</>}.
+                  {lost === 1 ? 'is' : 'are'} held by players who would leave. The best spare forward or defenceman takes
+                  each, and the team's first goalie takes any in goal{filled && <>: {filled}</>}.
                 </p>
               )
             )

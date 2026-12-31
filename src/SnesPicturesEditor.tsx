@@ -344,7 +344,7 @@ function iceSquaresLimit(picture: Picture, most: number): { text: string; over: 
   const what = "(A square is one of the 8 by 8 boxes the grid's darker lines mark. Empty squares, and squares exactly the same as another one, don't count; a flipped copy does.)"
   if (squares <= most) return { text: `Uses ${squares} of the ${most} squares it may have. ${what}`, over: false }
   return {
-    text: `That stroke was undone: it would make the logo use ${squares} squares, and it may have only ${most}. ${what} To make room, erase a square or two.`,
+    text: `This stroke will not be kept: it makes the logo use ${squares} squares, and it may have only ${most}. ${what} To make room, erase a square or two.`,
     over: true,
   }
 }
@@ -357,7 +357,7 @@ function logoLimit(picture: Picture): { text: string; over: boolean } {
   const what = "(A square is one of the 8 by 8 boxes the grid's darker lines mark. Empty squares, and squares exactly the same as another one, even flipped, don't count.)"
   if (used.tiles <= used.most) return { text: `Uses ${used.tiles} of the ${used.most} squares a logo may have. ${what}`, over: false }
   return {
-    text: `That stroke was undone: it would make the logo use ${used.tiles} squares, and a logo may have only ${used.most}. ${what} To make room, erase a square or two near the edge.`,
+    text: `This stroke will not be kept: it makes the logo use ${used.tiles} squares, and a logo may have only ${used.most}. ${what} To make room, erase a square or two near the edge.`,
     over: true,
   }
 }

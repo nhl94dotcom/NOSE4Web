@@ -49,7 +49,7 @@ export function ArenaColoursSection({ project, onChange }: Props) {
         <b>boards trim</b> (the band along the foot of the boards all round, and the edges of the benches and penalty
         boxes) and the <b>red markings</b> (the goal lines, the faceoff circles and dots and the centre line). Every
         other rink colour is shared with the score box, the clock, the EA logo or the crowd, so it stays the same for
-        every team (above). A team left on <i>the rink's own</i> uses the colour above. The scoreboard seen from the
+        every team. A team left on <i>the rink's own</i> uses the colour set under <b>Ice</b>. The scoreboard seen from the
         side (pause and intermission) keeps the rink's own colours, as the boards trim is its frame too. Tested in the
         game by the NHL94 Match Viewer project.
       </p>

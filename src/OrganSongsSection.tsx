@@ -390,7 +390,7 @@ export function GameMusicSection({ project, onChange, kept, onKeep }: MusicProps
             {' '}
             <b>Replace</b> puts a MIDI file of your own in its place: you choose a game instrument for each of its parts
             (up to seven, each instrument once; each plays one note at a time, but the square wave plays three), and its
-            drums play as the game's kick, snare and hi-hats. The piece plays again from the start when it ends. Tested
+            drums play as the game's kick, toms, snare and hi-hats. The piece plays again from the start when it ends. Tested
             in the game by the NHL94 Match Viewer project.
           </>
         ) : (
@@ -453,7 +453,7 @@ export function GameMusicSection({ project, onChange, kept, onKeep }: MusicProps
                   <td>{part.channel === 9 ? '' : `${noteName(part.lowest)} to ${noteName(part.highest)}`}</td>
                   <td>
                     <select aria-label={`Part on MIDI channel ${part.channel + 1}`} value={String(pending.choices.get(part.channel) ?? 'out')} onChange={(e) => choose(part.channel, e.target.value)}>
-                      {part.channel === 9 && <option value="drums">{nhl95 ? "The game's drums: kick, snare and hi-hats" : "The game's drums: kick and hit"}</option>}
+                      {part.channel === 9 && <option value="drums">{nhl95 ? "The game's drums: kick, toms, snare and hi-hats" : "The game's drums: kick and hit"}</option>}
                       {(nhl95 ? NHL95_INSTRUMENTS : GAME_INSTRUMENTS).map((instrument) => (
                         // NHL '95 plays each instrument for one part only.
                         <option key={instrument.patch} value={instrument.patch} disabled={nhl95 && [...pending.choices].some(([channel, choice]) => channel !== part.channel && choice === instrument.patch)}>
@@ -592,7 +592,7 @@ export function SnesOrganSongsSection({ project, onChange }: Props) {
     <section>
       <h2>Organ songs</h2>
       <p className="note">
-        The songs the teams' organ songs and the random songs use. Play plays one on the game's own organ. Export MIDI
+        The songs the organ plays, for the teams' organ songs and for Random. Play plays one on the game's own organ. Export MIDI
         saves it as a MIDI file. <b>Replace</b> puts a MIDI file of your own in its place, played on the game's two
         organ sounds, left and right, at most {SNES_SONG_VOICES} notes at once (where more sound at once the highest
         are kept); drums are left out, and notes are moved by octaves into the organ's range. Every team with that
@@ -772,10 +772,10 @@ export function SnesGameMusicSection({ project, onChange, kept, onKeep }: MusicP
       const next = withSnesMusic(project, pending.index, made, pending.title)
       onChange(next)
       const said = [
-        made.leftOut && `${made.leftOut} ${made.leftOut === 1 ? 'note' : 'notes'} of the parts left out or of drums the game has not`,
+        made.leftOut && `${made.leftOut} ${made.leftOut === 1 ? 'note' : 'notes'} of the parts left out (or drums the game has no sound for)`,
         made.dropped && `${made.dropped} ${made.dropped === 1 ? 'note' : 'notes'} left out or cut short where their instrument's voices were all taken`,
         made.moved && `${made.moved} ${made.moved === 1 ? 'note' : 'notes'} moved by octaves into the instruments' range`,
-        made.otherEntry && `${made.otherEntry} ${made.otherEntry === 1 ? 'note' : 'notes'} played on another side of their instrument where its own voice was taken`,
+        made.otherEntry && `${made.otherEntry} ${made.otherEntry === 1 ? 'note' : 'notes'} played from another side (left, centre or right) where their own was busy`,
       ].filter(Boolean)
       setNotice(
         `The ${name} is now "${pending.title}", ${seconds(made.seconds)} long, playing again from ${made.loop ? `${seconds((made.loop / made.ticks) * made.seconds)} (the file's loop marker)` : 'the start'} when it ends.` +
@@ -820,7 +820,7 @@ export function SnesGameMusicSection({ project, onChange, kept, onKeep }: MusicP
         as a MIDI file, each of its parts on a track of its own named as the game names it, and the drums on the drum
         channel. <b>Replace</b> puts a MIDI file of your own in its place: you choose one of the game's instruments for
         each of its parts, its drums play on the game's drums, and the piece plays again from the start when it ends
-        (or from the file's loop marker, as the pieces' own MIDI files have). A part on the organ is played twice, a
+        (or from the file's loop marker, if it has one, as the exported pieces do). A part on the organ is played twice, a
         moment apart, as the playoff music plays its organ. A piece's own MIDI file keeps each part on its own side and
         as loud as it was. The console has eight voices for the music and its drums, and each instrument only some of them: where an
         instrument's voices are all taken, the drums, then the bass, then the higher notes are kept. Tested in the game

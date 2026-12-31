@@ -122,8 +122,8 @@ export function CsvPanel({ project, setName, onChange, onSetNameChange }: Props)
         <h2>Spreadsheet files</h2>
         <PageHelp help={['csv', 'byname']} guides={['sheets']} />
         <p className="note">
-          Your teams, players, lines and settings, as tables you can edit in Excel or a similar program and import
-          again. Pictures and free agents are not included: Picture files and Project file keep those. Use one Excel workbook or a set of CSV files; they hold the same tables. An import replaces what is
+          Your teams, players, lines, free agents and settings, as tables you can edit in Excel or a similar program and import
+          again. Pictures are not included: use Picture files or a project file for those. Use one Excel workbook or a set of CSV files; they hold the same tables. An import replaces what is
           in the editor now, and reaches the ROM when you download it.
         </p>
         {outcome && (
@@ -146,8 +146,8 @@ export function CsvPanel({ project, setName, onChange, onSetNameChange }: Props)
           </label>
           <span className="note">
             {order === 'name'
-              ? "The teams, players and lines tables list the teams by name. Each row keeps its team number, so the file imports just the same. To put the teams in this order in the ROM itself, use Move teams on the Bulk changes page."
-              : 'The teams, players and lines tables list the teams in the order the ROM has them, as the Game Setup menu does.'}
+              ? "The teams, players, lines and organ songs tables list the teams by name. Each row keeps its team number, so the file imports just the same. To put the teams in this order in the ROM itself, use Move teams on the Bulk changes page."
+              : 'The teams, players, lines and organ songs tables list the teams in the order the ROM has them, as the Game Setup menu does.'}
           </span>
         </p>
 
@@ -158,7 +158,7 @@ export function CsvPanel({ project, setName, onChange, onSetNameChange }: Props)
           </label>
           <span className="note">
             {byName
-              ? "Rows of the teams, players and lines tables go to the team they name, wherever it is in this ROM (Boston's rows to Boston). If any row names a team that is not here, nothing is imported."
+              ? "Rows of the teams, players, lines and organ songs tables go to the team they name, wherever it is in this ROM (Boston's rows to Boston). If any row names a team that is not here, nothing is imported."
               : 'Only needed for a file from a ROM that lists the teams in a different order, such as one saved before you moved teams. Normally each row goes to the team at its team number; turned on, it goes to the team it names instead.'}
           </span>
         </p>

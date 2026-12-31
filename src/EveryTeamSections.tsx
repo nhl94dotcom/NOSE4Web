@@ -46,7 +46,7 @@ export function LineBuilder({ project, names, onChange }: { project: RomProject;
       {knowsHands(project.game) && (
         <p>
           <LineOptionsPicker options={options} onChange={setOptions} />{' '}
-          <span className="note">Which side each player goes to by the hand they shoot with, where a line's two wingers or its pair shoot differently.</span>
+          <span className="note">These choose which side each player goes to by the hand they shoot with, where a line's two wingers or its two defencemen shoot differently.</span>
         </p>
       )}
       <p>
@@ -87,7 +87,7 @@ export function HomeAway({ project, names, onChange }: { project: RomProject; na
       <h3>Home and away</h3>
       <p className="note">
         As each player comes on the ice, the home team adds its <b>Home</b> rating to their Offensive and Defensive
-        Awareness, Stickhandling, Shot Accuracy and Passing, and the away team takes its <b>Away</b> rating off the
+        Awareness, Stick Handling, Shot Accuracy and Pass Accuracy, and the away team takes its <b>Away</b> rating off the
         same five, by a small amount (less than half a rating point). In the original game they differ by team. Give
         every team the same pair to make the advantage the same in every game, or 0 and 0 to have none.
       </p>

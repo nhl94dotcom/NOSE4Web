@@ -193,7 +193,7 @@ export function snesFightBlocked(rom: Uint8Array): string | null {
   if (rom.length > FULL_SIZE) return 'This ROM is bigger than 2 MB.'
   const state = snesFightState(rom)
   if (state === undefined) return "This ROM's code differs from the original game's where the fighting patch goes."
-  if (state.kind === 'none' && freeBank(rom) < 0) return 'This ROM has no bank left in its second megabyte with room for the fight frames and code.'
+  if (state.kind === 'none' && freeBank(rom) < 0) return 'This ROM has no free room left that is big enough for the fights.'
   return null
 }
 

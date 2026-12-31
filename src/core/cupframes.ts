@@ -213,7 +213,7 @@ export interface CupFramesImport {
 // readCupFrames gives it for the team shown). Pixels the same as the frames now are left as they are.
 export function withCupFramesImage(project: RomProject, rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, palette: number[]): CupFramesImport {
   const f = frames(project.bytes)
-  if (!f) throw new Error("This ROM's frames of a player skating with the cup are not as the original game has them, so they cannot be changed.")
+  if (!f) throw new Error("This ROM's pictures of a player skating with the cup are not as the original game has them, so they cannot be changed.")
   const now = draw(project.bytes, f)
   if (width !== now.width || height !== now.height) throw new Error(`The picture must be ${now.width} by ${now.height} pixels, as the exported one is.`)
   const keyAt = (i: number) => (rgba[i * 4 + 3] < 128 ? -1 : levelKey(toLevels([rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]] as Rgb)))
@@ -270,7 +270,7 @@ export function withCupFramesImage(project: RomProject, rgba: Uint8Array | Uint8
 function withBackup(rom: Uint8Array, before: Uint8Array, f: Frames): Uint8Array {
   const length = HEADER + f.own.length * (2 + TILE)
   const claimed = claimSpace(rom, length)
-  if (!claimed) throw new Error(`This ROM has no room left to keep the original cup frames.${fullRomReason(rom)}`)
+  if (!claimed) throw new Error(`This ROM has no room left to keep the original pictures of the cup in the game.${fullRomReason(rom)}`)
   const out = claimed.rom
   for (let i = 0; i < 8; i++) out[claimed.at + i] = MARK.charCodeAt(i)
   writeU16(out, claimed.at + 8, f.own.length)
@@ -293,7 +293,7 @@ export function cupFramesBytes(rom: Uint8Array): Uint8Array | null {
 // The project with the frames' own tiles given as their bytes.
 export function withCupFramesBytes(project: RomProject, bytes: Uint8Array): RomProject {
   const f = frames(project.bytes)
-  if (!f || bytes.length !== f.own.length * TILE) throw new Error('The saved cup frames do not fit this ROM.')
+  if (!f || bytes.length !== f.own.length * TILE) throw new Error('The saved pictures of the cup in the game do not fit this ROM.')
   const rom = project.bytes.slice()
   f.own.forEach((tile, i) => rom.set(bytes.subarray(i * TILE, (i + 1) * TILE), f.tilesAt + tile * TILE))
   return { ...project, bytes: f.backup ? rom : withBackup(rom, project.bytes, f) }
@@ -302,7 +302,7 @@ export function withCupFramesBytes(project: RomProject, bytes: Uint8Array): RomP
 // The project with the original game's frames back, and the room that kept them given back.
 export function withOriginalCupFrames(project: RomProject): RomProject {
   const f = frames(project.bytes)
-  if (!f?.backup) throw new Error('These are the original cup frames already.')
+  if (!f?.backup) throw new Error('These are the original pictures of the cup in the game already.')
   const rom = project.bytes.slice()
   const { at, length } = f.backup
   f.own.forEach((tile, i) => rom.set(rom.subarray(at + HEADER + f.own.length * 2 + i * TILE, at + HEADER + f.own.length * 2 + (i + 1) * TILE), f.tilesAt + tile * TILE))

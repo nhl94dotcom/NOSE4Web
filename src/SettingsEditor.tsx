@@ -275,11 +275,10 @@ export function SettingsEditor({ game, settings, original, teamNames, onChange, 
                   value={settings.cpuPullGoalie.goalsUnder - 1}
                   onValue={(goals) => onChange({ ...settings, cpuPullGoalie: { ...settings.cpuPullGoalie!, goalsUnder: goals + 1 } })}
                 />{' '}
-                goals, with{' '}
+                goals, with this many seconds or less left:{' '}
                 {secondsInput(Math.max(0, settings.cpuPullGoalie.secondsUnder - 1), (seconds) =>
                   onChange({ ...settings, cpuPullGoalie: { ...settings.cpuPullGoalie!, secondsUnder: seconds + 1 } }),
-                )}{' '}
-                seconds or less left.
+                )}
               </p>
               <p className="note">
                 A team the computer controls then pulls its goalie for an extra attacker while it has the puck in the

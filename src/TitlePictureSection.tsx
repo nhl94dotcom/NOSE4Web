@@ -119,7 +119,7 @@ export function TitlePictureSection({ project, opened, onChange, onUndo }: Props
         The picture on the title screen, 256 by 224 pixels.{' '}
         {nhl95
           ? 'The "NHL 95" lettering slides in over it, and the credits roll over its bottom rows.'
-          : 'The NHL shield, the NHLPA logo and the "NHL Hockey" lettering slide in over it, and the credits roll over its bottom rows.'}{' '}
+          : 'The NHL shield, the NHLPA logo and the “NHL Hockey 94” lettering slide in over it, and the credits roll over its bottom rows.'}{' '}
         A picture of your own is fitted inside the screen on black. It has up to {titlePictureColours(project)} colours of
         its own, plus the colours of the {nhl95 ? 'lettering' : 'shield, logo and lettering'} to use as they are, which
         stay so those look as they do. Every 8 by 8 square can be different, so detail is kept. Tested in the game by

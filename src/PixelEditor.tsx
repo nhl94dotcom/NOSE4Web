@@ -358,7 +358,7 @@ export function PixelEditor({ title, picture, palette, format = GENESIS_COLORS, 
               <span key={row} className="paint-row" role="group" aria-label={`Row ${row}`}>
                 <span className="note">
                   Row {row}
-                  {rowsUsed.has(row) ? ' (the logo uses it)' : ''}:
+                  {rowsUsed.has(row) ? ' (the picture uses it)' : ''}:
                 </span>
                 {colours.filter((value) => value >> 4 === row).map(swatch)}
               </span>

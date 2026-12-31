@@ -318,7 +318,7 @@ export const NHL94_SNES: GameConfig = {
   ],
   stripColorOrder: [12, 11, 13, 6, 8, 9, 10, 3, 4, 5, 2, 1, 7, 14, 15, 0],
   notice:
-    "This ROM is NHL '94 for the SNES. The editor can change its rosters, lines, team names, team ratings, " +
+    "This ROM is NHL 94 for the SNES. The editor can change its rosters, lines, team names, team ratings, " +
     "colours and logos, the rink's colours and the game settings, and put in the hacks on the Hacks page. SNES " +
     'editing is new, so keep a copy of the file you opened.',
   playoffDrawPointerOffsets: [],
@@ -346,7 +346,7 @@ export function snesGame(table: { offset: number; count: number }, codeInPlace: 
     teamCount: table.count,
     notice: codeInPlace
       ? NHL94_SNES.notice
-      : `This ROM is NHL '94 for the SNES, rebuilt with ${table.count} teams and the game's code in new places. ` +
+      : `This ROM is NHL 94 for the SNES, rebuilt with ${table.count} teams and the game's code in new places. ` +
         "The editor can change its rosters, lines, team names, team ratings, colours and logos, the rink's " +
         'colours and the game settings, and put in the hacks on the Hacks page, found where this ROM has the code ' +
         'they change. SNES editing is new, so keep a copy of the file you opened.',

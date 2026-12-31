@@ -206,7 +206,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
     const [sideNow, sideWas] = [horBoardBytes(project), horBoardBytes(opened)]
     const sideChanged = sideNow?.length !== sideWas?.length || (sideNow !== null && sideWas !== null && sideNow.some((b, i) => b !== sideWas[i]))
     setMessage({
-      text: `The rink and its fans are as the ROM had them when it was opened.${sideChanged ? ' The side-on scoreboard keeps its picture: its own Put back the original is in its section, below.' : ''} Undo takes it back.`,
+      text: `The rink and its fans are as the ROM had them when it was opened.${sideChanged ? ' The side-on scoreboard keeps its picture: to put that back too, use Put back the original under Side-on scoreboard.' : ''} Undo takes it back.`,
       failed: false,
     })
   }
@@ -219,7 +219,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       commit({ ...project, bytes })
       setBenchBase(bytes)
       setMessage({
-        text: `Both benches${copyBoxes ? ' and both penalty boxes' : ''}, on the rink and the reverse angle replay's, are as ${file.name} has them.${merged > 0 ? ` To make room, ${merged} nearly matching squares elsewhere on the rink were merged with the closest.` : ''} Undo takes it back.`,
+        text: `Both benches${copyBoxes ? ' and both penalty boxes' : ''}, on the rink and the reverse angle replay's, are as ${file.name} has them.${merged > 0 ? ` To make room, ${merged} nearly matching ${merged === 1 ? 'square' : 'squares'} elsewhere on the rink ${merged === 1 ? 'was' : 'were'} merged with the closest.` : ''} Undo takes it back.`,
         failed: false,
       })
     } catch (e) {
@@ -360,34 +360,36 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
       <p className="note">
         The rink as the game has it: the ice and its markings, the boards, the benches, the penalty boxes and the crowd,
         {` ${drawn.picture.width} by ${drawn.picture.height}`} pixels. The block at centre ice is where the game puts
-        the home team's centre ice logo as a game starts{drawn.picture.height > 700 ? '; and only the top 680 rows are the rink, the rows below holding the replay icon and other pieces the game uses' : ''}. The players on the benches take the colours of the teams
-        playing, and the home team's own boards trim and red markings show where it has them: choose two to see them. <b>Export as PNG</b> saves the picture, to look at or to draw on in a paint
-        program, always in the rink's own colours with the first two teams on the benches (whoever is chosen above), so
-        that it goes back in the same way here and in Picture files.
+        the home team's centre ice logo as a game starts{drawn.picture.height > 700 ? '. Only the top 680 rows are the rink; the rows below hold the replay icon and other pieces the game uses' : ''}. The players on the benches take the colours of the teams
+        playing{shared ? '' : ', and the home team’s own boards trim and red markings show where it has them'}: choose the two teams below to see them. <b>Export as PNG</b> saves the picture, to look at or to draw on in a paint
+        program. The saved picture is always in the rink's own colours with the first two teams on the benches, whichever
+        teams are chosen, so that it goes back in the same way here and in Picture files.
       </p>
       {importable(view) && (
         <p className="note">
-          <b>Import a PNG</b> puts an edited picture back in place of the rink: the same size as the export (or only its
-          top 680 rows), each square of 8 by 8 pixels in the colours its square has now (the rink's, or for the players on
-          the benches the teams'), matched to the nearest; a rink square may move to the rink's other colour row where
-          its pixels fit that one better (the crowd's skin colours are only in theirs). A bench square you change keeps the
+          <b>Import a PNG</b> puts an edited picture back in place of the rink. It has to be the same size as the export
+          (or only its top 680 rows). The rink is made of squares of 8 by 8 pixels, and each keeps to the row of colours it
+          has now: one of the rink's two (<b>Ice</b> and <b>Arena</b>) or, for the players on the benches, their team's. Your
+          colours are matched to the nearest in that row. A rink square may change to the rink's other row where that fits
+          it better (only one has the crowd's skin colours). A bench square you change keeps the
           teams' colours if you only use colours every team shares; otherwise it moves to the rink's colours, so it
           looks the same whichever teams play, and the seated players in that square lose their team's colours. The centre ice logo's block{shared ? '' : ', the replay icon and the three stars box below the rink'}{' '}
           stay as they are, and so do the boards and glass drawn in front of the players.{' '}
           {shared &&
-            "On NHL '95 the reverse angle replay's rink is drawn from the same squares, so a picture for one keeps the other as it is, and the rink uses all its room already: new squares have to replace others (the page says how many), or Make it fit. "}
+            "On NHL '95 the reverse angle replay's rink is drawn from the same squares, so a picture for one keeps the other as it is. The rink uses all its room already, so new squares have to replace others. "}
           The
           rink has room for only so many different squares; one that repeats another, or another turned round, costs
-          nothing, and the page says when a picture needs more, and shows how <b>Make it fit</b> would put it in: click a
-          swapped square to keep it exact, or choose the squares that may be merged yourself. The reverse angle replay has a rink of its own: put a
+          nothing. When a picture needs more, the page says so and offers <b>Make it fit</b>, a preview with some squares swapped for the
+          closest ones the rink has: click a swapped square to keep it exact, or choose the squares that may be merged
+          yourself. The reverse angle replay has a rink of its own: put a
           picture in for it too, or its replays show the old rink. <b>Edit the rink…</b> draws on it here instead, with the
-          same rules: each stroke goes in as you draw (Undo takes it back), the page counts the squares, a stroke on a
+          same rules. Each stroke goes in as you draw (Undo takes it back), and the page counts the squares. A stroke on a
           full rink merges up to 16 nearly matching squares elsewhere to make room (outlined in yellow until Undo or
-          another change; one needing more is refused), and{' '}
+          another change); a stroke that needs more is refused.{' '}
           <b>Copy</b> and <b>Stamp</b> repeat an ad along the boards, snapped to the squares, for nothing.{' '}
           <b>Drawing guide</b> saves a picture to keep beside
-          the export while you draw, not to import: the 8 by 8 grid the rink is made of, the boards (for ads), benches,
-          penalty boxes and end glass bright, the rest dimmed, and the centre ice block the game keeps in red. Tested in
+          the export while you draw, not to import. It shows the 8 by 8 grid, with the boards (for ads), benches,
+          penalty boxes and end glass bright, the rest dimmed, and in red the centre ice block that stays as it is. Tested in
           the game by the NHL94 Match Viewer project.
         </p>
       )}
@@ -460,10 +462,10 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             <input type="checkbox" checked={holdBoxes} onChange={(e) => setHoldBoxes(e.target.checked)} /> Keep this ROM's benches and penalty boxes
           </label>{' '}
           <span className="note">
-            When a picture is imported, the benches and penalty boxes stay as this ROM has them where the picture shows them
-            as the original game has them. A picture drawn on another ROM's export (the original game's, say) has that ROM's
-            benches and boxes in its teams' colours. Benches or boxes you drew yourself (grey penalty boxes, say) go in. Untick
-            it to put in the picture's benches and boxes whatever they show. Tested in the game by the NHL94 Match Viewer
+            A picture drawn on another ROM's export (the original game's, say) has that ROM's benches and penalty boxes in it,
+            in its teams' colours. With this ticked, benches and boxes that look like the original game's or this ROM's are
+            left out of an import, and this ROM's stay. Those you drew yourself (grey penalty boxes, say) go in. Untick it to
+            put in the picture's benches and boxes whatever they show. Tested in the game by the NHL94 Match Viewer
             project.
           </span>
         </p>
@@ -485,7 +487,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               try {
                 commit({ ...project, ...withRinkTheme(project, theme, drawn.files) })
                 const name = RINK_THEMES.find((t) => t.theme === theme)!.name
-                setMessage({ text: `${name} is in: the stands of the rink in play and the reverse angle replay's are redrawn, and the crowd behind the side-on scoreboard, and the fans over them are hidden. Undo takes it all back.`, failed: false })
+                setMessage({ text: `${name} is in: the stands are redrawn on the rink in play, the reverse angle replay's rink and the side-on scoreboard, and the fans over them are hidden. Undo takes it all back.`, failed: false })
               } catch (e) {
                 setMessage({ text: e instanceof RinkImportError ? e.message : String(e), failed: true })
               }
@@ -523,10 +525,10 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           </label>{' '}
           <span className="note">
             Puts both benches, on the rink and the reverse angle replay's, back as another NHL 94 ROM has them (the
-            original game's, or your league's from before), with each team's colours on them. Use it when painted
-            benches have lost the players' team colours: a picture cannot bring them back, as its benches are in one
-            ROM's team colours. Tick <b>and the penalty boxes</b> to copy those too, from your league's own ROM, say: from
-            the original game's they are an orange seat on the ice's colour. The rest of the rink stays as it is. Tested
+            original game, or your league's ROM from before), with each team's colours on them. Use it when painted
+            benches have lost the players' team colours: a picture cannot bring them back, as its benches are in only two
+            teams' colours. Tick <b>and the penalty boxes</b> to copy those too, from your league's own ROM, say; the
+            original game's are an orange seat on the ice's colour. The rest of the rink stays as it is. Tested
             in the game by the NHL94 Match Viewer project.
           </span>
         </p>
@@ -551,8 +553,8 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             {showFans
               ? `${fans.rink.length} fans, ${fans.rink.filter((f) => f.hidden).length} hidden (red crosses; orange: partly hidden). Click a fan's box to hide or show that fan, or drag a box over the picture to hide every fan it touches (hold Shift to show them instead). The small boxes at the top end are the hats thrown at a goal, which land on the ice. `
               : ''}
-            The fans who move are drawn over the stands by the game. Those over stands you change here (a picture, a stroke or a
-            theme) are hidden as they change, and you can hide or show each one by hand. Tested in the game by the NHL94 Match Viewer project.
+            The game draws the fans who move over the stands. When you change the stands here (with a picture, a stroke or a
+            theme), the fans over the changed part are hidden, and you can hide or show each one by hand. Tested in the game by the NHL94 Match Viewer project.
           </span>
         </p>
       )}
@@ -594,7 +596,7 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
             )}
             {fitting.mode === 'pick' && (
               <p className={preview.result ? 'fit-count fit-ready' : 'fit-count'} role="status">
-                {preview.result ? `${plural(preview.result.swapped, 'square', 'squares')} to swap, outlined in yellow` : `Too many kept: ${preview.over} more needed`}
+                {preview.result ? `${plural(preview.result.swapped, 'square', 'squares')} to swap, outlined in yellow` : `Too many kept: room for ${plural(preview.over, 'more square', 'more squares')} is needed`}
               </p>
             )}
             <p>
@@ -645,10 +647,10 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
               (preview.result
                 ? `To fit, ${plural(preview.result.swapped, 'square', 'squares')} would be swapped for the closest ones the rink has (${plural(preview.result.pixels, 'pixel differs', 'pixels differ')}), outlined in yellow` +
                   (preview.result.places > preview.result.at.length ? `, ${plural(preview.result.places - preview.result.at.length, 'place', 'places')} of them on the other rink` : '') +
-                  `. Click one to keep it exact; Make it fit then swaps another.` +
+                  `. Click one to keep it exact; another is then swapped instead.` +
                   (fitting.keep.length > 0 ? ` ${plural(fitting.keep.length, 'square', 'squares')} kept, outlined in green: click one to let it go.` : '')
                 : preview.over > 0
-                  ? `Keeping ${plural(fitting.keep.length, 'square', 'squares')} exact leaves too little room: the picture still needs ${preview.over} more. Click a green one to let it go, or Keep none.`
+                  ? `Keeping ${plural(fitting.keep.length, 'square', 'squares')} exact leaves too little room: the picture still needs room for ${preview.over} more. Click a green one to let it go, or Keep none.`
                   : preview.problem)}
             {fitting.mode === 'choose' &&
               `Click the squares that may be merged with the closest ones the rink has (blue; click again to undo). Tinted: those that differ least from another. ` +
@@ -746,10 +748,10 @@ function GreyFloorChoice({ project, onChange, onDone }: { project: RomProject; o
         The floor around the seated players is see-through in the original game, so it shows the ice's colour. Here the
         game can draw it in one of the rink's own colours instead (a light grey, say), on both benches, in play and in
         replays, with the players in front. It follows the benches as they are when the ROM is saved, so paint them first
-        or after, as you like. On a very busy frame (mostly the faceoff close-up) a little of it may wait a frame.
-        Tested in the game by the NHL94 Match Viewer project. Ticked, the penalty boxes' see-through floor takes the same
-        colour, the players in the box in front; the boxes are otherwise left as they are. Tested in the game by the NHL94
-        Match Viewer project too.
+        or after, as you like. At very busy moments (mostly the faceoff close-up) a little of it may appear an instant
+        late. Tick <b>and the penalty boxes' floor</b> to give the penalty boxes' see-through floor the same colour, with
+        the players in the box in front; the boxes are otherwise left as they are. Tested in the game by the NHL94 Match
+        Viewer project.
       </span>
     </p>
   )

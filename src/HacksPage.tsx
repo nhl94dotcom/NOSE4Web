@@ -106,7 +106,7 @@ interface Props {
 
 // An energy amount as units and as a share of full energy.
 const energyShare = (units: number) =>
-  units === 0 ? 'none taken' : `${units} units is ${Math.round((units / FULL_ENERGY) * 1000) / 10}% of full energy`
+  units === 0 ? 'Now set to take none' : `${units} units is ${Math.round((units / FULL_ENERGY) * 1000) / 10}% of full energy`
 
 // The options "Turn on the recommended fixes" sets; the three stars follow the ROM's line changes.
 const RECOMMENDED_KEYS = new Set<keyof HackChoices>([...(Object.keys(RECOMMENDED_FIXES) as (keyof HackChoices)[]), 'threeStars'])
@@ -350,10 +350,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           smozROM
         </a>{' '}
         (built in here with their permission), from members of the NHL94 forums, from the NHL94 Match Viewer project,
-        which found many of the game's bugs, and from chaos's fighting patch; each hack's note says whose it is, and
-        Help names everyone. The page shows what this ROM has now. Many of the settings under Energy, Goalies and
-        Skating are the game's own numbers, in its own units, so change them a little at a time and try the result in
-        a game. Play a hacked ROM yourself before a league plays on it.
+        which found many of the game's bugs, and from chaos's fighting patch. Many of the notes say whose a hack is, and
+        Help names everyone. The page shows what this ROM has now. Many of the settings under Energy and injury risk,
+        Goalies, and Skating and the puck are the game's own numbers, in its own units, so change them a little at a time
+        and try the result in a game. Play a hacked ROM yourself before a league plays on it.
       </p>
       </HacksIntro>
       <HackShortcuts
@@ -436,7 +436,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             A team tied or behind in the third period gets a small boost to Offensive Awareness, Checking and how
             readily its computer players shoot. The original game checks the clock the wrong way round, so the boost
-            comes in the first half of the period and goes for the second. This gives it in the second half, as
+            comes in the first half of the period and is gone in the second. This gives it in the second half, as
             meant. Overtime is unchanged: both teams have it throughout.
           </>,
         )}
@@ -484,10 +484,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             Faceoffs as today's NHL holds them, always on one of the nine dots, as it has since 2007. The original game
             follows the older way: unless play stops past the hash marks, it holds the faceoff where the puck was,
             often in the open ice between the dots (about 1 faceoff in 8, mostly after penalties). With this on, every
-            faceoff is on a dot: after a goal at centre; after a penalty in the offending team's own end, at the dot on
-            the puck's side; otherwise, past a blue line, at that end's dot on the puck's side, and in the neutral zone
-            at the nearest neutral-zone dot. A puck shot out of play is faced off by where the player who last touched
-            it stood. When both teams take penalties the faceoff still moves out to the neutral zone. Leave it off to
+            faceoff is on a dot. After a goal it is at centre. After a penalty it is in the offending team's own end, at
+            the dot on the puck's side. Otherwise, past a blue line, it is at that end's dot on the puck's side, and in the
+            neutral zone at the nearest neutral-zone dot. When a puck is shot out of play, what counts is where the player
+            who last touched it stood. When both teams take penalties the faceoff still moves out to the neutral zone. Leave it off to
             keep the game's own 1990s-style faceoffs. Worked out with the NHL94 Match Viewer project, from today's NHL
             rulebook.
           </>,
@@ -497,8 +497,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           onOff('paintedDots'),
           <>
             Faceoffs on the dots painted on the rink. The game drops the puck 2 pixels inside the end-zone dots and 7
-            pixels short of the neutral-zone dots. With this on, every faceoff it puts on a dot is on the paint, with
-            Faceoffs on the dots and Hybrid icing too. Found by Abdul Ahmad's NHL94Genesis project. Tested in the game
+            pixels short of the neutral-zone dots. With this on, every faceoff it puts on a dot is on the paint. It also
+            works with Faceoffs on the dots and Hybrid icing on. Found by Abdul Ahmad's NHL94Genesis project. Tested in the game
             by the NHL94 Match Viewer project.
           </>,
         )}
@@ -555,8 +555,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             An option, a matter of taste: some leagues like it as it is. Whenever a team's own goalie is off the ice
             (on a delayed penalty, or pulled late in a game by a person or the computer), the original game makes every
             one of that team's shots from within range go exactly where it is aimed, whatever the shooter's Shot
-            Accuracy. With the fix those shots are as accurate as any other (at Shot Accuracy 15, exactly on target
-            about half the time). Shots at an empty net are not affected. Found by the NHL94 Match Viewer project.
+            Accuracy. With the fix those shots are as accurate as any other (with the highest Shot Accuracy, exactly
+            on target about half the time). Shots at an empty net are not affected. Found by the NHL94 Match Viewer project.
             Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -678,15 +678,15 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           onOff('faceoffFreezeFix'),
           <>
             Among the recommended fixes. Very rarely, a skater is left with part of a one-timer&apos;s animation. If that skater then takes a
-            face-off, the original game can freeze with the penalty or face-off picture on screen. With this on the
-            face-off goes ahead as usual. Found and tested in the game by the NHL94 Match Viewer project.
+            faceoff, the original game can freeze with the penalty or faceoff picture on screen. With this on the
+            faceoff goes ahead as usual. Found and tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
           'matchupColourFix',
           onOff('matchupColourFix'),
           <>
-            On the scouting report&apos;s matchup screen, a new picture can show for a few frames in the last
+            On the scouting report&apos;s matchup screen, a new picture can show for a moment in the last
             picture&apos;s colours, or half loaded. With this on, each picture appears whole, in its own colours. Found by
             Abdul Ahmad&apos;s NHL94Genesis project. Tested in the game by the NHL94 Match Viewer project.
           </>,
@@ -695,9 +695,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'faceoffFadeFix',
           onOff('faceoffFadeFix'),
           <>
-            After a whistle, the face-off starts fading in before it is drawn, so the first frames can show the last play
-            or a rink with no players, and the camera slides while it fades in. With this on, the screen stays black a
-            moment longer and fades in on the finished face-off. Found by Abdul Ahmad&apos;s NHL94Genesis project. Tested
+            After a whistle, the faceoff starts fading in before it is drawn, so for a moment the screen can show the last
+            play or a rink with no players, and the camera slides while it fades in. With this on, the screen stays black a
+            moment longer and fades in on the finished faceoff. Found by Abdul Ahmad&apos;s NHL94Genesis project. Tested
             in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -710,8 +710,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             For cartridges without working save memory, as some cheap flash carts are. There the original game forgets a
             playoff after every game, Record Holders can crash, and User Records can fill the screen with garbage. With
-            this on, a playoff goes on from game to game until the console is turned off or reset, Record Holders does
-            nothing, as Player Cards already does, and User Records stays Off. Records are still not kept. With working
+            this on, a playoff goes on from game to game until the console is turned off or reset, choosing Record Holders
+            does nothing (as choosing Player Cards already does on such a cartridge), and User Records stays Off. Records are still not kept. With working
             save memory, playoffs and records work as before. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -721,7 +721,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In the original game, if the team at the top of the screen has its line change box open when the injury box
             comes up, closing it cuts off the end of the injury box. With this on, the line change box closes first, and
-            that team picks its line at the face-off. Tested in the game by the NHL94 Match Viewer project.
+            that team picks its line at the faceoff. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -804,7 +804,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'timeOnIce',
           onOff('timeOnIce'),
-          "The game counts each player's time on ice but never shows it. This adds a Time On Ice page to Player Stats: press right past Penalty Minutes, and the players are sorted by their time on ice, each row showing goals, assists, points and the time, up to 99:59. Goalies' time shows too. The other pages are as before, and playoff stats are unchanged, as the game keeps no time on ice for the playoffs. With giveaways and takeaways on, Time On Ice comes after their two pages. As McMarkis's SNES builds show it. Tested in the game by the NHL94 Match Viewer project.",
+          "The game counts each player's time on ice but never shows it. This adds a Time On Ice page to Player Stats: press right past Penalty Minutes, and the players are sorted by their time on ice, each row showing goals, assists, points and the time, up to 99:59. Goalies' time shows too. The other pages are as before. The game keeps no time on ice for the playoffs; Extra stats in Playoff Stats adds it. With the giveaways, takeaways, blocked shots or fights pages on, Time On Ice comes after them. As McMarkis's SNES builds show it. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'giveaways',
@@ -812,7 +812,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('giveaways')}
             {giveawaysOutdated(project.bytes) && putInCurrent}
           </>,
-          "Counts each player's giveaways and takeaways, the way the NHL94 Match Viewer project counts them: the puck going from one team to the other with no whistle between. A takeaway goes to the skater who won the puck with a stick steal or a check that knocked the carrier down; any other loss, such as a pass picked off or a puck run into the other team's goalie, is a giveaway for the player who lost it. Goalies get no takeaways. A line change or a penalty before the loose puck is picked up does not move the count to the wrong player. Shots, faceoff wins, passes between teammates and dump-ins the other goalie collects are not counted, nor a puck picked up after the whistle, nor anything in highlights or a shootout. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line. Game Stats gets a new last row, Give/Takeaways, with each team's totals. Player Stats gets a page for each, after Penalty Minutes (or Checks For) and before Time On Ice, with the players sorted by giveaways (GV) or takeaways (TK); game stats only, as the game keeps nothing for the playoffs. The counts start again each game. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.",
+          "Counts each player's giveaways and takeaways, the way the NHL94 Match Viewer project counts them: the puck going from one team to the other with no whistle between. A takeaway goes to the skater who won the puck with a stick steal or a check that knocked the carrier down; any other loss, such as a pass picked off or a puck run into the other team's goalie, is a giveaway for the player who lost it. Goalies get no takeaways. A line change or a penalty before the loose puck is picked up does not move the count to the wrong player. Shots, faceoff wins, passes between teammates and dump-ins the other goalie collects are not counted, nor a puck picked up after the whistle, nor anything in highlights or a shootout. A pass at the net counts as a shot, not a giveaway, if the other team picks it up after it reaches the goalie or the goal line. Game Stats gets a new row at the end, Give/Takeaways, with each team's totals. Player Stats gets a page for each, after Penalty Minutes (or Checks For) and before Time On Ice, with the players sorted by giveaways (GV) or takeaways (TK). They are for the game being played; Extra stats in Playoff Stats adds them up over a playoff. The counts start again each game. On a 1 MB ROM it makes the ROM 2 MB. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'blockedShots',
@@ -825,7 +825,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'posts',
           onOff('posts'),
-          "Counts each team's posts: shots that ring off the post or the crossbar. A post counts for the team of the last player to shoot, pass or lose the puck, so a shot that touches someone on the way still counts for the shooter's team. Nothing counts after the whistle, in highlights or in a shootout. The game already counts these as shots on goal, and still does. Game Stats gets a Posts row after Shots. With posts on, Game Stats also shows the Give/Takeaways and Blocked Shots rows together when both are on. The box-score QR code holds the posts too. League sites can read them from a save state: a word each team, home at $FFE906 and visitors at $FFEC6A. The counts start again each game. Tested in the game by the NHL94 Match Viewer project.",
+          "Counts each team's posts: shots that ring off the post or the crossbar. A post counts for the team of the last player to shoot, pass or lose the puck, so a shot that touches someone on the way still counts for the shooter's team. Nothing counts after the whistle, in highlights or in a shootout. The game already counts these as shots on goal, and still does. Game Stats gets a Posts row after Shots. With posts on, Game Stats also shows the Give/Takeaways and Blocked Shots rows together when both are on. The box-score QR code holds the posts too. League sites can read them from a save state. The counts start again each game. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'shotMap',
@@ -867,7 +867,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <option value="off">Off</option>
             <option value="on">On</option>
           </select>,
-          'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). Game stats only. If the Penalty Summary fills up (59 penalties), later fights are not counted. Tested in the game by the NHL94 Match Viewer project.',
+          'With fighting on: Player Stats gets a Fights page (FGT), with the players sorted by their fights this game. The count comes from the fighting majors in the Penalty Summary, so it is the same as what a league site reads there. It comes after Blocked Shots and before Time On Ice (when those are on). It is for the game being played; Extra stats in Playoff Stats adds the fights up over a playoff. If the Penalty Summary fills up (59 penalties), later fights are not counted. Tested in the game by the NHL94 Match Viewer project.',
         )}
         {hack(
           'playoffTotals',
@@ -910,7 +910,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('intermissionReport')}
             {intermissionReportOutdated(project.bytes) && putInCurrent}
           </>,
-          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to three pages of facts about the game: scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and shorthanded goals, passing and the score, the six that stand out most. The pages turn by themselves, about 3 seconds each. START skips the report, the ticker and the highlights, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Match Viewer's earlier versions (28 November 2026) could get the period wrong, at the end of the game and between playoff overtimes, and showed four facts; Put in the current version gives six. Since 14 December 2026 some facts are worded shorter so no line is cut off (\"outshoots\" in place of \"outshooting\"). Match Viewer's routine. Tested in the game by the NHL94 Match Viewer project.",
+          "Between periods and at the end of the game, before the ticker and highlights, the ticker box shows up to three pages of facts about the game, the six that stand out most. They can be about scorers, a goalie who has stopped every shot, shots, the power play, faceoffs, hits, breakaways, one-timer and short-handed goals, passing and the score. The pages turn by themselves, about 3 seconds each. START skips the report, the ticker and the highlights, as in the ticker; the other buttons work the pause menu as usual. Not shown in a shootout. Match Viewer's earlier versions (28 November 2026) could get the period wrong, at the end of the game and between playoff overtimes, and showed four facts; the Put in the current version button brings the six. Since 14 December 2026 some facts are worded shorter so no line is cut off (\"outshoots\" in place of \"outshooting\"). Match Viewer's routine. Tested in the game by the NHL94 Match Viewer project.",
         )}
         {hack(
           'cardStats',
@@ -1023,8 +1023,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             In the original game a regular-season game still tied after its overtime ends in a tie, where a playoff
             game plays another overtime, and another, until someone scores. <b>Overtime until a goal</b> plays the
-            regular season the same way: each overtime is as long as the regular season's (10:00, or the fourth period
-            length's with that option), and ties are no more, though a game can run long. <b>A shootout after one
+            regular season the same way: each overtime is as long as the regular season's (10:00 in the original
+            game, or the time set by Extra period length with its own overtime), and ties are no more, though a game can
+            run long. <b>A shootout after one
             overtime</b> settles it after the overtime instead, and <b>a shootout after period 3</b> straight after
             regulation, with no overtime. Either is played as the game's own Shootout mode plays one, five shooters a
             side and then a shooter each until one team is ahead; the winners get one goal more on the scoreboard, and
@@ -1045,7 +1046,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             Only with a shootout for tied regular-season games on (above): a skater injured for the game, by a hit or
             in a fight (chaos's patch), takes no shot in it, and the next healthy player on the team's shootout list
-            shoots in their place, even if they were picked on the shootout screen. A period's injury is over by then. If
+            shoots in their place, even if they were picked on the shootout screen. An injury for the period is over by then. If
             all five are out, the listed players shoot as before. Shootout mode from the main menu is as it was.
             Worked out by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match Viewer project.
           </>,
@@ -1061,9 +1062,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             <b>3 on 3</b>, as today's NHL plays overtime: each team has its goalie and its current line's LW, C and RD.
-            A penalty gives the other team a skater more: 4 on 3, and 5 on 3 for a second. When it ends the teams play 4
-            on 4 until the next whistle, then 3 on 3 again. <b>4 on 4</b>, as the NHL played it from 1999 to 2015: the
-            LD plays too. A penalty makes it 4 on 3, and 5 on 3 for a second; one on each team makes it 3 on 3. With
+            A penalty gives the other team a skater more: 4 on 3, and 5 on 3 with a second penalty. When it ends the teams
+            play 4 on 4 until the next whistle, then 3 on 3 again. <b>4 on 4</b>, as the NHL played it from 1999 to 2015:
+            the LD plays too. A penalty makes it 4 on 3, and a second one 5 on 3; one on each team makes it 3 on 3. With
             either, the players come from whichever line is on, with line changes On or Off. Choose <b>in the regular
             season</b> to keep the playoffs 5 on 5, as the NHL does. The overtime's length is set as before. A team with
             three in the box plays two skaters, its C and LW, until one comes out, and the other team then has at most
@@ -1098,7 +1099,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             keeps the player off for that many minutes of the game clock. This sets how long each of those minutes
             is: at 60, as in the original game, a minute is a minute; at 30 every penalty lasts half as long. Now{' '}
             {penaltyLengths(wanted.penaltySeconds)}. It suits a league that plays short periods and wants penalties to
-            match: with 5-minute periods, 30 makes a minor 1:00, as a 2-minute minor is to a 20-minute period. Only
+            match: with 10-minute periods, 30 makes a minor 1:00, the same share of a period as 2 minutes of 20. Only
             the time in the box changes: the penalty minutes in the statistics, which penalties are called, and a
             power-play goal letting a player out early are all as before. The time is counted on the game clock, as
             the period is. {stock('penaltySeconds')} Tested in the game by the NHL94 Match Viewer project.
@@ -1108,11 +1109,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'realTime',
           onOff('realTime'),
           <>
-            The original game's clock runs two and a half times as fast as a real one, so that a 5 minute period takes
+            The original game's clock runs two and a half times as fast as a real one, so that a 5-minute period takes
             2 minutes to play. This makes the game clock, the penalty clock and the penalty shot clock count true
             seconds. Periods then last as long as they say, so choose shorter ones on the Game settings page. A penalty
-            shot's shooter then has 25 seconds, not about 10. The penalty shot clock is tested in the game by the NHL94
-            Match Viewer project.
+            shot's shooter then has 25 seconds, not about 10.
           </>,
         )}
         {hack(
@@ -1185,16 +1185,15 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             nearest, icing is called there and then; if an attacker is nearer, it is waved off and play goes on. Goalies
             do not count, and it goes by distance alone, not by how fast each player is going. Everything else is as
             before: a team short-handed never ices, and a puck that crosses within the width of the crease is not
-            icing. Has no effect with No icing on. Tested in the game by the NHL94 Match Viewer project, with the SNES
-            version of this hack.
+            icing. Has no effect with No icing on. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
           'shootoutSc1',
           onOff('shootoutSc1'),
           <>
-            The shootout's starting list of shooters comes from each team's NLC line in the original game. With this on it
-            comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the
+            The shootout's starting list of shooters comes from each team's NLC line in the original game (the line that
+            plays with line changes Off). With this on it comes from Sc1, in every shootout: the main menu's Shootout and the ones that settle tied games. It is the
             ROM's Sc1, as set on a team's page, not lines changed in the game's own Edit Lines. The Shootout's shooter
             screen can still change the list. Worked out with the NHL94 Match Viewer project. Tested in the game by the
             NHL94 Match Viewer project.
@@ -1246,7 +1245,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             back. The game slows down for a moment somewhat more often with it; the Speed-up, under Fixes, makes that
             rarer. It needs 38 KB of room in the ROM. A 2 MB league ROM may not have that much with fighting, the box-score
             QR code or many other options on. Tested in the game by the NHL94 Match Viewer project.
-            {romBotOutdated(project.bytes) && ' This ROM has an earlier version of the bot. It stays if the current one has no room.'}
+            {romBotOutdated(project.bytes) && ' If the current bot does not fit in this ROM, the earlier one stays.'}
             {romBotOutdated(project.bytes) && putInCurrent}
           </>,
           wanted.romBot !== 'off' && (
@@ -1272,7 +1271,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             ))}
           </select>,
           <>
-            chaos's fighting patch (version 1.01), which brings NHLPA 93's fights into the game: after enough hard
+            chaos's fighting patch (version 1.01), which brings NHLPA '93's fights into the game: after enough hard
             checks, two players with high enough fighting ratings may drop the gloves, and both are given fighting
             majors. The main menu gets a <b>Fighting</b> line, Off, On or On - Arcade Mode (more fights), whose
             starting choice is set here; the roster screens show each player's fighting rating from 0 to 100. How fights
@@ -1310,8 +1309,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </>,
           <>
             An option for leagues that play with fighting (chaos's patch, above): how long a fight keeps each fighter in
-            the box, in seconds of the game clock, in place of what its five minutes and the penalty time below would
-            give. 0 is off, as the original game: a fight is a 5-minute major like any other. Only the time in the box
+            the box, in seconds of the game clock, in place of what its five minutes and Penalty time (under Rules)
+            would give. 0 is off, as the original game: a fight is a 5-minute major like any other. Only the time in the box
             changes: the fight still counts as 5 penalty minutes in the statistics, and there is still no power play, as
             both fighters get the same time. An instigator's extra minor is as before. Tested
             in the game by the NHL94 Match Viewer project.
@@ -1383,7 +1382,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             penalty they get then does not leave their team short. They also get 10 penalty minutes, a game
             misconduct's. If a team has no one else left to play, the game sends one of
             them out, as it does with players in the box. 0 is no limit. With one fight a game on, no one
-            fights twice, so a limit of 2 or more never comes. Since 2026-12-07, the Penalty Summary also lists it,
+            fights twice, so a limit of 2 or more never comes. Since 7 December 2026 the Penalty Summary also lists it,
             as a 10-minute Game Misconduct, and it counts as one of the team's penalties. NOSE4Web's versions before
             9 December 2026 did not count a fight with no winner. Tested in the game by the NHL94 Match Viewer project.
           </>,
@@ -1410,7 +1409,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             it. They come back at the first line change after that. They get 10 more penalty minutes, and the Penalty
             Summary lists a 10-minute Misconduct. A fight that puts a player out for the game (Fight limit) gives a
             Game Misconduct as well. A player gets one misconduct a fight at most, also with Instigator
-            misconducts. The 10 minutes follow Penalty time. Not with Fights 4 on 4, where the fighters'
+            misconducts. Penalty time, under Rules, sets how long these 10 minutes last too. Not with Fights 4 on 4, where the fighters'
             majors do not offset. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1432,9 +1431,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             With fighting on: a player who checks the same opponent twice after a whistle starts a fight with them. The
             game allows about 3 seconds after the whistle, so the second check has to come quickly. Both get fighting
             majors, and an instigator minor may be given as in any fight. Not after the final whistle, in overtime,
-            shootouts or penalty shots, and never with a goalie or a player already given a penalty. Tested in the game
-            by the NHL94 Match Viewer project. Since 2026-12-07, also never with an injured player or one skating to the
-            bench or the box.
+            shootouts or penalty shots, and never with a goalie or a player already given a penalty (the next option
+            changes that last one). Since 7 December 2026, also never with an injured player or one skating to the bench or
+            the box. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1450,9 +1449,10 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             Needs Late checks start fights. The two late checks can also start a fight with a player who has a penalty
-            coming, for injuring someone for example. The player skates to the box once, then both penalties are called
-            and both count in the player's minutes. Someone from the bench serves the extra penalty, so the team plays
-            short. With Instigator minutes to the fighter on, the instigator penalty works the same way in every fight.
+            coming, for injuring someone for example. That player skates to the box once, then both penalties are called
+            and both count in their minutes. Someone from the bench serves the penalty they had coming, so the team plays
+            short. With Instigator minutes to the fighter on, someone from the bench serves the instigator penalty too, in
+            every fight.
             Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1492,7 +1492,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With fighting on: the instigator penalty is called on a teammate of the player who started the fight, who
             serves it, so the teammate gets its penalty minutes. With this on, the minutes, and the penalty summary
-            line, go to the player who started the fight. The teammate still serves it, and their team still plays short.
+            line, go to the player who started the fight. The teammate still serves it (someone from the bench does with
+            Late checks can fight a penalized player on), and their team still plays short.
             Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1536,8 +1537,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With fighting on: how often the loser of a fight is hurt and out for the game. In the fighting patch it
             depends on the winner's Checking: about 27% of fights at a rating of 3, and 52% at 6 (more in Arcade Mode).
-            Half as often is close to NHLPA Hockey 93, where the fights come from. Injuries from hits are set by
-            Injuries, below. Tested in the game by the NHL94 Match Viewer project.
+            Half as often is close to NHLPA '93, where the fights come from. Injuries from hits are set by Injuries, under
+            Energy and injury risk. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -1667,7 +1668,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             An option, from a community idea: a skater knocked down by a check or a poke check loses this much energy, so
             they are slower, shoot softer and lose puck battles more until they rest on the bench. 0 is the original game,
             where a hit costs the skater nothing. Only with line changes On, where energy counts at all. Full energy is{' '}
-            {FULL_ENERGY} units: {energyShare(wanted.hitEnergy)}. Recommended: {RECOMMENDED_HIT_ENERGY} (5%), what a burst
+            {FULL_ENERGY} units. {energyShare(wanted.hitEnergy)}. Recommended: {RECOMMENDED_HIT_ENERGY} (5%), what a burst
             of speed costs, or about 25 seconds of skating: the most-hit players tire noticeably and the computer changes
             lines a little more often, while the average skater is hardly touched. Half as much is too little to
             notice. Up to 4096, all of a skater's energy, for a league that wants hits to wear players down. For energy
@@ -1704,7 +1705,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'holdEnergy',
           number('holdEnergy'),
           <>
-            The same for a skater caught by a hold or hook (A without the puck), once each time it catches them in play.{' '}
+            A skater caught by a hold or hook (A without the puck) loses this much energy, once each time it catches them in play.{' '}
             {energyShare(wanted.holdEnergy)}. Recommended: {RECOMMENDED_HOLD_ENERGY} (2.5%), half a knockdown's. Only with line
             changes On.
           </>,
@@ -1723,8 +1724,8 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           </select>,
           <>
             In the original game a hard hit can injure the player knocked down, for the rest of the period or, when the
-            checker has a high Fighting rating, the rest of the game. With <b>never</b> a hit is only a fall, and the
-            head-bleeding hack below then never shows. With <b>the penalty, but no injury</b> the hit is still called,
+            checker has a high Fighting rating, the rest of the game. With <b>never</b> a hit is only a fall, and
+            Head bleeding (under Looks and sound) then never shows. With <b>the penalty, but no injury</b> the hit is still called,
             but there is no injury box: the player lies down for about ten seconds and then skates on. <b>Every injury
             for the period</b> and <b>for the game</b> make every injury last that long, whoever made the hit. With <b>a long fall instead</b> a
             hit that would injure has the player go down and stay down about 5 seconds, where an ordinary fall lasts
@@ -1740,7 +1741,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             A hit that injures is always called Roughing. With this on it is called by one of four names, picked at random:
             Roughing, Elbowing, Kneeing or Boarding. The Penalty Summary shows the same name. The minutes are those of the
-            first Roughing on the Settings page (Screen text, Rule messages), and if you rename that Roughing, your name is
+            first Roughing under Rule messages on the Game settings page, and if you rename that Roughing, your name is
             used in its place. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
@@ -1748,7 +1749,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           'injuryBonus',
           number('injuryBonus'),
           <>
-            An option, the other half of the community idea: each knockdown a skater takes makes a later injury a little
+            An option, from the same community idea as Energy lost when knocked down: each knockdown a skater takes makes a later injury a little
             more likely, and half of it wears off at each intermission. 0 is the original game. Only the few hits that can
             injure in the original game are affected (a puck carrier knocked onto their back while facing straight up or down
             the ice, with the clock running), so injuries stay rare. On such a hit, each knockdown the skater has taken
@@ -1836,7 +1837,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           number('goalieLetThrough'),
           <>
             In the original game a goalie stops every shot that reaches their body. This lets the set share of those
-            shots, in percent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off.
+            shots, in per cent, go through them, as a real goalie sometimes lets in a shot they should stop. 0 is off.
             Shots their stick stops are not affected. The same for every goalie, unless the next setting is on. Tested
             in the game by the NHL94 Match Viewer project.
           </>,
@@ -1905,7 +1906,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {onOff('noFlips')}
             {noFlipsOutdated(project.bytes) && putInCurrent}
           </>,
-          'No flip passes for players. Tapping A with the puck, which lifts it to a teammate, does nothing. Held, A still opens the line change box, and the carrier keeps the puck. A still hooks and holds without the puck. The computer still flips the puck out of its end, as in the original game. Tested in the game by the NHL94 Match Viewer project.',
+          'No flip passes for players. Tapping A with the puck, which lifts it to a teammate, does nothing. Held, A still opens the line change box, and the carrier keeps the puck. Without the puck, A still hooks and holds. The computer still flips the puck out of its end, as in the original game. Tested in the game by the NHL94 Match Viewer project.',
         )}
       </section>
 
@@ -1937,18 +1938,16 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             <>
               For a ROM that puts fewer skaters on the ice. The game's Edit Lines and the Team Rosters line view still
               show all five skaters' positions, and crash as they open when the ROM leaves a position empty. This makes
-              them show only the positions this ROM plays, with line changes off or on, worked out from the positions
-              its first line leaves empty on every team
-              {fitted ? `: ${fewerSkaterLinesText(fitted)}` : ''}. It works only where those positions follow each other in
-              the order LD, RD, LW, C, RW{fitted === null ? ', which they do not in this ROM' : ''}. A ROM with smozoma's
-              version is updated to this when its hacks are next applied. From smozoma's forum post for 2 on 2, made to
-              work for any number of skaters by the NHL94 Match Viewer project. Tested in the game by the NHL94 Match
-              Viewer project, for 1 on 1 and 2 on 2. It also stops a team getting an extra skater after a penalty: a
-              player whose penalty ends now comes back on only if their team is short of the ROM's number of skaters,
-              otherwise at the next whistle. Also tested in the game by the NHL94 Match Viewer project. And it stops
-              the shootout crashing as it starts: the shooters are the skaters the first line has, taking turns (in 1
-              on 1, the centre every time), against the other team's goalie. This was tested in the game by the NHL94
-              Match Viewer project too.
+              them show only the positions this ROM plays{fitted ? ` (${fewerSkaterLinesText(fitted)})` : ''}, with line
+              changes off or on. The editor works these out from the positions the first line leaves empty on every team. It
+              works only where the positions played follow each other in the order LD, RD, LW, C,
+              RW{fitted === null ? ', which they do not in this ROM' : ''}. It also stops a team getting an extra skater
+              after a penalty: a player whose penalty ends now comes back on only if their team is short of the ROM's number
+              of skaters, otherwise at the next whistle. And it stops the shootout crashing as it starts: the shooters are
+              the skaters the first line has, taking turns (in 1 on 1, the centre every time), against the other team's
+              goalie. A ROM with smozoma's version is updated to this when its hacks are next applied. From smozoma's forum
+              post for 2 on 2, made to work for any number of skaters by the NHL94 Match Viewer project. Tested in the game
+              by the NHL94 Match Viewer project.
             </>,
           )
         })()}
@@ -2052,9 +2051,9 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
           <>
             With line changes On, the computer picks its line at each faceoff, and in play when its line tires. As the
             visitors it takes Sc1 if rested, else Sc2, so Chk seldom plays; as the home team it mostly sends out the same
-            line as yours. With this on, home or away, it sends out whichever of Sc1, Sc2 and Chk is most rested, so all
-            three play about as much. Power plays and penalty kills are as before. With Stamina on, no line tires, so it
-            sends out Sc1. Tested in the game by the NHL94 Match Viewer project.
+            line as yours. With this on, home or away, it sends out whichever of Sc1, Sc2 and Chk is most rested, so Chk
+            plays far more often, though still less than the other two. Power plays and penalty kills are as before. With
+            Unlimited stamina on, no line tires, so it sends out Sc1. Tested in the game by the NHL94 Match Viewer project.
           </>,
         )}
         {hack(
@@ -2247,7 +2246,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             'headBleeding',
             onOff('headBleeding'),
             <>
-              In NHLPA '93 a player hurt by a check lies on the ice with blood spreading from their head; NHL '94 took
+              In NHLPA '93 a player hurt by a check lies on the ice with blood spreading from their head; NHL 94 took
               the blood out. With this on, a player hurt for the game bleeds as they lie there: a little as they land,
               more half a second later. A player out for the period lies as before. Only the look changes, not how the
               game plays. The blood uses two of the arena's colours, which are dark reds in the original game. It needs more room, which grows a 1 MB ROM to 2 MB. It works with or without the fighting

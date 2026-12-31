@@ -157,12 +157,12 @@ export function transferPlayers(teams: Team[], from: number, indexes: number[], 
   if (indexes.length === 0) throw new Error('Select the players to move first.')
   const goalies = goalieCount(source)
   const goaliesMoving = indexes.filter((i) => i < goalies).length
-  if (goalies - goaliesMoving < 1) throw new Error('A team needs at least one goalie, so that many cannot leave.')
+  if (goalies - goaliesMoving < 1) throw new Error('A team has to keep at least one goalie.')
   if (goalieCount(target) + goaliesMoving > MAX_GOALIES) {
     throw new Error(`The other team would have more than ${MAX_GOALIES} goalies.`)
   }
   if (source.players.length - indexes.length < MIN_ROSTER) {
-    throw new Error(`A team needs at least ${MIN_ROSTER} players, so that many cannot leave.`)
+    throw new Error(`A team has to keep at least ${MIN_ROSTER} players.`)
   }
   if (target.players.length + indexes.length > MAX_ROSTER) {
     throw new Error(`The other team would have more than ${MAX_ROSTER} players.`)

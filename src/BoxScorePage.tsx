@@ -81,7 +81,7 @@ export function BoxScorePage({ project }: { project?: RomProject }) {
       for (let i = 0; i < grey.length; i++) grey[i] = (data[4 * i] * 3 + data[4 * i + 1] * 6 + data[4 * i + 2]) / 10
       take(new TextDecoder().decode(readQrPicture(grey, bitmap.width, bitmap.height)))
     } catch (e) {
-      setError(`No box score could be read from that picture: ${e instanceof Error ? e.message : String(e)}. Use a screenshot of the code, not a photo, or scan it with the camera.`)
+      setError(`No box score could be read from that picture: ${e instanceof Error ? e.message : String(e)}. Use a screenshot of the code, not a photo${canScan ? ', or scan it with the camera' : ''}.`)
     }
   }
 
@@ -130,8 +130,8 @@ export function BoxScorePage({ project }: { project?: RomProject }) {
       <p className="note">
         Turns a game's box-score QR code back into its box score, to save for the league's site. The game shows the
         code after a game where the ROM has the Box-score QR code option (on the Hacks page): press C on Player Stats
-        (X on the SNES), or choose QR Code in the end-of-game menu (on the STATS tab in NHL '95). Open the league's ROM
-        first to see players' and teams' names.
+        (X on the SNES), or choose QR Code in the end-of-game menu (on the STATS tab in NHL '95). Open the ROM the game
+        was played on first, to see players' and teams' names.
       </p>
       <p>
         <label className="button">

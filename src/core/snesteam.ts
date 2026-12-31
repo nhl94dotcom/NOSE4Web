@@ -118,7 +118,7 @@ export function parseSnesTeams(rom: Uint8Array, game: GameConfig): { teams: Team
   const entries = Array.from({ length: game.teamCount }, (_, i) => game.teamTableOffset + i * TABLE_ENTRY)
   const bank = rom[entries[0] + 2]
   if (entries.some((at) => rom[at + 2] !== bank || rom[at + 3] !== 0)) {
-    throw new Error('The teams are not all kept in one bank of the ROM, so they cannot be edited safely.')
+    throw new Error('The teams are not all kept in the same part of the ROM, so they cannot be edited safely.')
   }
   const pointers = entries.map((at) => loRomOffset(bank, readU16LE(rom, at)))
   const fileOrder = pointers.map((_, i) => i).sort((a, b) => pointers[a] - pointers[b])

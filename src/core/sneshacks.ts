@@ -2806,7 +2806,7 @@ function letThroughModePlaces(rom: Uint8Array): Placed[] {
 // on to ScoutingReport. McMarkis's 2 MB and SA-1 builds count it themselves.
 const PTOI = 0x7ee800
 const OWN_STAT_PAGES = "This build's Player Stats has pages of its own after Penalties (its checks for and against), so NOSE4Web's Time On Ice page is not offered; the time on ice is still counted for save-state readers."
-const NO_POSTS = "This build does not count shots off the post (only McMarkis's 2 MB builds do), so there is nothing to fix."
+const NO_POSTS = "This build does not count shots off the post (only McMarkis's 2 MB and SA-1 builds do), so there is nothing to fix."
 const OWN_ICE_TIME = "This build counts each player's time on ice itself (shown in Player Stats as TOI), so NOSE4Web's is not offered."
 
 function ownIceTime(rom: Uint8Array): boolean {
@@ -5320,7 +5320,7 @@ function puckFrictionPlaces(rom: Uint8Array, amount?: number): Placed[] | null {
 // ROM has, and the fix is put in again whenever that changes (applySnesHacks). Only on the SA-1 builds (the game's
 // variables moved by $6000).
 const FRICTION_FIX_LENGTH = 35
-const NOT_SA1 = 'Only for the SA-1 builds, whose game runs a step every frame: on the others the puck already slows as in the original game.'
+const NOT_SA1 = 'Only for the SA-1 builds, which run the game twice as many times a second as the original: on the others the puck already slows as in the original game.'
 function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
   if (shift(rom) !== 0x6000) return null
   const found = frictionSite(rom)
@@ -5393,7 +5393,7 @@ function puckFrictionFixPlaces(rom: Uint8Array): Placed[] | null {
 // Also left: skating speed, about 2% up (playeracc on even steps only, with 2 frames' push, brought neither penalties nor
 // interference down); a full turn's first step (noturn0), at most a frame; the one-timer request (asspassrec, 50% a step, no real difference); and the replay's
 // length, the camera, the crowd and the third-period song, which do not change play. Only on the SA-1 builds.
-const NOT_SA1_TIMING = 'Only for the SA-1 builds, whose game runs a step every frame: on the others the game already keeps the original timing.'
+const NOT_SA1_TIMING = 'Only for the SA-1 builds, which run the game twice as many times a second as the original: on the others the game already keeps the original timing.'
 interface SixtyEnv {
   timestep: number
   frames: number
@@ -6497,10 +6497,10 @@ const IR_NT3 = '0500..0217' + '0500..0217' + '1c00' + '20'.repeat(26)
 const IR_NT3_BANK = 0x9c
 const IR_TICK_ENTRY = 0x40
 const NOT_IR_BUILD =
-  "The intermission report is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
+  "The intermission report is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds. This ROM's code is different, so it is not offered."
 const NOT_BOT_BUILD = "The ROM bot is made for the SA-1 builds (McMarkis's, and those made from it such as the World Cup ones), so it is not offered for this ROM."
 const NOT_NLC_BUILD =
-  "The NLC line when no line is chosen is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds, and this build's code is not as theirs, so it is not offered."
+  "This option is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds. This ROM's code is different, so it is not offered."
 
 const fitsAt = (rom: Uint8Array, address: number, pattern: string) => {
   const at = loRomOffset(address >> 16, address & 0xffff)
@@ -6591,7 +6591,7 @@ function withBoxQr(rom0: Uint8Array): Uint8Array {
       rom = grownSnesRom(rom)
       at = freeSpace(rom, size, kept)
     }
-    if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+    if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes of free room in one piece, which this ROM does not have.`)
     return { rom: rom === rom0 ? rom.slice() : rom, at }
   })
 }
@@ -6783,7 +6783,7 @@ function snesQrMenuApply(rom0: Uint8Array, qr: number, after: boolean): Uint8Arr
     rom = grownSnesRom(rom)
     at = freeSpace(rom, size, kept)
   }
-  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.boxScoreQr} needs ${size} bytes of free room in one piece, which this ROM does not have.`)
   if (rom === rom0) rom = rom.slice()
   const base = snesLong(at)
   const blob = new Uint8Array(size)
@@ -6836,7 +6836,7 @@ const SM_WINDOW = 31
 const SM_ITEM_TEXT = 'Shot Map'
 const SM_RECORD = 30
 const SM_ITEM_CODE = 46
-const NOT_SHOTMAP_BUILD = "The shot map is made for the game's code as the 1 MB game and McMarkis's 2 MB and SA-1 builds have it, and this build's is not, so it is not offered."
+const NOT_SHOTMAP_BUILD = "The shot map is made for the 1 MB game and McMarkis's 2 MB and SA-1 builds. This ROM's code is different, so it is not offered."
 const SM_ENTRIES = [SNES_SHOTMAP_SHOT, SNES_SHOTMAP_COUNT, SNES_SHOTMAP_TOUCH, SNES_SHOTMAP_GOAL, SNES_SHOTMAP_START]
 
 interface ShotMapSites {
@@ -7001,7 +7001,7 @@ function shotMapApply(rom0: Uint8Array): Uint8Array {
     rom = grownSnesRom(rom)
     at = smallestRoom(rom, size, kept)
   }
-  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.shotMap} needs ${size} bytes in one bank, and this ROM has no room for it.`)
+  if (at < 0) throw new SnesHackError(`${SNES_HACK_TITLES.shotMap} needs ${size} bytes of free room in one piece, which this ROM does not have.`)
   if (rom === rom0) rom = rom.slice()
   const base = snesLong(at)
   const blob = snesShotMapBlob(
@@ -8840,7 +8840,7 @@ export function applySnesHacks(project: RomProject, wanted: Partial<SnesHackChoi
   const kept = keptBanks(done.bytes)
   const bytes = withSnesRomBot(done.bytes, level, (rom, size) => smallestRoom(rom.subarray(0, SNES_GROWN_SIZE), size, kept), before)
   if (bytes === 'places') throw new SnesHackError(`${SNES_HACK_TITLES.romBot} cannot be changed: this ROM has other code in its place.`)
-  if (bytes === 'room') throw new SnesHackError('The ROM bot needs 70 KB: four free pieces of up to 18 KB, each in one bank. This ROM has no room for it.')
+  if (bytes === 'room') throw new SnesHackError('The ROM bot needs 70 KB of free room, in four pieces of up to 18 KB. This ROM does not have it.')
   return { ...done, bytes: bytes as typeof done.bytes }
 }
 

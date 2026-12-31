@@ -101,7 +101,7 @@ export function CupScreenSection({ project, onChange }: Props) {
       if (made.changed === 0) {
         const why =
           made.missed > 0
-            ? ` Its ${made.missed} changed pixels are outside the pictures' squares, in a square the goalie also uses, or closest to the colours already there.`
+            ? ` The pixels you changed (${made.missed}) are outside the pictures' squares, in a square the goalie also uses, or closest to the colours already there.`
             : ''
         say(`${file.name} changes nothing in the cup in the game.${as}${why}`)
         return
@@ -109,9 +109,9 @@ export function CupScreenSection({ project, onChange }: Props) {
       onChange(made.project)
       const missed =
         made.missed > 0
-          ? ` ${made.missed} pixels could not be shown as drawn: they are outside the pictures' squares, in a square the goalie also uses, or drawn differently in two pictures that share a square.`
+          ? ` Some pixels (${made.missed}) could not be shown as drawn: they are outside the pictures' squares, in a square the goalie also uses, or drawn differently in two pictures that share a square.`
           : ''
-      const shared = made.alsoChanged > 0 ? ` ${made.alsoChanged} pixels of other pictures changed with them, as they share squares.` : ''
+      const shared = made.alsoChanged > 0 ? ` Some pixels of the other pictures (${made.alsoChanged}) changed with them, as they share squares.` : ''
       say(`${file.name} is now the cup in the game.${as}${missed}${shared} Undo takes it back.`)
     } catch (e) {
       fail(e)
@@ -162,7 +162,7 @@ export function CupScreenSection({ project, onChange }: Props) {
           <h3>Background</h3>
           <p className="note">
             A picture of your own is fitted inside the screen, 320 by 224 pixels, with the teams, the bracket and the cup
-            drawn over it. It has up to {CUP_BACKGROUND_COLOURS} colours of its own, plus the two of the &quot;Press [ or ]
+            drawn over it. It has up to {CUP_BACKGROUND_COLOURS} colours of its own, plus the two colours of the &quot;Press [ or ]
             to page&quot; text and the colour behind the picture, which stay as they are. So do the colours of the team
             banners, the lettering and the bracket. It can have {background.room} different 8 by 8 squares; a busier
             picture has its most alike merged.
@@ -194,7 +194,7 @@ export function CupScreenSection({ project, onChange }: Props) {
           <h3>Cup</h3>
           <p className="note">
             A picture of your own is fitted inside 64 by 144 pixels, standing at the bottom, in up to {CUP_COLOURS}{' '}
-            colours. Parts that are see-through in your picture show the background. Only this screen shows the cup.
+            colours. Parts that are see-through in your picture show the background. This cup shows on this screen only; the one a player skates with is another picture.
           </p>
           <PictureView picture={cup.picture} palette={cup.palette} scale={2} />
           <p>

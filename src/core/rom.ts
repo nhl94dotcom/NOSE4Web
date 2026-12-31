@@ -154,7 +154,7 @@ export function openRom(file: Uint8Array): RomProject {
   if (snes) return openSnesRom(file, snes.rom, snes.copierHeader)
   const wasSmd = isSmd(file)
   const bytes = wasSmd ? smdToBin(file) : file.slice()
-  if (!isBin(bytes)) throw new Error("This file is not a Sega Genesis ROM or NHL '94 for the SNES.")
+  if (!isBin(bytes)) throw new Error('This file is not a Sega Genesis ROM or NHL 94 for the SNES.')
   const source = bytes.slice()
 
   let productCode = readAscii(bytes, HEADER_PRODUCT_CODE, PRODUCT_CODE_LENGTH).trimEnd()

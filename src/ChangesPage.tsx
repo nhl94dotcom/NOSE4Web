@@ -31,7 +31,8 @@ export function ChangesPage({ project, opened, name, onGoToNewSeason }: Props) {
       <PageHelp help={['changes']} guides={['newseason', 'give']} />
       <p className="note">
         Everything you have changed, in plain words, kept up to date as you work. Use it to check your own work, or
-        to tell the league what has been done. Logos and banners are listed since the ROM was opened, but not since the season began.
+        to tell the league what has been done. Pictures (logos, banners, photos, screens) and music put in from MIDI
+        files are listed since the ROM was opened, but not since the season began.
       </p>
       <p>
         <label className="choice">
@@ -54,7 +55,7 @@ export function ChangesPage({ project, opened, name, onGoToNewSeason }: Props) {
         />
       )}
       <p className="note">
-        Start a new season is on the New season page. <button onClick={onGoToNewSeason}>Go to New season</button>
+        To start a new season, use the New season page. <button onClick={onGoToNewSeason}>Go to New season</button>
       </p>
     </main>
   )

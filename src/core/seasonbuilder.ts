@@ -861,7 +861,7 @@ export function applySeason(project: RomProject, season: Season, placement: (num
     teams[slot] = make(slot)
     trimmed++
   }
-  if (current !== project) notes.push('The ROM was given more roster space, as the Add bytes of roster space button does.')
+  if (current !== project) notes.push('The ROM was given more roster space, as the roster space button at the top of the page does.')
   if (trimmed > 0) notes.push(`To fit the ROM, ${trimmed} ${trimmed === 1 ? 'skater' : 'skaters'} with the fewest games ${trimmed === 1 ? 'was' : 'were'} left out.`)
   // Team ratings from the season: Offence and Defence by goals for and against a game, the power play and penalty
   // kill by that season's percentages (from 1977-78; before, they stay as they are). Each is shared out by rank from
