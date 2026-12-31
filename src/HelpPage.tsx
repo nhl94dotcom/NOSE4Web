@@ -536,7 +536,7 @@ export function HelpPage() {
         <li>A paste replaces the selected rows. It does not insert new ones. To bring in an extra player, add a player first and paste over the new row.</li>
         <li>If you select more rows than you copied, the copied rows repeat to fill them.</li>
         <li>
-          A pasted player brings their photo: their own, or, if they had none, the stand-in the game gives a player without one,
+          A pasted player brings their photo: their own, or, if they had none, the generic picture the game gives a player without one,
           in place of the photo of the player they replace. On the Genesis a player with a photo of their own who was not
           among the featured players is added to them. On the SNES the photo is reshaded to the team's own photo
           colours, so between teams it may look a little different. Players moved with Move selected to, or traded,
@@ -1739,7 +1739,7 @@ export function HelpPage() {
           the game by the NHL94 Match Viewer project.
         </li>
         <li>
-          <b>Face-off fade-in fix</b> (in with the fixes, NHL 94 Genesis): after a whistle the faceoff starts fading in
+          <b>Faceoff fade-in fix</b> (in with the fixes, NHL 94 Genesis): after a whistle the faceoff starts fading in
           before it is drawn, so the first frames can show the last play or a rink with no players, and the camera
           slides while it fades in. With the fix the screen stays black a moment longer and fades in on the finished
           faceoff. Found by Abdul Ahmad&apos;s NHL94Genesis project. Tested in the game by the NHL94 Match Viewer
@@ -2117,7 +2117,7 @@ export function HelpPage() {
           The fans who move (NHL 94 and NHL '95) are small pictures the game draws over the stands. Those over stands
           changed here (a picture, a stroke or a theme) are hidden as they change. <b>Show the fans</b> boxes each one
           on the rink (and on the side-on scoreboard): click one to hide or show it, or drag a box over an area to hide
-          every fan it touches (Shift shows them). <b>Hide them all</b> hides every one, and <b>No fans in the
+          every fan it touches (Shift shows them). <b>Hide every fan</b> hides them all at once, and <b>No fans in the
           stands</b> (Hacks page) still hides them all. Tested in the game by the NHL94 Match Viewer project.
         </li>
         <li>

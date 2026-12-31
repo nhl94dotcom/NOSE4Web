@@ -599,7 +599,7 @@ export const SNES_HACK_TITLES: Record<SnesHack, string> = {
   shotsOnAim: 'Shots go where they are aimed',
   noBobbles: 'Skaters never bobble the puck',
   goalieLetThrough: 'Goalies let some shots through',
-  goalieLetThroughRatings: "By the goalie's ratings",
+  goalieLetThroughRatings: "Shots let through by the goalie's ratings",
   romBot: 'ROM bot: a stronger computer opponent',
 }
 

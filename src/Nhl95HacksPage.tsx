@@ -145,7 +145,7 @@ const SUMMARIES: Record<Nhl95Hack, string> = {
   lineNames: 'The names the game prints for the lines in the line change box, the faceoff window and its Edit Lines.',
 }
 
-const FIGHT_START = 'Fighting setting at power-on'
+const FIGHT_START = 'Fighting setting when the game starts'
 
 // The line each tested option ends with.
 const TESTED = 'Tested in the game by the NHL94 Match Viewer project.'

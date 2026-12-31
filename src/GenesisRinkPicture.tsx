@@ -542,10 +542,10 @@ export function GenesisRinkPicture({ project, opened, onChange }: Props) {
           {showFans && (
             <>
               <button disabled={!fans.rink.some((f) => f.hidden || f.partly)} onClick={() => onChange(withFansHidden(project, 'rink', fans.rink.map((_, n) => n), false, opened?.bytes))}>
-                Show them all
+                Show every fan
               </button>{' '}
               <button disabled={fans.rink.every((f) => f.hidden)} onClick={() => onChange(withFansHidden(project, 'rink', fans.rink.map((_, n) => n), true, opened?.bytes))}>
-                Hide them all
+                Hide every fan
               </button>{' '}
             </>
           )}

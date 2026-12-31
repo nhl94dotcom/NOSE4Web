@@ -35,7 +35,7 @@ export const DEFAULT_CARD_OPTIONS: RosterCardOptions = {
 }
 
 export const CARD_SCALES: { value: CardScale; label: string }[] = [
-  { value: 'shown', label: 'As shown in NOSE4Web (25 to 99)' },
+  { value: 'shown', label: "The game's ranges (25-29 to 99)" },
   { value: 'ratings', label: 'Ratings 0-6 as the game stores them' },
   { value: 'stored', label: 'Values stored in the ROM (0-15)' },
 ]

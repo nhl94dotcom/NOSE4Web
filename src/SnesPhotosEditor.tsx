@@ -190,7 +190,7 @@ export function SnesPhotosEditor({ project, original, team, onChange }: Props) {
                 </select>
               </p>
               {photo.generic ? (
-                <p className="note">A stand-in picture, shared by {photo.shared} other {photo.shared === 1 ? 'player' : 'players'} with no photo of their own. Importing or drawing gives this player their own.</p>
+                <p className="note">A generic picture, shared by {photo.shared} other {photo.shared === 1 ? 'player' : 'players'} with no photo of their own. Importing or drawing gives this player their own.</p>
               ) : (
                 photo.shared > 0 && (
                   <p className="note">

@@ -833,7 +833,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(section.getByText(/^163 fans, 1 hidden/)).toBeVisible()
     await page.mouse.click(box.x + (20 * box.width) / 384, box.y + (11 * box.height) / 904)
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
-    // A box dragged over the top left corner (0-60, 0-30) hides the fans it touches; Hide them all and Show them all.
+    // A box dragged over the top left corner (0-60, 0-30) hides the fans it touches; Hide every fan and Show every fan.
     const point = (x: number, y: number) => [box.x + (x * box.width) / 384, box.y + (y * box.height) / 904] as const
     await page.mouse.move(...point(1, 1))
     await page.mouse.down()
@@ -841,14 +841,14 @@ test.describe('with the NHL 94 ROM', () => {
     await page.mouse.move(...point(60, 30), { steps: 4 })
     await page.mouse.up()
     await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()
-    await section.getByRole('button', { name: 'Hide them all' }).click()
+    await section.getByRole('button', { name: 'Hide every fan' }).click()
     await expect(section.getByText(/^163 fans, 163 hidden/)).toBeVisible()
-    await section.getByRole('button', { name: 'Show them all' }).click()
+    await section.getByRole('button', { name: 'Show every fan' }).click()
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
     await section.getByRole('button', { name: 'Put in the theme' }).click()
     await expect(section.getByText(/^\d+ fans over the changed stands were hidden/)).toBeVisible()
     await expect(section.getByText(/^163 fans, [1-9]\d* hidden/)).toBeVisible()
-    await section.getByRole('button', { name: 'Show them all' }).click()
+    await section.getByRole('button', { name: 'Show every fan' }).click()
     await expect(section.getByText(/^163 fans, 0 hidden/)).toBeVisible()
   })
 
@@ -3152,9 +3152,9 @@ test.describe('with the NHL 94 ROM', () => {
       'Short-handed lineup fix: off to on.',
       'Line change freeze fix: off to on.',
       'Stars of the Game crash fix: off to on.',
-      'Face-off freeze fix: off to on.',
+      'Faceoff freeze fix: off to on.',
       'Matchup pictures colour fix: off to on.',
-      'Face-off fade-in fix: off to on.',
+      'Faceoff fade-in fix: off to on.',
       'Count stick deflections as shots: off to on.',
       'Calls during a delayed penalty: off to on.',
       'B-checks with penalties off: as in the original game to as with penalties on.',
@@ -3204,9 +3204,9 @@ test.describe('with the NHL 94 ROM', () => {
         '- **Short-handed lineup fix**',
         '- **Line change freeze fix**',
         '- **Stars of the Game crash fix**',
-        '- **Face-off freeze fix**',
+        '- **Faceoff freeze fix**',
         '- **Matchup pictures colour fix**',
-        '- **Face-off fade-in fix**',
+        '- **Faceoff fade-in fix**',
         '- **Speed-up: fewer slowdowns**',
         '- **Count stick deflections as shots**',
         '- **Time on ice in Player Stats**',
@@ -4290,7 +4290,7 @@ test.describe('with the SNES game', () => {
     await section.screenshot({ path: 'test-results/shots/snes-photos.png' })
     const count = await photos.count()
     expect(count).toBeGreaterThan(20)
-    const generic = photos.filter({ hasText: 'A stand-in picture' }).first()
+    const generic = photos.filter({ hasText: 'A generic picture' }).first()
     const name = (await generic.locator('strong').textContent())!.replace(/^G /, '')
     const url = await page.evaluate(() => {
       const canvas = document.createElement('canvas')
@@ -4308,7 +4308,7 @@ test.describe('with the SNES game', () => {
     const preview = card.getByRole('group', { name: `Preview of the photo of ${name}` })
     const shown = () => preview.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
     await expect(preview).toBeVisible()
-    await expect(card.getByText('A stand-in picture')).toBeVisible()
+    await expect(card.getByText('A generic picture')).toBeVisible()
     const looks = [await shown()]
     const changed = async () => {
       await expect.poll(async () => looks.includes(await shown())).toBe(false)
@@ -4323,13 +4323,13 @@ test.describe('with the SNES game', () => {
     await changed()
     await preview.getByRole('button', { name: 'Cancel' }).click()
     await expect(preview).toBeHidden()
-    await expect(card.getByText('A stand-in picture')).toBeVisible()
+    await expect(card.getByText('A generic picture')).toBeVisible()
     await section.getByLabel(`Import the photo of ${name}`).setInputFiles({ name: 'face.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') })
     await preview.getByLabel('Make the solid colour background see-through').uncheck()
     await preview.getByRole('button', { name: 'Use this photo' }).click()
     await expect(section.getByText(`Photo of ${name} replaced.`)).toBeVisible()
     await expect(preview).toBeHidden()
-    await expect(card.getByText('A stand-in picture')).toBeHidden()
+    await expect(card.getByText('A generic picture')).toBeHidden()
     const picture = () => card.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
     const mine = await picture()
     // Swapped with the first player, their photo moves there.
@@ -4477,11 +4477,11 @@ test.describe("with the NHL '95 ROM", () => {
     expect(detectNhl95Hacks(new Uint8Array(rom)).choices.passFix).toBe(true)
   })
 
-  test('sets the Fighting setting at power-on, one of three, only with fighting on', async ({ page }) => {
+  test('sets the Fighting setting when the game starts, one of three, only with fighting on', async ({ page }) => {
     await page.goto('/')
     await romPicker(page).setInputFiles(nhl95Path)
     await entry(page, 'Hacks').click()
-    const start = page.getByLabel('Fighting setting at power-on')
+    const start = page.getByLabel('Fighting setting when the game starts')
     await expect(start).toBeDisabled()
     await expect(start.locator('option')).toHaveText(['Off', 'On', 'On - Arcade Mode'])
     await page.getByLabel('Fighting', { exact: true }).selectOption('on')

@@ -7,7 +7,7 @@ import { PageHelp } from './PageHelp'
 
 // `snes` is the label for the SNES game, where it differs.
 const PARTS: { key: keyof ImportParts; label: string; snes?: string }[] = [
-  { key: 'names', label: 'Names' },
+  { key: 'names', label: 'Names and organ songs' },
   { key: 'roster', label: 'Roster and lines' },
   { key: 'colours', label: 'Home and away colours', snes: 'Home and away colours, and name banner colours' },
   { key: 'pictures', label: 'Logos, banners and banner colours', snes: 'Logos: team, centre ice and score logos' },

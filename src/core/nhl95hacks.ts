@@ -424,7 +424,7 @@ export const NHL95_HACK_TITLES: Record<Nhl95Hack, string> = {
   goalieLine: 'Goalie whistle line',
   goalieDelay: 'Goalie control delay',
   goalieLetThrough: 'Goalies let some shots through',
-  goalieLetThroughRatings: "By the goalie's ratings",
+  goalieLetThroughRatings: "Shots let through by the goalie's ratings",
   shotsOnAim: 'Shots go where they are aimed',
   noBobbles: 'Skaters never bobble the puck',
   speedBurst: 'Speed burst',
@@ -3528,8 +3528,8 @@ export function applyNhl95Hacks(project: RomProject, wanted: Partial<Nhl95HackCh
   }
   if ([want.threeOnThree, want.threeOnThreeAll, want.fourOnFour, want.fourOnFourAll].filter(Boolean).length > 1)
     throw new Nhl95HackError('Only one of the 3 on 3 and 4 on 4 overtime choices can be on.')
-  if ((want.fightingOff || want.fightingArcade) && !want.fighting) throw new Nhl95HackError('The Fighting setting at power-on needs Fighting on.')
-  if (want.fightingOff && want.fightingArcade) throw new Nhl95HackError('The Fighting setting at power-on is one of Off, On and On - Arcade Mode.')
+  if ((want.fightingOff || want.fightingArcade) && !want.fighting) throw new Nhl95HackError('The Fighting setting when the game starts needs Fighting on.')
+  if (want.fightingOff && want.fightingArcade) throw new Nhl95HackError('The Fighting setting when the game starts is one of Off, On and On - Arcade Mode.')
   if (want.fightMomentum && !want.fighting) throw new Nhl95HackError('Fight momentum needs Fighting on.')
   if (want.fightsFour && !want.fighting) throw new Nhl95HackError('Fights 4 on 4 needs Fighting on.')
   if (want.fightOnce && !want.fighting) throw new Nhl95HackError('One fight a game needs Fighting on.')
