@@ -597,7 +597,9 @@ export function GuidesPage() {
         from their stats, its team names, its rules for tied games, and a menu and playoffs of those 21 teams only.
         Start from the original game: NHL 94 on the Genesis, or on the SNES the original or McMarkis's SA-1 build. Its
         32-team version has a place for every team of a recent season, where the others have 26. Each step is one
-        Undo, so you can try things freely. Where a step can be left out, it says what you get without it.
+        Undo, so you can try things freely. Where a step can be left out, it says what you get without it. Old logos,
+        colours, player photos and stadium names do not come with the season: the list after the steps says what is left
+        for you to do.
       </p>
       <ol>
         <li>
@@ -680,6 +682,41 @@ export function GuidesPage() {
           backup.
         </li>
       </ol>
+      <p>
+        <b>What it does not do.</b> Real NHL season brings in the players, ratings, lines, team names and rules for tied
+        games. The rest stays as the ROM had it, and is yours to change if you want it to match the season:
+      </p>
+      <ul>
+        <li>
+          <b>Logos and team colours.</b> Every team keeps the ROM's, even where its 1987-88 look was different.
+          NOSE4Web has no old logos to offer: bring your own pictures, or a ROM that has them (see the looks, above).
+        </li>
+        <li>
+          <b>Banners.</b> A team in another city's place gets banners with its own city on NHL 94 for the Genesis
+          only. On the SNES, change them on the team's page, under <b>Logos and banners</b>.
+        </li>
+        <li>
+          <b>Player photos.</b> The ROM's photos stay in their places on the roster, so they end up on the wrong
+          players: in the original game, Edmonton's Wayne Gretzky gets Doug Weight's photo. Import new ones on each
+          team's page. On the Genesis, <b>Generic player pictures</b> on Bulk changes can clear all the old faces at
+          once.
+        </li>
+        <li>
+          <b>Stadium names.</b> Type the old arena in the <b>Stadium</b> box on each team's page.
+        </li>
+        <li>
+          <b>Lines.</b> They are built from the ratings, not from the lines the teams really played. Change them on each
+          team's page.
+        </li>
+        <li>
+          <b>Teams that did not exist yet.</b> The five later teams keep their original players and stay in the ROM,
+          even when they are out of the menu.
+        </li>
+        <li>
+          <b>Other rules, music and screens.</b> Only the rules for tied games follow the season. Penalties and other
+          rules are on <b>Hacks</b>, the songs are on <b>Music</b>, and the title screen is still NHL 94's.
+        </li>
+      </ul>
       <p>
         Ratings only, keeping the ROM's teams: under <b>Re-rate the players this ROM has</b>, the same page gives every
         player it finds by name that season's ratings and leaves everything else alone. This suits a league whose
