@@ -23,7 +23,9 @@ import type { RomProject } from './rom'
 import { MAX_ROSTER } from './roster'
 import { goalieCount, teamDisplayName, teamSpace, type Player, type Team } from './team'
 import { expandTeamSpace, nextExpansion } from './expand'
+import { photosSupported, teamPhotos } from './photos'
 import { projectTeamRatings } from './ppfix'
+import { snesPhotosSupported, snesTeamPhotos } from './snesphotos'
 import { setTeamRating, teamRatings } from './teamratings'
 
 export interface SeasonSkater {
@@ -906,6 +908,14 @@ export function applySeason(project: RomProject, season: Season, placement: (num
     if (banners.logosLeft.length > 0) notes.push(`Still with another team's logo (import your own on each team's page): ${list(banners.logosLeft)}.`)
     notes.push("Logos, colours and stadium names are otherwise kept: change them on each team's page.")
   }
+  // The photos belong to roster places, so the ROM's old faces are now the new players' (1987-88's Gretzky has Doug
+  // Weight's in the original game).
+  const generic = photosSupported(project)
+  const photosOf = (slot: number) => (generic ? teamPhotos(project, slot) : snesPhotosSupported(project) ? snesTeamPhotos(project, slot) : [])
+  if (filled.some((slot) => photosOf(slot).some((photo) => !photo.generic)))
+    notes.push(
+      `The ROM's old player photos stay in their roster places, so many are now on the wrong players: import new ones on each team's page${generic ? ', or clear them all with Generic player pictures on Bulk changes' : ''}.`,
+    )
   return { project: out, notes }
 }
 

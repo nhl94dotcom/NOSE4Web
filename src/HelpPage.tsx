@@ -2406,7 +2406,8 @@ export function HelpPage() {
           for and against, and from 1977-78 (the NHL has no figures before) the power play and penalty kill ratings
           follow that season's percentages, all using the values the ROM's teams already had. With the power play and
           penalty kill fix in the ROM or not, each goes where the game reads it. With <b>Use that season's team names</b>, the
-          place, initials and nickname come too; logos, colours and the arena stay. To give the teams the logos and
+          place, initials and nickname come too; logos, colours and the arena stay. The ROM's player photos stay in their roster places too, so many end
+          up on the wrong players. To give the teams the logos and
           colours of a ROM that has them, use <b>Every team at once</b> on the Import a team page.
         </li>
         <li>
