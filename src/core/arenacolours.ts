@@ -31,6 +31,9 @@ import { claimSpace, releaseSpace } from './space'
 
 export const ARENA_SLOTS = [5, 9] as const
 export const RINK_OWN = 0xffff
+// Teams the table holds: 32, or in a ROM with more (slapshot67's 34), as many as it has, their number in a word between
+// the code and the table. The game reads HomeTeam's words with no limit, so with 32 for every ROM the teams past them
+// had whatever followed as colours (found 2026-12-31, as in pregamesongs.ts).
 const TABLE_TEAMS = 32
 const HOME_TEAM = 0xc330
 const ROUTINE = '207c........d1d0700f327c....22d851c8fffc4e75'
@@ -56,13 +59,14 @@ function only(rom: Uint8Array, pattern: string): number {
   return found
 }
 
-// The code; `hor` the 6 bytes SetHor and ClrHor had (null: the first build, without them).
-function code(rink: number, palfade: number, hor: { set: Uint8Array; clr: Uint8Array } | null, table: number[]): Uint8Array {
+// The code; `hor` the 6 bytes SetHor and ClrHor had (null: the first build, without them). `counted`: `table` starts
+// with its number of teams, which the code reaches past.
+function code(rink: number, palfade: number, hor: { set: Uint8Array; clr: Uint8Array } | null, table: number[], counted: boolean): Uint8Array {
   const length = hor ? CODE_LENGTH : FIRST_CODE_LENGTH
   const out = new Uint8Array(length + table.length * 2)
   out.set(hex('207c'))
   writeU32(out, 2, rink)
-  out.set(hex('d1d0700f327c' + word(palfade) + '22d851c8fffc' + '3038' + word(HOME_TEAM) + 'e548' + '41fa' + word(length - 28)), 6)
+  out.set(hex('d1d0700f327c' + word(palfade) + '22d851c8fffc' + '3038' + word(HOME_TEAM) + 'e548' + '41fa' + word(length - 28 + (counted ? 2 : 0))), 6)
   out.set(hex('0c70ffff0000670631f00000' + word(palfade + 10) + '0c70ffff0002670631f00002' + word(palfade + 18) + '4e75'), 30)
   if (hor) {
     out.set(hor.set, SET_ENTRY)
@@ -95,7 +99,9 @@ interface Place {
   rink: number
   palfade: number
   code: number | null
+  // The table and its number of teams, where the ROM has one.
   table: number
+  teams: number
   hor: { set: number; clr: number; hooked: boolean }
 }
 function place(project: Pick<RomProject, 'game' | 'bytes'>): Place | null {
@@ -106,7 +112,7 @@ function place(project: Pick<RomProject, 'game' | 'bytes'>): Place | null {
   const plain = only(rom, ROUTINE)
   const hooked = only(rom, '4ef9........' + ROUTINE.slice(12))
   if ((plain >= 0) === (hooked >= 0)) return null
-  if (plain >= 0) return hor.hooked ? null : { at: plain, rink: readU32(rom, plain + 2), palfade: readU16(rom, plain + 12), code: null, table: 0, hor }
+  if (plain >= 0) return hor.hooked ? null : { at: plain, rink: readU32(rom, plain + 2), palfade: readU16(rom, plain + 12), code: null, table: 0, teams: 0, hor }
   const target = readU32(rom, hooked + 2)
   if (target + CODE_LENGTH > rom.length) return null
   const [rink, palfade] = [readU32(rom, target + 2), readU16(rom, hooked + 12)]
@@ -114,9 +120,12 @@ function place(project: Pick<RomProject, 'game' | 'bytes'>): Place | null {
   if (hor.hooked) {
     if (readU32(rom, hor.set + 2) !== target + SET_ENTRY || readU32(rom, hor.clr + 2) !== target + CLR_ENTRY) return null
     const kept = { set: rom.slice(target + SET_ENTRY, target + SET_ENTRY + 6), clr: rom.slice(target + CLR_ENTRY, target + CLR_ENTRY + 6) }
-    return matches(code(rink, palfade, kept, [])) ? { at: hooked, rink, palfade, code: target, table: target + CODE_LENGTH, hor } : null
+    if (matches(code(rink, palfade, kept, [], false))) return { at: hooked, rink, palfade, code: target, table: target + CODE_LENGTH, teams: TABLE_TEAMS, hor }
+    const teams = readU16(rom, target + CODE_LENGTH)
+    const counted = matches(code(rink, palfade, kept, [], true)) && teams > TABLE_TEAMS && teams <= 255
+    return counted ? { at: hooked, rink, palfade, code: target, table: target + CODE_LENGTH + 2, teams, hor } : null
   }
-  return matches(code(rink, palfade, null, [])) ? { at: hooked, rink, palfade, code: target, table: target + FIRST_CODE_LENGTH, hor } : null
+  return matches(code(rink, palfade, null, [], false)) ? { at: hooked, rink, palfade, code: target, table: target + FIRST_CODE_LENGTH, teams: TABLE_TEAMS, hor } : null
 }
 
 export const arenaColoursSupported = (project: Pick<RomProject, 'game' | 'bytes'>) => place(project) !== null
@@ -125,8 +134,9 @@ export const arenaColoursSupported = (project: Pick<RomProject, 'game' | 'bytes'
 export function readArenaColours(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>): [number, number][] | null {
   const found = place(project)
   if (!found || found.code === null) return null
-  const at = (team: number) => found.table + Math.min(team, TABLE_TEAMS - 1) * 4
-  return project.teams.map((_, team) => [readU16(project.bytes, at(team)), readU16(project.bytes, at(team) + 2)])
+  const at = (team: number) => found.table + team * 4
+  // A team past an earlier build's table: the rink's own, for the next change to put in.
+  return project.teams.map((_, team) => (team < found.teams ? [readU16(project.bytes, at(team)), readU16(project.bytes, at(team) + 2)] : [RINK_OWN, RINK_OWN]))
 }
 
 export class ArenaColoursError extends Error {}
@@ -160,14 +170,16 @@ export function withArenaColours(project: RomProject, colours: [number, number][
       rom.set(rom.slice(found.code + SET_ENTRY, found.code + SET_ENTRY + 6), found.hor.set)
       rom.set(rom.slice(found.code + CLR_ENTRY, found.code + CLR_ENTRY + 6), found.hor.clr)
     }
-    releaseSpace(rom, [{ start: found.code, end: found.table + TABLE_TEAMS * 4 }])
+    releaseSpace(rom, [{ start: found.code, end: found.table + found.teams * 4 }])
     rom.set(hex('207c'), found.at)
     writeU32(rom, found.at + 2, found.rink)
   }
   if (colours === null || colours.every(([a, b]) => a === RINK_OWN && b === RINK_OWN)) return { ...project, bytes: rom }
-  const table = Array.from({ length: TABLE_TEAMS }, (_, team) => colours[team] ?? [RINK_OWN, RINK_OWN]).flat()
+  const teams = Math.max(TABLE_TEAMS, project.teams.length)
+  const counted = teams > TABLE_TEAMS
+  const table = Array.from({ length: teams }, (_, team) => colours[team] ?? [RINK_OWN, RINK_OWN]).flat()
   const hor = { set: rom.slice(found.hor.set, found.hor.set + 6), clr: rom.slice(found.hor.clr, found.hor.clr + 6) }
-  const bytes = code(found.rink, found.palfade, hor, table)
+  const bytes = code(found.rink, found.palfade, hor, counted ? [teams, ...table] : table, counted)
   const claimed = claimSpace(rom, bytes.length)
   if (!claimed) throw new ArenaColoursError('There is no room left in this ROM for the teams’ rink colours.')
   rom = claimed.rom

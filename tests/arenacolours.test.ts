@@ -80,6 +80,24 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('each home team’s rink colours
     expect(Buffer.compare(buildRom(off), buildRom(project))).toBe(0)
   })
 
+  it.skipIf(!existsSync(path('NHL 94 - 34 Team by slapshot67 v1.1.bin')))('has colours for every team of a 34-team league', () => {
+    const project = openRom(new Uint8Array(readFileSync(path('NHL 94 - 34 Team by slapshot67 v1.1.bin'))))
+    expect(project.teams.length).toBe(34)
+    const colours = project.teams.map((_, t): [number, number] => [t * 2, t === 33 ? RINK_OWN : 0x0e0])
+    const on = withArenaColours(project, colours)
+    expect(readArenaColours(openRom(buildRom(on)))).toEqual(colours)
+    // As the game reads them: two words at HomeTeam x 4 from the table the lea (at 26) reaches, past the count.
+    const code = readU32(on.bytes, 0x16c96 + 2)
+    expect(hexOf(on.bytes, code + 26, 4)).toBe('41fa0048')
+    expect(hexOf(on.bytes, code + 98, 2)).toBe('0022')
+    expect(hexOf(on.bytes, code + 28 + 0x48 + 32 * 4, 8)).toBe('004000e00042ffff')
+    expect(Buffer.compare(Buffer.from(withArenaColours(on, null).bytes), Buffer.from(project.bytes))).toBe(0)
+    // An earlier build's table of 32: the last two teams read as the rink's own, and get theirs with the next change.
+    const earlier = { ...withArenaColours({ ...project, teams: project.teams.slice(0, 32) }, colours.slice(0, 32)), teams: project.teams }
+    expect(readArenaColours(earlier)!.slice(31)).toEqual([colours[31], [RINK_OWN, RINK_OWN], [RINK_OWN, RINK_OWN]])
+    expect(readArenaColours(withArenaColours(earlier, colours))).toEqual(colours)
+  })
+
   it.skipIf(!existsSync(path('NHL95/NHL_95.bin')))("is not offered on NHL '95 (its shared colours not yet known)", () => {
     expect(arenaColoursSupported(openRom(new Uint8Array(readFileSync(path('NHL95/NHL_95.bin')))))).toBe(false)
   })

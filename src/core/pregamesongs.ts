@@ -16,7 +16,9 @@ import { claimData95, claimSpace, releaseSpace } from './space'
 // Earlier builds' code is still read, and choosing again puts in the current one.
 
 export const PREGAME_SILENCE = 0xffff
-// Teams the table holds (HomeTeam is a team number; a league ROM has at most 32).
+// Teams the table holds: 32, or in a ROM with more (W18's and slapshot67's 34, EVO's), as many as it has, their number
+// in a word between the code and the table. The game reads HomeTeam's word with no limit, so with 32 for every ROM the
+// teams past them played whatever number followed (found by a test, 2026-12-31).
 const TABLE_TEAMS = 32
 
 interface Site {
@@ -56,12 +58,13 @@ const word = (value: number) => value.toString(16).padStart(4, '0')
 
 // The code, as each build put it in: its length (the table follows), where it holds song()'s address, and the bytes for
 // a song() address and a helper (NHL 94: p_turnoff; NHL '95: SoundCmd) with an empty table. The last is the one put in.
+// `counted`: with the word for the number of teams between it and the table, which the code reaches past.
 interface Build {
   length: number
   songAt: number
-  make: (site: Site, song: number, helper: number) => Uint8Array
+  make: (site: Site, song: number, helper: number, counted: boolean) => Uint8Array
 }
-const head = (site: Site, lea: number) => '3038' + word(site.homeTeam) + 'd040' + '41fa' + word(lea)
+const head = (site: Site, lea: number, counted: boolean) => '3038' + word(site.homeTeam) + 'd040' + '41fa' + word(lea + (counted ? 2 : 0))
 const withLong = (text: string, longs: [number, number][], length: number) => {
   const out = new Uint8Array(length)
   out.set(hex(text))
@@ -72,14 +75,14 @@ const withLong = (text: string, longs: [number, number][], length: number) => {
 const FIRST: Build = {
   length: 30,
   songAt: 20,
-  make: (site, song) => withLong('48e78080' + head(site, 0x12) + '3f300000' + '4eb900000000' + '4cdf01014e75', [[20, song]], 30),
+  make: (site, song, _helper, counted) => withLong('48e78080' + head(site, 0x12, counted) + '3f300000' + '4eb900000000' + '4cdf01014e75', [[20, song]], 30),
 }
 // The second: the song in d0; bpl.s past jsr (p_turnoff).l for silence on NHL 94, three nops in its place on NHL '95.
 const SECOND = (turnoff: boolean): Build => ({
   length: 40,
   songAt: 30,
-  make: (site, song, helper) =>
-    withLong('48e78080' + head(site, 0x1c) + '30300000' + '6a06' + (turnoff ? '4eb900000000' : '4e714e714e71') + '3f00' + '4eb900000000' + '4cdf01014e75', turnoff ? [[22, helper], [30, song]] : [[30, song]], 40),
+  make: (site, song, helper, counted) =>
+    withLong('48e78080' + head(site, 0x1c, counted) + '30300000' + '6a06' + (turnoff ? '4eb900000000' : '4e714e714e71') + '3f00' + '4eb900000000' + '4cdf01014e75', turnoff ? [[22, helper], [30, song]] : [[30, song]], 40),
 })
 // NHL '95's third (Match Viewer's, 2026-11-27): the matchup screen's driver has only the front end's instruments (load
 // list 0), and every organ song needs patch $19 (and $32 / $35 also $0C), only in list 1, so before an organ song
@@ -92,15 +95,15 @@ const SECOND = (turnoff: boolean): Build => ({
 const ORGAN_95: Build = {
   length: 56,
   songAt: 46,
-  make: (site, song, helper) =>
-    withLong('48e7e0e0' + head(site, 0x2c) + '30300000' + '0c400032' + '6d12' + '3f00' + '303c0007' + '323c0001' + '4eb900000000' + '301f' + '3f00' + '4eb900000000' + '4cdf07074e75', [[36, helper], [46, song]], 56),
+  make: (site, song, helper, counted) =>
+    withLong('48e7e0e0' + head(site, 0x2c, counted) + '30300000' + '0c400032' + '6d12' + '3f00' + '303c0007' + '323c0001' + '4eb900000000' + '301f' + '3f00' + '4eb900000000' + '4cdf07074e75', [[36, helper], [46, song]], 56),
 }
 const BUILDS: Record<94 | 95, Build[]> = { 94: [FIRST, SECOND(true)], 95: [FIRST, SECOND(false), ORGAN_95] }
 const current = (edition: 94 | 95) => BUILDS[edition][BUILDS[edition].length - 1]
 
 // The place in the ROM: where the 10 bytes are, as the game has them (`plain`) or hooked, and for a hooked one the code
-// and where its table starts; and the helper the code calls.
-function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; edition: 94 | 95; at: number; song: number; code: number | null; table: number; helper: number } | null {
+// and where its table starts and its number of teams; and the helper the code calls.
+function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; edition: 94 | 95; at: number; song: number; code: number | null; table: number; teams: number; helper: number } | null {
   const edition = editionOf(project)
   if (!edition) return null
   const site = SITES[edition]
@@ -113,12 +116,17 @@ function place(project: Pick<RomProject, 'game' | 'bytes'>): { site: Site; editi
   // NHL 94: p_turnoff, found by its bytes; NHL '95: SoundCmd, the jsr just before the place.
   const helper = site.turnoff !== null ? only(rom, site.turnoff) : readU32(rom, at - 4)
   if (helper < 0) return null
-  if (plain >= 0) return { site, edition, at, song: readU32(rom, at + 6), code: null, table: 0, helper }
+  if (plain >= 0) return { site, edition, at, song: readU32(rom, at + 6), code: null, table: 0, teams: 0, helper }
   const target = readU32(rom, at + 2)
   for (const build of BUILDS[edition]) {
-    if (target + build.length > rom.length) continue
+    if (target + build.length + 2 > rom.length) continue
     const song = readU32(rom, target + build.songAt)
-    if (build.make(site, song, helper).every((byte, i) => rom[target + i] === byte)) return { site, edition, at, song, code: target, table: target + build.length, helper }
+    const is = (counted: boolean) => build.make(site, song, helper, counted).every((byte, i) => rom[target + i] === byte)
+    if (is(false)) return { site, edition, at, song, code: target, table: target + build.length, teams: TABLE_TEAMS, helper }
+    if (is(true)) {
+      const teams = readU16(rom, target + build.length)
+      return teams > TABLE_TEAMS && teams <= 255 ? { site, edition, at, song, code: target, table: target + build.length + 2, teams, helper } : null
+    }
   }
   return null
 }
@@ -132,7 +140,8 @@ export const pregameOwnSong = (project: Pick<RomProject, 'game'>) => (editionOf(
 export function readPregameSongs(project: Pick<RomProject, 'game' | 'bytes' | 'teams'>): number[] | null {
   const found = place(project)
   if (!found || found.code === null) return null
-  return project.teams.map((_, team) => readU16(project.bytes, found.table + Math.min(team, TABLE_TEAMS - 1) * 2))
+  // A team past an earlier build's table: the game's own song, for the next change to put in.
+  return project.teams.map((_, team) => (team < found.teams ? readU16(project.bytes, found.table + team * 2) : found.site.song))
 }
 
 export class PregameSongError extends Error {}
@@ -145,16 +154,18 @@ export function withPregameSongs(project: RomProject, songs: number[] | null): R
   const own = found.site.song
   // Out first: the game's own push and jsr back, the code's room given back.
   if (found.code !== null) {
-    releaseSpace(rom, [{ start: found.code, end: found.table + TABLE_TEAMS * 2 }])
+    releaseSpace(rom, [{ start: found.code, end: found.table + found.teams * 2 }])
     rom.set(hex('3f3c' + own.toString(16).padStart(4, '0') + '4eb9'), found.at)
     writeU32(rom, found.at + 6, found.song)
   }
   if (songs === null || songs.every((song) => song === own)) return { ...project, bytes: rom }
-  const table = Array.from({ length: TABLE_TEAMS }, (_, team) => songs[team] ?? own)
+  const counted = project.teams.length > TABLE_TEAMS
+  const table = Array.from({ length: Math.max(TABLE_TEAMS, project.teams.length) }, (_, team) => songs[team] ?? own)
   const build = current(found.edition)
-  const bytes = new Uint8Array(build.length + table.length * 2)
-  bytes.set(build.make(found.site, found.song, found.helper))
-  table.forEach((value, i) => writeU16(bytes, build.length + i * 2, value))
+  const words = counted ? [table.length, ...table] : table
+  const bytes = new Uint8Array(build.length + words.length * 2)
+  bytes.set(build.make(found.site, found.song, found.helper, counted))
+  words.forEach((value, i) => writeU16(bytes, build.length + i * 2, value))
   const claimed = found.site.claim(rom, bytes.length)
   if (!claimed) throw new PregameSongError('There is no room left in this ROM for the pre-game songs.')
   rom = claimed.rom

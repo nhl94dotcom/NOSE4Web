@@ -43,6 +43,32 @@ for (const [name, own, site] of [['nhl94.bin', 0x7a, 0xfcc86], ['NHL95/NHL_95.bi
   })
 }
 
+for (const [name, own, site, length] of [['NHL95/W18.bin', 3, 0x9f5e4, 56], ['NHL 94 - 34 Team by slapshot67 v1.1.bin', 0x7a, 0xfcc86, 40]] as const) {
+  it.skipIf(!existsSync(path(name)))(`keeps a song for every one of the 34 teams of ${name}`, () => {
+    const project = openRom(new Uint8Array(readFileSync(path(name))))
+    expect(project.teams.length).toBe(34)
+    const songs = project.teams.map((_, team) => (team === 0 ? 0x3d : team === 31 ? PREGAME_SILENCE : team === 32 ? 0x3e : team === 33 ? 0x4f : own))
+    const on = withPregameSongs(project, songs)
+    expect(readPregameSongs(on)).toEqual(songs)
+    // As the game reads them: the word at HomeTeam x 2 from the table its lea (at 10) reaches.
+    const code = readU32(on.bytes, site + 2)
+    const word = (at: number) => (on.bytes[at] << 8) | on.bytes[at + 1]
+    const table = code + 12 + word(code + 12)
+    expect([word(code + 10), table - code, word(code + length)]).toEqual([0x41fa, length + 2, 34])
+    expect(songs.map((_, team) => word(table + 2 * team))).toEqual(songs)
+    expect(readPregameSongs(openRom(buildRom(on)))).toEqual(songs)
+    // Off again: the ROM byte for byte.
+    const off = withPregameSongs(on, null)
+    expect(readPregameSongs(off)).toBeNull()
+    expect(Buffer.compare(Buffer.from(off.bytes), Buffer.from(project.bytes))).toBe(0)
+    // An earlier build's table of 32, as a ROM with 32 teams still gets: the last two teams read as the game's own.
+    const earlier = { ...withPregameSongs({ ...project, teams: project.teams.slice(0, 32) }, songs.slice(0, 32)), teams: project.teams }
+    expect(readPregameSongs(earlier)).toEqual([...songs.slice(0, 32), own, own])
+    expect(readPregameSongs(withPregameSongs(earlier, songs))).toEqual(songs)
+    expect(Buffer.compare(Buffer.from(withPregameSongs(withPregameSongs(earlier, songs), null).bytes), Buffer.from(project.bytes))).toBe(0)
+  })
+}
+
 it.skipIf(!existsSync(path('NHL94.smc')))('is not offered on the SNES', () => {
   expect(pregameSongsSupported(openRom(new Uint8Array(readFileSync(path('NHL94.smc')))))).toBe(false)
 })
