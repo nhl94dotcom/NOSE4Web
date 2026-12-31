@@ -2808,7 +2808,7 @@ test.describe('with the NHL 94 ROM', () => {
     await expect(main.getByText('Nothing to report.')).toBeVisible()
     // The rules are folded away until wanted.
     await expect(main.getByLabel('Players on a team, at most')).toBeHidden()
-    await main.getByText("Your league's rules").click()
+    await main.locator('summary', { hasText: "Your league's rules" }).click()
 
     // Nobody over 24 players, and at least 20.
     await main.getByLabel('Players on a team, at most').fill('24')
