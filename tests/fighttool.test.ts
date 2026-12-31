@@ -42,6 +42,16 @@ describe.skipIf(!existsSync(GENESIS))("chaos's own fight tool's build", () => {
     expect([state.choices.fightMomentum, state.choices.fightOnce, state.choices.lateCheckFights, state.choices.instigator]).toEqual([false, false, false, 'every'])
   })
 
+  it("takes the ROM bot with its Difficulty line below the tool's Fighting line, and is still known", () => {
+    const tool = toolBuild()
+    const before = detectHacks(tool.bytes)
+    const choices = { ...before.choices, romBot: 'original' as const, romBotLine: true }
+    const on = applyHacks(tool, choices)
+    expect(detectHacks(on.bytes)).toEqual({ ...before, choices })
+    expect(fightToolBuild(on.bytes)).toBe(true)
+    expectSameBytes(buildRom(applyHacks(on, before.choices)), buildRom(applyHacks(tool, before.choices)))
+  })
+
   it('takes the fight options, and gives them back, its own fighting untouched', () => {
     const tool = toolBuild()
     const before = buildRom(applyHacks(tool, detectHacks(tool.bytes).choices))

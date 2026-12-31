@@ -1074,7 +1074,7 @@ test.describe('with the NHL 94 ROM', () => {
       bytes.set(readFileSync(romPath))
       bytes.fill(0, 0x100000, 0x200000 - room)
       const rom = applyHacks(readRom(bytes), NO_HACKS)
-      putRomBot(rom.bytes, 0x200000 - room + 4, 'hard', romBotVersions()[2])
+      putRomBot(rom.bytes, 0x200000 - room + 4, 'hard', romBotVersions()[3])
       return Buffer.from(buildRom(rom))
     }
     for (const [name, room, says] of [
@@ -1092,6 +1092,29 @@ test.describe('with the NHL 94 ROM', () => {
       await expect(button).toHaveCount(room === 20000 ? 1 : 0)
       await expect(main.getByLabel('ROM bot: a stronger computer opponent')).toHaveValue('hard')
     }
+  })
+
+  test("puts the ROM bot's level on Game Setup, where it can start on Original", async ({ page }) => {
+    await openRom(page)
+    await entry(page, 'Hacks').click()
+    const main = page.locator('main')
+    const bot = main.getByLabel('ROM bot: a stronger computer opponent')
+    const line = main.getByLabel("ROM bot's level on Game Setup")
+    // Only with the bot on; Original only with the line on.
+    await expect(line).toBeDisabled()
+    await bot.selectOption('medium')
+    await expect(bot.locator('option')).toHaveText(['Off', 'Easy', 'Medium', 'Hard', 'Expert'])
+    await line.selectOption('on')
+    await bot.selectOption('original')
+    await main.getByRole('button', { name: /^Apply/ }).first().click()
+    await expect(bot).toHaveValue('original')
+    await expect(line).toHaveValue('on')
+    await line.selectOption('off')
+    await expect(bot).toHaveValue('expert')
+    await line.selectOption('on')
+    await bot.selectOption('off')
+    await expect(line).toHaveValue('off')
+    await expect(line).toBeDisabled()
   })
 
   test('keeps hack choices not applied while other pages show, says so, and asks before a download', async ({ page }) => {

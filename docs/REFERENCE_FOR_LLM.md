@@ -3461,9 +3461,10 @@ uses `$FFF750`-`$FFF753`.
 **The ROM bot** (`romBot`, NHL 94 Genesis; `src/core/rombot.ts`; added 2026-12-24; NOSE4Web's builds MV-confirmed in the
 game the same day: 74 whole games, every decision as expected, no freezes, late game loops from about 8% to 14-19%; Easy
 lost to the game's computer by 0.9 goals a game and Expert won by 4.9 on CDL 12, ROM Bot 3): Match Viewer's patch. The
-current one is ROM Bot 4.2 (2026-12-29, version byte `$86`), in two pieces, each at any even address: the code, 9,926 bytes
-(CRC32 `E362D022`), unchanged but for the level byte and the long at +`$DB0`, the goals' address less the long's own; and the
-goals of ROM Bot 4. ROM Bot 4 (2026-12-27, `$85`; `src/core/rombot4data.ts`, 4.2 as a list of changes to it in `rombot.ts`):
+current one is ROM Bot 4.2 with the Difficulty line's code (2026-12-31, version byte `$87`), in two pieces, each at any even
+address: the code, 10,348 bytes (CRC32 `3ABF8DE4`), unchanged but for the level byte, the long at +`$F56`, the goals' address
+less the long's own, and the byte at +`$1A8` (the line's place, below); and the goals of ROM Bot 4. The same bot without that
+code (2026-12-29, `$86`): 9,926 bytes (`E362D022`), its long at +`$DB0`. ROM Bot 4 (2026-12-27, `$85`; `src/core/rombot4data.ts`, 4.2 as a list of changes to it in `rombot.ts`):
 9,144 bytes (`5B1B1A11`), its long at +`$D08`; and 60 goals by people that it follows with the puck, frame by frame, 28,230 bytes (`752B0652`), which may
 not lie where the save memory is switched in over the ROM (`$200000` on). In 99 matched games ROM Bot 4 scored 5.90 a game against
 the game's computer, and 3.3 scored 4.32. Its average margins there (Match Viewer, full games with the fixes and the speed-up in;
@@ -3485,12 +3486,23 @@ ROM has it (the box-score QR code alone takes 26.6 KB). Late in a 2 MB ROM the b
 memory code goes, so `detectHacks` looks for the rest with the bot out. `ROMBOT94` at +0; version
 at +8 (the top bit set: the patch; clear: Match Viewer's own ROM, read as unknown and left alone, `romBotOwnRom`); switch
 at +9 (1); level at +10 (0 Expert, 2 Easy, 3 Medium, 4 Hard, else as Expert). `$17FE0` `4CDF 030F 4E75` -> `jmp +$C`;
-`$799E` `jsr $11FF2` -> `jsr +$BA` (`+$C0` before 4.2); `$AD32` `6100 6624 7802` -> `jsr +$9C` (`+$A2`); `$F5AA`, `$F702`, `$F73A` `B078 C32A` -> `B078
+`$799E` `jsr $11FF2` -> `jsr +$CA` (`+$BA` in `$86`, `+$C0` before); `$AD32` `6100 6624 7802` -> `jsr +$AC` (`+$9C`, `+$A2`); `$F5AA`, `$F702`, `$F73A` `B078 C32A` -> `B078
 EA02`; `$FBBB0` `4A78 C32A` -> `4A78 EA02`. The block calls `$11358`, `$1135C` (ReadJoy2) and `$11FF2` (PenaltyManager) by
 address. It goes in last, so the others' code lies where it did without it. EVO is refused (no Hacks page). The credit
 (`ROM_BOT_CREDIT`) is a condition: README, Help, the Hacks page when on, and the hack sheet. Tests: `tests/rombot.test.ts`
-(the five CRC32s of Match Viewer's recipe). Taking the bot out by hand with the speed-up in: the speed-up's copy of
+(the six CRC32s of Match Viewer's recipe). Taking the bot out by hand with the speed-up in: the speed-up's copy of
 updateplayers (+`$924`) calls the bot too, so take the speed-up out first and put it back last.
+
+**The ROM bot's Difficulty line** (`romBotLine`, 2026-12-31, from `$87` on): the last line of Game Setup, Expert, Original (no
+bot), Easy, Medium, Hard. The level byte's top bit is set where it is in, and its other bits are then what the line shows at
+power on (1: Original, `romBot: 'original'`, only with the line). Ten places of the menu: `$F7520` `6100 01B2 6100 037C` ->
+`jsr +$1AA`, nop; `$F75A2` `6100 0130 6100 02FA` -> `jsr +$1C2`, nop; `$F7942` `4A47 6600 0060` -> `jmp +$23A`; `$F7B8E` `31FC 0011
+B028` -> `jsr +$292`; `$F80BC` `jsr $11A48` -> `jsr +$2B0`; and five counts, `$F7758`, `$F7762`, `$F777A`, `$F7B44`, `$F7C08`: `3 3 12 10
+3` -> `4 4 14 12 4` in the original menu (+`$1A8` is `$12`), `4 4 14 14 4` -> `5 5 16 14 5` below the fighting patch's line (`$14`).
+It goes in only where all ten are as one of the two lists has them. The fighting patch is known by some of the same places, so
+`fightState`, `fightToolBuild` and `fightBlocked` look at a copy with the line out (`withoutRomBotLine`), and `hackRom` takes the
+line out before anything else but the speed-up and puts it back right after the bot. An earlier bot has no line's code: with the
+line wanted it is always replaced, or the change refused for room.
 
 **ROMs that are not saved** (`src/core/movedcode.ts`, 2026-12-31): NHL 94 Genesis ROMs built from the disassembly with code
 added in the middle, such as Match Viewer's own ROM Bot ROMs up to 4.2 (`EBC97D84`), have the game's code from about `$F7538` to

@@ -245,7 +245,9 @@ const GENESIS: Record<keyof HackChoices, Explain> = {
   speedUp: () => `The game slows down much less often, and plays the same otherwise. ${SPEED_UP_CREDIT}`,
   practiceMode: () => 'Game Setup has a Practice play mode: a shootout that never ends, with the home team shooting every time.',
   romBot: (c) =>
-    `In a one-player game a stronger computer opponent plays the other team${c.romBot === 'off' ? '' : `, at the ${ROM_BOT_TEXTS[c.romBot]} level`}. Play it with Goalies on Manual Control. ${ROM_BOT_CREDIT}`,
+    `In a one-player game a stronger computer opponent ${c.romBotLine ? 'can play' : 'plays'} the other team${c.romBot === 'off' || c.romBotLine ? '' : `, at the ${ROM_BOT_TEXTS[c.romBot]} level`}. Play it with Goalies on Manual Control. ${ROM_BOT_CREDIT}`,
+  romBotLine: (c) =>
+    `The Difficulty line on Game Setup sets the ROM bot's level: Expert, Hard, Medium, Easy or Original (the game's own computer).${c.romBot === 'off' ? '' : ` It starts on ${c.romBot === 'original' ? 'Original' : ROM_BOT_TEXTS[c.romBot]}.`}`,
   barrPick: () => "Ron Barr names the team that came out hotter before every game, not only when one is much hotter.",
   barrCoin: () => 'Ron Barr names a team before every game by a coin flip, whatever their form.',
   fewerSkaterLines: (c) => `Edit Lines and Team Rosters show only the positions this ROM plays, ${fewerSkaterLinesText(c.fewerSkaterLines)}, so they no longer crash, a player back from the penalty box is no extra skater, and the shootout's shooters are the skaters the ROM plays.`,
@@ -287,6 +289,7 @@ const GENESIS_SUMMARY: Partial<Record<keyof HackChoices, string>> = {
   lineBoxSeconds: 'How long the line change box before a faceoff stays open.',
   seasonTies: 'What happens to a regular-season game still tied: a tie, overtime until a goal, or a shootout.',
   romBot: 'In a one-player game, a stronger computer opponent plays the other team, at the level you choose.',
+  romBotLine: "Game Setup gets a Difficulty line, where players choose the ROM bot's level or the original computer opponent.",
   threeStars: 'How the three stars of the game are picked.',
   bonuses: 'Whether players are hot or cold each game, and whether Edit Lines shows it truthfully.',
   baseWeight: 'The weight in pounds a weight rating of 0 stands for (only what the screens show).',

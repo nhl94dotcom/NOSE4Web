@@ -146,6 +146,7 @@ export const ALL_HACKS: HackChoices = {
   goalReplay: true,
   practiceMode: true,
   romBot: 'medium',
+  romBotLine: true,
   speedUp: true,
 }
 

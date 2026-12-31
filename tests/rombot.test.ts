@@ -3,33 +3,40 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOutdated } from '../src/core/hacks'
-import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, romBotGoals, romBotOwnRom, romBotSize, romBotVersions, type RomBot } from '../src/core/rombot'
+import { applyHacks, detectHacks, HackError, hackValueText, NO_HACKS, putRomBot, romBotOutdated, type HackChoices } from '../src/core/hacks'
+import { ROM_BOT_CREDIT, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, putRomBotLine, romBotGoals, romBotLineIn, romBotLineOffered, romBotOwnRom, romBotSize, romBotVersions, type RomBot } from '../src/core/rombot'
 import { buildRom, openRom } from '../src/core/rom'
 import { expectSameBytes } from './samebytes'
 import { ALL_HACKS } from './allhacks'
 
-// The ROM bot (src/core/rombot.ts): Match Viewer's ROM Bot 4.2 of 2026-12-29, and the five versions before it.
+// The ROM bot (src/core/rombot.ts): Match Viewer's ROM Bot 4.2 with the Difficulty line's code of 2026-12-31, and the six
+// versions before it.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const read = (name: string) => new Uint8Array(readFileSync(path(name)))
 const u32 = (rom: Uint8Array, at: number) => Buffer.from(rom.subarray(at, at + 4)).readUInt32BE(0)
 const LEVELS = ['easy', 'medium', 'hard', 'expert'] as const
 const TURN = 0x799e
 // The current one's, as its README gives them.
-const baseOf = (rom: Uint8Array) => u32(rom, TURN + 2) - 0xba
-const goalsOf = (rom: Uint8Array) => (baseOf(rom) + 0xdb0 + u32(rom, baseOf(rom) + 0xdb0)) % 0x100000000
-const SIZE = 9926 + 28230
+const baseOf = (rom: Uint8Array) => u32(rom, TURN + 2) - 0xca
+const goalsOf = (rom: Uint8Array) => (baseOf(rom) + 0xf56 + u32(rom, baseOf(rom) + 0xf56)) % 0x100000000
+const CODE = 10348
+const SIZE = CODE + 28230
+const words = (rom: Uint8Array, places: number[]) => places.map((at) => (rom[at] << 8) | rom[at + 1])
+// The Difficulty line's five counts in the menu: how far it scrolls (twice), past the last line, the last line printed and
+// the arrow for more lines below.
+const COUNTS = [0xf7758, 0xf7762, 0xf777a, 0xf7b44, 0xf7c08]
 
 describe('the ROM bot patch', () => {
   it("is Match Viewer's two pieces, byte for byte", () => {
     const [{ code }, ...before] = romBotVersions()
-    expect([code.length, crc32(code)]).toEqual([9926, 0xe362d022])
+    expect([code.length, crc32(code)]).toEqual([CODE, 0x3abf8de4])
     expect([romBotGoals().length, crc32(romBotGoals())]).toEqual([28230, 0x752b0652])
-    expect(Buffer.from(code.subarray(0, 11)).toString('latin1')).toBe('ROMBOT94\x86\x01\x00')
-    expect(romBotVersions().map(romBotSize)).toEqual([SIZE, 9144 + 28230, 8260, 8200, 8126, 8120])
-    // The five before it: before the Expert moves, the goals it follows, the second deke, the penalty shot fix and the
-    // shootout fix.
-    expect(before.map((version) => [version.code.length, createHash('sha1').update(version.code).digest('hex')])).toEqual([
+    expect(Buffer.from(code.subarray(0, 11)).toString('latin1')).toBe('ROMBOT94\x87\x01\x00')
+    expect(romBotVersions().map(romBotSize)).toEqual([SIZE, 9926 + 28230, 9144 + 28230, 8260, 8200, 8126, 8120])
+    // The six before it: before the Difficulty line's code, the Expert moves, the goals it follows, the second deke, the
+    // penalty shot fix and the shootout fix.
+    expect([before[0].code.length, crc32(before[0].code)]).toEqual([9926, 0xe362d022])
+    expect(before.slice(1).map((version) => [version.code.length, createHash('sha1').update(version.code).digest('hex')])).toEqual([
       [9144, 'a9eb1bb14193e91bc42645437257b4fe9caea286'],
       [8260, '79b51bc437da5b9d7ded0eea68564a5d3c72c5b7'],
       [8200, 'be03a27c837315773e00327749e1af08c594e1ff'],
@@ -53,17 +60,20 @@ describe('the ROM bot patch', () => {
 
 describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original game', () => {
   it("gives the ROMs Match Viewer's patch makes, by their CRC32s", () => {
-    const [now, four] = romBotVersions()
-    const [behind, behind4] = [0x100000 + 9926, 0x100000 + 9144]
-    for (const [version, level, goalsAt, expected] of [
-      [now, 'expert', behind, 0x10c4c9e8], [now, 'easy', behind, 0x845c40de], [now, 'medium', behind, 0xd2bd65d4], [now, 'hard', behind, 0xe284ddc5],
-      [now, 'expert', 0x180000, 0xdf2b866a],
+    const [now, before, four] = romBotVersions()
+    const [behind, behindBefore, behind4] = [0x100000 + CODE, 0x100000 + 9926, 0x100000 + 9144]
+    for (const [version, level, goalsAt, expected, line] of [
+      [now, 'expert', behind, 0x485c5c47], [now, 'easy', behind, 0xdcc4d571], [now, 'medium', behind, 0x8a25f07b], [now, 'hard', behind, 0xba1c486a],
+      [now, 'expert', 0x180000, 0x1ae7430f], [now, 'expert', behind, 0x13a28258, true],
+      // The one before it, without the Difficulty line's code, which ROMs may keep.
+      [before, 'expert', behindBefore, 0x10c4c9e8], [before, 'hard', behindBefore, 0xe284ddc5], [before, 'expert', 0x180000, 0xdf2b866a],
       // ROM Bot 4's, which ROMs may keep.
       [four, 'expert', behind4, 0xb545a62b], [four, 'easy', behind4, 0x1887ec3f], [four, 'expert', 0x180000, 0x253e47cb],
     ] as const) {
       const rom = new Uint8Array(0x200000).fill(0xff)
       rom.set(read('nhl94.bin'))
       putRomBot(rom, 0x100000, level, version, goalsAt)
+      if (line) expect(putRomBotLine(rom, 0x100000)).toBe(true)
       // Their recipe: the header's end, the power-on check's call blanked and the checksum. (buildRom also clears the
       // check's own code, at $FFAC0, which nothing calls any more.)
       rom.set([0x00, 0x1f, 0xff, 0xff], 0x1a4)
@@ -107,7 +117,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     expect(out.bytes.subarray(rom.bytes.length).every((byte) => byte === 0xff)).toBe(true)
   })
 
-  it.each([1, 2, 3, 4, 5])('knows the bot from %i versions ago, and replaces it, with the speed-up in too', (ago) => {
+  it.each([1, 2, 3, 4, 5, 6])('knows the bot from %i versions ago, and replaces it, with the speed-up in too', (ago) => {
     const rom = openRom(read('nhl94.bin'))
     for (const choices of [{ ...NO_HACKS, romBot: 'medium' as const }, { ...NO_HACKS, romBot: 'hard' as const, speedUp: true }]) {
       const current = applyHacks(rom, choices)
@@ -133,7 +143,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     const on = applyHacks(openRom(read('nhl94.bin')), { ...NO_HACKS, romBot: 'easy' }).bytes
     const base = baseOf(on)
     const odd = on.slice()
-    for (const value of [1, 5, 0xff]) {
+    for (const value of [1, 5, 0x7f]) {
       odd[base + ROM_BOT_LEVEL_AT] = value
       expect(detectHacks(odd.slice()).choices.romBot).toBe('expert')
     }
@@ -160,11 +170,11 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
     const rom = openRom(read('nhl94.bin'))
     const all = applyHacks(rom, ALL_HACKS)
     expect(detectHacks(all.bytes)).toEqual({ choices: ALL_HACKS, unknown: [] })
-    expect(goalsOf(all.bytes)).toBe(baseOf(all.bytes) + 9926)
+    expect(goalsOf(all.bytes)).toBe(baseOf(all.bytes) + CODE)
     expect(baseOf(all.bytes) + SIZE).toBeLessThanOrEqual(0x1f9a00)
     // Without head bleeding and the speed-up, which go in after it: but for its own room and its seven places, the ROM is
     // the one without it.
-    const rest = { ...ALL_HACKS, headBleeding: false, speedUp: false }
+    const rest = { ...ALL_HACKS, headBleeding: false, speedUp: false, romBotLine: false }
     const same = applyHacks(rom, rest).bytes.slice()
     const without = applyHacks(rom, { ...rest, romBot: 'off' }).bytes
     for (const [at, length] of [[TURN, 6], [0xad32, 6], [0x17fe0, 6], [0xf5aa, 4], [0xf702, 4], [0xf73a, 4], [0xfbbb0, 4]]) same.set(without.subarray(at, at + length), at)
@@ -176,7 +186,7 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
   it('keeps an earlier version where the current one, or the speed-up after it, has no room', () => {
     // How much room is left after the original game's end: enough for 3.3 and the speed-up only, then for the current
     // bot but not the speed-up too, then for both. And with ROM Bot 4: for it and the speed-up only, then for the current.
-    const [, four, three] = romBotVersions()
+    const [, , four, three] = romBotVersions()
     for (const [version, room, stays] of [
       [three, 20000, true], [three, SIZE + 1000, true], [three, SIZE + 6000, false],
       [four, SIZE + 5000, true], [four, SIZE + 6000, false],
@@ -196,6 +206,59 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the ROM bot in the original gam
       expectSameBytes(applyHacks(done, choices).bytes, done.bytes)
       expectSameBytes(buildRom(applyHacks(done, NO_HACKS)), buildRom(plain))
     }
+  })
+
+  it('gets its Difficulty line in either menu, below the Fighting line, and gives the menu back', () => {
+    const rom = openRom(read('nhl94.bin'))
+    const saved = (choices: HackChoices, from = rom) => openRom(buildRom(applyHacks(from, choices)))
+    const bot = { ...NO_HACKS, romBot: 'medium' as const }
+    // Every way through: the line on and off, fighting on and off under it, with the speed-up over it all. Each step's ROM
+    // is read back, and is the one the same choices give from the original game.
+    let last = rom
+    for (const [choices, place, counts] of [
+      [{ ...bot, romBotLine: true }, 0x12, [4, 4, 0x14, 0x12, 4]],
+      [{ ...bot, romBotLine: true, fighting: 'on' }, 0x14, [5, 5, 0x16, 0x14, 5]],
+      [{ ...bot, romBotLine: true, romBot: 'original', fighting: 'arcade', practiceMode: true, speedUp: true }, 0x14, [5, 5, 0x16, 0x14, 5]],
+      [{ ...bot, fighting: 'arcade' }, 0x12, [4, 4, 0x14, 0x14, 4]],
+      [{ ...bot, romBotLine: true, fighting: 'off' }, 0x14, [5, 5, 0x16, 0x14, 5]],
+      [{ ...bot, romBotLine: true, romBot: 'expert' }, 0x12, [4, 4, 0x14, 0x12, 4]],
+      [bot, 0x12, [3, 3, 0x12, 0x10, 3]],
+    ] as [HackChoices, number, number[]][]) {
+      last = saved(choices, last)
+      const base = baseOf(last.bytes)
+      expect(detectHacks(last.bytes)).toEqual({ choices, unknown: [] })
+      expect(romBotLineIn(last.bytes)).toBe(choices.romBotLine)
+      expect(last.bytes[base + ROM_BOT_LEVEL_AT]).toBe(ROM_BOT_LEVELS[choices.romBot as 'easy'] + (choices.romBotLine ? 0x80 : 0))
+      expect(words(last.bytes, COUNTS)).toEqual(counts)
+      expect(last.bytes[base + 0x1a8]).toBe(place)
+      expectSameBytes(applyHacks(last, choices).bytes, last.bytes)
+      if (choices.fighting === 'none') expectSameBytes(buildRom(last).subarray(0, 0x100000), buildRom(saved(choices)).subarray(0, 0x100000))
+    }
+    expectSameBytes(applyHacks(last, NO_HACKS).bytes.subarray(0x200, 0x100000), openRom(buildRom(rom)).bytes.subarray(0x200, 0x100000))
+  })
+
+  it('puts its Difficulty line over an earlier version too, and only into a menu it knows', () => {
+    const rom = openRom(read('nhl94.bin'))
+    const line = { ...NO_HACKS, romBot: 'hard' as const, romBotLine: true }
+    const current = applyHacks(rom, { ...line, romBotLine: false })
+    const earlier = current.bytes.slice()
+    const base = baseOf(earlier)
+    earlier.fill(0xff, base, base + SIZE)
+    putRomBot(earlier, base, 'hard', romBotVersions()[1])
+    expectSameBytes(buildRom(applyHacks({ ...current, bytes: earlier }, line)), buildRom(applyHacks(rom, line)))
+    // Starting on Original, the bot needs the line to be turned on.
+    expect(() => applyHacks(rom, { ...line, romBot: 'original', romBotLine: false })).toThrow(HackError)
+    // One of the ten places as neither menu has it: the line is refused, and the bot goes in without it.
+    const other = rom.bytes.slice()
+    other[0xf7c09] = 7
+    expect([romBotLineOffered(rom.bytes), romBotLineOffered(other)]).toEqual([true, false])
+    const project = { ...rom, bytes: other }
+    expect(() => applyHacks(project, line)).toThrow("Difficulty line can't go into this ROM")
+    expect(detectHacks(applyHacks(project, { ...line, romBotLine: false }).bytes).choices).toMatchObject({ romBot: 'hard', romBotLine: false })
+    // The line in, and one of its places changed: the bot is not known, and stays.
+    const broken = applyHacks(rom, line).bytes.slice()
+    broken[0xf7c09] = 7
+    expect(detectHacks(broken).unknown).toContain('romBot')
   })
 
   it('is refused where there is no room, and the ROM stays as it was', () => {

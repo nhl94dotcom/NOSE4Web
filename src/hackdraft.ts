@@ -57,6 +57,9 @@ export function nhl94Rules(now: HackChoices, next: HackChoices, change: Partial<
   if (out.fightsFour) Object.assign(out, { fightMisconduct: 0, instigatorMisconduct: false })
   if (!out.instigatorPims) out.instigatorMisconduct = false
   if (!playoffTotalsFit(out)) out.playoffTotals = false
+  // The ROM bot's Difficulty line goes with the bot, and starting on Original with the line.
+  if (out.romBot === 'off') out.romBotLine = false
+  if (out.romBot === 'original' && !out.romBotLine) out.romBot = 'expert'
   // Without the injury risk from knockdowns its most is not written, so it stays as the ROM has it.
   if (out.injuryBonus === 0) out.injuryCap = now.injuryCap
   const suspect = out.wideRatings && out.bonuses === 'linesMatchPlayers' && !(now.wideRatings && now.bonuses === 'linesMatchPlayers')

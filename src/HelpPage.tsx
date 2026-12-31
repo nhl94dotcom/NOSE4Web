@@ -2870,7 +2870,7 @@ export function HelpPage() {
         level. Fighting can't go into them, as its line would need the same place. The earlier ones open only to be
         looked at: part of their code is in a different place than in the original game, so saving would damage them,
         and the download buttons are off. You can also start from your league's ROM and turn on <b>ROM bot</b> on the
-        Hacks page.
+        Hacks page, and <b>ROM bot's level on Game Setup</b> for the same Difficulty line. That way fighting can go in too.
       </p>
       <p>
         <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the 30-team and

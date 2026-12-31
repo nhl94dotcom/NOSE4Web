@@ -5,7 +5,7 @@ import { clockTime, penaltyLengths } from './core/penaltytime'
 import { clockwiseOutdated } from './core/clockwise'
 import { FIGHT_TEXTS, fightBlocked, fightToolBuild, type FightChoice } from './core/fight'
 import type { SeasonTies } from './core/hacks'
-import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, romBotOwnRom, type RomBot } from './core/rombot'
+import { ROM_BOT_CREDIT, ROM_BOT_TEXTS, romBotLineOffered, romBotOwnRom, type RomBot } from './core/rombot'
 import { SPEED_UP_CREDIT, SPEED_UP_PIECES, speedUpPiecesIn } from './core/speedup'
 import {
   applyHacks,
@@ -113,6 +113,7 @@ const RECOMMENDED_KEYS = new Set<keyof HackChoices>([...(Object.keys(RECOMMENDED
 // Whether the hacks whose texts were written before every text said so are tested in the game, by Match
 // Viewer's notes of 21 November 2026 and later (true: tested; false: not yet). The text gets the line to match.
 const TESTED_94: Partial<Record<keyof HackChoices, boolean>> = {
+  romBotLine: false,
   secondAssist: true,
   passFix: true,
   runawayFix: true,
@@ -263,7 +264,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {unknown(key) &&
           (key === 'fighting' && toolFights ? (
             <b> This ROM's fighting was put in with chaos's own fight tool, so the editor leaves it exactly as it is. The fight options below work with it.</b>
-          ) : key === 'romBot' && ownBot ? (
+          ) : (key === 'romBot' || key === 'romBotLine') && ownBot ? (
             <b> This is one of the NHL94 Match Viewer project's own ROM Bot ROMs, so the bot is already in it and stays exactly as it is. Players choose its level on the Difficulty line of Game Setup.</b>
           ) : (
             <b> This ROM has its own changes here, which the editor does not recognise, so this is left exactly as it is.</b>
@@ -1232,7 +1233,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
         {hack(
           'romBot',
           <select aria-label={HACK_TITLES.romBot} disabled={unknown('romBot')} value={wanted.romBot} onChange={(e) => set({ romBot: e.target.value as RomBot })}>
-            {(Object.keys(ROM_BOT_TEXTS) as RomBot[]).map((choice) => (
+            {(Object.keys(ROM_BOT_TEXTS) as RomBot[]).filter((choice) => choice !== 'original' || wanted.romBotLine).map((choice) => (
               <option key={choice} value={choice}>
                 {ROM_BOT_TEXTS[choice]}
               </option>
@@ -1256,6 +1257,26 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
               {ROM_BOT_CREDIT} <b>Please include this credit wherever you post the ROM.</b>
             </p>
           ),
+        )}
+        {hack(
+          'romBotLine',
+          <select
+            aria-label={HACK_TITLES.romBotLine}
+            disabled={unknown('romBotLine') || (!wanted.romBotLine && (wanted.romBot === 'off' || !romBotLineOffered(project.bytes)))}
+            value={wanted.romBotLine ? 'on' : 'off'}
+            onChange={(e) => set({ romBotLine: e.target.value === 'on' })}
+          >
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>,
+          <>
+            With the ROM bot on: Game Setup's last line is Difficulty, with Expert, Original, Easy, Medium and Hard. Original
+            is the game's own computer opponent. Players choose before each game, so one ROM has every level. The level you
+            choose above is the one the line starts on when the game is turned on, and with this on you can choose Original
+            there too. Without it, the bot always plays at the level above. It works with the Fighting line and with
+            Practice.
+            {!unknown('romBotLine') && !romBotLineOffered(project.bytes) && " This ROM's Game Setup menu has been changed, so the line can't go into it."}
+          </>,
         )}
         {ownBot && (
           <p className="note">

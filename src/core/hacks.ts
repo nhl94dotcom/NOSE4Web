@@ -85,7 +85,7 @@ import {
 import { INTERMISSION_REPORT_CODE, INTERMISSION_REPORT_CODE_V1, INTERMISSION_REPORT_CODE_V2 } from './intreportcode'
 import { GOAL_REPLAY_CODE, GOAL_REPLAY_CODE_FIRST, GOAL_REPLAY_MARK, GOAL_REPLAY_PLAY } from './goalreplay68k'
 import { LETTHROUGH_CHANCE_AT, LETTHROUGH_CODE } from './letthrough68k'
-import { ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotGoals, romBotSize, romBotVersions, type RomBot, type RomBotVersion } from './rombot'
+import { putRomBotLine, ROM_BOT_LEVEL_AT, ROM_BOT_LEVELS, ROM_BOT_TEXTS, romBotGoals, romBotLineIn, romBotSize, takeOutRomBotLine, romBotVersions, type RomBot, type RomBotVersion } from './rombot'
 import { putSpeedUp, SPEED_UP_SIZE, speedUpAt, takeOutSpeedUp } from './speedup'
 import { PLAYOFF_PAGE_CODES, playoffTotalsCode, PO_OVER, PO_SCREEN } from './playofftotals'
 import { PRACTICE_CODE,PRACTICE_CODE_FIRST, PRACTICE_CODE_SECOND, PRACTICE_COUNT, PRACTICE_END, PRACTICE_MODE, PRACTICE_ORIG_LIST, PRACTICE_PAUSE, PRACTICE_PRINT, PRACTICE_START } from './practice68k'
@@ -403,6 +403,8 @@ export interface HackChoices {
   practiceMode: boolean
   // Match Viewer's stronger computer opponent, and its level (rombot.ts).
   romBot: RomBot
+  // Its Difficulty line on Game Setup, where players choose the level; `romBot` is then the one it starts on.
+  romBotLine: boolean
   // Abdul Ahmad's faster copies of the game's busiest routines (speedup.ts).
   speedUp: boolean
 }
@@ -716,6 +718,7 @@ export const NO_HACKS: HackChoices = {
   goalReplay: false,
   practiceMode: false,
   romBot: 'off',
+  romBotLine: false,
   speedUp: false,
 }
 
@@ -6614,7 +6617,8 @@ const romBotOriginal = (rom: Uint8Array) => [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS]
 function romBotBlock(rom: Uint8Array): { base: number; version: RomBotVersion; parts: { at: number; size: number }[]; earlier: boolean } | null {
   if (ROM_BOT_TURN_AT + 6 > rom.length || readU16(rom, ROM_BOT_TURN_AT) !== OP_JSR) return null
   const turnAt = readU32(rom, ROM_BOT_TURN_AT + 2)
-  const varies = ({ goalsAt }: RomBotVersion, i: number) => i === ROM_BOT_LEVEL_AT || (goalsAt !== null && i >= goalsAt && i < goalsAt + 4)
+  const varies = ({ goalsAt, lineAt }: RomBotVersion, i: number) =>
+    i === ROM_BOT_LEVEL_AT || (goalsAt !== null && i >= goalsAt && i < goalsAt + 4) || i === lineAt
   const version = romBotVersions().find((known) => {
     const base = turnAt - known.turn
     return base >= 0 && base + known.code.length <= rom.length && known.code.every((byte, i) => rom[base + i] === byte || varies(known, i))
@@ -6654,11 +6658,16 @@ const romBot: Part<RomBot> = {
     const { base, version } = bot
     if (!ROM_BOT_JUMPS.every((jump) => readU16(rom, jump.at) === jump.op && readU32(rom, jump.at + 2) === base + jump.entry(version))) return undefined
     if (!ROM_BOT_TESTS.every((test) => is(rom, test.at, test.hacked))) return undefined
-    const level = (Object.keys(ROM_BOT_LEVELS) as Exclude<RomBot, 'off'>[]).find((key) => ROM_BOT_LEVELS[key] === rom[base + ROM_BOT_LEVEL_AT])
-    // Any other level plays as Expert.
-    return level ?? 'expert'
+    // The top bit goes with the Difficulty line, whose places have to be as it leaves them.
+    const byte = rom[base + ROM_BOT_LEVEL_AT]
+    const line = romBotLineIn(rom)
+    if (version.lineAt !== null && byte >= 0x80 && !line) return undefined
+    const level = (Object.keys(ROM_BOT_LEVELS) as Exclude<RomBot, 'off'>[]).find((key) => ROM_BOT_LEVELS[key] === (line ? byte & 0x7f : byte))
+    // Any other level plays as Expert, and so does Original without the line.
+    return level === undefined || (level === 'original' && !line) ? 'expert' : level
   },
   remove(rom) {
+    takeOutRomBotLine(rom)
     const bot = romBotBlock(rom)
     if (!bot) return
     for (const place of [...ROM_BOT_JUMPS, ...ROM_BOT_TESTS]) rom.set(place.original, place.at)
@@ -6676,6 +6685,14 @@ const romBot: Part<RomBot> = {
     work.rom = claimed.rom
     putRomBot(work.rom, claimed.at, value, version)
   },
+}
+// The bot's Difficulty line on Game Setup, after the bot: fighting, whose menu line it goes below, is in by then.
+function applyRomBotLine(work: Work, wanted: HackChoices): void {
+  if (!wanted.romBotLine || wanted.romBot === 'off') return
+  const bot = romBotBlock(work.rom)
+  if (!bot || bot.version.lineAt === null || !putRomBotLine(work.rom, bot.base)) {
+    throw new HackError("The ROM bot's Difficulty line can't go into this ROM: its Game Setup menu is not the original game's, with or without the Fighting line. Turn the line off to apply the rest; the bot then stays at the level you choose.")
+  }
 }
 
 // ------------------------------------------------------ giveaways and takeaways
@@ -7637,13 +7654,15 @@ export function detectHacks(rom: Uint8Array): HackState {
 // known: the rest is looked for with the bot out, since it comes out before fighting goes in.
 const FIGHT_CODE_AT = 0x1f9a00
 function detectWithoutRomBot(rom: Uint8Array): HackState {
-  const bot = rom.length <= LARGEST_ROM ? romBotBlock(rom) : null
-  const level = bot?.parts.some((part) => part.at + part.size > FIGHT_CODE_AT) ? romBot.detect(rom) : undefined
+  // Its Difficulty line is on places of the menu the fighting patch is known by, so the rest is looked for without it too.
+  const line = romBotLineIn(rom)
+  const bot = line || rom.length <= LARGEST_ROM ? romBotBlock(rom) : null
+  const level = line || bot?.parts.some((part) => part.at + part.size > FIGHT_CODE_AT) ? romBot.detect(rom) : undefined
   if (level === undefined) return detectWithoutSpeedUp(rom)
   const without = rom.slice()
   romBot.remove(without)
   const state = detectWithoutSpeedUp(without)
-  return { ...state, choices: { ...state.choices, romBot: level } }
+  return { ...state, choices: { ...state.choices, romBot: level, romBotLine: line } }
 }
 
 function detectWithoutSpeedUp(rom: Uint8Array): HackState {
@@ -7806,6 +7825,7 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
     goalReplay: found('goalReplay', goalReplay.detect(rom), NO_HACKS.goalReplay),
     practiceMode: found('practiceMode', practiceMode.detect(rom), NO_HACKS.practiceMode),
     romBot: found('romBot', romBot.detect(rom), NO_HACKS.romBot),
+    romBotLine: false,
     speedUp: false,
   }
   const [width, out] = [goalieWidth.detect(rom), goalieOut.detect(rom)]
@@ -7823,7 +7843,8 @@ function detectWithoutSpeedUp(rom: Uint8Array): HackState {
 // in after it, has no room.
 export function hackRom(rom: Uint8Array, wanted: HackChoices, smozRom = false): Uint8Array {
   const bot = wanted.romBot === 'off' ? null : romBotBlock(rom)
-  if (!bot?.earlier) return hackRomWith(rom, wanted, smozRom)
+  // The earlier ones have no Difficulty line: with it wanted, only the current one will do.
+  if (!bot?.earlier || wanted.romBotLine) return hackRomWith(rom, wanted, smozRom)
   try {
     return hackRomWith(rom, wanted, smozRom)
   } catch {
@@ -7847,6 +7868,9 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
   if (wanted.barrPick && wanted.barrCoin) {
     throw new HackError("Ron Barr's pick every game and the pick by a coin flip cannot both be on: Ron Barr picks one way or the other.")
   }
+  if (wanted.romBot === 'original' && !wanted.romBotLine) {
+    throw new HackError("The ROM bot can start on Original only with its level on Game Setup: without that line, nobody could turn it on.")
+  }
   const { unknown, choices } = detectHacks(rom)
   // Line names checked where they change (a league ROM's own may have other characters already).
   const badNames = wanted.lineNames === choices.lineNames ? null : lineNamesError(wanted.lineNames)
@@ -7860,6 +7884,8 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
   // The speed-up copies routines as the other hacks leave them: it comes out before them all and goes in after them.
   const speedUp = speedUpAt(work.rom)
   if (typeof speedUp === 'number') takeOutSpeedUp(work.rom, speedUp)
+  // The bot's Difficulty line too: fighting's menu changes go over the same places. It goes back in with the bot, last.
+  if (!unknown.includes('romBot')) takeOutRomBotLine(work.rom)
   // Fighting that stays in is left as it is, but for its menu's starting
   // choice. Head bleeding goes on top of everything: it comes out first, and
   // goes in last. Taken out even where it stays, so that the code the other
@@ -8092,7 +8118,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
     // claims in a 3 MB ROM is below 2 MB).
     ['practiceMode', () => practiceMode.remove(work.rom), () => practiceMode.apply(work, wanted.practiceMode)],
     // Last: 38 KB, so that the others' room comes first, and lies where it did without it.
-    ['romBot', () => romBot.remove(work.rom), () => romBot.apply(work, wanted.romBot)],
+    ['romBot', () => romBot.remove(work.rom), () => (romBot.apply(work, wanted.romBot), applyRomBotLine(work, wanted))],
   ]
   // An earlier version of a hack that is being kept is not touched either.
   if (wanted.bodychecks === 'earlier' && choices.bodychecks !== 'earlier') throw new HackError('This ROM does not have the earlier bodycheck statistics to keep.')
@@ -8453,6 +8479,7 @@ export const HACK_TITLES: Record<keyof HackChoices, string> = {
   goalReplay: 'Replay after a goal',
   practiceMode: 'Practice mode',
   romBot: 'ROM bot: a stronger computer opponent',
+  romBotLine: "ROM bot's level on Game Setup",
   speedUp: 'Speed-up: fewer slowdowns',
 }
 
@@ -8602,6 +8629,7 @@ export const HACK_PARTS: Record<keyof HackChoices, HackPart> = {
   goalReplay: 'goalReplay',
   practiceMode: 'practiceMode',
   romBot: 'romBot',
+  romBotLine: 'romBot',
   speedUp: 'speedUp',
 }
 

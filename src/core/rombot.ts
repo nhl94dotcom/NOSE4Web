@@ -7,20 +7,24 @@
 //
 // In a one-player game it takes the computer's team by pressing pad 2's buttons. RAM: $FFEA00-$FFEAF4.
 //
-// The current one is ROM Bot 4.2 (2026-12-29, version byte $86): its code, 9,926 bytes, and 60 goals by people that it
-// follows with the puck, 28,230 bytes, each at any even address, and the goals never where the save memory is switched in
-// over the ROM ($200000 on). Before it was ROM Bot 4 (2026-12-27, $85; rombot4data.ts), 9,144 bytes and the same goals.
-// $84, which was never on the site, kept its goals another way.
+// The current one is ROM Bot 4.2 with the code for a Difficulty line on Game Setup (2026-12-31, version byte $87): its
+// code, 10,348 bytes, and 60 goals by people that it follows with the puck, 28,230 bytes, each at any even address, and
+// the goals never where the save memory is switched in over the ROM ($200000 on). Before it were the same bot without
+// that code (2026-12-29, $86), 9,926 bytes, and ROM Bot 4 (2026-12-27, $85; rombot4data.ts), 9,144 bytes, with the same
+// goals. $84, which was never on the site, kept its goals another way.
 //   +0 the marker ROMBOT94; +8 the version, its top bit set in the patch and clear in Match Viewer's own ROMs;
-//   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert;
-//   +$DB0 in 4.2 and +$D08 in 4, a long: the goals' address less the long's own.
+//   +9 the switch, 1 on; +10 the level: 0 Expert, 2 Easy, 3 Medium, 4 Hard, anything else as Expert; its top bit set
+//   where the Difficulty line is in, and then 1 is Original, no bot;
+//   +$F56 in $87, +$DB0 in $86 and +$D08 in $85, a long: the goals' address less the long's own.
 //
 // The site had four before those, one block each and version byte $83: their patch of 2026-12-24 (ROM Bot 3, "ROM Bot 3
 // patch.zip"), with their two shootout fixes of 2026-12-25 (3.1 and 3.2) and their dekes of 2026-12-26 (3.3).
+import { readU16, readU32, writeU16, writeU32 } from './bytes'
 import { ROM_BOT_4_CODE, ROM_BOT_4_GOALS } from './rombot4data'
 
-export type RomBot = 'off' | 'easy' | 'medium' | 'hard' | 'expert'
-export const ROM_BOT_TEXTS: Record<RomBot, string> = { off: 'Off', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' }
+// 'original', the game's own computer, only with the Difficulty line: the line starts on it.
+export type RomBot = 'off' | 'original' | 'easy' | 'medium' | 'hard' | 'expert'
+export const ROM_BOT_TEXTS: Record<RomBot, string> = { off: 'Off', original: 'Original (no bot)', easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' }
 
 export const ROM_BOT_CREDIT =
   "The ROM bot is by NHL94 Match Viewer, built on the NHL '94 disassembly by Abdul Ahmad (https://github.com/abdulahmad/NHL94Genesis). Disassembly support: chaos, StaticEck, McMarkis (Mhopkinsinc) and Drezz. Special thanks to smozoma and kingraph. Expert moves by angryjay93, used with permission."
@@ -38,7 +42,7 @@ export function romBotVersionByte(rom: Uint8Array): number | null {
 export const romBotOwnRom = (rom: Uint8Array): boolean => (romBotVersionByte(rom) ?? 0x80) < 0x80
 
 export const ROM_BOT_LEVEL_AT = 10
-export const ROM_BOT_LEVELS: Record<Exclude<RomBot, 'off'>, number> = { expert: 0, easy: 2, medium: 3, hard: 4 }
+export const ROM_BOT_LEVELS: Record<Exclude<RomBot, 'off'>, number> = { expert: 0, original: 1, easy: 2, medium: 3, hard: 4 }
 
 const BLOCK = `
 Uk9NQk9UOTSDAQAAQjjqAEI46gEwOMMoZ2xKeMMqZmYSOv/nZ2ByABI6/+AMAQACZQYMAQAEYwJyADHB6uZyA5JAMcHDKlD46gBB+OoSchtCWFHJ//wyOQDA
@@ -223,6 +227,13 @@ function fixed(earlier: Uint8Array, fix: string): Uint8Array {
   return Uint8Array.from(parts)
 }
 
+// And version $87 (2026-12-31, "ROM Bot 4.2 patch with Difficulty (version 87).zip"): the same bot with the code of the
+// Difficulty line for Game Setup, which a ROM may have or not (below). 422 bytes more.
+const DIFFICULTY_LINE = `
+8-1:87 19-1:76 1f-1:70 25-1:6a 2c-0:6a0e6100023c0c780001eae667566012 e0-6:024e6100053c
+198-0:12000c780004d0486d260c47000a6d207000103affec904760160c780004d0486d0e7200123affdabe416604700a90413f38d4224a406b0e0c4000046e144eb9000f76d460343207d240e241b278d4226cec72024a406a02444148a7c00030014eb9000f76d44c9f0003904166ec3217b278d422670431c1d424548f4ef9000f78a22f017200123aff78be414cdf00024e7561ee67104a4767064ef9000f79a64ef9000f79483f00611a3038eae6d0426a0270040c4000046302700031c0eae6301f4e750c785242eae8671c2f00707fc03afd900c4000046302700031c0eae631fc5242eae8201f4e7531fc0011b0286190661261ce3638eae641fa002c588f4ef9000f7bec4e754a690002660443fa00084ef900011a480010446966666963756c7479202020000016457870657274202020202020202020202020202000164f726967696e616c2020202020202020202020200016456173792020202020202020202020202020202000164d656469756d202020202020202020202020202000164861726420202020202020202020202020202020
+276:fd22 cdc:f2bc`
+
 const decoded = (text: string) => Uint8Array.from(atob(text.replace(/\s/g, '')), (char) => char.charCodeAt(0))
 
 export interface RomBotVersion {
@@ -233,6 +244,8 @@ export interface RomBotVersion {
   pad: number
   // Where its long for the goals' address is; null in the versions without goals.
   goalsAt: number | null
+  // Where its byte for the Difficulty line's place in the menu is; null in the versions without the line.
+  lineAt: number | null
 }
 
 let versions: RomBotVersion[] | null = null
@@ -244,11 +257,95 @@ export function romBotVersions(): RomBotVersion[] {
   const second = fixed(first, SHOOTOUT_FIX)
   const third = fixed(second, PENALTY_SHOT_FIX)
   const fourth = decoded(ROM_BOT_4_CODE)
+  const fifth = fixed(fourth, EXPERT_MOVES)
   return (versions = [
-    { code: fixed(fourth, EXPERT_MOVES), turn: 0xba, pad: 0x9c, goalsAt: 0xdb0 },
-    { code: fourth, turn: 0xc0, pad: 0xa2, goalsAt: 0xd08 },
-    ...[fixed(third, DEKE_CHANGE), third, second, first].map((code) => ({ code, turn: 0xc0, pad: 0xa2, goalsAt: null })),
+    { code: fixed(fifth, DIFFICULTY_LINE), turn: 0xca, pad: 0xac, goalsAt: 0xf56, lineAt: LINE_PLACE_AT },
+    { code: fifth, turn: 0xba, pad: 0x9c, goalsAt: 0xdb0, lineAt: null },
+    { code: fourth, turn: 0xc0, pad: 0xa2, goalsAt: 0xd08, lineAt: null },
+    ...[fixed(third, DEKE_CHANGE), third, second, first].map((code) => ({ code, turn: 0xc0, pad: 0xa2, goalsAt: null, lineAt: null })),
   ])
+}
+
+// The Difficulty line, the last on Game Setup: Expert, Original (no bot), Easy, Medium, Hard. Its code is the bot's
+// ($87 on), with the level byte's top bit set where the line is in; the byte's other bits are then the level it shows at
+// power on. Five places of the menu jump into it and five hold how many lines there are, each for the original's menu
+// or for one with the fighting patch's line (fight.ts), below which it goes. It goes in only where all ten are as one of
+// the two has them. The fighting patch is known by some of the same places, so it is looked for, put in and taken out
+// with the line out (withoutRomBotLine).
+const LINE_PLACE_AT = 0x1a8
+const LINE_IN = 0x80
+const LINE_VERSION = 0x87
+const JSR = 0x4eb9
+const JMP = 0x4ef9
+const NOP = 0x4e71
+const LINE_JUMPS: { at: number; original: number[]; op: number; entry: number }[] = [
+  { at: 0xf7520, original: [0x6100, 0x01b2, 0x6100, 0x037c], op: JSR, entry: 0x1aa }, // the cursor down
+  { at: 0xf75a2, original: [0x6100, 0x0130, 0x6100, 0x02fa], op: JSR, entry: 0x1c2 }, // the cursor up
+  { at: 0xf7942, original: [0x4a47, 0x6600, 0x0060], op: JMP, entry: 0x23a }, // a line's value changed
+  { at: 0xf7b8e, original: [0x31fc, 0x0011, 0xb028], op: JSR, entry: 0x292 }, // a line's value printed
+  { at: 0xf80bc, original: [0x4eb9, 0x0001, 0x1a48], op: JSR, entry: 0x2b0 }, // the lines' names
+]
+// How far the list scrolls (twice), past the last line, the last line printed, the arrow for more lines below.
+const LINE_COUNTS_AT = [0xf7758, 0xf7762, 0xf777a, 0xf7b44, 0xf7c08]
+interface LineMenu {
+  place: number
+  original: number[]
+  hacked: number[]
+}
+const LINE_MENUS: LineMenu[] = [
+  { place: 0x12, original: [3, 3, 0x12, 0x10, 3], hacked: [4, 4, 0x14, 0x12, 4] },
+  { place: 0x14, original: [4, 4, 0x14, 0x14, 4], hacked: [5, 5, 0x16, 0x14, 5] },
+]
+const countsAre = (rom: Uint8Array, counts: number[]) => LINE_COUNTS_AT.every((at, i) => readU16(rom, at) === counts[i])
+
+function lineIn(rom: Uint8Array): { base: number; menu: LineMenu } | null {
+  if (rom.length < 0x100000 || readU16(rom, LINE_JUMPS[0].at) !== JSR) return null
+  const base = readU32(rom, LINE_JUMPS[0].at + 2) - LINE_JUMPS[0].entry
+  if (base < 0 || base + LINE_PLACE_AT >= rom.length || !MARKER.every((byte, i) => rom[base + i] === byte)) return null
+  if (rom[base + MARKER.length] < LINE_VERSION || rom[base + ROM_BOT_LEVEL_AT] < LINE_IN) return null
+  const jumps = LINE_JUMPS.every(({ at, original, op, entry }) => readU16(rom, at) === op && readU32(rom, at + 2) === base + entry && (original.length < 4 || readU16(rom, at + 6) === NOP))
+  const menu = LINE_MENUS.find(({ place, hacked }) => rom[base + LINE_PLACE_AT] === place && countsAre(rom, hacked))
+  return jumps && menu ? { base, menu } : null
+}
+export const romBotLineIn = (rom: Uint8Array): boolean => lineIn(rom) !== null
+
+// The menu of a ROM without the line, where the line can go into it.
+const lineMenu = (rom: Uint8Array) =>
+  LINE_JUMPS.every(({ at, original }) => original.every((word, i) => readU16(rom, at + i * 2) === word)) ? (LINE_MENUS.find(({ original }) => countsAre(rom, original)) ?? null) : null
+// Whether the line is in or can go in.
+export const romBotLineOffered = (rom: Uint8Array): boolean => romBotLineIn(rom) || lineMenu(rom) !== null
+
+// Puts the line in, for the bot at `base` ($87 on); false where this ROM's menu has no place for it.
+export function putRomBotLine(rom: Uint8Array, base: number): boolean {
+  const menu = lineMenu(rom)
+  if (!menu) return false
+  for (const { at, original, op, entry } of LINE_JUMPS) {
+    writeU16(rom, at, op)
+    writeU32(rom, at + 2, base + entry)
+    if (original.length === 4) writeU16(rom, at + 6, NOP)
+  }
+  LINE_COUNTS_AT.forEach((at, i) => writeU16(rom, at, menu.hacked[i]))
+  rom[base + LINE_PLACE_AT] = menu.place
+  rom[base + ROM_BOT_LEVEL_AT] |= LINE_IN
+  return true
+}
+
+// Takes the line out, in place, where it is in; the bot stays, at the level the line started on.
+export function takeOutRomBotLine(rom: Uint8Array): void {
+  const found = lineIn(rom)
+  if (!found) return
+  for (const { at, original } of LINE_JUMPS) original.forEach((word, i) => writeU16(rom, at + i * 2, word))
+  LINE_COUNTS_AT.forEach((at, i) => writeU16(rom, at, found.menu.original[i]))
+  rom[found.base + LINE_PLACE_AT] = LINE_MENUS[0].place
+  rom[found.base + ROM_BOT_LEVEL_AT] &= ~LINE_IN
+}
+
+// The ROM to look for the fighting patch in: itself, or where the line is in, a copy with it out.
+export function withoutRomBotLine(rom: Uint8Array): Uint8Array {
+  if (!romBotLineIn(rom)) return rom
+  const out = rom.slice()
+  takeOutRomBotLine(out)
+  return out
 }
 let goals: Uint8Array | null = null
 // The goals that ROM Bot 4 and 4.2 follow, the same ones.

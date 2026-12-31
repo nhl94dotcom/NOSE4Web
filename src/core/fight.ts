@@ -1,5 +1,5 @@
 import { FIGHT_BLOCKS, FIGHT_CHANGES } from './fightdata'
-import { romBotOwnRom } from './rombot'
+import { romBotOwnRom, withoutRomBotLine } from './rombot'
 import { FIGHT_TAPE } from './tapedata'
 
 // chaos's fighting patch for NHL 94 on the Genesis (github.com/Chaos81/nhl94-patches,
@@ -236,7 +236,9 @@ function savesSwitched(rom: Uint8Array): boolean {
 // nothing is where the patch puts its code (whatever else the ROM has, which
 // fightBlocked judges), or only the save memory switching; or undefined where
 // something else is there.
-export function fightState(rom: Uint8Array): FightChoice | undefined {
+export function fightState(given: Uint8Array): FightChoice | undefined {
+  // The ROM bot's Difficulty line changes some of the menu's places the patch is known by.
+  const rom = withoutRomBotLine(given)
   const { changes, blocks } = patch()
   if (blocks.every((b) => unused(rom, b.at, b.bytes.length))) return 'none'
   if (savesSwitched(rom) && blocks.every((b) => isSwitch(b) || unused(rom, b.at, b.bytes.length))) return 'none'
@@ -273,7 +275,8 @@ const CLOCK_TESTS = [Uint8Array.of(0x66, 0x00, 0xff, 0x04), Uint8Array.of(0x4e, 
 // (hacks.ts, injuredFightFix) makes it a jsr.
 export const CLOCK_BTST_AT = 0x200232
 export const CLOCK_TEST_OUT = (rom: Uint8Array) => rom.length >= CLOCK_TEST_AT + 4 && same(rom, CLOCK_TEST_AT, CLOCK_TESTS[1])
-export function fightToolBuild(rom: Uint8Array): boolean {
+export function fightToolBuild(given: Uint8Array): boolean {
+  const rom = withoutRomBotLine(given)
   if (fightState(rom) !== undefined || rom.length < MENU_AT || !DEFAULTS[u16(rom, DEFAULT_AT)]) return false
   if (!CLOCK_TESTS.some((test) => same(rom, CLOCK_TEST_AT, test))) return false
   const { changes, blocks } = patch()
@@ -338,7 +341,8 @@ function menuBack(rom: Uint8Array, out: Uint8Array) {
 }
 
 // Why the patch cannot go into this ROM, or null where it can.
-export function fightBlocked(rom: Uint8Array): string | null {
+export function fightBlocked(given: Uint8Array): string | null {
+  const rom = withoutRomBotLine(given)
   const state = fightState(rom)
   if (state !== undefined && state !== 'none') return null
   if (romBotOwnRom(rom)) return "Fighting can't go into this ROM: its Difficulty line is where the Fighting line goes on Game Setup. For both, open another ROM and turn on ROM bot and Fighting there."
