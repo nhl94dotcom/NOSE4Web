@@ -289,6 +289,8 @@ function importPictures(project: RomProject, other: RomProject, from: number, to
   if (ourKinds.includes('pause') || theirKinds.includes('pause')) banners.push(['pause', 'pause', 'Pause screen banner'])
   // A ROM without visitor banners of its own shows its menu banner for both sides.
   if (visitorBannersApart(project)) banners.push([visitorBannersApart(other) ? 'visitor' : 'menu', 'visitor', 'Menu banner (visitor)'])
+  // The other way round, the home one goes to both sides, whatever it says (CDL 12's say HOME and VISITORS).
+  else if (visitorBannersApart(other)) notes.push('The other ROM has separate menu banners for the home and visiting team, and this one shows the same banner on both sides, so it gets the home one. If that says Home, change it on the team page.')
   for (const [theirs, ours, name] of banners) {
     if (!ourKinds.includes(ours) || !theirKinds.includes(theirs)) {
       notes.push(`${name} left alone: one of the two ROMs has none the editor can follow.`)

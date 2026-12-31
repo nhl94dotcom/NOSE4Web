@@ -2,7 +2,7 @@
 // ROMs up to 4.2: from about $F7538 to the end of the first 1 MB, the game's code lies up to 100 bytes later than in the
 // original. The editor writes to the original's addresses there, so a save, even with nothing changed, damages it
 // (the team names' redirects at $F7C96, the speed-up's calls). They open to be looked at and are not saved. Their ROM Bot
-// 4.2 of 2026-12-31 (0E0A8B1F) moves nothing, and is saved as any other.
+// 4.2 of 2026-12-31 (E216C975) moves nothing, and is saved as any other.
 import { isGenesis94, type GameConfig } from './games'
 import { romBotVersionByte } from './rombot'
 

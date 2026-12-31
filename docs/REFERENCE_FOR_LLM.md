@@ -3500,9 +3500,10 @@ call the speed-up's refresh took for its own). `codeMoved` finds 18 bytes of Use
 within 1,024 bytes of it; no league ROM checked reads so. Such a ROM opens, a notice says why, the download buttons are off and
 `buildRom` throws `MovedCodeError`. The bot's marker is not the test: a bot ROM that moves nothing can be saved.
 
-**Match Viewer's own ROM Bot 4.2 that can be edited** (2026-12-31, 1.5 MB, `0E0A8B1F`, version byte 5): nothing of the original
-moved, every change the length of what it replaces. A save with nothing changed gives the same file. `$100000`-`$100353` the
-Difficulty line and added title credits, `$1022D0`-`$10C8D3` NOSE4Web's fixes, `$110000`-`$11950B` the bot (level at `$11000A`: 0
+**Match Viewer's own ROM Bot 4.2 that can be edited** (2026-12-31, 1.5 MB, `E216C975`, version byte 5; `0E0A8B1F` before it had a
+menu cursor fault in Shootout and Practice): nothing of the original moved, every change the length of what it replaces. A save
+with nothing changed gives the same file. MV-confirmed in the game the same day on two edited copies (CDL 12's teams in it,
+ED1EC547; hacks changed, 87CE4823). `$100000`-`$100381` the Difficulty line and added title credits, `$1022D0`-`$10C8D3` NOSE4Web's fixes, `$110000`-`$11950B` the bot (level at `$11000A`: 0
 Expert, 1 Original, 2 Easy, 3 Medium, 4 Hard; in play the word at `$FFEAE6`), `$17C000`-`$17D477` the speed-up. Game Setup places:
 `$F750E`, `$F7520`, `$F75A2`, `$F7756`, `$F777A`, `$F7942`, `$F7B44`, `$F7B8E`, `$F7C08`, `$F80BE`; fighting's menu line changes
 several of them, so `fightBlocked` refuses it (`romBotOwnRom`). The bot reads as `unknown` and stays; the other options go in,

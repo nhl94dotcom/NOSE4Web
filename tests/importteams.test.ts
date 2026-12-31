@@ -38,6 +38,11 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('every team at once, matched by 
     const result = importTeams(project, other, pairs, { colours: true, pictures: true })
     expect(result.notes).toHaveLength(pairs.length)
     for (const n of result.notes) expect(n.notes).toContain('Home and away colours brought in.')
+    // CDL 12's menu banners say HOME and VISITORS; the original game has one set for both sides, and is told so.
+    const oneSet = 'this one shows the same banner on both sides'
+    for (const n of result.notes) expect(n.notes.join(' ')).toContain(oneSet)
+    const [boston94] = importTeams(project, project, [{ from: 1, to: 1 }], { colours: true, pictures: true }).notes
+    expect(boston94.notes.join(' ')).not.toContain(oneSet)
     // Names and rosters stay.
     result.project.teams.forEach((t, i) => {
       expect(t.names).toEqual(project.teams[i].names)
