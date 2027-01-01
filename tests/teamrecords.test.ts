@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { applyHacks, detectHacks, RECOMMENDED_FIXES, TEAM_RECORDS_CARDS, TEAM_RECORDS_CODE, teamRecordsOutdated } from '../src/core/hacks'
+import { applyHacks, detectHacks, RECOMMENDED_FIXES, TEAM_RECORDS_CARDS, TEAM_RECORDS_CARDS_32, TEAM_RECORDS_CODE, teamRecordsOutdated } from '../src/core/hacks'
 import { buildRom, openRom } from '../src/core/rom'
 import { M68k, type Size } from './m68k'
 import { expectSameBytes } from './samebytes'
@@ -9,7 +9,7 @@ import { expectSameBytes } from './samebytes'
 // User Records for every team: the game's own save routines run with the save memory watched.
 const path = (name: string) => fileURLToPath(new URL(`../../${name}`, import.meta.url))
 const read = (name: string) => new Uint8Array(readFileSync(path(name)))
-const here = ['nhl94.bin', 'CDL_Season_12.bin', 'NHL 94 - 34 Team by slapshot67 v1.0.bin', 'NHL 94 - 34 Team by slapshot67 v1.1.bin'].filter((name) => existsSync(path(name)))
+const here = ['nhl94.bin', 'CDL_Season_12.bin', 'NHL 94 - 34 Team by slapshot67 v1.0.bin', 'NHL 94 - 34 Team by slapshot67 v1.1.bin', 'NHL 94 [h] 2025 AC v3.9 - 2026 02 25.bin'].filter((name) => existsSync(path(name)))
 const STACK = 0xffeff0
 const BUFFER = 0xffcf36
 const TEAMS = 34
@@ -83,21 +83,23 @@ describe.skipIf(here.length === 0)('User Records for every team', () => {
   it.each(here)('%s: player records are shown on the cards with it, as in the original, and as they were without it', (name) => {
     const was = openRom(read(name)).bytes
     const added = on(read(name))
-    const slapshot = name.includes('slapshot67')
-    for (const part of TEAM_RECORDS_CARDS) {
+    // slapshot67's ROMs hide them in seven places, the 2025 Edition in nine.
+    const hides = name.includes('slapshot67') ? { parts: TEAM_RECORDS_CARDS, mark: 'CARD' } : name.includes('2025 AC') ? { parts: TEAM_RECORDS_CARDS_32, mark: 'CRD9' } : null
+    for (const part of hides?.parts ?? TEAM_RECORDS_CARDS_32) {
       const bytes = (rom: Uint8Array) => Array.from(rom.subarray(part.at, part.at + part.original.length))
-      expect(bytes(was)).toEqual(Array.from(slapshot ? part.hidden : part.original))
+      expect(bytes(was)).toEqual(Array.from(hides ? part.hidden : part.original))
       expect(bytes(added.bytes)).toEqual(Array.from(part.original))
       expect(bytes(applyHacks(added, { ...detectHacks(added.bytes).choices, teamRecords: false }).bytes)).toEqual(bytes(was))
     }
     expect(teamRecordsOutdated(added.bytes)).toBe(false)
     expectSameBytes(applyHacks(added, detectHacks(added.bytes).choices).bytes, added.bytes)
-    // The version live on 2026-12-29 left them hidden: it reads as on, and any Apply brings it up to date.
-    if (slapshot) {
+    // The version live on 2026-12-29 (on 2027-01-01 for the 2025 Edition) left them hidden: it reads as on, and any
+    // Apply brings it up to date.
+    if (hides) {
       const first = added.bytes.slice()
-      for (const part of TEAM_RECORDS_CARDS) first.set(part.hidden, part.at)
+      for (const part of hides.parts) first.set(part.hidden, part.at)
       const code = ((first[0xf9bf2] << 24) | (first[0xf9bf3] << 16) | (first[0xf9bf4] << 8) | first[0xf9bf5]) + TEAM_RECORDS_CODE.length
-      expect(String.fromCharCode(...first.subarray(code, code + 4))).toBe('CARD')
+      expect(String.fromCharCode(...first.subarray(code, code + 4))).toBe(hides.mark)
       first.fill(0xff, code, code + 4)
       expect([teamRecordsOutdated(first), detectHacks(first).choices.teamRecords]).toEqual([true, true])
       expectSameBytes(applyHacks({ ...added, bytes: first }, detectHacks(first).choices).bytes, added.bytes)

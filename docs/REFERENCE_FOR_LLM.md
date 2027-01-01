@@ -151,7 +151,8 @@ ROMs on disk (see 4.1); they are skipped without them.
   - Bytes `detectHacks` does not know, left alone: the overall rating's formula, the three stars' and the goalie pull's.
   - Player records are as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also `0000`
     for `3238` at `$FA5F2`, `$FA5FE`): gone from Game Setup's cards, while Player Cards shows team 8's player records and
-    team 11's team records for every team (Match Viewer, 2027-01-01). `teamRecords` goes in and leaves them so.
+    team 11's team records for every team (Match Viewer, 2027-01-01). `teamRecords` puts the original bytes back in all nine places, with
+    `CRD9` after its code (`TEAM_RECORDS_CARDS_32`); Match Viewer read 228 record lines right with these bytes.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in
   `tests/local.json` as `nhl95Roms` (on the maintainer's machine: `NHL95/W18.bin` and `NHL95/W18p.bin`, the
   WN95HL's Season 18 ROMs). README.md "tests" section.
