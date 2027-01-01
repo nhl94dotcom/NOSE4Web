@@ -463,7 +463,7 @@ export function GuidesPage() {
       </ol>
       <p className="note">
         The editor cannot add team places. For a bigger league, start from a ROM with more places, such as the 30-team
-        ROM, slapshot67's 34-team ROM or the SNES SA-1 build's 32-team version. To change which teams the league has, rename a place on its
+        ROM, a 32-team ROM, slapshot67's 34-team ROM or the SNES SA-1 build's 32-team version. To change which teams the league has, rename a place on its
         team's page (see Team names, colours and logos, above). For a real NHL season, <b>Offer only these teams in
         the menu</b> on Real NHL season does all three steps at once.
       </p>

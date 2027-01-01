@@ -257,6 +257,8 @@ It can also:
 - NHL 94 (product code `GM T-50656 -00`)
 - The 30-team hack of NHL 94 (product code `GM T-50656 -30`), and the league
   and season ROMs built on it
+- 32-team ROMs of NHL 94, such as Adam Catalyst's 2025 Edition (a 30-team
+  ROM's product code, known by their team table)
 - [slapshot67's 34-team ROMs](https://forum.nhl94.com/index.php?/topic/39316-nhl-94-34-team-by-slapshot67/)
   of NHL 94 (product code `GM T-50656 -34`), v1.0
   (2 MB) and v1.1 (3 MB, with room for fighting and the ROM bot)

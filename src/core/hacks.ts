@@ -8119,7 +8119,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
 const PRODUCT_CODE_AT = 0x180
 
 // Whether hacks can be looked for in a ROM of this kind. They are made for
-// the original game and the 30- and 34-team ROMs built on it.
+// the original game and the 30-, 32- and 34-team ROMs built on it.
 export function hacksSupported(game: GameConfig): boolean {
   return SMOZROM_CODE.test(game.productCode) && game.headerName === undefined
 }

@@ -1070,6 +1070,7 @@ const SELF_EXCEPTIONS: Record<string, { bytes: number; relocated?: boolean; fewe
   'Franchise Mode 1990 Final Exi.bin': { bytes: 259, relocated: true },
   'IDL5_v02.bin': { bytes: 259, relocated: true },
   'RGDL_S01_FINAL.bin': { bytes: 260, relocated: true },
+  'NHL 94 [h] 2025 AC v3.9 - 2026 02 25.bin': { bytes: 376, relocated: true },
   '2on2_update.bin': { bytes: 497, relocated: true, fewerLines: true, tape: true },
 }
 // The ROMs NOSE4Web cannot hack.

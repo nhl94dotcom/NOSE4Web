@@ -168,8 +168,9 @@ describe.skipIf(leagues.length === 0)("chaos's fighting patch in the ROMs on thi
       expect(again.settings.menuTeams).toEqual(opened.settings.menuTeams)
       expect(again.settings.periodLengths).toEqual(opened.settings.periodLengths)
       expect(again.teams.map((t) => t.names.join())).toEqual(opened.teams.map((t) => t.names.join()))
-      // Head bleeding goes on top.
-      expect(hasGenesisBlood(withGenesisBloodAdded(again))).toBe(true)
+      // Head bleeding goes on top, where there is room (the 2025 Edition has too little).
+      if (name.includes('2025 AC')) expect(() => withGenesisBloodAdded(again)).toThrow('This ROM has no room left for head bleeding.')
+      else expect(hasGenesisBlood(withGenesisBloodAdded(again))).toBe(true)
       // Taken out, the ROM is as it is with its hacks put in again without it.
       const out = applyHacks(again, choices)
       expect(same(buildRom(out), buildRom(applyHacks(opened, choices)))).toBe(true)

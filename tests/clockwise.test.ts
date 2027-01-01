@@ -244,6 +244,12 @@ describe.skipIf(leagueNames.length === 0)("Clockwise's sprite edit in the league
     expect(state.unknown).not.toContain('clockwiseSprites')
     const before = tally(rom)
     expect(state.choices.clockwiseSprites).toBe(before.original === 0 && before.patched > 0)
+    // The 2025 Edition colours its nets, which the edit would redraw for their own colours.
+    if (state.choices.netColours !== NO_HACKS.netColours) {
+      expect(name).toContain('2025 AC')
+      expect(() => withChoices(rom, { clockwiseSprites: true })).toThrow('keep the nets in the original colours')
+      return
+    }
     const on = withChoices(rom, { clockwiseSprites: true })
     expect(detectHacks(on).choices).toEqual({ ...state.choices, clockwiseSprites: before.patched + before.original > 0 })
     const aloneOriginal = leftAlone(rom).filter((r) => is(rom, r.at, r.original)).length
@@ -538,7 +544,8 @@ describe.skipIf(spriteNames.length === 0)("NOSE4Web's tape in the frames Clockwi
       const want = goesIn.includes(t) ? t.patched : rom.subarray(t.at, t.at + t.original.length)
       expect(on.subarray(t.at, t.at + t.original.length)).toEqual(want)
     }
-    expect(goesIn.length).toBeGreaterThan(90)
+    // (Nearly all of the 2025 Edition's player art is its own.)
+    expect(goesIn.length).toBeGreaterThan(name.includes('2025 AC') ? 0 : 90)
     // Out: each of them as it was.
     takeOutClockwise(on)
     for (const t of sprite) expect(on.subarray(t.at, t.at + t.original.length)).toEqual(rom.subarray(t.at, t.at + t.original.length))

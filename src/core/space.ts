@@ -63,7 +63,7 @@ export function fullRomReason(rom: Uint8Array): string {
 // The editor's data (`ended`, the default but for code a hack adds, `keepMark`, which has to lie where smozROM puts it,
 // one piece after another) is followed by END_TAG where the mark does not follow it.
 export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPlace = false, ended = !keepMark): { rom: Uint8Array; at: number } | null {
-  if (rom.length === FIGHT_ROM) return claimBelow(rom, size, SWITCHED_BELOW, inPlace, ended)
+  if (rom.length === FIGHT_ROM) return claimBelow(rom, size, SWITCHED_BELOW, inPlace, ended) ?? claimInside94(rom, size, inPlace, ended)
   let last = rom.length - 1
   while (last >= 0 && rom[last] === UNUSED) last--
   // NOSE marks the end of the used part of a ROM it has edited. Where that
@@ -81,7 +81,7 @@ export function claimSpace(rom: Uint8Array, size: number, keepMark = false, inPl
   let length = rom.length
   // 512 KB to 1 MB, and 1 MB or 1.5 MB (Match Viewer's own ROM Bot ROMs) to 2 MB.
   if (needed > length) length = length === 0x80000 ? 0x100000 : length === 0x100000 || length === 0x180000 ? LARGEST_ROM : 0
-  if (needed > length) return null
+  if (needed > length) return claimInside94(rom, size, inPlace, ended)
   if (inPlace && length === rom.length) {
     if (odd) rom[at - 1] = UNUSED
     rom.set(after, at + size)
@@ -102,6 +102,39 @@ function claimBelow(rom: Uint8Array, size: number, limit: number, inPlace = fals
   const at = last + 1 + ((last + 1) % 2) + GAP
   const after = ended ? END_TAG : []
   if (at + size + after.length > limit) return null
+  const out = inPlace ? rom : rom.slice()
+  out.set(after, at + size)
+  return { rom: out, at }
+}
+
+// Room for `size` bytes in an NHL 94 Genesis ROM whose end is another tool's, as Adam Catalyst's 2025 Edition has it
+// (25 KB unused at $1F9174, then its own code and colours to 2 MB): at the start of the last long run of unused bytes
+// under 2 MB, past the place of the fighting patch's save memory switching, so that the patch can still go in. Only
+// there, not in earlier runs: those can be the room a team's players grow into. Null where there is no such run.
+const SWITCH_END = 0x1f9c00
+const INSIDE_RUN = 0x1000
+const CODE_94 = [...'GM T-50656'].map((char) => char.charCodeAt(0))
+const TEAMS_94 = { table: 0x30e, most: 34, room: 0x1000 }
+function claimInside94(rom: Uint8Array, size: number, inPlace: boolean, ended: boolean): { rom: Uint8Array; at: number } | null {
+  if (rom.length < LARGEST_ROM || rom.length > FIGHT_ROM || !CODE_94.every((b, i) => rom[0x180 + i] === b)) return null
+  let end = LARGEST_ROM
+  let start = end
+  for (;;) {
+    while (end > SWITCH_END && rom[end - 1] !== UNUSED) end--
+    start = end
+    while (start > SWITCH_END && rom[start - 1] === UNUSED) start--
+    if (end - start >= INSIDE_RUN) break
+    if (start <= SWITCH_END) return null
+    end = start
+  }
+  const at = start + (start % 2) + GAP
+  const after = ended ? END_TAG : []
+  if (at + size + after.length + GAP > end) return null
+  for (let i = 0; i < TEAMS_94.most; i++) {
+    const o = TEAMS_94.table + i * 4
+    const team = ((rom[o] << 24) | (rom[o + 1] << 16) | (rom[o + 2] << 8) | rom[o + 3]) >>> 0
+    if (team < at + size && at < team + TEAMS_94.room) return null
+  }
   const out = inPlace ? rom : rom.slice()
   out.set(after, at + size)
   return { rom: out, at }

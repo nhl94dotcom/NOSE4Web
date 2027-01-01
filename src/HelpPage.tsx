@@ -1549,7 +1549,7 @@ export function HelpPage() {
           combination seems to be wrong. A ROM that already has it is shown as having it.
         </li>
         <li>
-          NHL 94's Genesis Hacks page works on the original game, the 30-team and 34-team ROMs, and league ROMs built on
+          NHL 94's Genesis Hacks page works on the original game, the 30-, 32- and 34-team ROMs, and league ROMs built on
           them. It is not offered for NHL 94: EVO.
         </li>
       </ul>
@@ -2865,6 +2865,12 @@ export function HelpPage() {
         fix</b> changes that to one or two behind. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
+        <b>32-team ROMs for the Genesis</b>, such as Adam Catalyst's 2025 Edition, open with all their teams and the
+        Hacks page. The 2025 Edition has room for the recommended fixes, the speed-up and fighting, but not for the ROM
+        bot or head bleeding. It keeps two sets of in-game banners, so the editor shows them but can't change them, and
+        its teams can't be moved. Not yet tested in the game.
+      </p>
+      <p>
         <b>Match Viewer's own ROM Bot ROMs for the Genesis</b> can be edited and saved, from the version 4.2 that can
         be edited on. The bot stays as it is, and so does the Difficulty line on Game Setup, where players choose its
         level. Fighting can't go into them, as its line would need the same place. The earlier ones open only to be
@@ -2873,8 +2879,8 @@ export function HelpPage() {
         Hacks page.
       </p>
       <p>
-        <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the 30-team and
-        34-team ROMs still save that way. With User Records on, games by the teams after the 28th can overwrite other
+        <b>User Records with more than 28 teams.</b> The game has room to save records for 28 teams, and the ROMs
+        with 30, 32 or 34 teams still save that way. With User Records on, games by the teams after the 28th can overwrite other
         teams' and users' records, or are not saved, and the game does not notice. Keep User Records off with those
         teams, or turn on <b>User Records for every team</b> on the Hacks page. Playoffs are saved correctly.
       </p>

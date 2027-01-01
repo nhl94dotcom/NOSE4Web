@@ -734,7 +734,7 @@ export function HacksPage({ project, name, onChange, kept, onKeep }: Props) {
             {teamRecordsOutdated(project.bytes) && putInCurrent}
           </>,
           <>
-            For ROMs with 30 or 34 teams. The original game has room to save User Records for 28 teams, so in those ROMs
+            For ROMs with 30, 32 or 34 teams. The original game has room to save User Records for 28 teams, so in those ROMs
             games by the later teams can overwrite other teams&apos; and users&apos; records. With this on, the later teams
             get their own room in the save memory. The records of the first 28 teams and the user names stay where they
             are, so they are kept when you switch to the new ROM with the same save. Records that were already overwritten
