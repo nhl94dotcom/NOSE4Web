@@ -3502,7 +3502,10 @@ B028` -> `jsr +$292`; `$F80BC` `jsr $11A48` -> `jsr +$2B0`; and five counts, `$F
 It goes in only where all ten are as one of the two lists has them. The fighting patch is known by some of the same places, so
 `fightState`, `fightToolBuild` and `fightBlocked` look at a copy with the line out (`withoutRomBotLine`), and `hackRom` takes the
 line out before anything else but the speed-up and puts it back right after the bot. An earlier bot has no line's code: with the
-line wanted it is always replaced, or the change refused for room.
+line wanted it is always replaced, or the change refused for room. MV-confirmed in the game 2026-12-31 (8CEC744D original menu,
+D895170B with Fighting, late checks and Practice): a whole game at each of the five levels on both, the choice kept after a game and
+a console reset, fights and late-check fights. In Practice the bot shoots against One - Visitor; for One - Home it plays goalie only, and only with
+Goalies on Manual Control.
 
 **ROMs that are not saved** (`src/core/movedcode.ts`, 2026-12-31): NHL 94 Genesis ROMs built from the disassembly with code
 added in the middle, such as Match Viewer's own ROM Bot ROMs up to 4.2 (`EBC97D84`), have the game's code from about `$F7538` to

@@ -113,7 +113,7 @@ const RECOMMENDED_KEYS = new Set<keyof HackChoices>([...(Object.keys(RECOMMENDED
 // Whether the hacks whose texts were written before every text said so are tested in the game, by Match
 // Viewer's notes of 21 November 2026 and later (true: tested; false: not yet). The text gets the line to match.
 const TESTED_94: Partial<Record<keyof HackChoices, boolean>> = {
-  romBotLine: false,
+  romBotLine: true,
   secondAssist: true,
   passFix: true,
   runawayFix: true,
