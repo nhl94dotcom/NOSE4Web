@@ -52,6 +52,9 @@ export interface GameConfig {
       // NHL '95's pause screen nickname banners.
       pause?: { at: number; offset: number; opcode?: number }[]
     }
+    // Which of the `game` places the playoff tree reads. A ROM can have a second set of in-game banners there, the same
+    // pictures in the tree's own colours (graphics.ts treeBanners).
+    treeBannerPlaces?: number[]
     // Whether each set of banners is offered on its own, where it is kept as
     // expected, rather than all or none (NHL '95, whose league ROMs leave out
     // the menu banners).
@@ -157,6 +160,7 @@ export const NHL94: GameConfig = {
         { at: 0x11f24, offset: 8 },
       ],
     },
+    treeBannerPlaces: [0x17672, 0x11f24],
   },
   settingsSupported: true,
   overallIsEstimate: false,

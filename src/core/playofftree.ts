@@ -71,6 +71,16 @@ function otherTiles(rom: Uint8Array): number | null {
   return left
 }
 
+// The 16 colours the screen draws the in-game banners with (row 1 of its background's palette, cupscreen.ts), or null
+// where the screen is not as the original game has it.
+export function treeBannerColours(rom: Uint8Array): number[] | null {
+  if (!matches(rom, CODE) || !matches(rom, TILES_CODE)) return null
+  const background = u32(rom, TREE_BACKGROUND_AT)
+  if (background + 4 > rom.length) return null
+  const row = background + u32(rom, background) + 32
+  return row + 32 > rom.length ? null : Array.from({ length: 16 }, (_, i) => u16(rom, row + i * 2))
+}
+
 // The background the other screens have: the one the screen has too, until it is given one of its own.
 export function sharedBackground(rom: Uint8Array): number | null {
   return rom.length >= OTHER_SCREENS_AT + 4 && u16(rom, OTHER_SCREENS_AT - 2) === 0x227c ? u32(rom, OTHER_SCREENS_AT) : null

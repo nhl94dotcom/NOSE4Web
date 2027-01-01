@@ -1,7 +1,7 @@
 import { readU16, readU32, reorderEntries, writeU16, writeU32 } from './bytes'
 import { colorRgb, GENESIS_COLORS, nearestColorWord } from './color'
 import { isGenesis94, type GameConfig } from './games'
-import { treeBannerMost } from './playofftree'
+import { treeBannerColours, treeBannerMost } from './playofftree'
 import { claimSpace, claimSpace95 } from './space'
 
 // Team pictures: the logo at centre ice, the logo on the main menu, and the
@@ -228,6 +228,8 @@ interface Layout {
   banners: Partial<Record<BannerKind, Block>> | null
   // Whether the visiting team's menu banners are a set of their own.
   visitorBannersApart: boolean
+  // The playoff tree's own set of the in-game banners, where a ROM has one.
+  treeBanners?: Block
 }
 
 // The address a pointer place holds, where its instruction is the one expected (games.ts pointerOpcode).
@@ -260,7 +262,10 @@ function layout(rom: Uint8Array, game: GameConfig): Layout {
   const bannerBlock = (kind: BannerKind) => {
     const ref = (g.bannerReferences[kind] ?? [])[0]
     if (ref.opcode !== undefined && readU16(rom, ref.at - 2) !== ref.opcode) throw new Error('unexpected code')
-    const block = readBlock(rom, readU32(rom, ref.at) - ref.offset)
+    return bannersAt(readU32(rom, ref.at) - ref.offset)
+  }
+  const bannersAt = (at: number) => {
+    const block = readBlock(rom, at)
     if (block.mapAt === 0) throw new Error('picture has no map')
     const height = game.teamCount * BANNER_TILES_HIGH
     if (block.mapHeight >= height) return block
@@ -283,8 +288,26 @@ function layout(rom: Uint8Array, game: GameConfig): Layout {
   } else if (g.banners) {
     banners = { menu: bannerBlock('menu'), visitor: bannerBlock('visitor'), game: bannerBlock('game') }
   }
+  // The playoff tree can have a set of the in-game banners of its own, as in Adam Catalyst's 2025 Edition: the same
+  // pictures laid out by the same map, in the colours that screen has. Only then can the two be changed as one.
+  let treeBanners: Block | undefined
+  const treeRefs = g.bannerReferences.game.filter((ref) => g.treeBannerPlaces?.includes(ref.at))
+  if (banners?.game && treeRefs.length > 0) {
+    const game = banners.game
+    const [at, ...others] = treeRefs.map((ref) => readU32(rom, ref.at) - ref.offset)
+    if (at !== game.at && others.every((other) => other === at) && treeBannerColours(rom)) {
+      try {
+        const block = bannersAt(at)
+        const apart = block.end <= game.at || game.end <= block.at
+        if (apart && block.mapWidth === game.mapWidth && block.entries.length === game.entries.length && block.entries.every((entry, i) => entry === game.entries[i])) treeBanners = block
+      } catch {
+        // Not a set the editor can follow: the in-game banners are then shown only.
+      }
+    }
+  }
   for (const block of menuLogos) if (block.mapAt === 0) throw new Error('picture has no map')
   return {
+    treeBanners,
     rinkLogos,
     menuLogos,
     menuPalettesAt: pointer(rom, game, g.menuLogoPalettePointer),
@@ -332,9 +355,11 @@ export function bannerKindsSupported(project: Source): BannerKind[] {
 }
 
 // The places that hold the address of one set of banners. Where the visitors
-// have no set of their own, theirs are the menu banners.
+// have no set of their own, theirs are the menu banners. Where the playoff tree
+// has one of its own, its places are not the in-game banners'.
 function bannerReferences(game: GameConfig, kind: BannerKind, where: Layout) {
   const refs = game.graphics.bannerReferences
+  if (kind === 'game' && where.treeBanners) return refs.game.filter((ref) => !game.graphics.treeBannerPlaces?.includes(ref.at))
   return kind === 'menu' && !where.visitorBannersApart ? [...refs.menu, ...refs.visitor] : (refs[kind] ?? [])
 }
 
@@ -397,7 +422,7 @@ export function graphicsInTeamOrder(from: Uint8Array, rom: Uint8Array, game: Gam
   // In NHL '95 the logo colours are the same table, moved already.
   if (where.menuLogoColorsAt !== where.menuPalettesAt) reorderEntries(from, rom, where.menuLogoColorsAt, LOGO_COLOR_BYTES, order)
   const maps = new Map<number, Block>()
-  for (const block of Object.values(where.banners ?? {})) maps.set(block.mapAt, block)
+  for (const block of [...Object.values(where.banners ?? {}), ...(where.treeBanners ? [where.treeBanners] : [])]) maps.set(block.mapAt, block)
   for (const block of maps.values()) reorderEntries(from, rom, block.mapAt + 4, BANNER_TILES_HIGH * block.mapWidth * 2, order)
   const place = new Map(order.map((was, n) => [was, n]))
   const moved = <T>(record: Record<number, T>): Record<number, T> =>
@@ -782,6 +807,28 @@ export function gameBannerMost(rom: Uint8Array, game: GameConfig): number | unde
   return Math.max(0, room.endChar - room.firstChar - used)
 }
 
+// The replaced in-game banners as the playoff tree's own set has them: each colour the nearest that screen has (which
+// is how 26 of the 32 in Adam Catalyst's 2025 Edition are made). One that is the same as in the ROM is left out, so
+// that the tree's keeps the colours picked for it.
+function forPlayoffTree(rom: Uint8Array, game: GameConfig, block: Block, edits: Record<number, Picture>): Record<number, Picture> {
+  const colours = treeBannerColours(rom)
+  if (!colours) throw new Error('This ROM keeps its in-game banners in a way the editor cannot change.')
+  const arena = game.rinkPaletteOffset + 16 * 2
+  const allowed = Array.from({ length: 15 }, (_, i) => i + 1)
+  const nearest = Array.from({ length: 16 }, (_, i) => {
+    if (i === 0) return 0
+    const rgb = colorRgb(readU16(rom, arena + i * 2))
+    const away = (other: number) => distance(colorRgb(colours[other]), rgb)
+    return allowed.reduce((best, other) => (away(other) < away(best) ? other : best))
+  })
+  const all = decodeMapped(rom, block)
+  const changed = Object.entries(edits).filter(([team, picture]) => {
+    const now = bannerSlice(all, Number(team)).pixels
+    return picture.pixels.some((pixel, i) => pixel !== now[i])
+  })
+  return Object.fromEntries(changed.map(([team, picture]) => [team, { ...picture, pixels: picture.pixels.map((pixel) => nearest[pixel]) }]))
+}
+
 // Writes the replaced pictures into `rom`. With no edits it changes nothing.
 export function writeGraphics(rom: Uint8Array, game: GameConfig, edits: GraphicsEdits): void {
   const hasEdits = Object.values(edits).some((group) => Object.keys(group).length > 0)
@@ -818,7 +865,12 @@ export function writeGraphics(rom: Uint8Array, game: GameConfig, edits: Graphics
     if (!kinds.every((kind) => bannersAsExpected(rom, game, kind, where))) {
       throw new Error(`This ROM keeps its ${name} banners in a way the editor cannot change.`)
     }
-    writeBanners(rom, kinds.map((kind) => bannerSet(where, kind)), pictures, name, kinds[0] === 'game' ? gameBannerMost(rom, game) : undefined)
+    const blocks = kinds.map((kind) => bannerSet(where, kind))
+    if (kinds[0] === 'game' && where.treeBanners) {
+      pictures.push(forPlayoffTree(rom, game, blocks[0], pictures[0]))
+      blocks.push(where.treeBanners)
+    }
+    writeBanners(rom, blocks, pictures, name, kinds[0] === 'game' ? gameBannerMost(rom, game) : undefined)
   }
   // Last, because it can move the logos and so change where things are.
   writeMenuLogos(rom, game, where.menuLogos, edits.menuLogos)
@@ -845,6 +897,8 @@ function planSpace(rom: Uint8Array, game: GameConfig): SpacePlan | null {
   const where = layout(rom, game)
   const banners = bannerKindsOf(where).filter((kind) => {
     const block = bannerSet(where, kind)
+    // In-game banners in two sets stay where they are: one map lays out both.
+    if (kind === 'game' && where.treeBanners) return false
     return bannersAsExpected(rom, game, kind, where) && block.capacity < block.entries.length
   })
   const logoBlocks = distinctBlocks(where.menuLogos)
