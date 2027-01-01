@@ -181,7 +181,8 @@ export function GraphicsEditor({ project, team, onChange, onShowRink }: Props) {
         return (
           `Shown on the menus${kinds.includes('visitorBanner') ? (kind === 'visitorBanner' ? ' for the visiting team' : ' for the home team') : ''}, with its two stripes in the banner colours below.` +
           (everyTeam(kind)
-            ? ' This ROM has one banner here for every team, so replacing it replaces it for all of them. Giving the logos and banners more room, below, lets each team have its own.'
+            ? ' This ROM has one banner here for every team, so replacing it replaces it for all of them.' +
+              (moreRoom ? ' Giving the logos and banners more room, below, lets each team have its own.' : '')
             : '')
         )
     }

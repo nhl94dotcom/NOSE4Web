@@ -145,8 +145,21 @@ ROMs on disk (see 4.1); they are skipped without them.
   make a 32-team ROM, 4 a 34-team one. In that ROM:
   - Free room is `$1F9174`-`$1FF31F`; its own code (`$1FF320`, `$1FF350`, `$1FF800`, `$1FF900`, `$1FF91C`, `$1FFB20`,
     `$1FFEA0`) and colours run to 2 MB, so `claimSpace` finds nothing at the end and falls back to `claimInside94` (4.5).
-  - Two sets of in-game banners in different colours: `$1DD366` (read at `$16D28`, `$17BA0`) and `$1F3366` (`$11F26`,
-    `$17674`). `bannersAsExpected` is false, so they are shown and not changed, and teams are not moved.
+  - Two sets of in-game banners, the same pictures with the same map: `$1DD366`, drawn in games in the arena's colours
+    (read at `$16D28` setupTeamBlocksMap, and `$17BA0`, which nothing calls), and `$1F3366`, drawn by the playoff tree
+    alone (`$11F26` AddTeamBlock, `$17674` PlayoffScreen_doteam) in row 1 of its background's palette (`$54E24`), which
+    is not a copy of the arena's here. `graphics.ts` `treeBanners`: where the tree's two places agree on another block
+    with the same map, the two are written as one (`writeBanners`, one map for both, so a tile number is shared only
+    where both sets are alike there), and both maps move with their teams. A changed banner's colours go to the nearest
+    of the tree's (`forPlayoffTree`); that gives the ROM's own tree banners exactly for 26 of its 32 teams, the other
+    six (6, 15, 22, 23, 27, 31) having colours picked by hand, so a team whose banner is unchanged keeps its tree banner.
+    Where the maps differ, the in-game banners are shown only and teams do not move, as before 2027-01-01.
+    Its own added code and its changes to the game's hold nothing by team number (2027-01-01).
+    MV-confirmed in the game 2027-01-01: new banners in games and on the playoff tree (E6378056), all 32 teams in
+    reverse order (1E7DC959), and both with the recommended fixes, User Records, speed-up and Fighting (C0304DE7).
+  - Game Setup's two banners, HOME (`$1D230A`) and VISITOR (`$1D2BD8`), are one picture each for all 32 teams (22 tiles,
+    every team's map rows alike), so `bannerSharedWith` gives every team: the page does not letter them, and importing
+    one changes it for all. There is no room in the ROM to give each team its own.
   - Its pause menu has code of its own (`$7D1A` is `jsr $1FF900`), so the shot map goes only in the intermission menu.
   - Bytes `detectHacks` does not know, left alone: the overall rating's formula, the three stars' and the goalie pull's.
   - Player records are as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also `0000`
