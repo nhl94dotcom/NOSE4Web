@@ -2868,7 +2868,7 @@ export function HelpPage() {
         <b>32-team ROMs for the Genesis</b>, such as Adam Catalyst's 2025 Edition, open with all their teams and the
         Hacks page. The 2025 Edition has room for the recommended fixes, the speed-up and fighting, but not for the ROM
         bot or head bleeding. It keeps two sets of in-game banners, so the editor shows them but can't change them, and
-        its teams can't be moved. Not yet tested in the game.
+        its teams can't be moved. Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
         <b>Match Viewer's own ROM Bot ROMs for the Genesis</b> can be edited and saved, from the version 4.2 that can

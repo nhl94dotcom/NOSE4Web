@@ -138,7 +138,9 @@ ROMs on disk (see 4.1); they are skipped without them.
   - The other games' draw marks teams in 32 bits, so 32 shares a mark with 0 and 33 with 1: never both in it. Harmless.
   - Teams 30-33 are in one of the 32 playoff draws only, so new playoffs with any of them have the same bracket.
 - **NHL 94 with 32 teams** (`NHL94_32_TEAMS`, 2027-01-01; read from Adam Catalyst's 2025 Edition v3.9, CRC32 2A0216D0,
-  2 MB; its notes credit slapshot67 with the 30 to 32 team structure; not yet tested in the game). The product code is a
+  2 MB; its notes credit slapshot67 with the 30 to 32 team structure; MV-confirmed in the game 2027-01-01 on
+  AA3B3C42 and 7DE4305D: teams 30 and 31 home and away, every save byte for teams 28-31, playoffs to the Cup, all 26 stats
+  pages on its 320-pixel display, no RAM clash, fights). The product code is a
   30-team ROM's (`GM T-50656-F3V` here), so `laterTeams` counts the laid-out teams past 30 in the table at `$30E`: 2 or 3
   make a 32-team ROM, 4 a 34-team one. In that ROM:
   - Free room is `$1F9174`-`$1FF31F`; its own code (`$1FF320`, `$1FF350`, `$1FF800`, `$1FF900`, `$1FF91C`, `$1FFB20`,
@@ -147,8 +149,9 @@ ROMs on disk (see 4.1); they are skipped without them.
     `$17674`). `bannersAsExpected` is false, so they are shown and not changed, and teams are not moved.
   - Its pause menu has code of its own (`$7D1A` is `jsr $1FF900`), so the shot map goes only in the intermission menu.
   - Bytes `detectHacks` does not know, left alone: the overall rating's formula, the three stars' and the goalie pull's.
-  - Player records are hidden as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also
-    `0000` at `$FA5F2`, `$FA5FE`), so `teamRecords` goes in and leaves them hidden.
+  - Player records are as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also `0000`
+    for `3238` at `$FA5F2`, `$FA5FE`): gone from Game Setup's cards, while Player Cards shows team 8's player records and
+    team 11's team records for every team (Match Viewer, 2027-01-01). `teamRecords` goes in and leaves them so.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in
   `tests/local.json` as `nhl95Roms` (on the maintainer's machine: `NHL95/W18.bin` and `NHL95/W18p.bin`, the
   WN95HL's Season 18 ROMs). README.md "tests" section.
