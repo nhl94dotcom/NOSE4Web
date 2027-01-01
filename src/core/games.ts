@@ -229,6 +229,21 @@ export const NHL94_30_TEAMS: GameConfig = {
   teamCount: 30,
 }
 
+const recordsNotice = (last: string) =>
+  'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup, ' +
+  `or turn on User Records for every team on the Hacks page: without it, games by the last ${last} teams can overwrite ` +
+  "other teams' and users' records."
+
+// The 30-team hack with two more teams, as Adam Catalyst's editions have it (the 2025 one, v3.9, was read). Its product
+// code is a 30-team ROM's, so it is known by its team table (laterTeams).
+export const NHL94_32_TEAMS: GameConfig = {
+  ...NHL94,
+  productCode: 'GM T-50656 -30',
+  title: 'NHL 94 (32 teams)',
+  teamCount: 32,
+  notice: recordsNotice('four'),
+}
+
 // The 30-team hack with four more teams, as slapshot67's 34-team template has it (v1.0, 2 MB; v1.1, 3 MB, with chaos's
 // save memory switching in: fight.ts): the team table made longer in the same place. Its banners' maps still say 60
 // rows, with the last teams' rows after them (graphics.ts).
@@ -238,10 +253,7 @@ export const NHL94_34_TEAMS: GameConfig = {
   title: 'NHL 94 (34 teams)',
   teamCount: 34,
   credit: { rom: 'NHL 94 34 Team', author: 'slapshot67', url: 'https://forum.nhl94.com/index.php?/topic/39316-nhl-94-34-team-by-slapshot67/' },
-  notice:
-    'This ROM saves records for only the first 28 teams, as the original game does. Keep User Records off in Game Setup, ' +
-    'or turn on User Records for every team on the Hacks page: without it, games by the last six teams can overwrite ' +
-    "other teams' and users' records.",
+  notice: recordsNotice('six'),
 }
 
 // NHL 94: EVO, a hack that rebuilds much of the game. It keeps the original
@@ -498,39 +510,47 @@ export const NHL95_34_TEAMS: GameConfig = {
 // Whether this ROM is NHL 94 on the Genesis (the original or a hack of it), for which the editor's own additions are made.
 export const isGenesis94 = (game: GameConfig): boolean => game.platform === 'genesis' && game.edition !== 95
 
-export const SUPPORTED_GAMES = [NHL94, NHL94_30_TEAMS, NHL94_34_TEAMS, NHL94_EVO, NHL94_SNES, NHL95, NHL95_34_TEAMS].map((game) => game.title)
+export const SUPPORTED_GAMES = [NHL94, NHL94_30_TEAMS, NHL94_32_TEAMS, NHL94_34_TEAMS, NHL94_EVO, NHL94_SNES, NHL95, NHL95_34_TEAMS].map((game) => game.title)
 
 // ---------------------------------------------------------- product codes
 // The hack program smozROM marks a ROM's product code to say how it is set
 // up, and NOSE reads the marks. After "GM T-50656" come four characters:
 //
 //   " -" for the original 0 to 6 ratings, or "-F" for 0 to 15;
-//   "0" for the original 28 teams, or "3" for the 30-team ROM;
+//   "0" for the original 28 teams, or "3" for the 30-team ROM (and the 32-team ROMs, known by their team table);
 //   a letter for the weight a player's lowest weight value stands for, A for
 //   102 pounds up to Z for 152 in twos, or "0" for the original 140 (as is T).
 //
 // The 34-team ROM's code ends in "34", the 4 where the weight's letter goes: the original 140. With another base weight
-// the letter takes its place, and the ROM is known by its team table instead (hasFourMoreTeams).
+// the letter takes its place, and the ROM is known by its team table instead (laterTeams).
 
 const HEADER_NAME_AT = 0x120
 export const SMOZROM_CODE = /^GM T-50656( -|-F)(?:([03])([0A-Z])|34)$/
 
 const variants = new Map<string, GameConfig>()
 
-// Whether the team table goes on past 30 teams: four more addresses, each of a team laid out as the first is (the
+// How many teams the team table has past 30, 4 at the most: each is the address of a team laid out as the first is (the
 // words at 2, 6, 8 and 10 of a team are the same for every team). In a 30-team ROM other data follows the table.
-function hasFourMoreTeams(rom: Uint8Array): boolean {
+function laterTeams(rom: Uint8Array): number {
   const long = (at: number) => ((rom[at] << 24) | (rom[at + 1] << 16) | (rom[at + 2] << 8) | rom[at + 3]) >>> 0
   const team = (i: number) => long(NHL94.teamTableOffset + i * 4)
-  if (NHL94.teamTableOffset + 34 * 4 > rom.length || team(0) + 12 > rom.length) return false
+  if (NHL94.teamTableOffset + 34 * 4 > rom.length || team(0) + 12 > rom.length) return 0
   const laidOut = (at: number) => at % 2 === 0 && at + 12 <= rom.length && [2, 3, 6, 7, 8, 9, 10, 11].every((o) => rom[at + o] === rom[team(0) + o])
-  return [30, 31, 32, 33].every((i) => laidOut(team(i)))
+  const end = [30, 31, 32, 33].findIndex((i) => !laidOut(team(i)))
+  return end < 0 ? 4 : end
+}
+
+function teamsOf(mark: string | undefined, rom: Uint8Array): GameConfig {
+  if (mark === undefined) return NHL94_34_TEAMS
+  if (mark === '0') return NHL94
+  const later = laterTeams(rom)
+  return later === 4 ? NHL94_34_TEAMS : later >= 2 ? NHL94_32_TEAMS : NHL94_30_TEAMS
 }
 
 function variant(productCode: string, rom: Uint8Array): GameConfig | undefined {
   const marks = SMOZROM_CODE.exec(productCode)
   if (!marks) return undefined
-  const base = marks[2] === undefined || (marks[2] === '3' && hasFourMoreTeams(rom)) ? NHL94_34_TEAMS : marks[2] === '3' ? NHL94_30_TEAMS : NHL94
+  const base = teamsOf(marks[2], rom)
   const key = `${productCode} ${base.teamCount}`
   const known = variants.get(key)
   if (known) return known

@@ -607,7 +607,11 @@ describe.skipIf(!existsSync(path('nhl94.bin')))('the shot map in the game', () =
       const on = applyHacks(project, { ...before.choices, shotMap: true })
       expect(detectHacks(on.bytes).choices.shotMap, name).toBe(true)
       expect(menuItems(on.bytes, 1).at(-1), name).toBe('Shot Map')
-      for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
+      // A ROM with pause menu code of its own (Adam Catalyst's 2025 Edition) keeps its pause menu's lists.
+      const ownPause = readU16(project.bytes, PAUSE_LISTS[0] - 2) !== 0x207c
+      expect(ownPause, name).toBe(name.includes('2025 AC'))
+      if (ownPause) expect(readU32(on.bytes, PAUSE_LISTS[1]), name).toBe(readU32(project.bytes, PAUSE_LISTS[1]))
+      else for (const site of PAUSE_LISTS) expect(itemsAt(on.bytes, readU32(on.bytes, site)).at(-1), name).toBe('Shot Map')
       expect(shotMapOutdated(on.bytes), name).toBe(false)
     }
   })

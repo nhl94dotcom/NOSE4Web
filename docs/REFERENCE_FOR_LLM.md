@@ -105,7 +105,7 @@ ROMs on disk (see 4.1); they are skipped without them.
   8E480C7B, BFD7C508, 1D221D9B and BD33B77C, with the bot, speed-up, fighting, QR code and playoff totals):
   `GM T-50656 -34`, v1.0 (2 MB, CRC32 CC0ED570) and v1.1 (3 MB, 9060BA0E). Built on the 30-team ROM.
   - The 4 is where smozROM's base weight letter goes. A base weight other than 140 puts its letter there (`-3V`), so a
-    `-3x` ROM whose team table (`$30E`) has four more laid-out teams at 30-33 is a 34-team one (`hasFourMoreTeams`).
+    `-3x` ROM whose team table (`$30E`) has four more laid-out teams at 30-33 is a 34-team one (`laterTeams`).
   - The banners' maps say 60 rows (30 teams) and have 68; the game goes by the team, so `withLaterRows`
     (`graphics.ts`) reads the rest where they are more of the same map. The number in the ROM is left.
   - v1.0's team data runs to `$1FC7F2`, over `$1F9A00`: no fighting patch, and no 38 KB for the ROM bot.
@@ -137,6 +137,24 @@ ROMs on disk (see 4.1); they are skipped without them.
     7FE05883 with `cardStats`, and 2B6D65A7: every card of all 34 teams, User Records off, and no save memory). On with the cards still hidden is the version live on 2026-12-29 (`teamRecordsOutdated`).
   - The other games' draw marks teams in 32 bits, so 32 shares a mark with 0 and 33 with 1: never both in it. Harmless.
   - Teams 30-33 are in one of the 32 playoff draws only, so new playoffs with any of them have the same bracket.
+- **NHL 94 with 32 teams** (`NHL94_32_TEAMS`, 2027-01-01; read from Adam Catalyst's 2025 Edition v3.9, CRC32 2A0216D0,
+  2 MB; its notes credit slapshot67 with the 30 to 32 team structure; MV-confirmed in the game 2027-01-01 on
+  AA3B3C42 and 7DE4305D: teams 30 and 31 home and away, every save byte for teams 28-31, playoffs to the Cup, all 26 stats
+  pages on its 320-pixel display, no RAM clash, fights). The product code is a
+  30-team ROM's (`GM T-50656-F3V` here), so `laterTeams` counts the laid-out teams past 30 in the table at `$30E`: 2 or 3
+  make a 32-team ROM, 4 a 34-team one. In that ROM:
+  - Free room is `$1F9174`-`$1FF31F`; its own code (`$1FF320`, `$1FF350`, `$1FF800`, `$1FF900`, `$1FF91C`, `$1FFB20`,
+    `$1FFEA0`) and colours run to 2 MB, so `claimSpace` finds nothing at the end and falls back to `claimInside94` (4.5).
+  - Two sets of in-game banners in different colours: `$1DD366` (read at `$16D28`, `$17BA0`) and `$1F3366` (`$11F26`,
+    `$17674`). `bannersAsExpected` is false, so they are shown and not changed, and teams are not moved.
+  - Its pause menu has code of its own (`$7D1A` is `jsr $1FF900`), so the shot map goes only in the intermission menu.
+  - Bytes `detectHacks` does not know, left alone: the overall rating's formula, the three stars' and the goalie pull's.
+  - Player records are as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also `0000`
+    for `3238` at `$FA5F2`, `$FA5FE`): gone from Game Setup's cards, while Player Cards shows team 8's player records and
+    team 11's team records for every team (Match Viewer, 2027-01-01). `teamRecords` puts the original bytes back in all nine places, with
+    `CRD9` after its code (`TEAM_RECORDS_CARDS_32`); MV-confirmed in the game 2027-01-01 on 59401FF6 and
+    835624BA (records set and none, User Records off, a save carried over). Game Setup's cards then have the player's
+    name on the top line, with room for the record lines under it.
 - The tests look for ROMs one folder above the repo: NHL '95 at `NHL95/NHL_95.bin`, league ROMs listed in
   `tests/local.json` as `nhl95Roms` (on the maintainer's machine: `NHL95/W18.bin` and `NHL95/W18p.bin`, the
   WN95HL's Season 18 ROMs). README.md "tests" section.
@@ -177,6 +195,9 @@ writes the header ROM-end long at `$1A4` and the header checksum at `$18E`.
   `$60 $FE` is kept (`keepMark`).
 - `claimBeforeTail`: the WN95HL's NHL '95 ROMs keep data (tiles and text) at the very end, so room is taken at the
   start of the last run of at least `$4000` unused bytes before that tail.
+- `claimInside94` (2027-01-01): `claimSpace`'s last resort in a 2 MB or 3 MB NHL 94 Genesis ROM: the start of the last run
+  of at least `$1000` unused bytes from `$1F9C00` to 2 MB (past the fighting patch's `$1F9A00`, so fighting can still go
+  in), and never within `$1000` after a team's address, which is that team's own room.
 - `claimSpace95`: `claimSpace`, falling back to `claimBeforeTail`, but **never over `NHL95_FIGHT_ROOM`
   (`$1E0000`-`$1E0F4C`)** while that room is unused, so fighting can always be added later.
 - `releaseSpace` gives room back; room freed in the middle is tagged `NOSEFREE` + start address.

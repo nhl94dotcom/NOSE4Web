@@ -4863,11 +4863,22 @@ export const TEAM_RECORDS_CARDS = [
   { at: 0xfa49c, original: bytes('3238'), hidden: bytes('0000') },
   { at: 0xfa4a8, original: bytes('3238'), hidden: bytes('0000') },
 ]
-const CARDS_SHOWN = ascii('CARD')
-const cardsHidden = (rom: Uint8Array) => TEAM_RECORDS_CARDS.every((part) => is(rom, part.at, part.hidden))
+// Adam Catalyst's 2025 Edition (32 teams) does the same with other bytes, and zeroes Player Cards' two loads for the
+// team records as well (team 11's for every team); CRD9 is its mark (Match Viewer, 2027-01-01: all nine are needed).
+export const TEAM_RECORDS_CARDS_32 = [
+  ...TEAM_RECORDS_CARDS.map((part) => (part.original.length === 2 && part.hidden[0] === 0x20 ? { ...part, hidden: bytes('4E71') } : part)),
+  { at: 0xfa5f2, original: bytes('3238'), hidden: bytes('0000') },
+  { at: 0xfa5fe, original: bytes('3238'), hidden: bytes('0000') },
+]
+const CARD_SETS = [
+  { mark: ascii('CARD'), parts: TEAM_RECORDS_CARDS },
+  { mark: ascii('CRD9'), parts: TEAM_RECORDS_CARDS_32 },
+]
+// The way this ROM hides the player records, if it does; and the way it did before teamRecords put them back.
+const cardsHidden = (rom: Uint8Array) => CARD_SETS.find(({ parts }) => parts.every((part) => is(rom, part.at, part.hidden)))
 const cardsMarked = (rom: Uint8Array, target: number) =>
-  is(rom, target + TEAM_RECORDS_CODE.length, CARDS_SHOWN) && TEAM_RECORDS_CARDS.every((part) => is(rom, part.at, part.original))
-export const teamRecordsOutdated = (rom: Uint8Array): boolean => teamRecordsTarget(rom) !== null && cardsHidden(rom)
+  CARD_SETS.find(({ mark, parts }) => is(rom, target + TEAM_RECORDS_CODE.length, mark) && parts.every((part) => is(rom, part.at, part.original)))
+export const teamRecordsOutdated = (rom: Uint8Array): boolean => teamRecordsTarget(rom) !== null && cardsHidden(rom) !== undefined
 const teamRecords: Part<boolean> = {
   detect(rom) {
     if ([...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS].every((part) => is(rom, part.at, part.original))) return false
@@ -4877,18 +4888,18 @@ const teamRecords: Part<boolean> = {
     const target = teamRecordsTarget(rom)
     if (target === null) return
     const marked = cardsMarked(rom, target)
-    erase(rom, target, TEAM_RECORDS_CODE.length + (marked ? CARDS_SHOWN.length : 0))
-    if (marked) for (const part of TEAM_RECORDS_CARDS) rom.set(part.hidden, part.at)
+    erase(rom, target, TEAM_RECORDS_CODE.length + (marked?.mark.length ?? 0))
+    for (const part of marked?.parts ?? []) rom.set(part.hidden, part.at)
     for (const part of [...TEAM_RECORDS_HOOKS, TEAM_RECORDS_TABLE, ...TEAM_RECORDS_EDITS]) rom.set(part.original, part.at)
   },
   apply(work, value) {
     if (!value) return
     const hidden = cardsHidden(work.rom)
-    const target = place(work, hidden ? Uint8Array.from([...TEAM_RECORDS_CODE, ...CARDS_SHOWN]) : TEAM_RECORDS_CODE)
+    const target = place(work, hidden ? Uint8Array.from([...TEAM_RECORDS_CODE, ...hidden.mark]) : TEAM_RECORDS_CODE)
     for (const h of TEAM_RECORDS_HOOKS) writeHook(work.rom, h, target + h.entry)
     writeU32(work.rom, TEAM_RECORDS_TABLE.at + 2, target + TEAM_RECORDS_TABLE.entry)
     for (const edit of TEAM_RECORDS_EDITS) work.rom.set(edit.hacked, edit.at)
-    if (hidden) for (const part of TEAM_RECORDS_CARDS) work.rom.set(part.original, part.at)
+    for (const part of hidden?.parts ?? []) work.rom.set(part.original, part.at)
   },
 }
 
@@ -8145,7 +8156,7 @@ function hackRomWith(rom: Uint8Array, wanted: HackChoices, smozRom: boolean, ear
 const PRODUCT_CODE_AT = 0x180
 
 // Whether hacks can be looked for in a ROM of this kind. They are made for
-// the original game and the 30- and 34-team ROMs built on it.
+// the original game and the 30-, 32- and 34-team ROMs built on it.
 export function hacksSupported(game: GameConfig): boolean {
   return SMOZROM_CODE.test(game.productCode) && game.headerName === undefined
 }
