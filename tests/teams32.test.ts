@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { checkProject } from '../src/core/check'
 import { findGame } from '../src/core/games'
-import { banner, bannersEditable, menuLogo, rinkLogo } from '../src/core/graphics'
+import { banner, bannerSharedWith, bannersEditable, menuLogo, pictureSpace, rinkLogo } from '../src/core/graphics'
 import { applyHacks, detectHacks, RECOMMENDED_FIXES, type HackChoices } from '../src/core/hacks'
 import { openProjectFile, saveProjectFile } from '../src/core/projectfile'
 import { buildRom, openRom, type RomProject } from '../src/core/rom'
@@ -134,6 +134,13 @@ describe.skipIf(!existsSync(path))("Adam Catalyst's 2025 Edition", () => {
     const all = { width: 88, height: 16, pixels: Uint8Array.from({ length: 88 * 16 }, (_, i) => i % 16) }
     const tree = drawn(buildRom({ ...again, graphics: { ...again.graphics, gameBanners: { 3: all } } }), TREE)[3]
     expect(tree.every((pixel, i) => (pixel === 0) === (i % 16 === 0))).toBe(true)
+  })
+
+  // Game Setup's HOME and VISITOR: one picture each, and no room to give every team its own.
+  it('knows that its menu banners are shared by every team, and its in-game banners are not', () => {
+    const project = openRom(read())
+    expect((['menu', 'visitor', 'game'] as const).map((kind) => bannerSharedWith(project, kind, 5).length)).toEqual([32, 32, 1])
+    expect(pictureSpace(project)).toBeNull()
   })
 
   it('leaves its in-game banners alone where the two sets are not laid out alike', () => {

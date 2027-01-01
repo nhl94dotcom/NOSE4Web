@@ -154,8 +154,11 @@ ROMs on disk (see 4.1); they are skipped without them.
     of the tree's (`forPlayoffTree`); that gives the ROM's own tree banners exactly for 26 of its 32 teams, the other
     six (6, 15, 22, 23, 27, 31) having colours picked by hand, so a team whose banner is unchanged keeps its tree banner.
     Where the maps differ, the in-game banners are shown only and teams do not move, as before 2027-01-01.
-    Its own added code and its changes to the game's hold nothing by team number (read whole, 2027-01-01).
+    Its own added code and its changes to the game's hold nothing by team number (2027-01-01).
     Not yet tested in the game.
+  - Game Setup's two banners, HOME (`$1D230A`) and VISITOR (`$1D2BD8`), are one picture each for all 32 teams (22 tiles,
+    every team's map rows alike), so `bannerSharedWith` gives every team: the page does not letter them, and importing
+    one changes it for all. There is no room in the ROM to give each team its own.
   - Its pause menu has code of its own (`$7D1A` is `jsr $1FF900`), so the shot map goes only in the intermission menu.
   - Bytes `detectHacks` does not know, left alone: the overall rating's formula, the three stars' and the goalie pull's.
   - Player records are as in the 34-team ROMs but with other bytes (`4E71` at `$F8A8E`, `$F8B0C`, `$F8B42`; also `0000`
