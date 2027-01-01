@@ -2867,10 +2867,9 @@ export function HelpPage() {
       <p>
         <b>32-team ROMs for the Genesis</b>, such as Adam Catalyst's 2025 Edition, open with all their teams and the
         Hacks page. The 2025 Edition has room for the recommended fixes, the speed-up and fighting, but not for the ROM
-        bot or head bleeding. Tested in the game by the NHL94 Match Viewer project. It keeps a second set of in-game
-        banners for the playoff tree, which has other colours. When you change a team's in-game banner, the playoff
-        tree's changes too, in the nearest colours that screen has. Changing its in-game banners and moving its teams
-        are not yet tested in the game.
+        bot or head bleeding. It keeps a second set of in-game banners for the playoff tree, which has other colours.
+        When you change a team's in-game banner, the playoff tree's changes too, in the nearest colours that screen has.
+        Tested in the game by the NHL94 Match Viewer project.
       </p>
       <p>
         <b>Match Viewer's own ROM Bot ROMs for the Genesis</b> can be edited and saved, from the version 4.2 that can

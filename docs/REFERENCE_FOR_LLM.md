@@ -155,7 +155,8 @@ ROMs on disk (see 4.1); they are skipped without them.
     six (6, 15, 22, 23, 27, 31) having colours picked by hand, so a team whose banner is unchanged keeps its tree banner.
     Where the maps differ, the in-game banners are shown only and teams do not move, as before 2027-01-01.
     Its own added code and its changes to the game's hold nothing by team number (2027-01-01).
-    Not yet tested in the game.
+    MV-confirmed in the game 2027-01-01: new banners in games and on the playoff tree (E6378056), all 32 teams in
+    reverse order (1E7DC959), and both with the recommended fixes, User Records, speed-up and Fighting (C0304DE7).
   - Game Setup's two banners, HOME (`$1D230A`) and VISITOR (`$1D2BD8`), are one picture each for all 32 teams (22 tiles,
     every team's map rows alike), so `bannerSharedWith` gives every team: the page does not letter them, and importing
     one changes it for all. There is no room in the ROM to give each team its own.
